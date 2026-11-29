@@ -48,7 +48,7 @@ Preparation is available in the [reference acceptance pack](reference-sacco-acce
 
 ### Phase 1 — Make guarantor reservations replay-safe
 
-**OPEN:** The first two implementation items below are checked. The remaining items combine completed lifecycle code and automated proofs with unfinished browser execution, representative tenant/database recovery verification, actual legacy-book reconciliation and review/sign-off. They remain unchecked until all their required evidence exists. This includes execution work, not only business signatures.
+**OPEN:** The first two implementation items below are checked. The remaining items combine completed lifecycle code and automated proofs with unfinished execution (lifecycle browser acceptance passed locally on 29 November 2026; KYC and tenant-switching browser checks remain), representative tenant/database recovery verification, actual legacy-book reconciliation and review/sign-off. They remain unchecked until all their required evidence exists. This includes execution work, not only business signatures.
 
 Implementation and automated evidence are tracked in the [Phase 1 verification and operator runbook](production-readiness-phase-1-verification.md). Keep this phase open for review and the unverified production gates listed there; Phase 2 has not started.
 

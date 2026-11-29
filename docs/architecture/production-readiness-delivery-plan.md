@@ -20,6 +20,8 @@ Architecture remediation established the platform and CI guardrails. Product rel
 
 ## Delivery sequence
 
+This plan leads delivery. Platform-track gates from `PLAN.md` are closed when a phase here depends on them; the [cross-plan order](../../PLAN_EXECUTION_STRATEGY.md#9-cross-plan-order) lists every phase in both plans and which platform gate must close before each product phase. Phase numbers in the two plans are unrelated.
+
 Phases 0 and 1 remain open against their full checklists. Reference preparation is complete. On 24 November 2026 the user authorized Phase 1 development using that reference; this allowed implementation to proceed without closing Phase 0's outstanding SACCO decisions or approvals. Complete and review each implementation phase before starting the next. Keep unverified evidence open and retain a PR and acceptance record for each phase. The plan uses the existing LlanSacco checkout and bounded contexts.
 
 | Phase | Deliverable | Acceptance owner |

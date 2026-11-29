@@ -5,6 +5,9 @@ namespace LS.Domain.Features.IAM.Users.Entities;
 
 public sealed class AppRole : IdentityRole, ISoftDeletable
 {
+    /// <summary>The tenant that owns this role. Roles, their permissions and memberships never cross tenants.</summary>
+    public Guid TenantId { get; set; }
+
     public Guid? DepartmentId { get; set; }
 
     public bool IsDeleted { get; set; }

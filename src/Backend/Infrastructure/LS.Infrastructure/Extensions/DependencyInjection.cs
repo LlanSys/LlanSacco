@@ -183,6 +183,7 @@ public static class DependencyInjection
         services.AddHttpClient<IApiService, ApiService>();
         services.AddHttpClient<LS.Application.Features.ControlPlane.Tenants.Contracts.IStampProvisioner, LS.Infrastructure.Features.ControlPlane.Provisioning.GitHubActionsStampProvisioner>();
         services.AddScoped<BackgroundExecutionContext>();
+        services.AddScoped<LS.Infrastructure.Features.IAM.Provisioning.TenantRoleProvisioner>();
         services.AddScoped<IBackgroundRequestSender, BackgroundRequestSender>();
         services.AddScoped<LS.Application.Features.CheckOff.Jobs.ChildCheckoffChunkJob>();
         services.AddScoped<ICurrentTenantProvider, CurrentTenantProvider>();

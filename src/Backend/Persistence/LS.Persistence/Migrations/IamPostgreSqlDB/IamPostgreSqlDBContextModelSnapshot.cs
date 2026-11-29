@@ -3724,6 +3724,9 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DepartmentId")
@@ -3733,8 +3736,11 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         .HasDatabaseName("IX_AspNetRoles_IsDeleted");
 
                     b.HasIndex("NormalizedName")
+                        .HasDatabaseName("IX_Roles_NormalizedName");
+
+                    b.HasIndex("TenantId", "NormalizedName")
                         .IsUnique()
-                        .HasDatabaseName("RoleNameIndex");
+                        .HasDatabaseName("UX_Roles_Tenant_Name");
 
                     b.ToTable("Roles", (string)null);
                 });

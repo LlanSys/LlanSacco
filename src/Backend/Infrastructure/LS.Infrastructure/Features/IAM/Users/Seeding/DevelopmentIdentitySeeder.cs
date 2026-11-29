@@ -3,6 +3,7 @@ using LS.SharedKernel.Features.ControlPlane;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Domain.Features.IAM.Users.Enums;
 using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Features.IAM.Provisioning;
 using LS.Infrastructure.Logging;
 using LS.SharedKernel.Extensions;
 using Microsoft.AspNetCore.Identity;
@@ -13,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace LS.Infrastructure.Features.IAM.Users.Seeding;
 
 internal sealed class DevelopmentIdentitySeeder(
-    RoleManager<AppRole> roleManager,
+    TenantRoleProvisioner roleProvisioner,
     UserManager<AppUser> userManager,
     IOptions<DevelopmentSeedSettings> options,
     ILogger<DevelopmentIdentitySeeder> logger)
@@ -41,7 +42,7 @@ internal sealed class DevelopmentIdentitySeeder(
 
         try
         {
-            await SeedRolesAsync().ConfigureAwait(false);
+            await roleProvisioner.EnsureDefaultRolesAsync(_settings.TenantId, BootstrapSeedActorId, cancellationToken).ConfigureAwait(false);
             await SeedDevelopmentEmployeeUsersAsync(cancellationToken).ConfigureAwait(false);
             await RemoveStaleDevelopmentUsersAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -49,25 +50,6 @@ internal sealed class DevelopmentIdentitySeeder(
         {
             ServiceLogDefinitions.LogDevelopmentIdentitySeedError(logger, ex);
             throw;
-        }
-    }
-
-    private async Task SeedRolesAsync()
-    {
-        foreach (Roles role in Enum.GetValues<Roles>())
-        {
-            var roleName = role.ToDisplayString();
-
-            if (await roleManager.RoleExistsAsync(roleName).ConfigureAwait(false))
-            {
-                continue;
-            }
-
-            var result = await roleManager.CreateAsync(new AppRole { Name = roleName }).ConfigureAwait(false);
-            if (!result.Succeeded)
-            {
-                throw new InvalidOperationException($"Failed to seed role '{roleName}': {FormatErrors(result)}");
-            }
         }
     }
 

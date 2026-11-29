@@ -37,7 +37,7 @@ internal sealed class UpdateRolePermissions(
                 .Order(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            // Roles are shared by every tenant, so a platform permission on a role would reach other tenants' staff.
+            // Platform permissions are granted to individual host-tenant staff, never through a role.
             var platformKeys = requestedKeys.Where(PlatformPermissions.IsDefined).ToList();
             if (platformKeys.Count > 0)
             {

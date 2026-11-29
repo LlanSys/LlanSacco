@@ -7,6 +7,9 @@ param location string
 @description('The Principal ID of the API application (to grant access)')
 param apiPrincipalId string = ''
 
+@description('Optional object ID of the provisioning workflow identity, granted secret read so it can report the workspace connection string.')
+param provisionerPrincipalId string = ''
+
 @description('The application database connection string stored as a runtime secret.')
 @secure()
 param databaseConnectionString string
@@ -137,6 +140,17 @@ resource apiKeyVaultCryptoAccess 'Microsoft.Authorization/roleAssignments@2022-0
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultCryptoUserRoleId)
     principalId: apiPrincipalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Lets the isolated-stamp provisioning workflow read the connection string it reports to the control plane.
+resource provisionerKeyVaultAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(provisionerPrincipalId)) {
+  name: guid(keyVault.id, provisionerPrincipalId, keyVaultSecretsUserRoleId)
+  scope: keyVault
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUserRoleId)
+    principalId: provisionerPrincipalId
     principalType: 'ServicePrincipal'
   }
 }

@@ -69,46 +69,30 @@ An isolated tenant receives their own dedicated physical infrastructure. They do
 
 ---
 
-## 3. Post-Provisioning Activation Runbook (Isolated Tenants)
+## 3. Automated Provisioning and Activation (Isolated Tenants)
 
-After the `provision-isolated-stamp.yml` GitHub Actions workflow completes, the tenant record is still in `Provisioning` status. The provisioning workflow cannot automatically activate the tenant because the API does not expose a public inbound webhook for GitHub Actions callbacks. Activation is a deliberate operator gate.
+Approving KYC for a tenant on an isolated stamp starts a tracked **provisioning attempt** and dispatches `provision-isolated-stamp.yml`. The workflow reports its result back to the control plane, which activates the tenant on success. No operator activation step is needed. See [SaaS multitenancy strategy: automated isolated-stamp provisioning](saas-multitenancy-strategy.md#automated-isolated-stamp-provisioning) for the trust model.
 
-### Steps
+1. `approve-kyc` moves the tenant to `Provisioning`, records a new `ProvisioningOperationId` and a `ProvisioningDeadline` two hours ahead, saves, and only then dispatches the workflow with `tenant_id`, `operation_id`, `stamp_id` and `resource_group`.
+2. The workflow validates its inputs, deploys `ops/azure/stamp-isolated/main.bicep`, reads `ConnectionStrings--DefaultConnection` from the new stamp Key Vault, and posts the result with its GitHub OIDC token to `POST /api/v1/control-plane/provisioning/{tenantId}/attempts/{operationId}` (`scripts/report-stamp-provisioning.ps1`).
+3. On success the control plane stores the encrypted connection string, the provider (`PostgreSql`) and the stamp's frontend origin, and moves the tenant to `Active`. `TenantResolutionMiddleware` then resolves it.
+4. If any workflow step fails, the workflow reports failure and the tenant moves to `ProvisioningFailed`.
+5. If no report arrives before the deadline (the workflow was disabled, cancelled, or could not reach the API), `ProvisioningTimeoutWorker` moves the tenant to `ProvisioningFailed`. A report for an older or expired attempt is rejected.
 
-1. **Confirm the GitHub Actions workflow succeeded.**
-   - Navigate to the repository → **Actions** → **Provision Isolated Stamp**.
-   - Confirm the run for the correct `stamp_id` shows a green ✅.
+### Verify end-to-end
 
-2. **Retrieve the Key Vault URI from the Bicep deployment output.**
-   - In Azure Portal → Resource Group → Deployments → the latest `stamp-isolated` deployment.
-   - Copy the `keyVaultUri` output value (e.g., `https://kv-{stamp-id}-prod.vault.azure.net/`).
-
-3. **Update the DeploymentStamp with the Key Vault URI.**
-   - Call `PUT /api/v1/control-plane/stamps/{stampId}` with the Key Vault URI.
-   - This allows the application to resolve per-tenant secrets at runtime via Managed Identity.
-
-4. **Activate the tenant.**
-   - Call `POST /api/v1/control-plane/tenants/{tenantId}/activate`.
-   - The tenant status transitions to `Active`.
-   - `TenantResolutionMiddleware` will now resolve the tenant for incoming requests on the provisioned hostname.
-
-5. **Verify end-to-end.**
-   - Make a test request to the tenant's hostname and confirm the correct tenant ID is resolved.
-   - Confirm the connection interceptor routes to the isolated database (check logs for `TenantDbMetadata_<tenantId>` cache key).
+- Make a test request to the tenant's hostname and confirm the correct tenant ID is resolved.
+- Confirm the connection interceptor routes to the isolated database (check logs for the `TenantDbMetadata_<tenantId>` cache key).
 
 ---
 
 ## 4. ProvisioningFailed Recovery
 
-If the `provision-isolated-stamp.yml` workflow fails, or the `GitHubActionsStampProvisioner` cannot dispatch the workflow (e.g., expired PAT, misconfigured repo name), the tenant is automatically set to `ProvisioningFailed` status.
+A tenant moves to `ProvisioningFailed` when the workflow cannot be dispatched (for example, an expired token or wrong repository), when the workflow reports failure, or when the attempt times out.
 
 ### Recovery Steps
 
-1. **Diagnose** — Check the API logs for the `Stamp provisioning dispatch failed` error entry. Confirm the GitHub Actions credentials (`ControlPlane:GitHub:Pat`, `RepoOwner`, `RepoName`) are correctly set.
-
-2. **Fix the root cause** — Update the configuration (e.g., rotate the PAT in `dotnet user-secrets` or Key Vault).
-
-3. **Retry provisioning** — Call `POST /api/v1/control-plane/tenants/{tenantId}/activate`. The activate handler transitions the status to `Active` (for manual/already-provisioned cases). If infrastructure was never created, run the provisioning workflow manually from GitHub Actions UI before calling activate.
-
-4. **Alternatively, provision manually** — Navigate to GitHub Actions → **Provision Isolated Stamp** → **Run workflow**, provide `stamp_id`, `resource_group`, and `database_provider`, then follow the Post-Provisioning Activation Runbook above.
+1. **Diagnose.** Check the API logs for `Stamp provisioning dispatch failed` or `Provisioning attempt ... timed out`, and the **Provision Isolated Stamp** run in GitHub Actions. Confirm `ControlPlane:GitHub:Pat`, `RepoOwner` and `RepoName`, and the GitHub variables and secrets listed in [deployment options](../development/deployment-options.md#isolated-stamp-provisioning).
+2. **Fix the root cause.** Rotate the token, fix the variable, or repair the Azure resources.
+3. **Activate manually if the stamp is healthy.** There is no automated retry endpoint yet. If the infrastructure exists and is healthy, store the stamp details and call `POST /api/v1/control-plane/tenants/{tenantId}/activate`. Re-running the workflow by hand cannot complete the failed attempt, because the control plane accepts only the current, unexpired attempt.
 

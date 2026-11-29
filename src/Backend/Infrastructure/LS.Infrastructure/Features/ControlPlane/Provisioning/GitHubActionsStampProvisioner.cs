@@ -1,3 +1,4 @@
+using System;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
@@ -12,7 +13,12 @@ namespace LS.Infrastructure.Features.ControlPlane.Provisioning;
 
 public class GitHubActionsStampProvisioner(HttpClient httpClient, IConfiguration configuration, ILogger<GitHubActionsStampProvisioner> logger) : IStampProvisioner
 {
-    public async Task ProvisionIsolatedStampAsync(string tenantId, string stampId, string resourceGroup, CancellationToken cancellationToken = default)
+    public async Task ProvisionIsolatedStampAsync(
+        Guid tenantId,
+        Guid operationId,
+        Guid stampId,
+        string resourceGroup,
+        CancellationToken cancellationToken = default)
     {
         var githubToken = configuration["ControlPlane:GitHub:Pat"];
         var repoOwner = configuration["ControlPlane:GitHub:RepoOwner"];
@@ -21,7 +27,7 @@ public class GitHubActionsStampProvisioner(HttpClient httpClient, IConfiguration
         if (string.IsNullOrEmpty(githubToken) || string.IsNullOrEmpty(repoOwner) || string.IsNullOrEmpty(repoName))
         {
             ControlPlaneLogDefinitions.LogGitHubActionCredentialsNotConfigured(logger);
-            return;
+            throw new InvalidOperationException("Stamp provisioning is not configured: set the GitHub repository and token.");
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"https://api.github.com/repos/{repoOwner}/{repoName}/actions/workflows/provision-isolated-stamp.yml/dispatches");
@@ -31,10 +37,13 @@ public class GitHubActionsStampProvisioner(HttpClient httpClient, IConfiguration
 
         var payload = new
         {
-            @ref = "main",
+            // The callback identity is pinned to this ref; see StampProvisioningAuthenticationSettings.Ref.
+            @ref = configuration["ControlPlane:GitHub:Ref"] is { Length: > 0 } gitRef ? gitRef : "main",
             inputs = new
             {
-                stamp_id = stampId,
+                tenant_id = tenantId.ToString(),
+                operation_id = operationId.ToString(),
+                stamp_id = stampId.ToString(),
                 resource_group = resourceGroup
             }
         };
@@ -52,6 +61,6 @@ public class GitHubActionsStampProvisioner(HttpClient httpClient, IConfiguration
                 "Check GitHub Actions credentials and workflow configuration.");
         }
 
-        ControlPlaneLogDefinitions.LogGitHubActionTriggerSuccess(logger, stampId);
+        ControlPlaneLogDefinitions.LogGitHubActionTriggerSuccess(logger, stampId.ToString());
     }
 }

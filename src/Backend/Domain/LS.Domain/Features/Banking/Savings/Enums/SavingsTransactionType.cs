@@ -6,5 +6,8 @@ public enum SavingsTransactionType
     Withdrawal,
     Interest,
     Fee,
-    GuarantorRecovery
+    GuarantorRecovery,
+
+    /// <summary>Opening balance loaded at cutover; carries no ledger event (the opening journal covers it).</summary>
+    Opening
 }

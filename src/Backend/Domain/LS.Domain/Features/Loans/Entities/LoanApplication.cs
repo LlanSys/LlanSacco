@@ -25,6 +25,12 @@ public class LoanApplication : BaseEntity
     public Guid? DisbursementBranchId { get; set; }
     public Guid? DisbursementCostCenterId { get; set; }
     public Guid? DisbursementPaymentChannelGlAccountId { get; set; }
+
+    /// <summary>
+    /// Set only for a loan carried over from the legacy book at cutover: the cutoff its opening balance is stated at.
+    /// Such a loan was never disbursed in this system, so it has no disbursement event; the opening journal carries it.
+    /// </summary>
+    public DateTimeOffset? OpeningBalanceCutoff { get; set; }
     public string? SecurityFailure { get; set; }
     public decimal ApprovedExposureLimit { get; set; }
     public decimal ApprovedEligibleDeposits { get; set; }

@@ -46,6 +46,28 @@ public class ShareTransaction : BaseEntity, IRetainedFinancialRecord
         };
     }
 
+    public static ShareTransaction CreateOpening(
+        Guid shareAccountId,
+        int numberOfShares,
+        decimal bookValue,
+        DateTimeOffset cutoff,
+        string referenceNumber,
+        string createdBy)
+    {
+        return new ShareTransaction
+        {
+            ShareAccountId = shareAccountId,
+            TransactionType = ShareTransactionType.Opening,
+            NumberOfShares = numberOfShares,
+            PricePerShare = decimal.Round(bookValue / numberOfShares, 4, MidpointRounding.ToEven),
+            TotalAmount = bookValue,
+            TransactionDate = cutoff,
+            ReferenceNumber = referenceNumber,
+            Notes = "Opening holding at cutover",
+            CreatedBy = createdBy
+        };
+    }
+
     public static ShareTransaction CreateTransfer(
         Guid sourceAccountId,
         Guid destinationAccountId,

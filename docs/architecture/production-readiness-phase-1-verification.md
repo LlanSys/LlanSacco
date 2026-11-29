@@ -1,6 +1,6 @@
 # Production readiness Phase 1 — Guarantor-backed lending
 
-**Phase status: OPEN**, 24 November 2026. Core implementation, automated verification and a staged local acceptance (browser consent, isolation, approval, disbursement, legacy reconciliation rehearsal and restore rehearsal) are complete. Remaining: browser cancellation/settlement/substitution/recovery, a recovery GL-mapping path and tie-out, first-SACCO reconciliation, representative deployed recovery, and review/sign-off. Phase 2 has not started.
+**Phase status: OPEN**, updated 29 November 2026. Core implementation, automated verification and staged local acceptance are complete. Acceptance covered browser consent, isolation, approval, disbursement, cancellation, settlement release, substitution, recovery with GL tie-out, the legacy reconciliation rehearsal and the restore rehearsal. Remaining: KYC state changes and tenant switching in the browser, a default declaration workflow, first-SACCO reconciliation, representative deployed recovery, and review/sign-off. Phase 2 has not started.
 
 **Implementation commit:** `f1d1060` on `codex/production-readiness-phase-1`, based on `main` at `2bd4bd4`, merged to `main` as `fabaa0a` through [LlanSys/LlanSacco#13](https://github.com/LlanSys/LlanSacco/pull/13) after all required CI checks passed. The local verification below covers that source tree.
 
@@ -145,9 +145,31 @@ Findings recorded for follow-up (not fixed here):
 - `GetLookupRequestValidator` validates a request no handler consumes.
 - Deployed environments do not yet provision `MediatR--LicenseKey` in Key Vault.
 
+## Lifecycle browser acceptance on the local stack (29 November 2026)
+
+Same stack and fictional Jamii data as above, after `seed-reference-acceptance.ps1` seeded the `GUARANTOR_RECOVERY` mapping (Dr 2000 / Cr 1100). Staff and members signed in with their own accounts. Credit maker and credit checker acted as independent officers. Two members (Esther, Faith) received 100,000 opening deposits from the Banking Reconciler for this run. Every loan used the `JDL` product and needed at least two eligible guarantors before disbursement.
+
+| Scenario | How it was exercised | Result |
+| --- | --- | --- |
+| Cancellation before disbursement | Guarantor consented in the browser (10,100 held); checker entered a reason and used "Cancel loan and request release" | Loan `Cancelled`; pledge `Released`; reservation `Released`, remaining 0; guarantor `LockedFunds` fell by exactly 10,100 and the other holds on the account were unchanged |
+| Settlement release | Two guarantors consented to 3,050 each; checker approved and disbursed; the full outstanding principal (6,100) was repaid through `POST …/repayments` as the dev admin (no tenant role holds `repayments.create`) | Loan `Closed` with 0 outstanding; both pledges and reservations `Released`; each guarantor's `LockedFunds` fell by exactly 3,050. A repayment above outstanding principal (6,503.74, including scheduled interest) was refused with "Repayment exceeds the outstanding balance" |
+| Substitution | Disbursed loan with two committed 3,100 guarantees; checker prepared "Esther → Dalia" with evidence, then tried to approve it himself; Dalia consented in the browser; maker approved | Self-approval refused ("An independent security approver is required"). Review `Completed`; Dalia `Committed` (3,100 held); Esther's pledge `Released` and her `LockedFunds` fell by exactly 3,100; the loan stayed `Disbursed` with full coverage |
+| Recovery and source-to-ledger tie-out | Disbursed 6,300 loan with two 3,150 guarantees, marked `Defaulted` in the database (**simulated** — no default workflow exists); checker requested 2,000 from the browser form with notice/authority evidence; maker approved | The form submitted from the browser (it sent no request on 24 November). Recovery `Completed`. 1,000 from each guarantor: balances 100,000 → 99,000, pledges 3,150 → 2,150 held; outstanding principal 6,300 → 4,300 with nothing pending. Exactly one journal `GR-…`, `Posted`: debit 2000 (Liability) 2,000, credit 1100 (Asset) 2,000 |
+| Mobile viewport (375 × 812) | Credit maker opened the guarantees page | Table rows stack into cards and the page does not scroll sideways. The long loan number pushes the status chip past the card edge |
+
+Findings from this run (not fixed here):
+
+- **Loan disbursement and repayment do not post to the ledger.** Every `LoanDisbursedIntegrationEvent` failed with "The product ledger account is missing" (three on 29 November, one on 24 November). The settlement repayment's `LoanRepaymentIntegrationEvent` failed with "The payment channel ledger account is missing". The two 100,000 opening deposits produced no journal and no integration error. Each is recorded in `AccountingIntegrationErrors` (`/accounting/dlq`), but the loan and savings books no longer tie to the ledger. This belongs to production-readiness Phase 2 (posting-path inventory and account mappings) and must be resolved before any opening balance or live posting.
+- Disbursement with fewer than two eligible guarantors is refused only through a toast ("At least two eligible guarantors and full confirmed principal coverage are required"). The button otherwise looks inactive and the page does not state the rule before the click.
+- Chebet's account still carries the unexplained 15,000 lock from the 24 November rehearsal. Three new consents were durably rejected with the generic message, which confirms the two existing findings: the reason does not name the unexplained difference, and there is no resolution path.
+- No tenant role holds `repayments.create`, so only a platform administrator can post a repayment.
+- Signing a staff user in through the API ended that user's open browser session (existing finding, reproduced).
+- The consent form's "Record my consent" button enables a moment after the terms box is ticked; an immediate click does nothing.
+
 ## Open acceptance gates
 
-- Signed-in browser acceptance of cancellation before disbursement, settlement release, substitution and default recovery; desktop and mobile viewports; KYC state changes and tenant switching. Consent, member isolation, approval, disbursement, legacy adoption and recovery after restore passed on the local stack (above).
+- Signed-in browser acceptance of KYC state changes and tenant switching. Consent, member isolation, approval, disbursement, cancellation, settlement release, substitution, recovery with GL tie-out, legacy adoption, recovery after restore and a mobile viewport passed on the local stack (above).
+- Ledger posting for loan disbursement, repayment and member deposits (see the 29 November findings); tracked with production-readiness Phase 2.
 - First-SACCO credit/security policy and enforceable consent/notice evidence, eligible products and real KYC route. Simulated KYC remains a separate production blocker tracked in Phase 6.
 - Actual legacy-book reconciliation with the first SACCO's records (the reference rehearsal passed), Finance approval of the `GUARANTOR_RECOVERY` mapping, a default declaration workflow, and a signed recovery/source-to-ledger tie-out (the reference tie-out passed with a simulated default).
 - Backup/restore and incident recovery on a representative deployed tenant/stamp with agreed recovery objectives. The local restore rehearsal passed; it does not prove production recovery objectives.

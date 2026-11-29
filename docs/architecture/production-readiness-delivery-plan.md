@@ -20,6 +20,8 @@ Architecture remediation established the platform and CI guardrails. Product rel
 
 ## Delivery sequence
 
+This plan leads delivery. Platform-track gates from `PLAN.md` are closed when a phase here depends on them; the [cross-plan order](../../PLAN_EXECUTION_STRATEGY.md#9-cross-plan-order) lists every phase in both plans and which platform gate must close before each product phase. Phase numbers in the two plans are unrelated.
+
 Phases 0 and 1 remain open against their full checklists. Reference preparation is complete. On 24 November 2026 the user authorized Phase 1 development using that reference; this allowed implementation to proceed without closing Phase 0's outstanding SACCO decisions or approvals. Complete and review each implementation phase before starting the next. Keep unverified evidence open and retain a PR and acceptance record for each phase. The plan uses the existing LlanSacco checkout and bounded contexts.
 
 | Phase | Deliverable | Acceptance owner |
@@ -48,7 +50,7 @@ Preparation is available in the [reference acceptance pack](reference-sacco-acce
 
 ### Phase 1 — Make guarantor reservations replay-safe
 
-**OPEN:** The first two implementation items below are checked. The remaining items combine completed lifecycle code and automated proofs with unfinished browser execution, representative tenant/database recovery verification, actual legacy-book reconciliation and review/sign-off. They remain unchecked until all their required evidence exists. This includes execution work, not only business signatures.
+**OPEN:** The first two implementation items below are checked. The remaining items combine completed lifecycle code and automated proofs with unfinished execution (lifecycle browser acceptance passed locally on 29 November 2026; KYC and tenant-switching browser checks remain), representative tenant/database recovery verification, actual legacy-book reconciliation and review/sign-off. They remain unchecked until all their required evidence exists. This includes execution work, not only business signatures.
 
 Implementation and automated evidence are tracked in the [Phase 1 verification and operator runbook](production-readiness-phase-1-verification.md). Keep this phase open for review and the unverified production gates listed there; Phase 2 has not started.
 

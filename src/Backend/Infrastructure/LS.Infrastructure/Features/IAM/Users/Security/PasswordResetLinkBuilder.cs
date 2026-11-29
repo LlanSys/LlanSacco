@@ -35,7 +35,16 @@ internal static class PasswordResetLinkBuilder
             throw new InvalidOperationException("EmailSettings:ClientBaseUrl must be an absolute http(s) URL.");
         }
 
-        var resetUri = new Uri(baseUri!, recoverySettings.ResetPath.TrimStart('/'));
+        return Build(baseUri!, recoverySettings, email, token);
+    }
+
+    /// <summary>Builds the link on an explicit UI base address, such as a tenant's own UI origin.</summary>
+    public static Uri Build(Uri baseUri, PasswordRecoverySettings recoverySettings, string email, string token)
+    {
+        ArgumentNullException.ThrowIfNull(baseUri);
+        ArgumentNullException.ThrowIfNull(recoverySettings);
+
+        var resetUri = new Uri(baseUri, recoverySettings.ResetPath.TrimStart('/'));
         var query = $"email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}";
         return new UriBuilder(resetUri) { Query = query }.Uri;
     }

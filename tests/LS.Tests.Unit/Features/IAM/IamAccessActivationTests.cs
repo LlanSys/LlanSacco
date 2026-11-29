@@ -44,6 +44,7 @@ public sealed partial class IamAccessActivationTests : IAsyncDisposable
     private readonly ServiceProvider _provider;
     private readonly AsyncServiceScope _scope;
     private bool _deliverEmails = true;
+    private string? _tenantOrigin;
 
     public IamAccessActivationTests()
     {
@@ -121,6 +122,33 @@ public sealed partial class IamAccessActivationTests : IAsyncDisposable
         Assert.True((await Users.ResetPasswordAsync(activated, resetToken, "Chosen-By-User1!")).Succeeded);
         Assert.False(await Users.VerifyUserTokenAsync(
             activated, AccountActivationTokenProvider.ProviderName, UserManager<AppUser>.ResetPasswordTokenPurpose, token));
+    }
+
+    [Fact]
+    public async Task Tenant_with_its_own_ui_address_gets_links_on_that_address()
+    {
+        _tenantOrigin = "https://sacco2.example.test";
+        var user = await SeedMemberUserAsync(isActive: false);
+
+        Assert.True((await GrantAsync(user)).IsSuccess);
+
+        var body = Assert.Single(_sent).Body!;
+        var link = new Uri(WebUtility.HtmlDecode(LinkPattern().Match(body).Groups["href"].Value));
+        Assert.Equal("https://sacco2.example.test/iam/reset-password", link.GetLeftPart(UriPartial.Path));
+        Assert.Contains("https://sacco2.example.test/iam/sign-in", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ui.example.test", body, StringComparison.Ordinal);
+    }
+
+    private LS.Domain.Features.ControlPlane.Contracts.IControlPlaneUnitOfWork ControlPlane()
+    {
+        var tenants = Substitute.For<LS.Domain.Features.ControlPlane.Tenants.Contracts.Repositories.ITenantRepository>();
+        tenants.FirstOrDefaultAsync(
+                Arg.Any<Func<IQueryable<LS.Domain.Features.ControlPlane.Tenants.Entities.Tenant>, IQueryable<string>>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(_tenantOrigin));
+        var unitOfWork = Substitute.For<LS.Domain.Features.ControlPlane.Contracts.IControlPlaneUnitOfWork>();
+        unitOfWork.TenantRepository.Returns(tenants);
+        return unitOfWork;
     }
 
     [Fact]
@@ -346,7 +374,8 @@ public sealed partial class IamAccessActivationTests : IAsyncDisposable
             _email,
             Options.Create(new IamProvisioningSettings { SignInUrl = "https://ui.example.test/iam/sign-in" }),
             Options.Create(new EmailSettings { ClientBaseUrl = clientBaseUrl }),
-            Options.Create(new PasswordRecoverySettings()));
+            Options.Create(new PasswordRecoverySettings()),
+            ControlPlane());
 
         var service = new MemberPortalAccessService(userManager, _uow, activator, NullLogger<MemberPortalAccessService>.Instance);
         return service.GrantPortalAccessAsync(Guid.Parse(user.Id), user.MemberId!.Value, TenantId, Staff, CancellationToken.None);

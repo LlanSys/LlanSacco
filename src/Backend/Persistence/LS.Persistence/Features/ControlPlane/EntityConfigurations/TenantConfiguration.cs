@@ -61,6 +61,12 @@ internal class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
 
+        builder.Property(x => x.ClientOrigin)
+            .HasMaxLength(2048);
+
+        // The timeout worker scans provisioning tenants by deadline.
+        builder.HasIndex(x => new { x.Status, x.ProvisioningDeadline });
+
         builder.HasIndex(x => x.HostName).IsUnique();
         builder.HasIndex(x => x.Identifier).IsUnique();
 

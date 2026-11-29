@@ -16,6 +16,22 @@
     "Reason": "Publishes an existing loan ledger event again through the Loans outbox. It changes no loan state that a cached read serves."
   },
   {
+    "Symbol": "LS.Application.Features.Banking.Deposits.Commands.RecordOpeningDepositBalanceCommand",
+    "Reason": "Loads a cutover opening deposit balance. Banking deposit reads query the database directly; nothing is cached."
+  },
+  {
+    "Symbol": "LS.Application.Features.Banking.Savings.Commands.RecordOpeningSavingsBalanceCommand",
+    "Reason": "Loads a cutover opening savings balance. Banking savings reads query the database directly; nothing is cached."
+  },
+  {
+    "Symbol": "LS.Application.Features.Banking.Shares.Commands.RecordOpeningShareHoldingCommand",
+    "Reason": "Loads a cutover opening share holding. Banking share reads query the database directly; nothing is cached."
+  },
+  {
+    "Symbol": "LS.Application.Features.Loans.LoanApplications.Commands.ImportOpeningLoanCommand",
+    "Reason": "Creates a carried-over loan and its schedule at cutover. Loan reads query the database directly; nothing is cached."
+  },
+  {
     "Symbol": "LS.Application.Features.Accounting.Commands.UpsertGlMappingCommand",
     "Reason": "Configures a transaction-type GL mapping. Ledger posting and mapping reads query the database directly."
   },

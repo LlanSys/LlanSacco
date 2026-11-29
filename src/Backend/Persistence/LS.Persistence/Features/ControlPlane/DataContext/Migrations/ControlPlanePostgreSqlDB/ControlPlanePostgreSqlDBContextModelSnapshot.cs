@@ -166,6 +166,10 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ClientOrigin")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
                     b.Property<string>("ContactEmail")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -209,6 +213,12 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<int>("MaxUsers")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("ProvisioningDeadline")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ProvisioningOperationId")
+                        .HasColumnType("uuid");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -241,6 +251,8 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
 
                     b.HasIndex("Identifier")
                         .IsUnique();
+
+                    b.HasIndex("Status", "ProvisioningDeadline");
 
                     b.ToTable("Tenants", (string)null);
 

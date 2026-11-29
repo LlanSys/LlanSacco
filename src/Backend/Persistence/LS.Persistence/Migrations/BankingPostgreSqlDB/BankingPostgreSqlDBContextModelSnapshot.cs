@@ -220,6 +220,10 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
 
                     b.HasIndex("DepositAccountId");
 
+                    b.HasIndex("TenantId", "Type", "Reference")
+                        .IsUnique()
+                        .HasFilter("\"Type\" = 'Opening' AND \"Reference\" IS NOT NULL");
+
                     b.ToTable("DepositTransactions", "banking");
                 });
 

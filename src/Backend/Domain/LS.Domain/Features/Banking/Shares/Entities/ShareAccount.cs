@@ -40,6 +40,23 @@ public class ShareAccount : BaseEntity
         SetUpdatedInfo(updatedBy);
     }
 
+    /// <summary>
+    /// Records the holding carried over from the legacy book. Its value is the legacy book value, which need not equal
+    /// shares × today's price. Only an empty account can receive an opening holding.
+    /// </summary>
+    public void RecordOpeningHolding(int numberOfShares, decimal bookValue, string updatedBy)
+    {
+        if (numberOfShares <= 0 || bookValue <= 0)
+            throw new InvalidOperationException("An opening holding needs a positive number of shares and value.");
+
+        if (TotalShares != 0 || TotalValue != 0)
+            throw new InvalidOperationException("An opening holding can only be recorded on an empty account.");
+
+        TotalShares = numberOfShares;
+        TotalValue = bookValue;
+        SetUpdatedInfo(updatedBy);
+    }
+
     public void RemoveShares(int numberOfShares, decimal pricePerShare, string updatedBy)
     {
         if (numberOfShares <= 0)

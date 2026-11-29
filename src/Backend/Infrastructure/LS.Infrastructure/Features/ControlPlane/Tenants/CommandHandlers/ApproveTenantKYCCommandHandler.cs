@@ -20,12 +20,17 @@ public class ApproveTenantKYCCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,
     ILogger<ApproveTenantKYCCommandHandler> logger,
     IStampProvisioner stampProvisioner,
-    ICurrentActorProvider actorProvider) : IRequestHandler<ApproveTenantKYCCommand, AppResponse<TenantResponse>>
+    ICurrentActorProvider actorProvider,
+    TimeProvider timeProvider) : IRequestHandler<ApproveTenantKYCCommand, AppResponse<TenantResponse>>
 {
     private readonly IControlPlaneUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILogger<ApproveTenantKYCCommandHandler> _logger = logger;
     private readonly IStampProvisioner _stampProvisioner = stampProvisioner;
     private readonly ICurrentActorProvider _actorProvider = actorProvider;
+    private readonly TimeProvider _timeProvider = timeProvider;
+
+    /// <summary>How long the provisioning workflow has to report before the attempt is marked failed.</summary>
+    internal static readonly TimeSpan ProvisioningTimeout = TimeSpan.FromHours(2);
 
     public async Task<AppResponse<TenantResponse>> Handle(ApproveTenantKYCCommand request, CancellationToken cancellationToken)
     {
@@ -54,13 +59,19 @@ public class ApproveTenantKYCCommandHandler(
 
         if (stamp.IsolationTier == IsolationTier.Isolated)
         {
-            tenant.MarkAsProvisioning();
+            var operationId = tenant.BeginProvisioning(_timeProvider.GetUtcNow(), ProvisioningTimeout);
+
+            // Persist the attempt before dispatching, so the workflow can never report an attempt the
+            // control plane does not know about yet.
+            await _unitOfWork.TenantRepository.UpdateAsync(tenant, cancellationToken).ConfigureAwait(false);
+            await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
             try
             {
                 await _stampProvisioner.ProvisionIsolatedStampAsync(
-                    tenant.Id.ToString(),
-                    stamp.Name,
+                    tenant.Id,
+                    operationId,
+                    stamp.Id,
                     stamp.TargetResourceGroup,
                     cancellationToken)
                     .ConfigureAwait(false);
@@ -72,17 +83,25 @@ public class ApproveTenantKYCCommandHandler(
                 ControlPlaneLogDefinitions.LogStampProvisioningFailed(_logger, tenant.Id, ex);
 
                 tenant.MarkAsProvisioningFailed();
-                // Optionally log the failure, but we want to allow retry via UI or manual intervention.
+
+                try
+                {
+                    await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    // An authenticated provisioning result won the race with the failed dispatch response.
+                    ControlPlaneLogDefinitions.LogStampProvisioningFailed(_logger, tenant.Id, ex);
+                }
             }
         }
         else
         {
-            // If it's a shared stamp, no infra to provision, go straight to Active.
+            // A shared stamp has no infrastructure to provision, so the tenant goes straight to Active.
             tenant.MarkAsActive();
+            await _unitOfWork.TenantRepository.UpdateAsync(tenant, cancellationToken).ConfigureAwait(false);
+            await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
         }
-
-        await _unitOfWork.TenantRepository.UpdateAsync(tenant, cancellationToken).ConfigureAwait(false);
-        await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
         var dto = new TenantResponse
         {

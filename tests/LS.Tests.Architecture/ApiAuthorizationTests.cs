@@ -103,6 +103,19 @@ public sealed class ApiAuthorizationTests
     }
 
     [Fact]
+    public void StampProvisioningController_Should_Only_Accept_The_Provisioning_Workflow_Identity()
+    {
+        var controller = AssemblyReferences.Api.GetTypes().Single(type => type.Name == "StampProvisioningController");
+
+        Assert.False(controller.IsDefined(typeof(AllowAnonymousAttribute), inherit: true));
+        Assert.False(controller.IsDefined(typeof(RequirePermissionAttribute), inherit: true));
+        Assert.Equal("StampProvisioning.Complete", controller.GetCustomAttribute<AuthorizeAttribute>()!.Policy);
+        Assert.All(
+            controller.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
+            method => Assert.False(method.IsDefined(typeof(AllowAnonymousAttribute)) || method.IsDefined(typeof(AuthorizeAttribute))));
+    }
+
+    [Fact]
     public void AuthController_Should_Only_Expose_Authentication_Actions()
     {
         var unexpectedActions = GetControllerActions()

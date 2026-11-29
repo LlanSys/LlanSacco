@@ -17,6 +17,7 @@ public sealed class GuarantorRecoveryCompletedIntegrationEventHandler(IAccountin
     protected override string GetReferenceNumber(GuarantorRecoveryCompletedIntegrationEvent evt) => evt.ReceiptNumber;
     protected override string GetDescription(GuarantorRecoveryCompletedIntegrationEvent evt) => "Approved guarantor principal recovery";
     protected override Guid GetTenantId(GuarantorRecoveryCompletedIntegrationEvent evt) => evt.TenantId;
+    protected override Guid GetSourceEventId(GuarantorRecoveryCompletedIntegrationEvent evt) => evt.EventId;
 
     protected override async Task<string?> ValidateMappingAsync(
         GuarantorRecoveryCompletedIntegrationEvent evt,

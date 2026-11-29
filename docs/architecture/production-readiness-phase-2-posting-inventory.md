@@ -41,11 +41,15 @@ A rejection is written to `AccountingIntegrationErrors` (shown on `/accounting/d
 - **D — Banking commands publish no event.** Fixed/recurring deposits and FOSA teller transactions change balances without an outbox event. Fix: publish events from the same commit and add consumers.
 - **E — No clearing or reconciliation view.** Checkoff remittances and channels have no clearing account or ledger-to-subledger tie-out. This is a later Phase 2 item (opening balances and control reconciliation), listed here so it is not lost.
 
-A failed posting is written once to the DLQ and never retried, so existing books already diverge. Locally, four disbursements and one repayment sit in `AccountingIntegrationErrors`. After the fix they need a controlled replay that posts once and keeps the original event identity.
+**Replay (resolved).** Dead-letter records keep the source event identity (`SourceEventId`, backfilled from saved payloads).
+- **Retry.** A retry moves a record to `Retrying` in the same commit that places the message in the new Accounting outbox. The consumer's outcome then resolves the record, or returns it to `Failed` with the new reason. A repeat failure updates its record instead of adding a duplicate.
+- **Reissue.** Loan events saved before they carried a product are reissued by Loans from its own records, with the original identity and date. Ledger posting is idempotent by reference, so a replay never posts twice.
+- **Local result.** All five failed loan postings (four disbursements and one repayment) were replayed on 29 November and resolved.
+- **Remaining gap.** The ledger still differs from loan principal by the two 24 November rehearsal loans. They were placed in the database without an in-app disbursement, which is opening-balance work.
 
 ## Proposed order
 
-1. Gap A and B for loans: disbursement and repayment post balanced journals with product control and channel accounts; replay the DLQ items once.
+1. ~~Gap A and B for loans~~: done in #44; DLQ replay done (retry and reissue).
 2. Gap C for savings deposits and withdrawals, then interest and share purchase.
 3. Gap D for fixed deposits and FOSA.
 4. A ledger-to-subledger control check: loans outstanding vs 1100-series, deposits vs 2000-series, shares vs 3000. This becomes the regression gate for every later posting change.

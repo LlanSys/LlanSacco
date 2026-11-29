@@ -27,6 +27,9 @@ internal sealed class AccountingIntegrationErrorConfiguration : IEntityTypeConfi
         builder.Property(e => e.OccurredAt)
             .IsRequired();
 
+        // A retried or reissued event finds its open record by source identity.
+        builder.HasIndex(e => new { e.TenantId, e.EventType, e.SourceEventId });
+
         // Standard audits are handled by convention/base class
     }
 }

@@ -1140,6 +1140,75 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
     }
 
     [Fact]
+    public async Task A_failed_ledger_event_keeps_one_dead_letter_record_and_resolves_it_when_a_redelivery_posts()
+    {
+        var loanControl = Account.Create(_tenant.TenantId, "SYN-1100", "Loans to members", AccountType.Asset, null, ActorId);
+        var bank = Account.Create(_tenant.TenantId, "SYN-1010", "Operating bank", AccountType.Asset, null, ActorId);
+        var productId = Guid.CreateVersion7();
+
+        await using (var db = new AccountingDBContext(AccountingOptions(), _tenant, _actor))
+        {
+            await db.Database.EnsureCreatedAsync();
+            db.AddRange(loanControl, bank);
+            db.Add(new TransactionTypeGlMapping
+            {
+                TenantId = _tenant.TenantId, TransactionTypeCode = "LOAN_DISBURSEMENT", CreatedBy = ActorId,
+                DebitSideSource = "PRODUCT_ACCOUNT", CreditSideSource = "CHANNEL_ACCOUNT", FeeSideSource = "CHANNEL_ACCOUNT"
+            });
+            db.Add(new LedgerAccountMapping
+            {
+                TenantId = _tenant.TenantId, Subject = LedgerAccountSubjects.DefaultPaymentChannel, SubjectId = Guid.Empty,
+                ControlGlAccountId = bank.Id, CreatedBy = ActorId
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await using var services = Services();
+        var loanId = Guid.CreateVersion7();
+        var disbursed = new LoanDisbursedIntegrationEvent(_tenant.TenantId, loanId, Guid.CreateVersion7(), 4000, 0, "LN-DLQ-1", ActorId, LoanProductId: productId)
+        { EventId = loanId, OccurredAt = _clock.Now };
+
+        async Task DeliverAsync()
+        {
+            await using var scope = services.CreateAsyncScope();
+            var context = Substitute.For<ConsumeContext<LoanDisbursedIntegrationEvent>>();
+            context.Message.Returns(disbursed);
+            context.MessageId.Returns(Guid.CreateVersion7()); // every redelivery has a new transport identity
+            await scope.ServiceProvider.GetRequiredService<LoanDisbursedIntegrationEventHandler>().Consume(context);
+        }
+
+        // Unmapped product: two failed deliveries leave one open record, not two.
+        await DeliverAsync();
+        await DeliverAsync();
+        await using (var verify = new AccountingDBContext(AccountingOptions(), _tenant, _actor))
+        {
+            var error = Assert.Single(await verify.Set<AccountingIntegrationError>().ToListAsync());
+            Assert.Equal(AccountingIntegrationStatuses.Failed, error.Status);
+            Assert.Equal(loanId, error.SourceEventId);
+            Assert.Empty(await verify.Set<Journal>().ToListAsync());
+
+            // Finance maps the product, then the event is delivered again (as a retry would).
+            verify.Add(new LedgerAccountMapping
+            {
+                TenantId = _tenant.TenantId, Subject = LedgerAccountSubjects.LoanProduct, SubjectId = productId,
+                ControlGlAccountId = loanControl.Id, CreatedBy = ActorId
+            });
+            error.Status = AccountingIntegrationStatuses.Retrying;
+            await verify.SaveChangesAsync();
+        }
+
+        await DeliverAsync();
+        await DeliverAsync(); // a duplicate delivery after success posts nothing more
+
+        await using var final = new AccountingDBContext(AccountingOptions(), _tenant, _actor);
+        var resolved = Assert.Single(await final.Set<AccountingIntegrationError>().ToListAsync());
+        Assert.Equal(AccountingIntegrationStatuses.Resolved, resolved.Status);
+        var journal = Assert.Single(await final.Set<Journal>().Include(x => x.Lines).ToListAsync());
+        Assert.Contains(journal.Lines, x => x.AccountId == loanControl.Id && x.Debit == 4000);
+        Assert.Contains(journal.Lines, x => x.AccountId == bank.Id && x.Credit == 4000);
+    }
+
+    [Fact]
     public async Task Consent_rejects_another_member_or_unverified_identity_and_an_empty_security_list_cannot_disburse()
     {
         var first = await SeedAsync();

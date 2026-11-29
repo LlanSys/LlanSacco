@@ -123,7 +123,8 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                     CreatedBy: actorId.ToString(),
                     BranchId: request.BranchId,
                     CostCenterId: request.CostCenterId,
-                    PaymentChannelGlAccountId: request.PaymentChannelGlAccountId
+                    PaymentChannelGlAccountId: request.PaymentChannelGlAccountId,
+                    LoanProductId: loan.LoanProductId
                 )
                 { EventId = repayment.Id, OccurredAt = repayment.PaymentDate };
 

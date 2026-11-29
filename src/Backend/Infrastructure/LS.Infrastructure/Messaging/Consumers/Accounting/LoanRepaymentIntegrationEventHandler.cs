@@ -22,22 +22,37 @@ public class LoanRepaymentIntegrationEventHandler(
     protected override string GetDescription(LoanRepaymentIntegrationEvent evt) => $"Loan Repayment for Application {evt.LoanApplicationId}";
     protected override Guid GetTenantId(LoanRepaymentIntegrationEvent evt) => evt.TenantId;
 
-    protected override Task<IEnumerable<CreateJournalEntryRequest>> CreateJournalEntriesAsync(LoanRepaymentIntegrationEvent evt, TransactionTypeGlMapping mapping)
+    protected override async Task<IEnumerable<CreateJournalEntryRequest>> CreateJournalEntriesAsync(LoanRepaymentIntegrationEvent evt, TransactionTypeGlMapping mapping)
     {
+        var product = mapping.DebitSideSource == GlMappingSources.ProductAccount || mapping.CreditSideSource == GlMappingSources.ProductAccount
+            ? await ResolveProductAccountsAsync(LedgerAccountSubjects.LoanProduct, evt.LoanProductId).ConfigureAwait(false)
+            : null;
+        var channel = await ResolvePaymentChannelAsync(evt.PaymentChannelGlAccountId).ConfigureAwait(false);
         var entries = new List<CreateJournalEntryRequest>();
 
-        var debitAccountId = ResolveAccountId(mapping.DebitSideSource, mapping.DebitExplicitGlAccountId, evt.PaymentChannelGlAccountId, null);
-        entries.Add(new CreateJournalEntryRequest { AccountId = debitAccountId, Debit = evt.Amount, Credit = 0, Description = $"Debit for Loan Repayment", BranchId = evt.BranchId, CostCenterId = evt.CostCenterId });
+        var debitAccountId = ResolveAccountId(mapping.DebitSideSource, mapping.DebitExplicitGlAccountId, channel, product?.ControlGlAccountId);
+        entries.Add(new CreateJournalEntryRequest { AccountId = debitAccountId, Debit = evt.Amount, Credit = 0, Description = "Loan repayment received", BranchId = evt.BranchId, CostCenterId = evt.CostCenterId });
 
-        var creditAccountId = ResolveAccountId(mapping.CreditSideSource, mapping.CreditExplicitGlAccountId, evt.PaymentChannelGlAccountId, null); // Product GL will come from product once integrated, for now null fallback will throw if PRODUCT_ACCOUNT is used and not provided.
-        entries.Add(new CreateJournalEntryRequest { AccountId = creditAccountId, Debit = 0, Credit = evt.PrincipalComponent + evt.InterestComponent, Description = $"Credit for Loan Repayment Principal/Interest", BranchId = evt.BranchId, CostCenterId = evt.CostCenterId });
+        var principalAccountId = ResolveAccountId(mapping.CreditSideSource, mapping.CreditExplicitGlAccountId, channel, product?.ControlGlAccountId);
+        if (evt.PrincipalComponent > 0)
+        {
+            entries.Add(new CreateJournalEntryRequest { AccountId = principalAccountId, Debit = 0, Credit = evt.PrincipalComponent, Description = "Loan principal repaid", BranchId = evt.BranchId, CostCenterId = evt.CostCenterId });
+        }
+
+        if (evt.InterestComponent > 0)
+        {
+            // Interest is income, never a reduction of the loan control account.
+            var interestAccountId = RequireAccount(product?.InterestGlAccountId, "The loan product interest income account is not mapped.");
+            entries.Add(new CreateJournalEntryRequest { AccountId = interestAccountId, Debit = 0, Credit = evt.InterestComponent, Description = "Loan interest received", BranchId = evt.BranchId, CostCenterId = evt.CostCenterId });
+        }
 
         if (evt.PenaltyComponent > 0)
         {
-            var penaltyAccountId = ResolveAccountId(mapping.FeeSideSource, mapping.FeeExplicitGlAccountId, evt.PaymentChannelGlAccountId, null);
-            entries.Add(new CreateJournalEntryRequest { AccountId = penaltyAccountId, Debit = 0, Credit = evt.PenaltyComponent, Description = $"Credit for Loan Penalty", BranchId = evt.BranchId, CostCenterId = evt.CostCenterId });
+            var penaltyAccountId = ResolveAccountId(mapping.FeeSideSource, mapping.FeeExplicitGlAccountId, channel, product?.ControlGlAccountId);
+            entries.Add(new CreateJournalEntryRequest { AccountId = penaltyAccountId, Debit = 0, Credit = evt.PenaltyComponent, Description = "Loan penalty received", BranchId = evt.BranchId, CostCenterId = evt.CostCenterId });
         }
 
-        return Task.FromResult<IEnumerable<CreateJournalEntryRequest>>(entries);
+        return entries;
     }
+
 }

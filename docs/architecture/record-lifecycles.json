@@ -40,6 +40,11 @@
     "Reason": "Debit and credit lines preserve the evidence and totals of the journal entry."
   },
   {
+    "Entity": "LS.Domain.Features.Accounting.Entities.LedgerAccountMapping",
+    "Mode": "BusinessLifecycle",
+    "Reason": "Posting resolves one stable mapping per product or default channel and updates its accounts in place."
+  },
+  {
     "Entity": "LS.Domain.Features.Accounting.Entities.TransactionTypeGlMapping",
     "Mode": "BusinessLifecycle",
     "Reason": "Posting resolves a stable mapping by transaction code and updates its configuration in place."

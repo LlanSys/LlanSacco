@@ -5,6 +5,7 @@ using LS.Application.Features.Accounting.Commands;
 using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.Accounting.Queries.GetIntegrationErrors;
 using LS.Application.Features.Accounting.Queries.GetGlMappings;
+using LS.Application.Features.Accounting.Queries.GetLedgerAccountMappings;
 using LS.SharedKernel.Features.Accounting.Dtos;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
@@ -173,4 +174,33 @@ public class FinanceController(ISender sender) : BaseController
         var result = await sender.Send(new UpsertGlMappingCommand(transactionTypeCode, request)).ConfigureAwait(false);
         return HandleResponse(result);
     }
+
+    /// <summary>
+    /// Lists the ledger accounts mapped to products and the tenant's default payment channel.
+    /// </summary>
+    [HttpGet("ledger-account-mappings")]
+    [RequirePermission("gl-mappings.view")]
+    [ProducesResponseType(typeof(AppResponse<System.Collections.Generic.IReadOnlyList<LedgerAccountMappingResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetLedgerAccountMappings()
+    {
+        var result = await sender.Send(new GetLedgerAccountMappingsQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Creates or updates the ledger accounts for a product or the default payment channel.
+    /// </summary>
+    /// <param name="request">The subject, its identity and the control and interest accounts.</param>
+    [HttpPut("ledger-account-mappings")]
+    [RequirePermission("gl-mappings.manage")]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> UpsertLedgerAccountMapping([FromBody] UpsertLedgerAccountMappingRequest request)
+    {
+        var result = await sender.Send(new UpsertLedgerAccountMappingCommand(request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
 }

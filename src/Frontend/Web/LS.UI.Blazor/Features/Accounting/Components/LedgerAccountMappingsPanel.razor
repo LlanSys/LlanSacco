@@ -1,0 +1,249 @@
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Banking.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Loans.Contracts.Interfaces
+@inject IFinanceService FinanceService
+@inject ILoanService LoanService
+@inject ISavingsService SavingsService
+@inject ISharesService SharesService
+@inject ISnackbar Snackbar
+
+@* Accounting-owned control and interest accounts for each product and the default payment channel.
+   Posting resolves PRODUCT_ACCOUNT and a missing CHANNEL_ACCOUNT from these rows. *@
+<MudTable Items="_mappings"
+          Hover="true"
+          Breakpoint="Breakpoint.Sm"
+          Loading="@_loading"
+          Dense="true"
+          HorizontalScrollbar="true"
+          Elevation="1"
+          Class="mt-6">
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">Product and channel ledger accounts</MudText>
+        <MudSpacer />
+        <AuthorizeView Policy="gl-mappings.manage" Context="createPermission">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="@(() => OpenEditor(null))">Map ledger accounts</MudButton>
+        </AuthorizeView>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Subject</MudTh>
+        <MudTh>Product</MudTh>
+        <MudTh>Control account</MudTh>
+        <MudTh>Interest account</MudTh>
+        <MudTh>Updated</MudTh>
+        <MudTh>Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Subject">@SubjectLabel(context.Subject)</MudTd>
+        <MudTd DataLabel="Product">@ProductLabel(context.Subject, context.SubjectId)</MudTd>
+        <MudTd DataLabel="Control account">@context.ControlAccountCode @context.ControlAccountName</MudTd>
+        <MudTd DataLabel="Interest account">@(context.InterestAccountCode is null ? "—" : $"{context.InterestAccountCode} {context.InterestAccountName}")</MudTd>
+        <MudTd DataLabel="Updated">@context.UpdatedAt?.ToString("g")</MudTd>
+        <MudTd DataLabel="Actions">
+            <AuthorizeView Policy="gl-mappings.manage" Context="editPermission">
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           OnClick="@(() => OpenEditor(context))" StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
+            </AuthorizeView>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No product or channel ledger accounts are mapped. Loan disbursements and repayments cannot post until they are.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+<MudDialog @bind-Visible="_editorOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_isNew ? "Map ledger accounts" : "Edit ledger accounts")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="6">
+                <MudSelect T="string" Label="Subject" @bind-Value="_form.Subject" Disabled="@(!_isNew)" Required="true">
+                    @foreach (var subject in Subjects)
+                    {
+                        <MudSelectItem Value="@subject">@SubjectLabel(subject)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                @if (_form.Subject != DefaultChannel)
+                {
+                    <MudSelect T="Guid?" Label="Product" @bind-Value="_form.SubjectId" Disabled="@(!_isNew)" Required="true">
+                        @foreach (var product in ProductsFor(_form.Subject))
+                        {
+                            <MudSelectItem T="Guid?" Value="@product.Key">@product.Value</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="Guid?" Label="Control account" @bind-Value="_form.ControlAccountId" Required="true"
+                           HelperText="Loans and channels: Asset. Savings: Liability. Shares: Equity.">
+                    @foreach (var account in Accounts)
+                    {
+                        <MudSelectItem T="Guid?" Value="@account.Id">@AccountLabel(account)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                @if (_form.Subject is LoanProduct or SavingsProduct)
+                {
+                    <MudSelect T="Guid?" Label="Interest account" @bind-Value="_form.InterestAccountId" Clearable="true"
+                               HelperText="Loans: Revenue (interest income). Savings: Expense (interest paid).">
+                        @foreach (var account in Accounts)
+                        {
+                            <MudSelectItem T="Guid?" Value="@account.Id">@AccountLabel(account)</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" Label="Description" @bind-Value="_form.Description" MaxLength="250" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _editorOpen = false)">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_saving || !CanSave)" OnClick="SaveAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const string LoanProduct = "LOAN_PRODUCT";
+    private const string SavingsProduct = "SAVINGS_PRODUCT";
+    private const string ShareProduct = "SHARE_PRODUCT";
+    private const string DefaultChannel = "DEFAULT_PAYMENT_CHANNEL";
+    private static readonly string[] Subjects = [LoanProduct, SavingsProduct, ShareProduct, DefaultChannel];
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+
+    [Parameter] public IReadOnlyList<AccountResponse> Accounts { get; set; } = [];
+
+    private IReadOnlyList<LedgerAccountMappingResponse> _mappings = [];
+    private readonly Dictionary<string, Dictionary<Guid, string>> _products = new()
+    {
+        [LoanProduct] = [], [SavingsProduct] = [], [ShareProduct] = []
+    };
+    private bool _loading, _editorOpen, _isNew, _saving;
+    private EditorForm _form = new();
+
+    private bool CanSave => _form.ControlAccountId.HasValue
+        && (_form.Subject == DefaultChannel || _form.SubjectId.HasValue);
+
+    protected override async Task OnInitializedAsync() => await Task.WhenAll(LoadAsync(), LoadProductsAsync());
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var response = await FinanceService.GetLedgerAccountMappingsAsync();
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _mappings = response.Data;
+        }
+        else
+        {
+            Snackbar.Add(response.Error?.Message ?? "Ledger account mappings could not be loaded.", Severity.Error);
+        }
+
+        _loading = false;
+    }
+
+    // Product names are a convenience; a viewer without product permissions still sees and edits by identity.
+    private async Task LoadProductsAsync()
+    {
+        var loans = await LoanService.GetLoanProductsAsync();
+        if (loans.IsSuccess && loans.Data is not null)
+        {
+            _products[LoanProduct] = loans.Data.ToDictionary(p => p.Id, p => $"{p.ProductCode} - {p.ProductName}");
+        }
+
+        var savings = await SavingsService.GetSavingsProductsAsync(includeInactive: true);
+        if (savings.IsSuccess && savings.Data is not null)
+        {
+            _products[SavingsProduct] = savings.Data.ToDictionary(p => p.Id, p => $"{p.Code} - {p.Name}");
+        }
+
+        var shares = await SharesService.GetShareProductsAsync(includeInactive: true);
+        if (shares.IsSuccess && shares.Data is not null)
+        {
+            _products[ShareProduct] = shares.Data.ToDictionary(p => p.Id, p => $"{p.Code} - {p.Name}");
+        }
+    }
+
+    private IReadOnlyDictionary<Guid, string> ProductsFor(string subject)
+        => _products.TryGetValue(subject, out var products) ? products : new Dictionary<Guid, string>();
+
+    private string ProductLabel(string subject, Guid subjectId)
+    {
+        if (subject == DefaultChannel)
+        {
+            return "All channels without their own account";
+        }
+
+        return ProductsFor(subject).TryGetValue(subjectId, out var name) ? name : subjectId.ToString();
+    }
+
+    private static string SubjectLabel(string subject) => subject switch
+    {
+        LoanProduct => "Loan product",
+        SavingsProduct => "Savings product",
+        ShareProduct => "Share product",
+        DefaultChannel => "Default payment channel",
+        _ => subject
+    };
+
+    private static string AccountLabel(AccountResponse account) =>
+        $"{account.AccountCode} - {account.AccountName} ({account.AccountType})";
+
+    private void OpenEditor(LedgerAccountMappingResponse? mapping)
+    {
+        _isNew = mapping is null;
+        _form = mapping is null
+            ? new EditorForm()
+            : new EditorForm
+            {
+                Subject = mapping.Subject,
+                SubjectId = mapping.Subject == DefaultChannel ? null : mapping.SubjectId,
+                ControlAccountId = mapping.ControlGlAccountId,
+                InterestAccountId = mapping.InterestGlAccountId,
+                Description = mapping.Description
+            };
+        _editorOpen = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        var response = await FinanceService.UpsertLedgerAccountMappingAsync(new UpsertLedgerAccountMappingRequest
+        {
+            Subject = _form.Subject,
+            SubjectId = _form.Subject == DefaultChannel ? null : _form.SubjectId,
+            ControlGlAccountId = _form.ControlAccountId!.Value,
+            InterestGlAccountId = _form.Subject is LoanProduct or SavingsProduct ? _form.InterestAccountId : null,
+            Description = _form.Description
+        });
+        _saving = false;
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Error?.Message ?? "The ledger account mapping could not be saved.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add("Ledger account mapping saved.", Severity.Success);
+        _editorOpen = false;
+        await LoadAsync();
+    }
+
+    private sealed class EditorForm
+    {
+        public string Subject { get; set; } = LoanProduct;
+        public Guid? SubjectId { get; set; }
+        public Guid? ControlAccountId { get; set; }
+        public Guid? InterestAccountId { get; set; }
+        public string? Description { get; set; }
+    }
+}

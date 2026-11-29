@@ -16,7 +16,8 @@ public sealed record LoanRepaymentIntegrationEvent(
     string CreatedBy,
     Guid? BranchId = null,
     Guid? CostCenterId = null,
-    Guid? PaymentChannelGlAccountId = null
+    Guid? PaymentChannelGlAccountId = null,
+    Guid? LoanProductId = null
 ) : IIntegrationEvent
 {
     public Guid EventId { get; init; } = Guid.CreateVersion7();

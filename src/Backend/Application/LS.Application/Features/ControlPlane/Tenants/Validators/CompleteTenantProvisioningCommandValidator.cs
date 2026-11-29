@@ -8,6 +8,14 @@ internal class CompleteTenantProvisioningCommandValidator : AbstractValidator<Co
     public CompleteTenantProvisioningCommandValidator()
     {
         RuleFor(x => x.TenantId).NotEmpty();
-        RuleFor(x => x.DatabaseConnectionString).NotEmpty();
+        RuleFor(x => x.OperationId).NotNull().NotEqual(Guid.Empty);
+        RuleFor(x => x.DatabaseConnectionString)
+            .NotEmpty().MaximumLength(4096).When(x => x.Succeeded);
+        RuleFor(x => x.ClientOrigin)
+            .NotEmpty().MaximumLength(2048).When(x => x.Succeeded);
+        RuleFor(x => x.DatabaseProvider)
+            .Must(provider => provider is null
+                || string.Equals(provider, CompleteTenantProvisioningCommandHandler.SupportedDatabaseProvider, StringComparison.OrdinalIgnoreCase))
+            .WithMessage("LlanSacco provisions PostgreSQL stamps only.");
     }
 }

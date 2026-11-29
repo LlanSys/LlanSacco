@@ -1,45 +1,96 @@
 name: Provision Isolated Stamp
 
+# Dispatched by the control plane (GitHubActionsStampProvisioner) when a tenant on an isolated
+# deployment stamp is approved. Every run reports its result back to the control plane with a
+# GitHub OIDC token, which the API accepts only from this workflow on the pinned repository and ref.
 on:
   workflow_dispatch:
     inputs:
+      tenant_id:
+        description: Approved tenant ID
+        required: true
+        type: string
+      operation_id:
+        description: Current provisioning attempt ID
+        required: true
+        type: string
       stamp_id:
-        description: "The unique ID for the stamp (used as resource prefix)"
+        description: Registered deployment stamp ID
         required: true
         type: string
       resource_group:
-        description: "The target resource group name"
+        description: Target resource group
         required: true
         type: string
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: provision-stamp-${{ inputs.stamp_id }}
+  cancel-in-progress: false
 
 jobs:
   provision:
-    if: github.event_name == 'workflow_dispatch' && vars.LLANSACCO_DEPLOYMENT_ENABLED == 'true'
+    if: vars.LLANSACCO_DEPLOYMENT_ENABLED == 'true'
     name: Provision Isolated Stamp Resources
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     environment: azure-prod
+    permissions:
+      contents: read
+      # Azure sign-in and the provisioning callback both use the GitHub OIDC token.
+      id-token: write
+    env:
+      PROVISIONING_TENANT_ID: ${{ inputs.tenant_id }}
+      PROVISIONING_OPERATION_ID: ${{ inputs.operation_id }}
+      PROVISIONING_STAMP_ID: ${{ inputs.stamp_id }}
+      PROVISIONING_RESOURCE_GROUP: ${{ inputs.resource_group }}
+      PROVISIONING_DATABASE_PROVIDER: PostgreSql
+      PROVISIONING_REGION: ${{ vars.AZURE_REGION || 'eastus' }}
+      PROVISIONING_CALLBACK_ORIGIN: ${{ vars.PROVISIONING_CALLBACK_ORIGIN }}
+      PROVISIONING_CALLBACK_AUDIENCE: ${{ vars.PROVISIONING_CALLBACK_AUDIENCE || 'urn:llansacco:provisioning' }}
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Validate provisioning inputs and configuration
+        id: validate
+        shell: pwsh
+        run: |
+          [void][Guid]::Parse($env:PROVISIONING_TENANT_ID)
+          [void][Guid]::Parse($env:PROVISIONING_OPERATION_ID)
+          $stamp = [Guid]::Parse($env:PROVISIONING_STAMP_ID)
+          if ($env:PROVISIONING_RESOURCE_GROUP -notmatch '^[-\w\.\(\)]{1,89}[-\w\(\)]$') {
+            throw 'The resource group name is invalid.'
+          }
+          $origin = [Uri]$env:PROVISIONING_CALLBACK_ORIGIN
+          if ($origin.Scheme -ne 'https' -or $origin.AbsolutePath -ne '/' -or $origin.UserInfo -or $origin.Query -or $origin.Fragment) {
+            throw 'Configure an HTTPS control-plane callback origin (PROVISIONING_CALLBACK_ORIGIN).'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:PROVISIONING_REGION)) {
+            throw 'Configure the stamp region (AZURE_REGION).'
+          }
+          # Stamp names are free text, so Azure names derive from the stamp ID: lowercase alphanumerics
+          # only, because storage account and Key Vault names allow nothing else.
+          $prefix = 'ls' + $stamp.ToString('N').Substring(20)
+          "resource_prefix=$prefix" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
 
       - name: Sign in to Azure with OIDC
-        uses: azure/login@v2
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Ensure Resource Group Exists
+      - name: Ensure resource group exists
         shell: bash
-        run: |
-          az group create --name "${{ inputs.resource_group }}" --location "${{ vars.AZURE_REGION || 'eastus' }}"
+        run: az group create --name "$PROVISIONING_RESOURCE_GROUP" --location "$PROVISIONING_REGION" --only-show-errors --output none
 
-      - name: Run Bicep Deployment
-        uses: azure/arm-deploy@v2
+      - name: Deploy isolated stamp infrastructure
+        id: stamp
+        uses: azure/arm-deploy@a1361c2c2cd398621955b16ca32e01c65ea340f5 # v2
         with:
           scope: resourcegroup
           subscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -47,7 +98,19 @@ jobs:
           template: ./ops/azure/stamp-isolated/main.bicep
           failOnStdErr: false
           parameters: >
-            sqlAdministratorLogin="btadmin"
-            sqlAdministratorLoginPassword="${{ secrets.AZURE_SQL_ADMIN_PASSWORD }}"
-            resourcePrefix="${{ inputs.stamp_id }}"
+            postgresAdministratorLogin="${{ vars.AZURE_POSTGRES_ADMIN_LOGIN || 'lsadmin' }}"
+            postgresAdministratorLoginPassword="${{ secrets.AZURE_POSTGRES_ADMIN_PASSWORD }}"
+            resourcePrefix="${{ steps.validate.outputs.resource_prefix }}"
+            provisionerPrincipalId="${{ vars.AZURE_PROVISIONER_OBJECT_ID }}"
 
+      - name: Report successful provisioning attempt
+        shell: pwsh
+        env:
+          PROVISIONING_KEY_VAULT_NAME: ${{ steps.stamp.outputs.keyVaultName }}
+          PROVISIONING_UI_HOST: ${{ steps.stamp.outputs.uiHost }}
+        run: ./scripts/report-stamp-provisioning.ps1 -Succeeded
+
+      - name: Report failed provisioning attempt
+        if: failure()
+        shell: pwsh
+        run: ./scripts/report-stamp-provisioning.ps1

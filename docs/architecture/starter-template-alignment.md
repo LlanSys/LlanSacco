@@ -52,6 +52,7 @@ ST's workspace model is still worth porting for real multi-tenant operation: pla
 | Grant/revoke employee access, member portal access, `PasswordChangeEnforcementMiddleware` | LS-only | | Keep |
 | SSO / passkeys | diverged | LS has no SSO code store, passkey challenge store or external-identity linking | Port (passkey ownership is a release blocker, RUNTIME007) |
 | KYC, blob storage + ClamAV, provisioning workers, support sessions | missing | | Later waves |
+| Isolated-stamp provisioning: GitHub OIDC `StampProvisioningAuthentication`, `StampProvisioningController`, tracked attempts, `ProvisioningTimeoutWorker`, workflow report-back | aligned (wave 5) | PostgreSQL only; no database readiness check or operator retry yet | Done; port readiness check and retry with KYC |
 | OrgSettings provider | diverged | LS is uncached and has no change audit | Port |
 | SignalR hub | diverged | LS doesn't set `CloseOnAuthenticationExpiration` | Port |
 | Health checks | diverged | LS has one Postgres check (Postgres-only by decision) | Keep, align naming |

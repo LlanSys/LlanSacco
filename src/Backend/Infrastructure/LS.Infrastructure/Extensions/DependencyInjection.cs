@@ -156,6 +156,11 @@ public static class DependencyInjection
         }
 
         AddServices(services, authProviderSettings, messagingSettings, backgroundJobSettings);
+        if (configuration.GetValue<bool>("ControlPlane:Provisioning:Enabled"))
+        {
+            // Only the central control plane dispatches isolated stamps, so only it times out their attempts.
+            services.AddHostedService<LS.Infrastructure.Features.ControlPlane.Provisioning.ProvisioningTimeoutWorker>();
+        }
 
         return services;
     }

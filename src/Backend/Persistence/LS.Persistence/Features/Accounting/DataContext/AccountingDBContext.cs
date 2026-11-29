@@ -44,6 +44,7 @@ public class AccountingDBContext : DbContext, ITenantFilteredDBContext, IDomainE
     public DbSet<Journal> Journals { get; set; }
     public DbSet<JournalLine> JournalLines { get; set; }
     public DbSet<TransactionTypeGlMapping> TransactionTypeGlMappings { get; set; }
+    public DbSet<LedgerAccountMapping> LedgerAccountMappings { get; set; }
     public DbSet<AccountingIntegrationError> AccountingIntegrationErrors { get; set; }
 
     public Guid CurrentTenantId => _tenantProvider?.TenantId ?? Guid.Empty;

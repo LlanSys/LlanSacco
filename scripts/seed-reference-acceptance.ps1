@@ -410,6 +410,33 @@ if (-not $recoveryMapping) {
 }
 Add-Summary 'GL mapping' $recoveryCode $recoveryMapping.id "Dr $($recoveryMapping.debitAccountCode) / Cr $($recoveryMapping.creditAccountCode)"
 
+# ---------------------------------------------------------------- ledger accounts: products and default channel
+# Loan disbursement and repayment resolve PRODUCT_ACCOUNT and a missing CHANNEL_ACCOUNT from these Accounting-owned rows.
+# Existing rows are left alone so a finance team's own choice is never overwritten.
+$ledgerMappings = @(Invoke-Api GET 'api/v1/finance/ledger-account-mappings' -Token $adminToken)
+$glByCode = @{}
+foreach ($a in @(Invoke-Api GET 'api/v1/finance/accounts' -Token $adminToken)) { if ($a.isActive) { $glByCode[$a.accountCode] = $a } }
+$ledgerTargets = @(
+    @{ Subject = 'LOAN_PRODUCT'; SubjectId = $loanProduct.id; Control = '1100'; Interest = '4000'; Note = 'Jamii Development Loan: Dr/Cr 1100 principal, Cr 4000 interest' }
+    @{ Subject = 'SAVINGS_PRODUCT'; SubjectId = $savingsProduct.id; Control = '2000'; Interest = $null; Note = 'Jamii Non-Withdrawable Deposits: 2000 Member Deposits (BOSA)' }
+    @{ Subject = 'DEFAULT_PAYMENT_CHANNEL'; SubjectId = $null; Control = '1010'; Interest = $null; Note = 'Operating bank account for postings without their own channel' }
+)
+foreach ($t in $ledgerTargets) {
+    $existing = $ledgerMappings | Where-Object { $_.subject -eq $t.Subject -and ($null -eq $t.SubjectId -or $_.subjectId -eq $t.SubjectId) } | Select-Object -First 1
+    if (-not $existing) {
+        if (-not $glByCode[$t.Control] -or ($t.Interest -and -not $glByCode[$t.Interest])) {
+            throw "Chart of accounts is missing an active $($t.Control)/$($t.Interest) account; cannot map $($t.Subject)."
+        }
+        $null = Invoke-Api PUT 'api/v1/finance/ledger-account-mappings' -Token $adminToken -Body @{
+            subject = $t.Subject; subjectId = $t.SubjectId
+            controlGlAccountId = $glByCode[$t.Control].id
+            interestGlAccountId = if ($t.Interest) { $glByCode[$t.Interest].id } else { $null }
+            description = $t.Note
+        }
+    }
+    Add-Summary 'Ledger accounts' $t.Subject "$($t.SubjectId)" $t.Note
+}
+
 # ---------------------------------------------------------------- summary
 Write-Host ''
 Write-Host 'Jamii Reference SACCO seed (FICTIONAL data) - summary'

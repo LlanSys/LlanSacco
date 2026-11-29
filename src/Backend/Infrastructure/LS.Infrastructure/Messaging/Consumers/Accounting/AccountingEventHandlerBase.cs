@@ -17,6 +17,9 @@ public abstract partial class AccountingEventHandlerBase<TEvent> : IConsumer<TEv
     protected readonly ILogger _logger;
     private readonly BackgroundExecutionContext _executionContext;
 
+    /// <summary>The cancellation token of the message being consumed, for lookups made while building entries.</summary>
+    protected CancellationToken ConsumeCancellation { get; private set; }
+
     protected AccountingEventHandlerBase(
         IAccountingUnitOfWork unitOfWork,
         ILedgerService ledgerService,
@@ -32,6 +35,7 @@ public abstract partial class AccountingEventHandlerBase<TEvent> : IConsumer<TEv
     public async Task Consume(ConsumeContext<TEvent> context)
     {
         var evt = context.Message;
+        ConsumeCancellation = context.CancellationToken;
         _executionContext.Initialize(GetTenantId(evt), ICurrentActorProvider.SystemActor);
 
         try
@@ -122,6 +126,40 @@ public abstract partial class AccountingEventHandlerBase<TEvent> : IConsumer<TEv
             "PRODUCT_ACCOUNT" => productId ?? throw new LedgerMappingException("The product ledger account is missing."),
             _ => throw new LedgerMappingException("The ledger account source is unsupported.")
         };
+
+    /// <summary>
+    /// Resolves the Accounting-owned ledger accounts for a product. Throws a mapping failure, recorded in the DLQ,
+    /// when the event carries no product or the product has no mapping.
+    /// </summary>
+    protected async Task<LedgerAccountMapping> ResolveProductAccountsAsync(string subject, Guid? productId)
+    {
+        if (!productId.HasValue || productId.Value == Guid.Empty)
+        {
+            throw new LedgerMappingException("The event does not identify its product.");
+        }
+
+        return await _unitOfWork.LedgerAccountMappingRepository
+            .FirstOrDefaultAsync(m => m.Subject == subject && m.SubjectId == productId.Value, ConsumeCancellation)
+            .ConfigureAwait(false)
+            ?? throw new LedgerMappingException("The product ledger account is not mapped.");
+    }
+
+    /// <summary>The payment channel named on the event, or the tenant's default payment channel.</summary>
+    protected async Task<Guid?> ResolvePaymentChannelAsync(Guid? eventChannelGlAccountId)
+    {
+        if (eventChannelGlAccountId.HasValue)
+        {
+            return eventChannelGlAccountId;
+        }
+
+        var fallback = await _unitOfWork.LedgerAccountMappingRepository
+            .FirstOrDefaultAsync(m => m.Subject == LedgerAccountSubjects.DefaultPaymentChannel && m.SubjectId == Guid.Empty, ConsumeCancellation)
+            .ConfigureAwait(false);
+        return fallback?.ControlGlAccountId;
+    }
+
+    protected static Guid RequireAccount(Guid? accountId, string missingMessage)
+        => accountId ?? throw new LedgerMappingException(missingMessage);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Posted ledger event {EventType} {EventId}")]
     private static partial void LogPosted(ILogger logger, string eventType, Guid? eventId);

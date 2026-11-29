@@ -8,6 +8,10 @@
     "Reason": "Retries the accounting integration delivery. The integration error queue reads current state."
   },
   {
+    "Symbol": "LS.Application.Features.Accounting.Commands.UpsertLedgerAccountMappingCommand",
+    "Reason": "Configures product and default-channel ledger accounts. Ledger posting and mapping reads query the database directly."
+  },
+  {
     "Symbol": "LS.Application.Features.Accounting.Commands.UpsertGlMappingCommand",
     "Reason": "Configures a transaction-type GL mapping. Ledger posting and mapping reads query the database directly."
   },

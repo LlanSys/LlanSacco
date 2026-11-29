@@ -121,7 +121,8 @@ internal sealed class DisburseLoanCommandHandler(
                 actor,
                 loan.DisbursementBranchId,
                 loan.DisbursementCostCenterId,
-                loan.DisbursementPaymentChannelGlAccountId)
+                loan.DisbursementPaymentChannelGlAccountId,
+                loan.LoanProductId)
             { EventId = loan.Id, OccurredAt = now },
             ct)
             .ConfigureAwait(false);

@@ -16,6 +16,12 @@ internal sealed class DepositTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.BalanceAfter).HasPrecision(18, 4);
         builder.Property(x => x.Reference).HasMaxLength(100);
 
+        // Opening entries are idempotent by reference. Other types (penalties) reuse descriptive references, so only
+        // Opening is unique. Enums are stored as strings by the model convention.
+        builder.HasIndex(x => new { x.TenantId, x.Type, x.Reference })
+            .IsUnique()
+            .HasFilter("[Type] = 'Opening' AND [Reference] IS NOT NULL");
+
         builder.HasOne(x => x.Account)
             .WithMany()
             .HasForeignKey(x => x.DepositAccountId)

@@ -5,5 +5,8 @@ public enum DepositTransactionType
     Deposit,
     Withdrawal,
     InterestAccrual,
-    Penalty
+    Penalty,
+
+    /// <summary>Opening balance loaded at cutover; carries no ledger event (the opening journal covers it).</summary>
+    Opening
 }

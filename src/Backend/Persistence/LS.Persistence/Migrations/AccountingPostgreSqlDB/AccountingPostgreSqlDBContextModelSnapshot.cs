@@ -593,6 +593,13 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Operational");
+
                     b.Property<string>("ReferenceNumber")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -604,6 +611,9 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid?>("SourceBatchId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -627,6 +637,10 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.HasIndex("TenantId", "ReferenceNumber")
                         .IsUnique();
 
+                    b.HasIndex("TenantId", "SourceBatchId")
+                        .IsUnique()
+                        .HasFilter("\"SourceBatchId\" IS NOT NULL");
+
                     b.ToTable("Journals", "accounting");
 
                     b.HasData(
@@ -636,6 +650,7 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
                             Description = "Opening Balances Migration",
+                            Kind = "Operational",
                             ReferenceNumber = "OB-001",
                             RowVersion = new byte[0],
                             Status = "Posted",

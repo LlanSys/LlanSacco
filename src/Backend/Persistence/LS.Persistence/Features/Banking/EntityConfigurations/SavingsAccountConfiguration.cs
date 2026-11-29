@@ -23,6 +23,7 @@ internal sealed class SavingsAccountConfiguration : IEntityTypeConfiguration<Sav
             .HasForeignKey(x => x.SavingsProductId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(x => new { x.MemberId, x.SavingsProductId }).IsUnique();
+        // One account per member and product within a tenant.
+        builder.HasIndex(x => new { x.TenantId, x.MemberId, x.SavingsProductId }).IsUnique();
     }
 }

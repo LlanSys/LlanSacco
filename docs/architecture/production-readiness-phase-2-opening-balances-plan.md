@@ -1,6 +1,6 @@
 # Production readiness Phase 2 — Opening-balance import plan
 
-**Status:** plan for review, 29 November 2026. This covers the second item of [production-readiness Phase 2](production-readiness-delivery-plan.md#phase-2--reconcile-the-books-and-prove-financial-controls): a repeatable opening-balance import and dry run. The import needs a cutoff, source row identifiers, versioned mappings, exception output and authorized execution. It must reconcile member balances to control accounts and the imported trial balance to the source books. It must leave no unexplained control difference, and survive reruns and interruptions without duplicate journals. Decisions D1–D6 at the end need an owner before implementation starts.
+**Status:** plan accepted, 29 November 2026. D1–D6 were accepted as recommended on 29 November 2026 as the development baseline. D3 (legacy members) and D5 (suspense) are business policy, and the first SACCO's Compliance and Finance owners must confirm them before production use. This covers the second item of [production-readiness Phase 2](production-readiness-delivery-plan.md#phase-2--reconcile-the-books-and-prove-financial-controls): a repeatable opening-balance import and dry run. The import needs a cutoff, source row identifiers, versioned mappings, exception output and authorized execution. It must reconcile member balances to control accounts and the imported trial balance to the source books. It must leave no unexplained control difference, and survive reruns and interruptions without duplicate journals. Decisions D1–D6 are recorded at the end.
 
 ## Starting point
 
@@ -77,7 +77,7 @@
 - **Difference:** a trial balance that disagrees with member totals blocks posting, or creates an approved suspense item (D5).
 - **Local data:** the two 24 November rehearsal loans are brought into the ledger through this path. That is the clean way to close today's 100,000 difference between ledger account 1100 and loan principal.
 
-## Decisions needed
+## Decisions (accepted 29 November 2026)
 
 | # | Decision | Options | Recommendation |
 | --- | --- | --- | --- |

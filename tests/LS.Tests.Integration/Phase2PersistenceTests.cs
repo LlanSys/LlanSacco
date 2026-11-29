@@ -1639,14 +1639,21 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
                 await db.Database.ExecuteSqlRawAsync(sql.CommandText);
             }
         }
-        db.Journals.Add(Journal.Create(tenant.TenantId, "upgrade-reference", "Preserve this journal", DateTimeOffset.UtcNow, new Actor().ActorId));
+        // The database is at an old migration, so legacy rows are written with SQL matching that schema rather than
+        // through the current model, which may have columns the old schema does not.
+        async Task InsertLegacyJournalAsync(string description) =>
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO accounting."Journals" ("Id", "TenantId", "ReferenceNumber", "Description", "Status", "TransactionDate", "CreatedAt", "CreatedBy")
+                VALUES ({Guid.CreateVersion7()}, {tenant.TenantId}, {"upgrade-reference"}, {description}, {"Draft"}, {DateTimeOffset.UtcNow}, {DateTimeOffset.UtcNow}, {new Actor().ActorId})
+                """);
+
+        await InsertLegacyJournalAsync("Preserve this journal");
 
         if (existingDuplicates)
         {
-            db.Journals.Add(Journal.Create(tenant.TenantId, "upgrade-reference", "Preserve this conflict too", DateTimeOffset.UtcNow, new Actor().ActorId));
+            await InsertLegacyJournalAsync("Preserve this conflict too");
         }
 
-        await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
         if (existingDuplicates)
@@ -1666,6 +1673,34 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         await using var verify = CreateContext();
         var uniqueCount = await verify.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_indexes WHERE schemaname = 'accounting' AND indexname IN ('IX_Accounts_TenantId_AccountCode', 'IX_Journals_TenantId_ReferenceNumber', 'IX_TransactionTypeGlMappings_TenantId_TransactionTypeCode') AND indexdef LIKE 'CREATE UNIQUE INDEX%'").SingleAsync();
         Assert.Equal(existingDuplicates ? 0 : 3, uniqueCount);
+    }
+
+    [Fact]
+    public async Task Journals_default_to_operational_and_a_cutover_batch_has_at_most_one_opening_journal()
+    {
+        var tenant = new Tenant();
+        var options = new DbContextOptionsBuilder<AccountingPostgreSqlDBContext>(Options<AccountingPostgreSqlDBContext>())
+            .ReplaceService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsSqlGenerator, LS.Persistence.Features.Shared.Migrations.Generators.IdempotentNpgsqlMigrationsSqlGenerator>().Options;
+        await using var db = new AccountingPostgreSqlDBContext(options, tenant, new Actor());
+        await db.Database.MigrateAsync();
+
+        var operational = Journal.Create(tenant.TenantId, "OPS-1", "Operational", DateTimeOffset.UtcNow, new Actor().ActorId);
+        var batchId = Guid.CreateVersion7();
+        var opening = Journal.Create(tenant.TenantId, $"OB:{batchId:N}", "Opening book", DateTimeOffset.UtcNow, new Actor().ActorId);
+        opening.Kind = JournalKind.Opening;
+        opening.SourceBatchId = batchId;
+        db.Journals.AddRange(operational, opening);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        Assert.Equal(JournalKind.Operational, (await db.Journals.SingleAsync(j => j.ReferenceNumber == "OPS-1")).Kind);
+        Assert.Equal(JournalKind.Opening, (await db.Journals.SingleAsync(j => j.SourceBatchId == batchId)).Kind);
+
+        var second = Journal.Create(tenant.TenantId, $"OB:{batchId:N}:again", "Second opening for the same batch", DateTimeOffset.UtcNow, new Actor().ActorId);
+        second.Kind = JournalKind.Opening;
+        second.SourceBatchId = batchId;
+        db.Journals.Add(second);
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
     [Fact]

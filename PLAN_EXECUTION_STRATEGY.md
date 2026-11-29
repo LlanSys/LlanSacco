@@ -1,6 +1,6 @@
 # LlanSacco - Execution Strategy
 
-> Last updated: 2026-07-03
+> Last updated: 2026-11-29
 >
 > This file explains how to execute `PLAN.md` without jumping between unrelated work.
 > `PLAN.md` defines what the SACCO product should become. This file defines sequencing, dependencies, readiness gates, and safe parallel work.
@@ -263,16 +263,45 @@ At the end of a session:
 
 ---
 
-## 9. Current Next Moves
+## 9. Cross-Plan Order
 
-Recommended immediate order:
+Two phase tracks run in this repository. Their phase numbers are unrelated: "Phase 2" means different work in each.
 
-1. Certify Phase 0: SaaS tenancy, deployment-stamp model, and configuration ownership.
-2. Certify Phase 1: IAM/Auth and local UI/API smoke testing.
-3. Certify Phase 2: platform storage, cache, exception, validation, and messaging hardening.
-4. Certify Phase 3: health checks, observability, API security/deprecation/throttling, and operational diagnostics.
-5. Certify Phase 4: CI/CD deployment readiness, migration bundles, Docker local platform, and Azure App Service release flow. (Complete)
-6. Build SACCO loans, KYC/CRB, AML, payroll, and HR in this product after their platform and remediation dependencies pass.
+- **Platform track** — `PLAN.md` section 5 and the register below (platform Phases 0–6).
+- **Product track** — [production readiness delivery plan](docs/architecture/production-readiness-delivery-plan.md) (production-readiness Phases 0–7). This is the goal: what a first SACCO needs before its first live transaction.
+
+The product track leads. A platform gate is closed when a product phase depends on it, and before that product phase starts. The platform track is not worked through for its own sake. Each phase in each track closes against its own checklist and evidence. A product phase may finish its development work while its first-SACCO business gates (decisions, real books, sign-off) stay open; record those as open, do not mark them done.
+
+### Every phase and where it sits
+
+| Track | Phase | Status (2026-11-29) | Must close before |
+| --- | --- | --- | --- |
+| Platform | 0 – SaaS tenancy and stamp model | Items implemented; gate certification not recorded in the register | Product 7 (deployed tenant/stamp placement) |
+| Platform | 1 – IAM/Auth | Closed 2026-11-26 | — (done) |
+| Platform | 2 – Storage, cache, errors, validation, messaging | In progress | Messaging/outbox part: during product 1. Rest (profile storage, cache, error and validation behavior): before product 2 |
+| Platform | 3 – API security and operational readiness | In progress | Audit-safe logging and PII masking: before product 2. All of it: before product 3 (M-Pesa callbacks are the first external money) |
+| Platform | 4 – Deployment and release | Implemented; Azure deploy smoke not run | Product 7 |
+| Platform | 5 – Template extensibility | In progress | Feature flags: before the first SACCO's day-one scope is enabled (unfinished workflows must be switched off). Payment gateway certification: inside product 3. Passkeys and Entra SSO: product 6 only if the member policy requires them |
+| Platform | 6 – SACCO features and UI hardening | Delivered through the product track | Not closed separately; its items close when the product phase that owns them closes |
+| Product | 0 – Agree the first SACCO release | Open: development baseline (Jamii reference) authorized 2026-11-24; real-SACCO decisions outstanding | Business gate for production activation; does not block development |
+| Product | 1 – Guarantor reservations | Open: code and automated proofs merged; browser cancellation/settlement/substitution/recovery, recovery GL tie-out, real-book reconciliation, deployed recovery and sign-off outstanding | Product 2 (development work); business gates may stay open |
+| Product | 2 – Books and financial controls | Not started | Product 3 (account mappings and posting controls are reused) |
+| Product | 3 – M-Pesa posting and reconciliation | Not started | Product 4 and 6 (payouts and member payment tracking) |
+| Product | 4 – Automated dividends | Not started | Product 7 |
+| Product | 5 – Member statements | Not started | Product 6 (statements are a self-service journey) |
+| Product | 6 – Member self-service | Not started | Product 7 |
+| Product | 7 – Cutover and release | Not started | Live intake. Requires every platform gate above to be closed |
+
+### Working order
+
+1. Product 1 development work, including the platform 2 messaging/outbox checks it runs through.
+2. Close the rest of platform 2, and the logging part of platform 3.
+3. Product 2.
+4. Close the rest of platform 3, then product 3.
+5. Products 4, 5 and 6 in order, pulling in platform 5 items only where a phase needs them.
+6. Close platform 0 and 4 deployment evidence, then product 7.
+
+Product phases 0–7 also carry first-SACCO business gates. They stay open until a real SACCO supplies the decisions, books and sign-off, and they do not block development of the next phase.
 
 ---
 
@@ -282,11 +311,13 @@ Use this register as the working execution checklist. A phase is not considered 
 
 | Phase | Status | Scope | Gate |
 | --- | --- | --- | --- |
+| Phase 0 - SaaS Tenancy And Deployment Stamp Model | Implemented (all `PLAN.md` items checked); gate certification not recorded | Tenant/stamp model, control-plane catalog, IaC module shape, configuration ownership, tenant isolation tests | Gate 0 items evidenced in a recorded check |
 | Phase 1 - IAM/Auth Enterprise Baseline | Closed 2026-11-26 (browser smoke passed on the local stack; session timeout not exercised by owner decision; evidence in `docs/architecture/starter-template-alignment.md`) | Login, refresh, logout, sessions, lockout, TOTP MFA setup/disable, admin MFA enforcement, grant/revoke system access, current user, profile picture upload, inactivity warning | Browser smoke: login, MFA challenge/setup/disable, grant email, revoke access, refresh, logout, session timeout |
 | Phase 2 - Platform Storage, Cache, Exceptions, Validation, Messaging | In progress | Azure Blob profile storage, Data Protection Blob/Key Vault keys, HybridCache/output cache, ProblemDetails propagation, FluentValidation coverage, MassTransit outbox | Build/test plus targeted smoke for profile upload, error messages, lookup cache, outbox publish |
 | Phase 3 - API Security And Operational Readiness | In progress | security headers, CORS, configurable rate limiting policies, response compression, API version/deprecation headers, deep health checks, PII log masking, correlated tracing, dependency vulnerability hygiene | Health endpoints prove SQL/Redis/storage/Key Vault where enabled; logs are safe; API communicates deprecation/throttling clearly; package advisories are resolved or explicitly risk-accepted |
 | Phase 4 - Deployment And Release Engineering | Implemented | OIDC-authenticated efbundle migration pipeline, Docker Compose, GitHub Actions release, Azure App Service deployment slots, Key Vault wiring, rollback notes | CI builds/test/releases, migration bundle generated, Azure deploy smoke passes |
 | Phase 5 - Template Extensibility | In progress | feature flags, permission-aware dynamic menus, SignalR baseline, reporting abstraction, payment gateway abstractions, Entra SSO, passkeys, RCL consolidation | Feature gates and dynamic menus fail closed; reusable examples exist without domain-specific SACCO logic; passkeys have real flows before being marked complete |
+| Phase 6 - SACCO Product Features And UI Hardening | Delivered through the [production readiness delivery plan](docs/architecture/production-readiness-delivery-plan.md) | `PLAN.md` section 5, Phase 6 | Closes with the product-track phases that own each item (see section 9) |
 
 ---
 
@@ -308,6 +339,6 @@ Before we move from one phase to another:
 
 Follow [Architecture Remediation And Repository Governance Plan](docs/architecture/architecture-remediation-plan.md) before expanding product features. It tracks repository and Unit of Work alignment, AppResponse, behaviours and caching, validator placement, operation-named command slices and the protected GitHub PR workflow.
 
-Phases 0–6 are on main through [PR #10](https://github.com/LlanSys/LlanSacco/pull/10). Phase 7 remediation is in review. The [Phase 7 verification report](docs/architecture/phase-7-verification.md) records the completed work and the remaining release verification.
+Phases 0–6 are on main through [PR #10](https://github.com/LlanSys/LlanSacco/pull/10). Phase 7 remediation merged through [PR #11](https://github.com/LlanSys/LlanSacco/pull/11). The [Phase 7 verification report](docs/architecture/phase-7-verification.md) records the completed work and the remaining release verification.
 
 The 2026-11-21 direction is to improve the established LlanSacco application incrementally using selected StarterTemplate platform improvements. Preserve SACCO workflows, migration history and application identities. Keep LlanSacco's architecture and CI gates in force.

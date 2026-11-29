@@ -1,6 +1,7 @@
 using LS.Domain.Features.ControlPlane.Contracts;
 using LS.Domain.Features.ControlPlane.Tenants.Enums;
 using LS.Infrastructure.Configuration;
+using LS.SharedKernel.Features.ControlPlane.Tenants;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
@@ -14,6 +15,7 @@ namespace LS.Infrastructure.Middleware;
 public class TenantResolutionMiddleware(RequestDelegate next, IOptions<OrgSettings> options)
 {
     public const string ResolvedTenantItem = "ResolvedRequestTenant";
+    public const string FrontendTenantItem = "ResolvedFrontendTenant";
 
     public async Task InvokeAsync(HttpContext context, IControlPlaneUnitOfWork controlPlane)
     {
@@ -42,6 +44,46 @@ public class TenantResolutionMiddleware(RequestDelegate next, IOptions<OrgSettin
             }
 
             selectedTenant = selector;
+        }
+
+        // A UI served from a tenant's dedicated origin is bound to that tenant; a shared UI must be a configured
+        // central origin. Any other origin is refused rather than treated as the default tenant.
+        if (headers.TryGetValue(FrontendOrigin.HeaderName, out var frontendValues))
+        {
+            if (frontendValues.Count != 1 || !FrontendOrigin.TryNormalize(frontendValues[0], out var origin))
+            {
+                await Reject(context, StatusCodes.Status400BadRequest, "The organization address is invalid.").ConfigureAwait(false);
+                return;
+            }
+
+            var bound = await controlPlane.TenantRepository.ListAsync(query => query
+                .Where(tenant => tenant.DedicatedFrontendOrigin == origin)
+                .Take(2), context.RequestAborted).ConfigureAwait(false);
+
+            if (bound.Count > 0)
+            {
+                if (bound.Count != 1 || bound[0].Status != TenantStatus.Active
+                    || (stampId.HasValue && bound[0].DeploymentStampId != stampId))
+                {
+                    await Reject(context, StatusCodes.Status404NotFound, "This organization address is unavailable.").ConfigureAwait(false);
+                    return;
+                }
+
+                if (selectedTenant.HasValue && selectedTenant != bound[0].Id)
+                {
+                    await Reject(context, StatusCodes.Status400BadRequest, "The organization selection conflicts with this address.").ConfigureAwait(false);
+                    return;
+                }
+
+                selectedTenant = bound[0].Id;
+                context.Items[FrontendTenantItem] = selectedTenant.Value;
+            }
+            else if (!settings.CentralFrontendOrigins.Any(shared => FrontendOrigin.TryNormalize(shared, out var canonical)
+                && string.Equals(canonical, origin, StringComparison.Ordinal)))
+            {
+                await Reject(context, StatusCodes.Status404NotFound, "This organization address is unavailable.").ConfigureAwait(false);
+                return;
+            }
         }
 
         if (!settings.CentralApiHosts.Contains(host, StringComparer.OrdinalIgnoreCase))

@@ -28,6 +28,13 @@ internal class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(x => x.ContactEmail)
             .HasMaxLength(256);
 
+        builder.Property(x => x.DedicatedFrontendOrigin)
+            .HasMaxLength(512);
+
+        builder.HasIndex(x => x.DedicatedFrontendOrigin)
+            .IsUnique()
+            .HasDatabaseName("UX_Tenants_DedicatedFrontendOrigin");
+
         builder.Property(x => x.Status)
             .IsRequired();
 

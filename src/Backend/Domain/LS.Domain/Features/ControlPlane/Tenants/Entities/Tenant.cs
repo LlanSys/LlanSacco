@@ -13,6 +13,12 @@ public class Tenant : IAuditable, IHasDomainEvents
     public required string Identifier { get; set; } // URL-safe slug
     public required string DisplayName { get; set; }
     public required string HostName { get; set; }
+
+    /// <summary>
+    /// The canonical browser origin of this tenant's own UI (for example https://jamii.example.com), or null when
+    /// the tenant is reached only through a central UI. Requests from this origin always run in this tenant.
+    /// </summary>
+    public string? DedicatedFrontendOrigin { get; set; }
     public string? ContactEmail { get; set; }
     public int MaxUsers { get; set; }
     public SubscriptionTier SubscriptionTier { get; set; }

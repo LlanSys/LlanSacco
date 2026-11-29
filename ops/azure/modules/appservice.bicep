@@ -58,6 +58,10 @@ resource apiApp 'Microsoft.Web/sites@2022-09-01' = {
           value: '${apiAppName}.azurewebsites.net'
         }
         {
+          name: 'Tenant__CentralFrontendOrigins__0'
+          value: 'https://${uiAppName}.azurewebsites.net'
+        }
+        {
           name: 'KeyVault__Uri'
           value: keyVaultUri
         }

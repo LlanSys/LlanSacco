@@ -10,6 +10,8 @@ using LS.UI.Blazor.Features.Shared.Messaging;
 using LS.UI.Blazor.Logging;
 using LS.UI.Rcl.Features.IAM.Users.Contracts.Interfaces;
 using LS.UI.Blazor.Configuration;
+using LS.SharedKernel.Features.ControlPlane.Tenants;
+using LS.UI.Blazor.Features.IAM.Users.Implementations;
 using Microsoft.Extensions.Options;
 
 namespace LS.UI.Blazor.Features.Shared.BackendApi.Contracts.Implementations;
@@ -17,6 +19,7 @@ namespace LS.UI.Blazor.Features.Shared.BackendApi.Contracts.Implementations;
 internal sealed class BackendApiClient(
     HttpClient httpClient,
     ITokenStorage storage,
+    FrontendTenantContext frontend,
     IOptions<BackendApiSettings> apiSettings,
     ILogger<BackendApiClient> logger) : IBackendApiClient
 {
@@ -26,6 +29,15 @@ internal sealed class BackendApiClient(
     };
 
     private readonly BackendApiSettings _apiSettings = apiSettings.Value;
+
+    // Every call names the UI address it came from, so the API runs it in the tenant that address belongs to.
+    private void ApplyFrontendOrigin(HttpRequestMessage message)
+    {
+        if (frontend.Origin is not null)
+        {
+            message.Headers.TryAddWithoutValidation(FrontendOrigin.HeaderName, frontend.Origin);
+        }
+    }
 
     public async Task<AppResponse<T>> SendAsync<T>(
         HttpMethod method,
@@ -58,6 +70,7 @@ internal sealed class BackendApiClient(
         for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
             using var message = CreateRequest(method, endpoint, request);
+            ApplyFrontendOrigin(message);
 
             if (requiresAuthentication)
             {
@@ -109,6 +122,7 @@ internal sealed class BackendApiClient(
         {
             Content = content
         };
+        ApplyFrontendOrigin(message);
 
         if (requiresAuthentication)
         {
@@ -154,6 +168,7 @@ internal sealed class BackendApiClient(
         ArgumentException.ThrowIfNullOrWhiteSpace(endpoint);
 
         using var message = new HttpRequestMessage(HttpMethod.Get, endpoint);
+        ApplyFrontendOrigin(message);
 
         if (requiresAuthentication)
         {

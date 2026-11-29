@@ -85,6 +85,10 @@ resource apiApp 'Microsoft.App/containerApps@2023-05-01' = if (manageContainerAp
               value: '${apiAppName}.${containerAppEnv.properties.defaultDomain}'
             }
             {
+              name: 'Tenant__CentralFrontendOrigins__0'
+              value: 'https://${uiAppName}.${containerAppEnv.properties.defaultDomain}'
+            }
+            {
               name: 'KeyVault__Uri'
               value: keyVaultUri
             }

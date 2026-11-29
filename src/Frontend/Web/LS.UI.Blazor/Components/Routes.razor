@@ -1,4 +1,13 @@
+@using LS.UI.Blazor.Features.IAM.Users.Implementations
+@using LS.UI.Blazor.Features.Shared.BackendApi
+@using LS.UI.Blazor.Features.Shared.BackendApi.Contracts.Interfaces
+@using LS.UI.Blazor.Configuration
+@using LS.SharedKernel.Features.ControlPlane.Tenants.Dtos
+@using Microsoft.Extensions.Options
 @inject IAuthSession AuthSession
+@inject FrontendTenantContext Frontend
+@inject IBackendApiClient Api
+@inject IOptions<BackendApiSettings> ApiSettings
 @inject NavigationManager Navigation
 @inject ILogger<Routes> Logger
 
@@ -68,8 +77,28 @@
         _sessionReady = false;
         StateHasChanged();
 
+        // The address decides the workspace before anything else: an unknown or inactive address never falls
+        // back to the default tenant.
+        if (!Frontend.Initialize(Navigation.BaseUri))
+        {
+            _hostError = "This application address is invalid. Use your organization's app link.";
+            StateHasChanged();
+            return;
+        }
+
         try
         {
+            var endpoint = EndpointFormatter.Format(ApiSettings.Value.Endpoints.Iam.Auth.ResolveWorkspace, ApiSettings.Value.Version);
+            var workspace = await Api.SendAsync<WorkspaceInfoResponse>(HttpMethod.Get, endpoint, requiresAuthentication: false)
+                .WaitAsync(SessionInitializationTimeout);
+            if (!workspace.IsSuccess || workspace.Data is null)
+            {
+                _hostError = "This organization address is unavailable. Check your organization's link or contact your administrator.";
+                StateHasChanged();
+                return;
+            }
+
+            Frontend.Apply(workspace.Data);
             await AuthSession.InitializeAsync().WaitAsync(SessionInitializationTimeout);
             _sessionReady = true;
         }

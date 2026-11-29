@@ -23,7 +23,9 @@ public sealed class ApiAuthorizationTests
         "PaymentsController.MpesaC2BValidation",
         "PaymentsController.MpesaC2BConfirmation",
         "ProfileController.GetProfilePicture",
-        "ProfileController.UpdateProfilePicture"
+        "ProfileController.UpdateProfilePicture",
+        // Runs before sign-in: tells a UI which workspace its address belongs to; the tenant is already validated.
+        "WorkspacesController.Resolve"
     ];
 
     private static readonly string[] MemberOwnedActions =

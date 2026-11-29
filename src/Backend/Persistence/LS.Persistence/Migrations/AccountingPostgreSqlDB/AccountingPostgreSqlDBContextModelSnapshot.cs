@@ -17,7 +17,7 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -742,6 +742,65 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         });
                 });
 
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.LedgerAccountMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ControlGlAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<Guid?>("InterestGlAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ControlGlAccountId");
+
+                    b.HasIndex("InterestGlAccountId");
+
+                    b.HasIndex("TenantId", "Subject", "SubjectId")
+                        .IsUnique();
+
+                    b.ToTable("LedgerAccountMappings", "accounting");
+                });
+
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.TransactionTypeGlMapping", b =>
                 {
                     b.Property<Guid>("Id")
@@ -894,6 +953,24 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.Navigation("Account");
 
                     b.Navigation("Journal");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.LedgerAccountMapping", b =>
+                {
+                    b.HasOne("LS.Domain.Features.Accounting.Entities.Account", "ControlAccount")
+                        .WithMany()
+                        .HasForeignKey("ControlGlAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LS.Domain.Features.Accounting.Entities.Account", "InterestAccount")
+                        .WithMany()
+                        .HasForeignKey("InterestGlAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ControlAccount");
+
+                    b.Navigation("InterestAccount");
                 });
 
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.TransactionTypeGlMapping", b =>

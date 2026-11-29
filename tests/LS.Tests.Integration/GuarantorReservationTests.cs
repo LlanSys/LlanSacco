@@ -117,6 +117,8 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         services.AddScoped<IAccountingUnitOfWork, AccountingUnitOfWork>();
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<GuarantorRecoveryCompletedIntegrationEventHandler>();
+        services.AddScoped<LoanDisbursedIntegrationEventHandler>();
+        services.AddScoped<LoanRepaymentIntegrationEventHandler>();
         services.AddTransient<IAmortizationStrategy, ReducingBalanceAmortizationStrategy>();
         services.AddTransient<IAmortizationStrategy, StraightLineAmortizationStrategy>();
         services.AddMediatR(c =>
@@ -1043,6 +1045,98 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
             Assert.Empty(await verify.Set<Journal>().ToListAsync());
             Assert.NotEmpty(await verify.Set<AccountingIntegrationError>().ToListAsync());
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Loan_disbursement_and_repayment_post_balanced_journals_from_mapped_product_and_default_channel(bool mapped)
+    {
+        var loanControl = Account.Create(_tenant.TenantId, "SYN-1100", "Loans to members", AccountType.Asset, null, ActorId);
+        var interestIncome = Account.Create(_tenant.TenantId, "SYN-4000", "Loan interest income", AccountType.Revenue, null, ActorId);
+        var bank = Account.Create(_tenant.TenantId, "SYN-1010", "Operating bank", AccountType.Asset, null, ActorId);
+        var productId = Guid.CreateVersion7();
+
+        await using (var db = new AccountingDBContext(AccountingOptions(), _tenant, _actor))
+        {
+            await db.Database.EnsureCreatedAsync();
+            db.AddRange(loanControl, interestIncome, bank);
+            db.Add(new TransactionTypeGlMapping
+            {
+                TenantId = _tenant.TenantId, TransactionTypeCode = "LOAN_DISBURSEMENT", CreatedBy = ActorId,
+                DebitSideSource = "PRODUCT_ACCOUNT", CreditSideSource = "CHANNEL_ACCOUNT", FeeSideSource = "CHANNEL_ACCOUNT"
+            });
+            db.Add(new TransactionTypeGlMapping
+            {
+                TenantId = _tenant.TenantId, TransactionTypeCode = "LOAN_REPAYMENT", CreatedBy = ActorId,
+                DebitSideSource = "CHANNEL_ACCOUNT", CreditSideSource = "PRODUCT_ACCOUNT", FeeSideSource = "CHANNEL_ACCOUNT"
+            });
+
+            if (mapped)
+            {
+                db.Add(new LedgerAccountMapping
+                {
+                    TenantId = _tenant.TenantId, Subject = LedgerAccountSubjects.LoanProduct, SubjectId = productId,
+                    ControlGlAccountId = loanControl.Id, InterestGlAccountId = interestIncome.Id, CreatedBy = ActorId
+                });
+                db.Add(new LedgerAccountMapping
+                {
+                    TenantId = _tenant.TenantId, Subject = LedgerAccountSubjects.DefaultPaymentChannel, SubjectId = Guid.Empty,
+                    ControlGlAccountId = bank.Id, CreatedBy = ActorId
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        await using var services = Services();
+        var loanId = Guid.CreateVersion7();
+        var repaymentId = Guid.CreateVersion7();
+        var disbursed = new LoanDisbursedIntegrationEvent(_tenant.TenantId, loanId, Guid.CreateVersion7(), 6100, 0, "LN-SYN-1", ActorId, LoanProductId: productId)
+        { EventId = loanId, OccurredAt = _clock.Now };
+        var repaid = new LoanRepaymentIntegrationEvent(_tenant.TenantId, loanId, repaymentId, 6500, 6100, 400, 0, 0, "RCP-SYN-1", ActorId, LoanProductId: productId)
+        { EventId = repaymentId, OccurredAt = _clock.Now };
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var context = Substitute.For<ConsumeContext<LoanDisbursedIntegrationEvent>>();
+            context.Message.Returns(disbursed);
+            context.MessageId.Returns(loanId);
+            await scope.ServiceProvider.GetRequiredService<LoanDisbursedIntegrationEventHandler>().Consume(context);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var context = Substitute.For<ConsumeContext<LoanRepaymentIntegrationEvent>>();
+            context.Message.Returns(repaid);
+            context.MessageId.Returns(repaymentId);
+            await scope.ServiceProvider.GetRequiredService<LoanRepaymentIntegrationEventHandler>().Consume(context);
+        }
+
+        await using var verify = new AccountingDBContext(AccountingOptions(), _tenant, _actor);
+        var journals = await verify.Set<Journal>().Include(x => x.Lines).ToListAsync();
+
+        if (!mapped)
+        {
+            // An unmapped product is never posted to a guessed account; both events go to the DLQ.
+            Assert.Empty(journals);
+            Assert.Equal(2, await verify.Set<AccountingIntegrationError>().CountAsync());
+            return;
+        }
+
+        Assert.Empty(await verify.Set<AccountingIntegrationError>().ToListAsync());
+        Assert.Equal(2, journals.Count);
+        Assert.All(journals, journal => Assert.Equal(journal.Lines.Sum(x => x.Debit), journal.Lines.Sum(x => x.Credit)));
+
+        var disbursement = Assert.Single(journals, j => j.ReferenceNumber == "LN-SYN-1");
+        Assert.Contains(disbursement.Lines, x => x.AccountId == loanControl.Id && x.Debit == 6100);
+        Assert.Contains(disbursement.Lines, x => x.AccountId == bank.Id && x.Credit == 6100);
+
+        // Principal reduces the loan control account; interest is income, never a principal reduction.
+        var repayment = Assert.Single(journals, j => j.ReferenceNumber == "RCP-SYN-1");
+        Assert.Contains(repayment.Lines, x => x.AccountId == bank.Id && x.Debit == 6500);
+        Assert.Contains(repayment.Lines, x => x.AccountId == loanControl.Id && x.Credit == 6100);
+        Assert.Contains(repayment.Lines, x => x.AccountId == interestIncome.Id && x.Credit == 400);
     }
 
     [Fact]

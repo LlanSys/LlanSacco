@@ -13,6 +13,12 @@ public class Journal : BaseEntity, IRetainedFinancialRecord
     public JournalStatus Status { get; set; }
     public DateTimeOffset TransactionDate { get; set; }
 
+    /// <summary>Operational unless the journal opens, corrects or closes a book.</summary>
+    public JournalKind Kind { get; set; } = JournalKind.Operational;
+
+    /// <summary>The cutover batch that produced an opening journal; null for every other journal.</summary>
+    public Guid? SourceBatchId { get; set; }
+
     public ICollection<JournalLine> Lines { get; set; } = new List<JournalLine>();
 
     public static Journal Create(

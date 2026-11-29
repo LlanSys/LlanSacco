@@ -7,6 +7,7 @@ using LS.SharedKernel.Dtos.Common;
 using LS.Domain.Features.ControlPlane.Contracts;
 using LS.SharedKernel.Features.ControlPlane.Tenants.Dtos;
 using LS.SharedKernel.Extensions;
+using LS.Infrastructure.Features.IAM.Provisioning;
 using LS.Infrastructure.Logging;
 using LS.Domain.Shared.Contracts.Common;
 using MediatR;
@@ -18,7 +19,8 @@ namespace LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers;
 public class ActivateTenantCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,
     ILogger<ActivateTenantCommandHandler> logger,
-    ICurrentActorProvider actorProvider) : IRequestHandler<ActivateTenantCommand, AppResponse<TenantResponse>>
+    ICurrentActorProvider actorProvider,
+    TenantRoleProvisioner roleProvisioner) : IRequestHandler<ActivateTenantCommand, AppResponse<TenantResponse>>
 {
     private readonly IControlPlaneUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILogger<ActivateTenantCommandHandler> _logger = logger;
@@ -41,6 +43,9 @@ public class ActivateTenantCommandHandler(
 
         await _unitOfWork.TenantRepository.UpdateAsync(tenant, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+
+        // An active tenant needs its own standard roles before its administrators can assign any.
+        await roleProvisioner.EnsureDefaultRolesAsync(tenant.Id, _actorProvider.ActorId, cancellationToken).ConfigureAwait(false);
 
         ControlPlaneLogDefinitions.LogTenantActivated(_logger, tenant.Id, tenant.Identifier);
 

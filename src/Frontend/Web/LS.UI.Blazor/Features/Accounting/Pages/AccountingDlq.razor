@@ -35,6 +35,7 @@
             <MudSelectItem Value="@("Failed")">Failed</MudSelectItem>
             <MudSelectItem Value="@("Retrying")">Retrying</MudSelectItem>
             <MudSelectItem Value="@("Resolved")">Resolved</MudSelectItem>
+            <MudSelectItem Value="@("PendingRetry")">Pending retry (legacy)</MudSelectItem>
         </MudSelect>
         <MudButton Variant="Variant.Filled"
                    Color="Color.Primary"
@@ -60,7 +61,8 @@
         </MudTd>
         <MudTd DataLabel="Error Message">@context.ErrorMessage</MudTd>
         <MudTd DataLabel="Actions">
-            @if (context.Status == "Failed")
+            @* Retrying records become retriable again once their outcome is overdue; the API enforces the window. *@
+            @if (context.Status is "Failed" or "PendingRetry" or "Retrying")
             {
                 <AuthorizeView Policy="accounting-integrations.retry"
                                Context="authorization">
@@ -127,7 +129,7 @@
             var response = await FinanceService.RetryIntegrationEventAsync(errorId);
             if (response.IsSuccess)
             {
-                Snackbar.Add("Retry command sent successfully.", Severity.Success);
+                Snackbar.Add(response.Message ?? "Retry sent. Refresh to see the posting outcome.", Severity.Success);
                 await LoadErrors();
             }
             else

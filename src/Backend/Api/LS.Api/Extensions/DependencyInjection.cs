@@ -462,6 +462,10 @@ internal static partial class DependencyInjection
             IContextEventPublisher<LS.Domain.Features.Loans.Contracts.ILoansUnitOfWork>,
             LS.Infrastructure.Contracts.Implementations.Common.ContextEventPublisher<LS.Domain.Features.Loans.Contracts.ILoansUnitOfWork, LS.Persistence.Features.Loans.DataContext.LoansDBContext>>();
 
+        services.AddScoped<
+            IContextEventPublisher<LS.Domain.Features.Accounting.Contracts.IAccountingUnitOfWork>,
+            LS.Infrastructure.Contracts.Implementations.Common.ContextEventPublisher<LS.Domain.Features.Accounting.Contracts.IAccountingUnitOfWork, LS.Persistence.Features.Accounting.DataContext.AccountingDBContext>>();
+
         var assembly = typeof(IntegrationEventEmailConsumer<>).Assembly;
 
         services.Configure<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherOptions>(options =>
@@ -508,6 +512,12 @@ internal static partial class DependencyInjection
                 o.UsePostgres(false);
 
 
+                o.UseBusOutbox();
+            });
+
+            x.AddEntityFrameworkOutbox<LS.Persistence.Features.Accounting.DataContext.AccountingDBContext>(o =>
+            {
+                o.UsePostgres(false);
                 o.UseBusOutbox();
             });
 

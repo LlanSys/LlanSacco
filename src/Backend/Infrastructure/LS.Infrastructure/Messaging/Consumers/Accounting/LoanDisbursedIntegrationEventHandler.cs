@@ -21,6 +21,7 @@ public class LoanDisbursedIntegrationEventHandler(
     protected override string GetReferenceNumber(LoanDisbursedIntegrationEvent evt) => evt.LoanNumber;
     protected override string GetDescription(LoanDisbursedIntegrationEvent evt) => $"Loan Disbursement for Application {evt.LoanApplicationId}";
     protected override Guid GetTenantId(LoanDisbursedIntegrationEvent evt) => evt.TenantId;
+    protected override Guid GetSourceEventId(LoanDisbursedIntegrationEvent evt) => evt.EventId;
 
     protected override async Task<IEnumerable<CreateJournalEntryRequest>> CreateJournalEntriesAsync(LoanDisbursedIntegrationEvent evt, TransactionTypeGlMapping mapping)
     {

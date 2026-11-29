@@ -1,3 +1,4 @@
+using MassTransit;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Shared.Contracts;
 using LS.Domain.Shared.Contracts.Common;
@@ -57,6 +58,8 @@ public class AccountingDBContext : DbContext, ITenantFilteredDBContext, IDomainE
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         base.OnModelCreating(modelBuilder);
+        // Ledger retries and reissue requests commit with the dead-letter status change through this outbox.
+        modelBuilder.AddTransactionalOutboxEntities(entity => entity.ToTable(entity.Metadata.GetDefaultTableName()!, "accounting"));
 
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(AccountingDBContext).Assembly,

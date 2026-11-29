@@ -75,6 +75,7 @@ public abstract partial class AccountingEventHandlerBase<TEvent> : IConsumer<TEv
             }
 
             LogPosted(_logger, typeof(TEvent).Name, context.MessageId);
+            await ResolveOpenErrorsAsync(evt, context.CancellationToken).ConfigureAwait(false);
         }
         catch (LedgerMappingException ex)
         {
@@ -91,22 +92,66 @@ public abstract partial class AccountingEventHandlerBase<TEvent> : IConsumer<TEv
     {
         var evt = context.Message;
         var eventType = typeof(TEvent).Name;
+        var sourceEventId = GetSourceEventId(evt);
         LogRejected(_logger, eventType, context.MessageId, message);
-        var error = new AccountingIntegrationError
-        {
-            TenantId = GetTenantId(evt),
-            EventId = context.MessageId ?? Guid.Empty,
-            EventType = eventType,
-            EventPayload = JsonSerializer.Serialize(evt),
-            ErrorMessage = message,
-            Status = "Failed",
-            OccurredAt = DateTimeOffset.UtcNow,
-            CreatedBy = ICurrentActorProvider.SystemActor
-        };
 
-        await _unitOfWork.AccountingIntegrationErrorRepository.CreateAsync(error, context.CancellationToken).ConfigureAwait(false);
+        // A retried or reissued event that fails again updates its open record instead of adding a duplicate.
+        var open = await FindOpenErrorAsync(eventType, sourceEventId, context.CancellationToken).ConfigureAwait(false);
+        if (open is not null)
+        {
+            open.ErrorMessage = message;
+            open.Status = AccountingIntegrationStatuses.Failed;
+            open.EventPayload = JsonSerializer.Serialize(evt);
+            open.EventId = context.MessageId ?? open.EventId;
+            open.OccurredAt = DateTimeOffset.UtcNow;
+            open.UpdatedAt = DateTimeOffset.UtcNow;
+            open.UpdatedBy = ICurrentActorProvider.SystemActor;
+            await _unitOfWork.AccountingIntegrationErrorRepository.UpdateAsync(open, context.CancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await _unitOfWork.AccountingIntegrationErrorRepository.CreateAsync(new AccountingIntegrationError
+            {
+                TenantId = GetTenantId(evt),
+                EventId = context.MessageId ?? Guid.Empty,
+                SourceEventId = sourceEventId,
+                EventType = eventType,
+                EventPayload = JsonSerializer.Serialize(evt),
+                ErrorMessage = message,
+                Status = AccountingIntegrationStatuses.Failed,
+                OccurredAt = DateTimeOffset.UtcNow,
+                CreatedBy = ICurrentActorProvider.SystemActor
+            }, context.CancellationToken).ConfigureAwait(false);
+        }
+
         await _unitOfWork.CompleteAsync(context.CancellationToken).ConfigureAwait(false);
     }
+
+    private async Task ResolveOpenErrorsAsync(TEvent evt, CancellationToken cancellationToken)
+    {
+        var open = await FindOpenErrorAsync(typeof(TEvent).Name, GetSourceEventId(evt), cancellationToken).ConfigureAwait(false);
+        if (open is null)
+        {
+            return;
+        }
+
+        open.Status = AccountingIntegrationStatuses.Resolved;
+        open.UpdatedAt = DateTimeOffset.UtcNow;
+        open.UpdatedBy = ICurrentActorProvider.SystemActor;
+        await _unitOfWork.AccountingIntegrationErrorRepository.UpdateAsync(open, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<AccountingIntegrationError?> FindOpenErrorAsync(string eventType, Guid sourceEventId, CancellationToken cancellationToken)
+        => _unitOfWork.AccountingIntegrationErrorRepository.FirstOrDefaultAsync(
+            e => e.EventType == eventType && e.SourceEventId == sourceEventId
+                && (e.Status == AccountingIntegrationStatuses.Failed
+                    || e.Status == AccountingIntegrationStatuses.Retrying
+                    || e.Status == AccountingIntegrationStatuses.PendingRetry),
+            cancellationToken);
+
+    /// <summary>The business identity of the event, stable across retries and reissues.</summary>
+    protected abstract Guid GetSourceEventId(TEvent evt);
 
     protected abstract string GetTransactionTypeCode(TEvent evt);
 

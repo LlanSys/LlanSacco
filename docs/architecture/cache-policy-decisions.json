@@ -12,6 +12,10 @@
     "Reason": "Configures product and default-channel ledger accounts. Ledger posting and mapping reads query the database directly."
   },
   {
+    "Symbol": "LS.Application.Features.Loans.LoanApplications.Commands.ReissueLoanLedgerEventCommand",
+    "Reason": "Publishes an existing loan ledger event again through the Loans outbox. It changes no loan state that a cached read serves."
+  },
+  {
     "Symbol": "LS.Application.Features.Accounting.Commands.UpsertGlMappingCommand",
     "Reason": "Configures a transaction-type GL mapping. Ledger posting and mapping reads query the database directly."
   },

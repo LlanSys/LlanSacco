@@ -21,6 +21,7 @@ public class MemberTransactionPostedIntegrationEventHandler(
     protected override string GetReferenceNumber(MemberTransactionPostedIntegrationEvent evt) => evt.Reference;
     protected override string GetDescription(MemberTransactionPostedIntegrationEvent evt) => evt.Notes ?? $"Auto-generated for Member Transaction {evt.MemberTransactionId}";
     protected override Guid GetTenantId(MemberTransactionPostedIntegrationEvent evt) => evt.TenantId;
+    protected override Guid GetSourceEventId(MemberTransactionPostedIntegrationEvent evt) => evt.MemberTransactionId;
 
     protected override Task<IEnumerable<CreateJournalEntryRequest>> CreateJournalEntriesAsync(MemberTransactionPostedIntegrationEvent evt, TransactionTypeGlMapping mapping)
     {

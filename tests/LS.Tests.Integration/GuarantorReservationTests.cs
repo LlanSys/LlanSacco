@@ -1209,6 +1209,96 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
     }
 
     [Fact]
+    public async Task Opening_entries_load_once_publish_no_ledger_events_and_must_be_the_first_entry()
+    {
+        var cutoff = new DateTimeOffset(2026, 11, 30, 21, 0, 0, TimeSpan.Zero);
+        var member = Guid.CreateVersion7();
+        var savings = SavingsProduct.Create("Opening savings", "OPN-S-" + Interlocked.Increment(ref _productSequence), 0, 0, true, 0, null, null, false, ActorId);
+        var shares = LS.Domain.Features.Banking.Shares.Entities.ShareProduct.Create("Opening shares", "OPN-SH-" + _productSequence, 100, 1, ActorId);
+        var deposits = LS.Domain.Features.Banking.Deposits.Entities.DepositProduct.Create(
+            "Opening fixed deposit", "OPN-FD-" + _productSequence, null, LS.Domain.Features.Banking.Deposits.Enums.DepositType.Fixed,
+            8, 12, 1000, LS.Domain.Features.Banking.Deposits.Enums.EarlyWithdrawalPenaltyStrategy.FlatPercentage, 1, null, null, ActorId);
+        var loanProduct = LoanProduct.Create(_tenant.TenantId, "OPN-LOAN", "Opening loan", null, 12, InterestMethod.ReducingBalance, 36, 1000000, ActorId);
+
+        await using (var db = new BankingDBContext(Options(), _tenant, new Actor()))
+        {
+            await db.Database.EnsureCreatedAsync();
+            foreach (var product in new object[] { savings, shares, deposits })
+            {
+                db.Add(product);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = new LoansDBContext(LoanOptions(), _tenant, _actor))
+        {
+            await db.Database.EnsureCreatedAsync();
+            db.Add(loanProduct);
+            await db.SaveChangesAsync();
+        }
+
+        await using var services = Services();
+        var openSavings = new LS.Application.Features.Banking.Savings.Commands.RecordOpeningSavingsBalanceCommand(member, savings.Id, 100000, cutoff, "OB:T:1:S");
+        var openShares = new LS.Application.Features.Banking.Shares.Commands.RecordOpeningShareHoldingCommand(member, shares.Id, 600, 60000, cutoff, "OB:T:1:SH");
+        var openDeposit = new LS.Application.Features.Banking.Deposits.Commands.RecordOpeningDepositBalanceCommand(
+            member, deposits.Id, 200000, 1500, cutoff.AddMonths(6), cutoff, "OB:T:1:FD");
+        var openLoan = new LS.Application.Features.Loans.LoanApplications.Commands.ImportOpeningLoanCommand(
+            "LEGACY-L-001", member, loanProduct.Id, 150000, 100000, 12, 24, 12, cutoff.AddMonths(-12), cutoff.AddDays(5), 2000, cutoff);
+
+        // Each entry loads, then a rerun returns the same account without a second effect.
+        for (var run = 0; run < 2; run++)
+        {
+            Assert.True((await SendAsync(services, openSavings)).IsSuccess);
+            Assert.True((await SendAsync(services, openShares)).IsSuccess);
+            Assert.True((await SendAsync(services, openDeposit)).IsSuccess);
+            var loanResult = await SendAsync(services, openLoan);
+            Assert.True(loanResult.IsSuccess, loanResult.Error?.Message);
+        }
+
+        // The same reference with different details is a conflict, never an overwrite.
+        Assert.False((await SendAsync(services, openSavings with { Amount = 1 })).IsSuccess);
+        Assert.False((await SendAsync(services, openShares with { NumberOfShares = 1 })).IsSuccess);
+        Assert.False((await SendAsync(services, openDeposit with { Principal = 1 })).IsSuccess);
+        Assert.False((await SendAsync(services, openLoan with { OriginalPrincipal = 1 })).IsSuccess);
+
+        // A second opening on an account that already has a balance is refused.
+        Assert.False((await SendAsync(services, openSavings with { Reference = "OB:T:2:S" })).IsSuccess);
+        Assert.False((await SendAsync(services, openShares with { Reference = "OB:T:2:SH" })).IsSuccess);
+
+        await using (var bank = new BankingDBContext(Options(), _tenant, new Actor()))
+        {
+            var account = await bank.Set<SavingsAccount>().SingleAsync(a => a.MemberId == member);
+            Assert.Equal(100000, account.Balance);
+            Assert.Single(await bank.Set<SavingsTransaction>().Where(t => t.SavingsAccountId == account.Id).ToListAsync());
+
+            var holding = await bank.Set<LS.Domain.Features.Banking.Shares.Entities.ShareAccount>().SingleAsync(a => a.MemberId == member);
+            Assert.Equal((600, 60000m), (holding.TotalShares, holding.TotalValue));
+
+            var deposit = await bank.Set<LS.Domain.Features.Banking.Deposits.Entities.DepositAccount>().SingleAsync(a => a.MemberId == member);
+            Assert.Equal((200000m, 1500m), (deposit.Balance, deposit.AccruedInterest));
+
+            // Opening entries publish nothing: no ledger or business event leaves Banking.
+            Assert.Empty(await bank.Set<OutboxMessage>().ToListAsync());
+        }
+
+        await using (var loans = new LoansDBContext(LoanOptions(), _tenant, _actor))
+        {
+            var loan = await loans.LoanApplications.SingleAsync(l => l.ApplicationNumber == "LEGACY-L-001");
+            Assert.Equal(LoanStatus.Active, loan.Status);
+            Assert.Equal((150000m, 100000m, 2000m), (loan.PrincipalAmount, loan.OutstandingPrincipal, loan.OutstandingInterest));
+            Assert.Equal(cutoff, loan.OpeningBalanceCutoff);
+
+            // D4: the remaining 12 instalments are regenerated from the outstanding principal, starting on the next due date.
+            var schedule = await loans.Set<LoanRepaymentSchedule>().Where(s => s.LoanApplicationId == loan.Id).OrderBy(s => s.InstallmentNumber).ToListAsync();
+            Assert.Equal(12, schedule.Count);
+            Assert.Equal(cutoff.AddDays(5).Date, schedule[0].DueDate.Date);
+            Assert.Equal(100000m, schedule.Sum(s => s.PrincipalExpected));
+            Assert.Empty(await loans.Set<OutboxMessage>().ToListAsync());
+        }
+    }
+
+    [Fact]
     public async Task Consent_rejects_another_member_or_unverified_identity_and_an_empty_security_list_cannot_disburse()
     {
         var first = await SeedAsync();

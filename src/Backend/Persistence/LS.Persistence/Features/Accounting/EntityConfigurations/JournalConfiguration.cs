@@ -1,3 +1,4 @@
+using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Features.Accounting.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -15,6 +16,11 @@ internal sealed class JournalConfiguration : IEntityTypeConfiguration<Journal>
         builder.Property(e => e.ReferenceNumber).IsRequired().HasMaxLength(100);
         builder.Property(e => e.Description).IsRequired().HasMaxLength(500);
         builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(50);
+        // Existing journals are operational; the column default covers rows written before the kind existed.
+        builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20).HasDefaultValue(JournalKind.Operational).HasSentinel((JournalKind)0);
+
+        // At most one opening journal per cutover batch.
+        builder.HasIndex(e => new { e.TenantId, e.SourceBatchId }).IsUnique().HasFilter("\"SourceBatchId\" IS NOT NULL");
 
         builder.HasIndex(e => new { e.TenantId, e.ReferenceNumber }).IsUnique();
 

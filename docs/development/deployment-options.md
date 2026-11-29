@@ -80,6 +80,39 @@ If an existing Container App has reached Azure's terminal `Failed` provisioning 
 
 The deployment workflow, not the provisioning workflow, owns the production application image and its GHCR or ACR registry credentials. This prevents an infrastructure refresh from sending traffic back to a placeholder image.
 
+### Isolated Stamp Provisioning
+
+`Provision Isolated Stamp` (`.github/workflows/provision-isolated-stamp.yml`) is dispatched by the control plane when KYC is approved for a tenant on an isolated stamp. It is not meant to be run by hand: the control plane accepts a result only for the attempt it dispatched. It validates its inputs, deploys `ops/azure/stamp-isolated/main.bicep` (PostgreSQL), and reports success or failure to `POST /api/v1/control-plane/provisioning/{tenantId}/attempts/{operationId}` with a GitHub OIDC token (`scripts/report-stamp-provisioning.ps1`). See [SaaS multitenancy strategy](../architecture/saas-multitenancy-strategy.md#automated-isolated-stamp-provisioning) for the trust model.
+
+GitHub settings (the job runs in the `azure-prod` environment):
+
+| Kind | Name | Purpose |
+|---|---|---|
+| Variable | `LLANSACCO_DEPLOYMENT_ENABLED` | Must be `true`, or the job is skipped and the attempt times out. |
+| Variable | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Azure OIDC sign-in for the provisioning service principal. |
+| Variable | `AZURE_REGION` | Stamp region. Defaults to `eastus`. |
+| Variable | `AZURE_POSTGRES_ADMIN_LOGIN` | PostgreSQL administrator login. Defaults to `lsadmin`. |
+| Variable | `AZURE_PROVISIONER_OBJECT_ID` | Object ID of the provisioning service principal. It is granted Key Vault Secrets User on the new stamp Key Vault so the workflow can read the connection string it reports. |
+| Variable | `PROVISIONING_CALLBACK_ORIGIN` | HTTPS origin of the central control-plane API, for example `https://api.example.com`. |
+| Variable | `PROVISIONING_CALLBACK_AUDIENCE` | Optional. OIDC audience; defaults to `urn:llansacco:provisioning` and must match the API setting. |
+| Secret | `AZURE_POSTGRES_ADMIN_PASSWORD` | PostgreSQL administrator password. Replaces `AZURE_SQL_ADMIN_PASSWORD` for this workflow. |
+
+The provisioning service principal also needs rights to create the resource group and deploy into it (for example Contributor and User Access Administrator, or Owner, on the subscription), because the template creates role assignments.
+
+Control-plane API configuration:
+
+| Setting | Value |
+|---|---|
+| `ControlPlane:GitHub:Pat`, `ControlPlane:GitHub:RepoOwner`, `ControlPlane:GitHub:RepoName` | Token and repository used to dispatch the workflow. The token needs Actions write on the repository. |
+| `ControlPlane:GitHub:Ref` | Optional dispatch ref. Defaults to `main`; must match `ControlPlane:Provisioning:Authentication:Ref`. |
+| `ControlPlane:Provisioning:Enabled` | `true` on the central control plane to run `ProvisioningTimeoutWorker`. |
+| `ControlPlane:Provisioning:Authentication:Enabled` | `true` to accept provisioning results. |
+| `ControlPlane:Provisioning:Authentication:Repository` | `owner/repo`, exactly as GitHub reports it. |
+| `ControlPlane:Provisioning:Authentication:RepositoryId` | The immutable numeric repository ID (`gh api repos/OWNER/REPO --jq .id`). |
+| `ControlPlane:Provisioning:Authentication:Subject` | `repo:OWNER/REPO:environment:azure-prod`. |
+| `ControlPlane:Provisioning:Authentication:Ref` | Defaults to `refs/heads/main`. |
+| `ControlPlane:Provisioning:Authentication:Audience` | Defaults to `urn:llansacco:provisioning`. |
+
 ## Non-Azure Container Hosts
 
 ### DigitalOcean

@@ -156,6 +156,11 @@ public static class DependencyInjection
         }
 
         AddServices(services, authProviderSettings, messagingSettings, backgroundJobSettings);
+        if (configuration.GetValue<bool>("ControlPlane:Provisioning:Enabled"))
+        {
+            // Only the central control plane dispatches isolated stamps, so only it times out their attempts.
+            services.AddHostedService<LS.Infrastructure.Features.ControlPlane.Provisioning.ProvisioningTimeoutWorker>();
+        }
 
         return services;
     }
@@ -178,6 +183,7 @@ public static class DependencyInjection
         services.AddHttpClient<IApiService, ApiService>();
         services.AddHttpClient<LS.Application.Features.ControlPlane.Tenants.Contracts.IStampProvisioner, LS.Infrastructure.Features.ControlPlane.Provisioning.GitHubActionsStampProvisioner>();
         services.AddScoped<BackgroundExecutionContext>();
+        services.AddScoped<LS.Infrastructure.Features.IAM.Provisioning.TenantRoleProvisioner>();
         services.AddScoped<IBackgroundRequestSender, BackgroundRequestSender>();
         services.AddScoped<LS.Application.Features.CheckOff.Jobs.ChildCheckoffChunkJob>();
         services.AddScoped<ICurrentTenantProvider, CurrentTenantProvider>();

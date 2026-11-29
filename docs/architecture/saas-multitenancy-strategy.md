@@ -171,6 +171,16 @@ Hostname resolution does not require an authenticated user. The middleware resol
 
 ---
 
+## Identity Isolation
+
+- **Users and roles are tenant-owned.** `AppRole.TenantId` scopes roles like users; role names are unique per tenant (`UX_Roles_Tenant_Name`). The tenant query filter applies to both.
+- **Writes stay in the tenant.** `DBContextHelper.EnforceTenantOwnership` rejects any tenant-scoped row added, modified or deleted outside the current tenant. `IdentityTenantWriteBoundary` rejects identity join rows (user roles, user and role claims, sessions, tokens) that reference another tenant's user or role.
+- **Authority is live.** `LiveAuthorityMiddleware` re-reads the account, its tenant's roles and its permissions on every request; a deactivated account is refused immediately.
+- **Standard roles per tenant.** `TenantRoleProvisioner` creates the standard role set for a tenant when it is activated (and for the host tenant in development seeding). Roles created by tenant administrators stay in their tenant.
+- **Platform permissions are never on roles.** They are granted directly to host-tenant users and require MFA.
+
+---
+
 ## Tenant Lifecycle States
 
 The tenant lifecycle is modelled as an explicit state machine. **No provisioning occurs unless the KYC gate is explicitly cleared by a Platform Operator.**
@@ -178,10 +188,10 @@ The tenant lifecycle is modelled as an explicit state machine. **No provisioning
 | Status | Meaning | Who transitions | Expected Operator Action |
 |---|---|---|---|
 | `PendingKYC` | Default on creation. Identity and compliance checks are outstanding. | System (on create) | Operator reviews client documents and calls `POST /api/v1/control-plane/tenants/{id}/approve-kyc` once satisfied. |
-| `PendingProvisioning` | KYC cleared. Waiting for operator to trigger infrastructure provisioning. | Operator (approve-kyc) | Operator calls `POST /api/v1/control-plane/tenants/{id}/provision` to dispatch the GitHub Actions stamp workflow. |
-| `Provisioning` | Infrastructure is being deployed via GitHub Actions. | System (provision) | Wait for the provisioning workflow to complete, then call `POST /api/v1/control-plane/tenants/{id}/activate`. |
-| `ProvisioningFailed` | The GitHub Actions workflow dispatch failed. Infrastructure may not exist. | System (failed dispatch) | Diagnose the failure via GitHub Actions logs. Fix the configuration, then re-trigger via `POST /api/v1/control-plane/tenants/{id}/provision`. |
-| `Active` | Fully operational. Tenant traffic is served. | Operator (activate) | None. |
+| `PendingProvisioning` | KYC cleared; transient while `approve-kyc` decides how to provision. | Operator (approve-kyc) | None. Pooled tenants go straight to `Active`; isolated tenants go to `Provisioning`. |
+| `Provisioning` | An isolated-stamp provisioning attempt is running in GitHub Actions. The tenant records the attempt's `ProvisioningOperationId` and `ProvisioningDeadline`. | System (approve-kyc) | None. The workflow reports the result and the control plane activates the tenant. |
+| `ProvisioningFailed` | Dispatch failed, the workflow reported failure, or the attempt passed its deadline. Infrastructure may be partial. | System (dispatch failure, failure report, or `ProvisioningTimeoutWorker`) | Diagnose the GitHub Actions run and API logs, fix the cause, then recover as described in the [onboarding runbook](tenant-onboarding-workflow.md#4-provisioningfailed-recovery). |
+| `Active` | Fully operational. Tenant traffic is served. | System (provisioning result or pooled approval) or Operator (activate) | None. |
 | `Suspended` | Tenant is temporarily blocked. Requests for this tenant will not be served. | Operator | Call `POST /api/v1/control-plane/tenants/{id}/activate` to restore access. |
 
 > [!IMPORTANT]
@@ -189,6 +199,20 @@ The tenant lifecycle is modelled as an explicit state machine. **No provisioning
 
 > [!CAUTION]
 > **Never skip the KYC gate** — even for manual internal tenants. A tenant in `PendingKYC` is a holding pen. Routing live traffic to an unverified tenant is a compliance and fraud risk.
+
+## Automated Isolated-Stamp Provisioning
+
+Isolated stamps are provisioned by `.github/workflows/provision-isolated-stamp.yml`, which reports its own result. The control plane trusts that report only because of three independent checks:
+
+1. **A dedicated identity.** The workflow authenticates with a GitHub Actions OIDC token, not an IAM session. `StampProvisioningAuthentication` registers the `GitHubStampProvisioning` JWT scheme (issuer `https://token.actions.githubusercontent.com`, RS256 only, signed audience, lifetime enforced). It is never a default scheme, so IAM tokens cannot reach the endpoint and the GitHub token cannot reach anything else.
+2. **A pinned workflow.** The `StampProvisioning.Complete` policy requires the exact `repository`, immutable `repository_id`, `sub` (which includes the GitHub environment), `ref`, a `workflow_ref` of `provision-isolated-stamp.yml` on that ref, and a positive `run_id`. Forks, other branches, other workflows and other environments are rejected. With `ControlPlane:Provisioning:Authentication:Enabled` off, the policy rejects every caller; enabling it without the pinned values fails at startup.
+3. **A tracked attempt.** `approve-kyc` persists a new `ProvisioningOperationId` and a `ProvisioningDeadline` before dispatching. `StampProvisioningController` (`POST /api/v1/control-plane/provisioning/{tenantId}/attempts/{operationId}`) sends the report to `CompleteTenantProvisioningCommand`, which accepts it only for the current, unexpired attempt of a tenant on an isolated stamp. It requires a PostgreSQL provider and an HTTPS client origin. A repeated success report is idempotent; a report with a different destination is rejected. A failure report moves the tenant to `ProvisioningFailed`.
+
+`ProvisioningTimeoutWorker` (enabled with `ControlPlane:Provisioning:Enabled` on the central control plane) checks every 30 seconds and fails attempts past their deadline. It also fails tenants left in `Provisioning` without an attempt, which covers rows from before attempts were tracked.
+
+The workflow derives Azure resource names from the stamp ID (`ls` plus 12 hex characters), because stamp names are free text. The stamp's database connection string leaves Key Vault only in the masked report to the control plane, which encrypts it at rest.
+
+Not yet ported: a database readiness check before activation, and an operator retry that starts a new attempt. Until then, recover a failed attempt as described in the onboarding runbook. GitHub settings and API configuration are listed in [deployment options](../development/deployment-options.md#isolated-stamp-provisioning).
 
 
 ## Future Enhancements & MUST DOs
@@ -225,13 +249,15 @@ Stripe Checkout  ──►           POST /api/v1/onboarding/payment/start
   │                             - Creates a Stripe Checkout Session
   │                             - On success webhook: marks payment verified
   ▼
-Operator Triggers Provision ►  POST /api/v1/control-plane/tenants/{id}/provision
+Isolated Stamp Provisioning ►  (dispatched by approve-kyc for isolated stamps)
   │                             - Transitions: PendingProvisioning → Provisioning
+  │                             - Records ProvisioningOperationId + ProvisioningDeadline
   │                             - Dispatches GitHubActionsStampProvisioner
   ▼
-Tenant Activated  ──►          POST /api/v1/control-plane/tenants/{id}/activate
+Tenant Activated  ──►          POST /api/v1/control-plane/provisioning/{id}/attempts/{operationId}
+                                - Called by the provisioning workflow (GitHub OIDC)
                                 - Transitions: Provisioning → Active
-                                - Sends "Your account is ready" email
+                                - Sends "Your account is ready" email (downstream)
 ```
 
 #### Design Guidance

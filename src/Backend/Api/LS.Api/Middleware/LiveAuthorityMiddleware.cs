@@ -47,8 +47,8 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
         }
 
         var roles = from membership in iam.UserRoles.AsNoTracking()
-                    join role in iam.Roles.AsNoTracking() on membership.RoleId equals role.Id
-                    where membership.UserId == userId && role.Name != null
+                    join role in iam.Roles.IgnoreQueryFilters().AsNoTracking() on membership.RoleId equals role.Id
+                    where membership.UserId == userId && role.TenantId == tenantId && !role.IsDeleted && role.Name != null
                     select role;
         var roleNames = await roles.Select(role => role.Name!).ToArrayAsync(cancellationToken).ConfigureAwait(false);
         var rolePermissions = await (from role in roles
@@ -61,7 +61,7 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
             .Select(claim => claim.ClaimValue!)
             .ToArrayAsync(cancellationToken).ConfigureAwait(false);
 
-        // Platform permissions only ever come from a direct grant; a role (shared by every tenant) never carries one.
+        // Platform permissions only ever come from a direct grant to a host-tenant user; a role never carries one.
         var permissions = directPermissions
             .Concat(rolePermissions.Where(key => !PlatformPermissions.IsDefined(key)))
             .Where(key => !string.IsNullOrWhiteSpace(key))

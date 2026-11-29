@@ -169,6 +169,16 @@ Hostname resolution does not require an authenticated user. The middleware resol
 
 ---
 
+## Identity Isolation
+
+- **Users and roles are tenant-owned.** `AppRole.TenantId` scopes roles like users; role names are unique per tenant (`UX_Roles_Tenant_Name`). The tenant query filter applies to both.
+- **Writes stay in the tenant.** `DBContextHelper.EnforceTenantOwnership` rejects any tenant-scoped row added, modified or deleted outside the current tenant. `IdentityTenantWriteBoundary` rejects identity join rows (user roles, user and role claims, sessions, tokens) that reference another tenant's user or role.
+- **Authority is live.** `LiveAuthorityMiddleware` re-reads the account, its tenant's roles and its permissions on every request; a deactivated account is refused immediately.
+- **Standard roles per tenant.** `TenantRoleProvisioner` creates the standard role set for a tenant when it is activated (and for the host tenant in development seeding). Roles created by tenant administrators stay in their tenant.
+- **Platform permissions are never on roles.** They are granted directly to host-tenant users and require MFA.
+
+---
+
 ## Tenant Lifecycle States
 
 The tenant lifecycle is modelled as an explicit state machine. **No provisioning occurs unless the KYC gate is explicitly cleared by a Platform Operator.**

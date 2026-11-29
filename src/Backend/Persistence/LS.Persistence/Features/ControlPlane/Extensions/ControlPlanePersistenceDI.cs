@@ -37,7 +37,7 @@ public static class ControlPlanePersistenceDI
                 .ReplaceService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsSqlGenerator, IdempotentNpgsqlMigrationsSqlGenerator>();
 
 
-            if (environment?.IsDevelopment() == true || environment?.IsStaging() == true)
+            if (LS.Persistence.Common.SensitiveDataLogging.IsEnabled(configuration, environment))
             {
                 options.EnableSensitiveDataLogging();
             }

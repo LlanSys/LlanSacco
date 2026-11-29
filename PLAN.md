@@ -200,13 +200,13 @@ EventIds are structured by architectural layer to simplify searching in logs:
 
 ### Phase 2 - Platform Storage, Cache, Validation, Messaging
 *Goal: harden shared platform services before deployment work.*
-- [~] **Harden HybridCacheService:** Query caching is wired; certify `GetOrCreateAsync` behavior and remove any remaining dummy/negative cache paths that can pollute cache state.
-- [~] **Enable Redis L1 Eviction Bus:** Redis distributed cache and `IConnectionMultiplexer` registration exist; certify multi-node invalidation behavior explicitly.
+- [x] **Harden HybridCacheService:** Query caching is certified locally: cached reads skip the database and invalidating commands force a fresh read ([verification](docs/architecture/platform-phase-2-verification.md)).
+- [~] **Enable Redis L1 Eviction Bus:** Single-node invalidation is certified; multi-node invalidation needs two API instances and moves to the platform Phase 4 deploy smoke.
 - [x] **Add Namespace Dependency Tests:** NetArchTest blocks cross-bounded-context namespace references.
 - [x] **Configure Output Caching:** `AddOutputCache`, `UseOutputCache`, and lookup endpoint policies are registered.
 - [x] **Response Compression:** ASP.NET Core response compression is registered and controlled by `ResponseCompression` settings.
 - [x] **Provider-Based Email Delivery:** Local Mailpit and production SendGrid API modes are registered; personal mailbox SMTP is not a production delivery path.
-- [~] **Profile Media Storage:** Local and Azure Blob profile picture providers exist behind `IProfilePictureStorage`; certify Azure settings with real storage.
+- [~] **Profile Media Storage:** Upload, content-signature validation and download are certified against Azurite with the Azure Blob provider; a real storage account moves to the platform Phase 4 deploy smoke.
 - [x] **Validation Coverage:** Shared DTO validators and Application write-command validators are being expanded for admin/customer/employee/reference flows.
 - [x] **MassTransit/Outbox:** RabbitMQ/Azure Service Bus switching and EF outbox are wired; RabbitMQ publish/consume and health behavior are certified locally, while Azure Service Bus certification remains cloud-dependent.
 

@@ -66,18 +66,8 @@ internal static partial class DependencyInjection
                 policy => policy
                     .RequireAuthenticatedUser()
                     .RequireClaim(System.Security.Claims.ClaimTypes.NameIdentifier));
-
-            options.AddPolicy(
-                "ProvisioningCallback",
-                policy =>
-                {
-                    policy.RequireAuthenticatedUser();
-                    // When GitHub Actions authenticates via Entra ID Workload Identity,
-                    // we can assert that the token contains the specific 'Provisioner' app role,
-                    // or validate specific OIDC claims.
-                    policy.RequireClaim("roles", "Provisioner");
-                });
         });
+        services.AddStampProvisioningAuthentication(configuration);
 
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionAuthorizationPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

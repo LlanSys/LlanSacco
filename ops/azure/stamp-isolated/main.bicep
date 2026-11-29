@@ -4,12 +4,12 @@ param location string = resourceGroup().location
 @description('The unique prefix for naming resources.')
 param resourcePrefix string = 'btapp'
 
-@description('The administrator login username for the SQL server.')
-param sqlAdministratorLogin string
+@description('The administrator login for the PostgreSQL flexible server.')
+param postgresAdministratorLogin string
 
-@description('The administrator login password for the SQL server.')
+@description('The administrator password for the PostgreSQL flexible server.')
 @secure()
-param sqlAdministratorLoginPassword string
+param postgresAdministratorLoginPassword string
 
 @description('The deployment target for the web layer.')
 @allowed([
@@ -24,6 +24,9 @@ param manageContainerApps bool = true
 @description('Optional Azure Cache for Redis connection string. When empty, cache falls back to the configured non-Azure provider.')
 @secure()
 param azureCacheConnectionString string = ''
+
+@description('Object ID of the provisioning workflow service principal. It is granted secret read on the stamp Key Vault to report the workspace connection string.')
+param provisionerPrincipalId string = ''
 
 // Resource Names
 var postgresServerName = '${resourcePrefix}-sql-${uniqueString(resourceGroup().id)}'
@@ -45,8 +48,8 @@ module postgres '../modules/postgres.bicep' = {
   params: {
     serverName: postgresServerName // Using same naming convention for simplicity
     databaseName: 'bt'
-    administratorLogin: sqlAdministratorLogin
-    administratorLoginPassword: sqlAdministratorLoginPassword
+    administratorLogin: postgresAdministratorLogin
+    administratorLoginPassword: postgresAdministratorLoginPassword
     location: location
     allowAzureIps: true
   }
@@ -134,8 +137,9 @@ module keyVault '../modules/keyvault.bicep' = {
     keyVaultName: keyVaultName
     location: location
     apiPrincipalId: apiPrincipalId
+    provisionerPrincipalId: provisionerPrincipalId
 #disable-next-line BCP318
-    databaseConnectionString: 'Host=${postgres.outputs.?serverFullyQualifiedDomainName ?? ''};Port=5432;Database=${postgres.outputs.?databaseName ?? ''};Username=${sqlAdministratorLogin};Password=${sqlAdministratorLoginPassword};Ssl Mode=Require;Trust Server Certificate=false;'
+    databaseConnectionString: 'Host=${postgres.outputs.?serverFullyQualifiedDomainName ?? ''};Port=5432;Database=${postgres.outputs.?databaseName ?? ''};Username=${postgresAdministratorLogin};Password=${postgresAdministratorLoginPassword};Ssl Mode=Require;Trust Server Certificate=false;'
     serviceBusNamespaceName: serviceBus.outputs.serviceBusNamespaceName
     azureCacheConnectionString: !empty(azureCacheConnectionString) ? azureCacheConnectionString : redis.outputs.redisConnectionString
     communicationConnectionString: communication.outputs.communicationConnectionString
@@ -162,3 +166,6 @@ output sqlDatabaseName string = postgres.outputs.?databaseName ?? ''
 output apiHost string = deploymentTarget == 'container-apps' ? (containerApps.outputs.?apiFqdn ?? '') : (appService.outputs.?apiDefaultHostName ?? '')
 #disable-next-line BCP318
 output uiHost string = deploymentTarget == 'container-apps' ? (containerApps.outputs.?uiFqdn ?? '') : (appService.outputs.?uiDefaultHostName ?? '')
+
+@description('The stamp Key Vault. The provisioning workflow reads the workspace connection string from it.')
+output keyVaultName string = keyVaultName

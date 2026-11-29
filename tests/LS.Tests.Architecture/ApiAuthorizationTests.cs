@@ -23,7 +23,8 @@ public sealed class ApiAuthorizationTests
         "PaymentsController.MpesaC2BValidation",
         "PaymentsController.MpesaC2BConfirmation",
         "ProfileController.GetProfilePicture",
-        "ProfileController.UpdateProfilePicture"
+        "ProfileController.UpdateProfilePicture",
+        "StampProvisioningController.Complete" // Dedicated GitHub OIDC policy; IAM bearer permissions cannot authenticate this endpoint.
     ];
 
     private static readonly string[] MemberOwnedActions =
@@ -97,6 +98,19 @@ public sealed class ApiAuthorizationTests
             .ToList();
 
         Guardrails.ArchitectureDebt.AssertMembers("AUTH001", actionsWithoutPermissions, "Feature action lacks RequirePermission; Authorize alone is insufficient", 7);
+    }
+
+    [Fact]
+    public void StampProvisioningController_Should_Only_Accept_The_Provisioning_Workflow_Identity()
+    {
+        var controller = AssemblyReferences.Api.GetTypes().Single(type => type.Name == "StampProvisioningController");
+
+        Assert.False(controller.IsDefined(typeof(AllowAnonymousAttribute), inherit: true));
+        Assert.False(controller.IsDefined(typeof(RequirePermissionAttribute), inherit: true));
+        Assert.Equal("StampProvisioning.Complete", controller.GetCustomAttribute<AuthorizeAttribute>()!.Policy);
+        Assert.All(
+            controller.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
+            method => Assert.False(method.IsDefined(typeof(AllowAnonymousAttribute)) || method.IsDefined(typeof(AuthorizeAttribute))));
     }
 
     [Fact]

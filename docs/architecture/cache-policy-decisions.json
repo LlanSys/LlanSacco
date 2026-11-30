@@ -558,5 +558,7 @@
   {
     "Symbol": "LS.Application.Features.Cutover.OpeningBalances.Commands.RejectOpeningBalanceBatchCommand",
     "Reason": "Rejects a cutover batch. Cutover reads query the database directly; nothing is cached."
+    "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.InviteTenantAdministratorCommand",
+    "Reason": "Writes identity accounts and roles in the target tenant; identity and authority reads are not cached and are re-read on every request."
   }
 ]

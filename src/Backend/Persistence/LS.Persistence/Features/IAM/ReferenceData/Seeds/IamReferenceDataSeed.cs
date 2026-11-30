@@ -70,6 +70,7 @@ internal static class IamReferenceDataSeed
         CreateAction("01a20ff5-7ec4-70fe-a798-acf2360f2db6", "view_tenants", "View Tenants", "View tenants and their status."),
         CreateAction("01a20ff5-7ec4-7847-893c-a4a0fca0de49", "create_tenants", "Create Tenants", "Create tenants."),
         CreateAction("01a20ff5-7ec4-7a77-9b10-5402fd51d4ba", "edit_tenants", "Edit Tenants", "Update tenant details."),
+        CreateAction("01a2c3e1-5b7d-7c42-9e18-3f6a2d9b0c11", "manage_tenant_administrators", "Manage Tenant Administrators", "Invite and re-invite a tenant's administrators."),
         CreateAction("01a20ff5-7ec4-7894-b42a-86a02c70229e", "manage_tenant_lifecycle", "Manage Tenant Lifecycle", "Activate, suspend and complete provisioning of tenants."),
         CreateAction("01a20ff5-7ec4-79dd-858f-e4f1b4bb973b", "manage_tenant_modules", "Manage Tenant Modules", "Enable or disable tenant modules."),
         CreateAction("01a20ff5-7ec4-7709-8eed-3bcafe603de4", "migrate_tenants", "Migrate Tenants", "Move tenants between deployment stamps."),

@@ -1291,6 +1291,21 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a22968-42ed-7dae-8b84-7307ad35021f"),
+                            Action = "manage_tenant_administrators",
+                            Context = "ControlPlane",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Invite and re-invite a tenant's administrators.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "control_plane.manage_tenant_administrators",
+                            Resource = "control_plane",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20ff5-7ec3-79dc-91b8-0c3e7d5bf784"),
                             Action = "manage_tenant_lifecycle",
                             Context = "ControlPlane",
@@ -3047,6 +3062,19 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "edit_tenants",
                             Label = "Edit Tenants",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2c3e1-5b7d-7c42-9e18-3f6a2d9b0c11"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Invite and re-invite a tenant's administrators.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "manage_tenant_administrators",
+                            Label = "Manage Tenant Administrators",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

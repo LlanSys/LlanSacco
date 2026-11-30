@@ -12,6 +12,12 @@ public sealed class OrgSettings
     /// </summary>
     public string[] CentralApiHosts { get; init; } = [];
 
+    /// <summary>
+    /// Browser origins of shared UIs that serve more than one tenant. A request from any other origin must come
+    /// from exactly one Active tenant's dedicated frontend origin.
+    /// </summary>
+    public string[] CentralFrontendOrigins { get; init; } = [];
+
     /// <summary>When set, only tenants placed on this deployment stamp are served.</summary>
     public Guid? DeploymentStampId { get; init; }
 

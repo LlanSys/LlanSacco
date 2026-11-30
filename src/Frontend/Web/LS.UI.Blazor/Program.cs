@@ -99,6 +99,7 @@ builder.Services
 builder.Services.AddScoped<ITokenStorage, TokenStorage>();
 builder.Services.AddScoped<IServerTokenStore, ServerTokenStore>();
 
+builder.Services.AddScoped<LS.UI.Blazor.Features.IAM.Users.Implementations.FrontendTenantContext>();
 builder.Services.AddScoped<IAuthSession, AuthSession>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<LS.UI.Blazor.Features.IAM.Users.State.PasswordRecoveryState>();

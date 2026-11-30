@@ -538,5 +538,9 @@
   {
     "Symbol": "LS.Application.Features.Shared.Payments.CommandHandlers.ProcessPaymentWebhookCommand",
     "Reason": "Records a provider result. Payment status, history and affected financial reads bypass caching."
+  },
+  {
+    "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.SetTenantFrontendAddressCommand",
+    "Reason": "Tenant reads are not cached and tenant resolution reads the catalog on every request, so a new address applies immediately."
   }
 ]

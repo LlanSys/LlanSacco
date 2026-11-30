@@ -4,6 +4,8 @@ using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.CheckOff.Entities;
+using LS.Domain.Features.Cutover.Entities;
+using LS.Persistence.Features.Cutover.DataContext;
 using LS.Domain.Features.Dividends.Entities;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
@@ -58,6 +60,16 @@ public abstract class SaccoTenantIsolationTests<TFixture>(TFixture fixture) : IC
             static (options, tenant, actor) => new CheckOffDBContext(options, tenant, actor),
             static (tenant, index) => Employer.Create(
                 tenant, $"Employer {index}", "Contact", $"sacco-{index}@example.test", $"+25470000000{index}", ActorId));
+
+    [Fact]
+    [Trait("TenantIsolation", nameof(CutoverDBContext))]
+    public Task Cutover_QueriesAreScopedToTheCurrentTenant() =>
+        AssertTenantIsolationAsync<CutoverDBContext, OpeningBalanceBatch>(
+            static (options, tenant, actor) => new CutoverDBContext(options, tenant, actor),
+            static (tenant, index) => new OpeningBalanceBatch
+            {
+                TenantId = tenant, Cutoff = DateTimeOffset.UtcNow, MappingVersion = $"V{index}", PreparedBy = ActorId, CreatedBy = ActorId
+            });
 
     [Fact]
     [Trait("TenantIsolation", nameof(DividendsDBContext))]

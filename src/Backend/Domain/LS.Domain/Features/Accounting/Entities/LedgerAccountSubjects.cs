@@ -8,9 +8,10 @@ public static class LedgerAccountSubjects
     public const string LoanProduct = "LOAN_PRODUCT";
     public const string SavingsProduct = "SAVINGS_PRODUCT";
     public const string ShareProduct = "SHARE_PRODUCT";
+    public const string DepositProduct = "DEPOSIT_PRODUCT";
     public const string DefaultPaymentChannel = "DEFAULT_PAYMENT_CHANNEL";
 
-    public static IReadOnlyList<string> All { get; } = [LoanProduct, SavingsProduct, ShareProduct, DefaultPaymentChannel];
+    public static IReadOnlyList<string> All { get; } = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, DefaultPaymentChannel];
 
     public static bool IsSupported(string? subject) => subject is not null && All.Contains(subject, StringComparer.Ordinal);
 
@@ -20,6 +21,7 @@ public static class LedgerAccountSubjects
     {
         LoanProduct => AccountType.Asset,
         SavingsProduct => AccountType.Liability,
+        DepositProduct => AccountType.Liability,
         ShareProduct => AccountType.Equity,
         DefaultPaymentChannel => AccountType.Asset,
         _ => throw new ArgumentOutOfRangeException(nameof(subject), subject, "Unsupported ledger account subject.")
@@ -30,6 +32,7 @@ public static class LedgerAccountSubjects
     {
         LoanProduct => AccountType.Revenue,
         SavingsProduct => AccountType.Expense,
+        DepositProduct => AccountType.Expense,
         _ => null
     };
 }

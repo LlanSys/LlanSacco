@@ -268,5 +268,15 @@
     "Entity": "LS.Domain.Features.Membership.Entities.MemberTransaction",
     "Mode": "FinancialHistory",
     "Reason": "The member transaction reference and amount preserve the account’s financial history."
+  },
+  {
+    "Entity": "LS.Domain.Features.Cutover.Entities.OpeningBalanceBatch",
+    "Mode": "FinancialHistory",
+    "Reason": "An opening-balance batch is the approval and reconciliation evidence for a tenant's opening book; rejected batches are kept."
+  },
+  {
+    "Entity": "LS.Domain.Features.Cutover.Entities.OpeningBalanceRow",
+    "Mode": "FinancialHistory",
+    "Reason": "Each source row and its dry-run outcome evidence what was carried over from the legacy book."
   }
 ]

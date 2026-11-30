@@ -1861,6 +1861,51 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a229fb-a490-7f30-8d75-2ab537a3c2b1"),
+                            Action = "view",
+                            Context = "Cutover",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "View opening-balance batches, exceptions and control reports.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "opening-balances.view",
+                            Resource = "opening-balances",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a229fb-a490-7add-aea4-aac5ca5ef4bc"),
+                            Action = "prepare",
+                            Context = "Cutover",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Upload opening-balance batches and run the dry run.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "opening-balances.prepare",
+                            Resource = "opening-balances",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a229fb-a490-764e-88df-3a67106828d4"),
+                            Action = "approve",
+                            Context = "Cutover",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject a validated opening-balance batch (not its preparer).",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "opening-balances.approve",
+                            Resource = "opening-balances",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20921-9d64-7425-a488-6ed6904e1fdb"),
                             Action = "view",
                             Context = "Loans",
@@ -3284,6 +3329,19 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a229fb-a490-759b-a48b-55b52f440e8b"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Legacy book cutover and opening balances.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "Cutover",
+                            Label = "Cutover",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20921-9d64-70bd-8750-72c87b5a85b1"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -3619,6 +3677,20 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "checkoff",
                             Label = "Check-off",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a229fb-a490-7675-a2cc-945eca63dffa"),
+                            ContextKey = "Cutover",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Opening-balance import batches.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "opening-balances",
+                            Label = "Opening balances",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

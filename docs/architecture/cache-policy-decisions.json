@@ -538,5 +538,21 @@
   {
     "Symbol": "LS.Application.Features.Shared.Payments.CommandHandlers.ProcessPaymentWebhookCommand",
     "Reason": "Records a provider result. Payment status, history and affected financial reads bypass caching."
+  },
+  {
+    "Symbol": "LS.Application.Features.Cutover.OpeningBalances.Commands.UploadOpeningBalanceBatchCommand",
+    "Reason": "Stages a cutover batch. Cutover reads query the database directly; nothing is cached."
+  },
+  {
+    "Symbol": "LS.Application.Features.Cutover.OpeningBalances.Commands.ValidateOpeningBalanceBatchCommand",
+    "Reason": "Records a dry run on a cutover batch. Cutover reads query the database directly; nothing is cached."
+  },
+  {
+    "Symbol": "LS.Application.Features.Cutover.OpeningBalances.Commands.ApproveOpeningBalanceBatchCommand",
+    "Reason": "Approves a cutover batch. Cutover reads query the database directly; nothing is cached."
+  },
+  {
+    "Symbol": "LS.Application.Features.Cutover.OpeningBalances.Commands.RejectOpeningBalanceBatchCommand",
+    "Reason": "Rejects a cutover batch. Cutover reads query the database directly; nothing is cached."
   }
 ]

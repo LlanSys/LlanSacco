@@ -25,7 +25,7 @@ public sealed class ApiAuthorizationTests
         "ProfileController.GetProfilePicture",
         "ProfileController.UpdateProfilePicture",
         // Runs before sign-in: tells a UI which workspace its address belongs to; the tenant is already validated.
-        "WorkspacesController.Resolve"
+        "WorkspacesController.Resolve",
         "StampProvisioningController.Complete" // Dedicated GitHub OIDC policy; IAM bearer permissions cannot authenticate this endpoint.
     ];
 

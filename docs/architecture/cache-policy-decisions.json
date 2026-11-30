@@ -540,6 +540,10 @@
     "Reason": "Records a provider result. Payment status, history and affected financial reads bypass caching."
   },
   {
+    "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.SetTenantFrontendAddressCommand",
+    "Reason": "Tenant reads are not cached and tenant resolution reads the catalog on every request, so a new address applies immediately."
+  },
+  {
     "Symbol": "LS.Application.Features.Cutover.OpeningBalances.Commands.UploadOpeningBalanceBatchCommand",
     "Reason": "Stages a cutover batch. Cutover reads query the database directly; nothing is cached."
   },

@@ -52,6 +52,7 @@ internal sealed class IamEndpointSettings
 
 internal sealed class IamAuthEndpointSettings
 {
+    public string ResolveWorkspace { get; init; } = "api/v{version}/workspaces/resolve";
     public string Login { get; init; } = "api/v{version}/iam/auth/login";
 
     public string RefreshToken { get; init; } = "api/v{version}/iam/auth/refresh-token";

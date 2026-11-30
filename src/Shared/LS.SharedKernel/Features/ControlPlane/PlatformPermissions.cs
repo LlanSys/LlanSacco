@@ -14,6 +14,7 @@ public static class PlatformPermissions
     public const string ViewTenants = "control_plane.view_tenants";
     public const string CreateTenants = "control_plane.create_tenants";
     public const string EditTenants = "control_plane.edit_tenants";
+    public const string ManageTenantAdministrators = "control_plane.manage_tenant_administrators";
     public const string ManageTenantLifecycle = "control_plane.manage_tenant_lifecycle";
     public const string ManageTenantModules = "control_plane.manage_tenant_modules";
     public const string MigrateTenants = "control_plane.migrate_tenants";
@@ -28,6 +29,7 @@ public static class PlatformPermissions
         ViewTenants,
         CreateTenants,
         EditTenants,
+        ManageTenantAdministrators,
         ManageTenantLifecycle,
         ManageTenantModules,
         MigrateTenants,

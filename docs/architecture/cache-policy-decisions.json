@@ -542,5 +542,9 @@
   {
     "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.SetTenantFrontendAddressCommand",
     "Reason": "Tenant reads are not cached and tenant resolution reads the catalog on every request, so a new address applies immediately."
+  },
+  {
+    "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.InviteTenantAdministratorCommand",
+    "Reason": "Writes identity accounts and roles in the target tenant; identity and authority reads are not cached and are re-read on every request."
   }
 ]

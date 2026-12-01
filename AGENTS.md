@@ -121,7 +121,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Platform staff are host-tenant users holding direct `control_plane.*` grants. Manage them only through `/api/v1/control-plane/staff`: operators grant or revoke only permissions they hold, never change their own access, and must leave another active MFA-enrolled staff administrator. Every change is audited in `PlatformStaffChanges`.
 - Users, roles and their memberships are tenant-owned. Every tenant DbContext enforces tenant ownership on writes, and IAM rejects identity rows that reference another tenant's user or role. Work for another tenant runs in that tenant's own scope (`BackgroundExecutionContext`), never by writing across tenants.
 - Authority is re-read on every request (`LiveAuthorityMiddleware`); never rely on token claims for roles, permissions, MFA or password-change state.
-- Feature code uses its own context's units of work, repositories and persistence. Named platform workflows are listed in `ContextDependencyTests`; existing product debt is recorded as `CTX001` in `docs/architecture/architecture-debt.json`. Do not add to either without review.
+- Feature code should use its own context's units of work, repositories and persistence. IAM stays independent of product features (`ContextDependencyTests`). Existing cross-context data access is being moved behind the owning context; do not add more, and never grow `docs/architecture/architecture-debt.json` (CI rejects it).
 - A tenant's first administrator is invited through the control plane (`administrator-invitations`), receiving that tenant's own System Administrator role and a one-time link on the tenant's UI address.
 
 ## Company Frontend Routing

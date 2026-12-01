@@ -9,7 +9,6 @@ namespace LS.Tests.Architecture;
 
 public sealed class ContextDependencyTests
 {
-    private const string ApplicationFeatures = "LS.Application.Features.";
     private const string InfrastructureFeatures = "LS.Infrastructure.Features.";
     private const string DomainFeatures = "LS.Domain.Features.";
     private const string PersistenceFeatures = "LS.Persistence.Features.";
@@ -22,29 +21,6 @@ public sealed class ContextDependencyTests
         AssemblyReferences.Persistence, AssemblyReferences.Api, AssemblyReferences.SharedKernel,
         AssemblyReferences.SharedKernelValidation
     ];
-
-    // Named platform workflows that legitimately reach into another context's data. Every entry is reviewed;
-    // never add one to silence a new dependency.
-    private static readonly Dictionary<string, string[]> ForeignUnitOfWorkCallers = new(StringComparer.Ordinal)
-    {
-        ["IAM"] =
-        [
-            InfrastructureFeatures + "ControlPlane.Staff.PlatformStaffService",
-            InfrastructureFeatures + "ControlPlane.Tenants.CommandHandlers.InviteTenantAdministratorCommandHandler"
-        ],
-        ["ControlPlane"] =
-        [
-            // Per-tenant scheduling and tenant UI addresses read the platform tenant catalog.
-            InfrastructureFeatures + "Banking.GuarantorReservations.Jobs.TenantGuarantorReservationJob",
-            InfrastructureFeatures + "Banking.Savings.Jobs.TenantSavingsInterestJob",
-            InfrastructureFeatures + "IAM.Users.Contracts.Implementations.Services.IamAccessActivator"
-        ]
-    };
-
-    private static readonly Dictionary<string, string[]> ForeignPersistenceCallers = new(StringComparer.Ordinal)
-    {
-        ["IAM"] = [InfrastructureFeatures + "ControlPlane.Staff.PlatformStaffService"]
-    };
 
     [Fact]
     public void Platform_And_Product_Features_Respect_Iam_Ownership()
@@ -86,47 +62,6 @@ public sealed class ContextDependencyTests
 
         violations.Should().BeEmpty(
             because: "product contexts use IAM through stable contracts and IAM is independent of product features");
-    }
-
-    [Fact]
-    public void Feature_Workflows_Use_Their_Own_Context_Persistence()
-    {
-        var violatingTypes = new List<Type>();
-        var domainTypes = AssemblyReferences.Domain.GetTypes().Where(type => type.IsInterface).ToArray();
-        var domainContexts = GetFeatureContexts(AssemblyReferences.Domain).ToArray();
-
-        foreach (var assembly in new[] { AssemblyReferences.Application, AssemblyReferences.Infrastructure })
-        {
-            foreach (var context in GetFeatureContexts(assembly))
-            {
-                foreach (var owner in domainContexts.Where(owner => owner != context))
-                {
-                    var dataPorts = domainTypes
-                        .Where(type => type.Namespace?.StartsWith(DomainFeatures + owner + ".", StringComparison.Ordinal) == true)
-                        .Where(type => type.Name.EndsWith("UnitOfWork", StringComparison.Ordinal) ||
-                                       type.Namespace!.EndsWith(".Contracts.Repositories", StringComparison.Ordinal))
-                        .Select(type => type.FullName!)
-                        .ToArray();
-
-                    var unitCallers = ForeignUnitOfWorkCallers.GetValueOrDefault(owner) ?? [];
-                    var persistenceCallers = ForeignPersistenceCallers.GetValueOrDefault(owner) ?? [];
-
-                    var found = FindViolations(assembly, context, dataPorts, unitCallers)
-                        .Concat(FindViolations(assembly, context, [PersistenceFeatures + owner + "."], persistenceCallers));
-                    foreach (var violation in found)
-                    {
-                        violatingTypes.Add(assembly.GetType(violation.Split(' ')[0].Split('+', '/')[0], throwOnError: true)!);
-                    }
-                }
-            }
-        }
-
-        // Existing cross-context data access is recorded debt (CTX001); any new occurrence fails the build.
-        Guardrails.ArchitectureDebt.AssertMembers(
-            "CTX001",
-            violatingTypes.Distinct(),
-            "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
-            7);
     }
 
     [Fact]

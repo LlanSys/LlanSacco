@@ -1,3 +1,4 @@
+using Hangfire.Dashboard;
 using Hangfire;
 using Hangfire.PostgreSql;
 using LS.Infrastructure.Features.Banking.Savings.Jobs;
@@ -44,14 +45,18 @@ public static class HangfireExtensions
 
     public static IApplicationBuilder UseHangfireDashboard(this IApplicationBuilder app)
     {
-        // Require authorization in a real setup.
-        // For now, making it accessible on /hangfire for local development/control plane
-        app.UseHangfireDashboard(
-            "/hangfire",
-            new DashboardOptions
-            {
-                // Authorization = new[] { new HangfireAuthorizationFilter() }
-            });
+        // The dashboard can trigger and delete jobs across every tenant and cannot use the API's bearer tokens, so it
+        // is exposed only to local requests in Development. Deployed environments operate jobs through logs and the API.
+        var environment = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
+        if (environment.IsDevelopment())
+        {
+            app.UseHangfireDashboard(
+                "/hangfire",
+                new DashboardOptions
+                {
+                    Authorization = [new LocalRequestsOnlyAuthorizationFilter()],
+                });
+        }
 
         // Schedule Background Jobs
         RecurringJob.AddOrUpdate<TenantGuarantorReservationJob>(

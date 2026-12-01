@@ -385,11 +385,10 @@ try
 
     app.UseCors(corsPolicy);
 
-    app.UseRateLimiter();
-
-    //app.UsePreAuthMiddleware();
-
+    // Authenticate first so rate limiting can partition by caller (StarterTemplate order).
     app.UseAuthentication();
+
+    app.UseRateLimiter();
 
     app.UseMiddleware<TenantClaimBoundaryMiddleware>();
 
@@ -464,7 +463,7 @@ try
         });
 
     app.MapControllers();
-    app.MapHub<NotificationHub>("/hubs/notifications");
+    app.MapHub<NotificationHub>("/hubs/notifications", options => options.CloseOnAuthenticationExpiration = true);
 
     Log.Information("BT API started successfully");
 

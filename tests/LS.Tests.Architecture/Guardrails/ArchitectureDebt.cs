@@ -9,7 +9,7 @@ namespace LS.Tests.Architecture.Guardrails;
 internal static class ArchitectureDebt
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    internal static readonly string[] ReflectionRuleIds = ["EF001", "EF002", "EF003", "EF004", "EF005", "AUTH001", "TENANT001"];
+    internal static readonly string[] ReflectionRuleIds = ["EF001", "EF002", "EF003", "EF004", "EF005", "AUTH001", "TENANT001", "CTX001"];
     internal static string RegisterPath => Path.Combine(AssemblyReferences.RepoRoot, "docs", "architecture", "architecture-debt.json");
 
     internal static void AssertKnown(string rule, IEnumerable<ArchitectureFinding> observed)

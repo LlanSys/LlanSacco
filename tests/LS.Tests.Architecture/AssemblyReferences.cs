@@ -24,6 +24,7 @@ internal static class AssemblyReferences
     internal static readonly Assembly Domain = typeof(BaseEntity).Assembly;
     internal static readonly Assembly Api = typeof(BaseController).Assembly;
     internal static readonly Assembly Application = typeof(LS.Application.Extensions.DependencyInjection).Assembly;
+    internal static readonly Assembly Infrastructure = typeof(LS.Infrastructure.Extensions.DependencyInjection).Assembly;
     internal static readonly Assembly Persistence = typeof(SharedDBContext).Assembly;
     internal static readonly Assembly SharedKernel = typeof(LookupResponse).Assembly;
     internal static readonly Assembly SharedKernelValidation = typeof(GetLookupRequestValidator).Assembly;

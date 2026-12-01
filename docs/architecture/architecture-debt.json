@@ -1,1 +1,98 @@
-[]
+[
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Application/LS.Application/Features/Banking/GuarantorReservations/Queries/GetGuarantorReconciliationQueryHandler.cs",
+    "Symbol": "LS.Application.Features.Banking.GuarantorReservations.Queries.GetGuarantorReconciliationQueryHandler",
+    "Line": 11,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Application/LS.Application/Features/CheckOff/Jobs/ChildCheckoffChunkJob.cs",
+    "Symbol": "LS.Application.Features.CheckOff.Jobs.ChildCheckoffChunkJob",
+    "Line": 14,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Application/LS.Application/Features/Loans/Guarantors/Queries/GetGuarantorReviewAccountsQueryHandler.cs",
+    "Symbol": "LS.Application.Features.Loans.Guarantors.Queries.GetGuarantorReviewAccountsQueryHandler",
+    "Line": 9,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Application/LS.Application/Features/Loans/Guarantors/Queries/GetLoanGuarantorSummaryQueryHandler.cs",
+    "Symbol": "LS.Application.Features.Loans.Guarantors.Queries.GetLoanGuarantorSummaryQueryHandler",
+    "Line": 9,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Application/LS.Application/Features/Loans/Guarantors/Queries/GetMyGuarantorPledgesQueryHandler.cs",
+    "Symbol": "LS.Application.Features.Loans.Guarantors.Queries.GetMyGuarantorPledgesQueryHandler",
+    "Line": 11,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Application/LS.Application/Features/Loans/LoanApplications/Commands/ApplyForLoan.cs",
+    "Symbol": "LS.Application.Features.Loans.LoanApplications.Commands.ApplyForLoanCommandHandler",
+    "Line": 28,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Application/LS.Application/Features/Loans/LoanApplications/Commands/ApproveLoan.cs",
+    "Symbol": "LS.Application.Features.Loans.LoanApplications.Commands.ApproveLoanCommandHandler",
+    "Line": 16,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Infrastructure/LS.Infrastructure/Features/HR/Employees/Consumers/EmployeeWelcomeConsumer.cs",
+    "Symbol": "LS.Infrastructure.Features.HR.Employees.Consumers.EmployeeWelcomeConsumer",
+    "Line": 15,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Infrastructure/LS.Infrastructure/Features/HR/Employees/EmailComposers/EmployeeWelcomeEmailComposer.cs",
+    "Symbol": "LS.Infrastructure.Features.HR.Employees.EmailComposers.EmployeeWelcomeEmailComposer",
+    "Line": 26,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/AspNetCoreIdentity/CommandHandlers/CreateAppUser.cs",
+    "Symbol": "LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers.CreateAppUser",
+    "Line": 24,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/AspNetCoreIdentity/CommandHandlers/GrantEmployeeSystemAccess.cs",
+    "Symbol": "LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers.GrantEmployeeSystemAccess",
+    "Line": 15,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  },
+  {
+    "Rule": "CTX001",
+    "Path": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/AspNetCoreIdentity/CommandHandlers/LinkEmployeeToExistingUser.cs",
+    "Symbol": "LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers.LinkEmployeeToExistingUser",
+    "Line": 23,
+    "Detail": "Feature reaches another context's unit of work, repository or persistence; move it behind the owning context or an integration contract",
+    "Phase": 7
+  }
+]

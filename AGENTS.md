@@ -109,7 +109,25 @@ This file is the canonical source of truth and working contract for AI coding to
 - Listing pages follow the Customer hierarchy: create actions occupy a separate top-right page action row, shown-count badges occupy the list heading's right edge, and search/filter controls occupy a full-width row below the heading.
 - New route guards must use native Blazor authorization: `@attribute [Authorize]`, `@layout` with a policy-protected layout, or `<AuthorizeView>`. Do not add new ad-hoc `HasPermission()` checks for route-level gating; leave existing `HasPermission()` calls for inline UI visibility unchanged.
 - Control Plane pages must use `ControlPlaneLayout` (`@layout ControlPlaneLayout`), which enforces the `ControlPlane.Access` policy at the layout level before `OnInitializedAsync` fires. Guard each page and action with the specific `PlatformPermissions` constant (`LS.SharedKernel.Features.ControlPlane`), never a coarse permission.
-- Platform permissions are honoured only when granted directly to a host-tenant user on an MFA-enrolled session. The System Administrator role bypass applies to tenant permissions only, and platform permissions cannot be assigned to roles (roles are shared by every tenant). SACCO business screens (products, dividends, loans) use tenant permissions, never platform ones.
+- Platform permissions are honoured only when granted directly to a host-tenant user on an MFA-enrolled session. The System Administrator role bypass applies to tenant permissions only, and platform permissions are never assigned to roles; they are direct grants to host-tenant staff. SACCO business screens (products, dividends, loans) use tenant permissions, never platform ones.
+
+## Source Formatting
+
+- Four spaces, Allman braces, one statement per line, block-bodied procedural methods and a soft 120-column target. Format focused scopes with `scripts/Format-Code.ps1 -Include <paths>`; never reformat migrations or generated files.
+- One public top-level type per file, named after the type (architecture rule LAY002).
+
+## Platform And Tenant Boundaries
+
+- Platform staff are host-tenant users holding direct `control_plane.*` grants. Manage them only through `/api/v1/control-plane/staff`: operators grant or revoke only permissions they hold, never change their own access, and must leave another active MFA-enrolled staff administrator. Every change is audited in `PlatformStaffChanges`.
+- Users, roles and their memberships are tenant-owned. Every tenant DbContext enforces tenant ownership on writes, and IAM rejects identity rows that reference another tenant's user or role. Work for another tenant runs in that tenant's own scope (`BackgroundExecutionContext`), never by writing across tenants.
+- Authority is re-read on every request (`LiveAuthorityMiddleware`); never rely on token claims for roles, permissions, MFA or password-change state.
+- Feature code uses its own context's units of work, repositories and persistence. Named platform workflows are listed in `ContextDependencyTests`; existing product debt is recorded as `CTX001` in `docs/architecture/architecture-debt.json`. Do not add to either without review.
+- A tenant's first administrator is invited through the control plane (`administrator-invitations`), receiving that tenant's own System Administrator role and a one-time link on the tenant's UI address.
+
+## Company Frontend Routing
+
+- A tenant's own UI address (`DedicatedFrontendOrigin`) is canonical, unique and bound to that tenant; shared UIs are listed in `Tenant:CentralFrontendOrigins`. The UI resolves its workspace from its own address before restoring a session and sends `X-Frontend-Origin` on every call. Unknown or mismatched origins fail closed and never fall back to the default tenant.
+- Links in emails for a tenant with its own UI address are built on that address.
 
 ## Azure And Configuration
 

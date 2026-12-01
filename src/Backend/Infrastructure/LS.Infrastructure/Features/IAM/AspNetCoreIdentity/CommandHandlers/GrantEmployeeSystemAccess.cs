@@ -1,5 +1,5 @@
 using LS.Application.Features.IAM.Users.Commands;
-using LS.Domain.Features.HR.Contracts;
+using LS.Application.Features.HR.Employees.Contracts.Interfaces;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
@@ -14,7 +14,7 @@ namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
 internal sealed class GrantEmployeeSystemAccess(
     UserManager<AppUser> userManager,
-    IHrUnitOfWork hrUnitOfWork,
+    IEmployeeAccountDirectory employees,
     IIamUnitOfWork iamUnitOfWork,
     IamAccessActivator accessActivator,
     ILogger<GrantEmployeeSystemAccess> logger)
@@ -46,11 +46,7 @@ internal sealed class GrantEmployeeSystemAccess(
 
                     if (user is null)
                     {
-                        var employee = await hrUnitOfWork.EmployeeRepository
-                            .FindByCondition(existing => existing.Id == command.EmployeeId)
-                            .AsNoTracking()
-                            .SingleOrDefaultAsync(ct)
-                            .ConfigureAwait(false);
+                        var employee = await employees.FindAsync(command.EmployeeId, ct).ConfigureAwait(false);
 
                         if (employee is null)
                         {

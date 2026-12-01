@@ -811,8 +811,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         services.AddSingleton(db);
         services.AddSingleton<ICurrentTenantProvider>(tenant);
         services.AddSingleton<ICurrentActorProvider>(new Actor());
-        services.AddSingleton(Substitute.For<IHrUnitOfWork>());
-        services.AddSingleton(Substitute.For<LS.Domain.Features.Membership.Contracts.IMembershipUnitOfWork>());
+        services.AddSingleton(Substitute.For<LS.Application.Features.HR.Employees.Contracts.Interfaces.IEmployeeAccountDirectory>());
+        services.AddSingleton(Substitute.For<LS.Application.Features.Membership.Contracts.Interfaces.IMemberDirectory>());
         services.AddIdentityCore<LS.Domain.Features.IAM.Users.Entities.AppUser>()
             .AddRoles<LS.Domain.Features.IAM.Users.Entities.AppRole>()
             .AddEntityFrameworkStores<LS.Persistence.Features.IAM.DataContext.IamDBContext>();
@@ -1368,8 +1368,9 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             var checkoffUow = checkoffServices.GetRequiredService<ICheckOffUnitOfWork>();
             var child = new ChildCheckoffChunkJob(
                 checkoffUow,
-                bankingServices.GetRequiredService<IBankingUnitOfWork>(),
-                Substitute.For<ILoansUnitOfWork>(),
+                new LS.Application.Features.Banking.Contracts.Implementations.CheckoffDepositTargets(
+                    bankingServices.GetRequiredService<IBankingUnitOfWork>()),
+                new LS.Application.Features.Loans.Contracts.Implementations.LoanOwnershipQueries(Substitute.For<ILoansUnitOfWork>()),
                 new RealCheckoffPaymentSender(bankingOptions, tenant, interrupt),
                 tenant);
 
@@ -1437,7 +1438,12 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             await using var db = new CheckOffDBContext(options, tenant, new Actor());
             await using var services = Services(db, tenant);
             var uow = services.GetRequiredService<ICheckOffUnitOfWork>();
-            var child = new ChildCheckoffChunkJob(uow, banking, Substitute.For<ILoansUnitOfWork>(), payments, tenant);
+            var child = new ChildCheckoffChunkJob(
+                uow,
+                new LS.Application.Features.Banking.Contracts.Implementations.CheckoffDepositTargets(banking),
+                new LS.Application.Features.Loans.Contracts.Implementations.LoanOwnershipQueries(Substitute.For<ILoansUnitOfWork>()),
+                payments,
+                tenant);
             var master = new MasterCheckoffBatchJob(uow, child, tenant);
 
             if (attempt == 0)

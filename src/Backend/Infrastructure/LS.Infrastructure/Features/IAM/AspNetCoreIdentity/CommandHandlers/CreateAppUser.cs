@@ -1,13 +1,13 @@
+using LS.Application.Features.HR.Employees.Contracts.Dtos;
 using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.HR.Employees.Mappings;
 using LS.Application.Features.IAM.Users.Mappings;
 using LS.Application.Features.Shared.EmailTemplates.Mappings;
-using LS.Domain.Features.HR.Contracts;
+using LS.Application.Features.HR.Employees.Contracts.Interfaces;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Features.IAM.Contracts;
-using LS.Domain.Features.Membership.Contracts;
 using LS.Domain.Shared.Contracts;
 using LS.Domain.Shared.Contracts.Common;
-using LS.Domain.Features.HR.Employees.Entities;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Domain.Features.HR.Employees.Enums;
 using LS.Domain.Features.IAM.Users.Enums;
@@ -23,8 +23,8 @@ namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
 internal sealed class CreateAppUser(
     UserManager<AppUser> userManager,
-    IHrUnitOfWork hrUnitOfWork,
-    IMembershipUnitOfWork membershipUnitOfWork,
+    IEmployeeAccountDirectory employees,
+    IMemberDirectory members,
     IIamUnitOfWork iamUnitOfWork,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider,
@@ -47,15 +47,11 @@ internal sealed class CreateAppUser(
                         return AppResponses.Failure<AppUserResponse>("A user account can be linked to either an employee or a member, not both.");
                     }
 
-                    Employee? employee = null;
+                    EmployeeAccountProfile? employee = null;
 
                     if (req.EmployeeId.HasValue)
                     {
-                        employee = await hrUnitOfWork.EmployeeRepository
-                            .FindByCondition(e => e.Id == req.EmployeeId.Value)
-                            .AsNoTracking()
-                            .SingleOrDefaultAsync(ct)
-                            .ConfigureAwait(false);
+                        employee = await employees.FindAsync(req.EmployeeId.Value, ct).ConfigureAwait(false);
 
                         if (employee is null)
                         {
@@ -77,9 +73,7 @@ internal sealed class CreateAppUser(
                     {
                         var tenantId = tenantProvider.TenantId;
 
-                        if (!await membershipUnitOfWork.MemberRepository.AnyAsync(
-                            member => member.Id == memberId && member.TenantId == tenantId, ct)
-                            .ConfigureAwait(false))
+                        if (!await members.ExistsInTenantAsync(memberId, tenantId, ct).ConfigureAwait(false))
                         {
                             return AppResponses.NotFound<AppUserResponse>("The specified member does not exist.");
                         }

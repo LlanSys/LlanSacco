@@ -1,15 +1,14 @@
+using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Application.Features.Membership.Contracts.Interfaces;
-using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Loans.Contracts;
-using LS.Domain.Features.Membership.Contracts;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Loans.Dtos;
 using MediatR;
 
 namespace LS.Application.Features.Loans.Guarantors.Queries;
 
-internal sealed class GetMyGuarantorPledgesQueryHandler(ILoansUnitOfWork unitOfWork, IBankingUnitOfWork banking,
-    ICurrentMemberResolver currentMember, IMembershipUnitOfWork membership) : IRequestHandler<GetMyGuarantorPledgesQuery, AppResponse<MyGuarantorPledgesResponse>>
+internal sealed class GetMyGuarantorPledgesQueryHandler(ILoansUnitOfWork unitOfWork, IMemberFundsQueries funds,
+    ICurrentMemberResolver currentMember, IMemberDirectory members) : IRequestHandler<GetMyGuarantorPledgesQuery, AppResponse<MyGuarantorPledgesResponse>>
 {
     public async Task<AppResponse<MyGuarantorPledgesResponse>> Handle(GetMyGuarantorPledgesQuery request, CancellationToken ct)
     {
@@ -43,23 +42,8 @@ internal sealed class GetMyGuarantorPledgesQueryHandler(ILoansUnitOfWork unitOfW
             .ConfigureAwait(false);
 
         var borrowerIds = pledges.Select(x => x.BorrowerId).Distinct().ToArray();
-        var borrowers = await membership.MemberRepository.ListAsync(
-            q => q.Where(x => borrowerIds.Contains(x.Id))
-                .Select(x => new { x.Id, Name = x.FirstName + " " + x.LastName }),
-            ct)
-            .ConfigureAwait(false);
-
-        var names = borrowers.ToDictionary(x => x.Id, x => x.Name);
-        var accounts = await banking.SavingsAccountRepository.ListAsync(
-            q => q.Where(x => x.MemberId == memberId.Value && x.IsActive &&
-                x.Product.IsActive && x.Product.AllowsGuarantorReservations)
-                .OrderBy(x => x.Id)
-                .Select(x => new GuarantorSavingsAccountResponse(
-                x.Id,
-                x.Product.Name,
-                    x.Balance - x.LockedFunds - x.Product.MinimumBalance > 0 ? x.Balance - x.LockedFunds - x.Product.MinimumBalance : 0)),
-            ct)
-            .ConfigureAwait(false);
+        var names = await members.GetDisplayNamesAsync(borrowerIds, ct).ConfigureAwait(false);
+        var accounts = await funds.ListPledgeableAccountsAsync(memberId.Value, ct).ConfigureAwait(false);
 
         return AppResponses.Success(new MyGuarantorPledgesResponse(
             pledges.Take(request.PageSize)

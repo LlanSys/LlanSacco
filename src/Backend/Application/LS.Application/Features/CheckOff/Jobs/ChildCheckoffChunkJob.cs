@@ -1,18 +1,18 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Application.Features.Banking.Savings.Commands;
 using LS.Application.Features.Banking.Shares.Commands;
+using LS.Application.Features.Loans.Contracts.Interfaces;
 using LS.Application.Features.Loans.LoanRepayments.Commands;
-using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.CheckOff.Contracts;
 using LS.Domain.Features.CheckOff.Enums;
-using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
 
 namespace LS.Application.Features.CheckOff.Jobs;
 
 public class ChildCheckoffChunkJob(ICheckOffUnitOfWork checkOffUnitOfWork,
-    IBankingUnitOfWork bankingUnitOfWork, ILoansUnitOfWork loansUnitOfWork,
+    ICheckoffDepositTargets depositTargets, ILoanOwnershipQueries loanOwnership,
     IBackgroundRequestSender sender, ICurrentTenantProvider tenantProvider)
 {
     public async Task ExecuteAsync(Guid batchId, List<Guid> rowIds, CancellationToken cancellationToken)
@@ -60,10 +60,8 @@ public class ChildCheckoffChunkJob(ICheckOffUnitOfWork checkOffUnitOfWork,
                     if (allocations.Count > 0)
                     {
                         var loanIds = allocations.Select(allocation => allocation.LoanId).Distinct().ToArray();
-                        var matchedLoans = await loansUnitOfWork.LoanApplicationRepository.CountAsync(
-                            loan => loanIds.Contains(loan.Id) && loan.TenantId == tenantId && loan.MemberId == memberId, cancellationToken);
 
-                        if (matchedLoans != loanIds.Length)
+                        if (!await loanOwnership.AllBelongToMemberAsync(tenantId, memberId, loanIds, cancellationToken).ConfigureAwait(false))
                         {
                             throw new InvalidOperationException("Checkoff loan does not belong to the resolved member.");
                         }
@@ -72,34 +70,7 @@ public class ChildCheckoffChunkJob(ICheckOffUnitOfWork checkOffUnitOfWork,
                     if (row.AmountForSavings > 0)
                     {
                         var reference = $"CHK:{row.Id:N}:S";
-                        var prior = await bankingUnitOfWork.SavingsTransactionRepository.FirstOrDefaultAsync(
-                            t => t.TenantId == tenantId && t.ExternalReferenceId == reference, cancellationToken);
-
-                        Guid productId;
-
-                        if (prior is not null)
-                        {
-                            var account = await bankingUnitOfWork.SavingsAccountRepository.FirstOrDefaultAsync(
-                                a => a.TenantId == tenantId && a.Id == prior.SavingsAccountId, cancellationToken)
-                                ?? throw new InvalidOperationException("Original savings account was not found.");
-
-                            productId = account.SavingsProductId;
-                        }
-                        else
-                        {
-                            var products = await bankingUnitOfWork.SavingsProductRepository.ListAsync(
-                            q => q
-                                .Where(p => p.TenantId == tenantId && p.IsActive && p.IsDefaultCheckoffTarget)
-                                .Take(2),
-                            cancellationToken);
-
-                            if (products.Count != 1)
-                            {
-                                throw new InvalidOperationException("Exactly one active checkoff savings product is required.");
-                            }
-
-                            productId = products.Single().Id;
-                        }
+                        var productId = await depositTargets.ResolveSavingsProductAsync(tenantId, reference, cancellationToken).ConfigureAwait(false);
                         var result = await sender.SendAsync(
                         new DepositSavingsCommand(new DepositSavingsRequest(
                             memberId, productId, row.AmountForSavings, "Checkoff savings payment", reference)),
@@ -114,34 +85,7 @@ public class ChildCheckoffChunkJob(ICheckOffUnitOfWork checkOffUnitOfWork,
                     if (row.AmountForShares > 0)
                     {
                         var reference = $"CHK:{row.Id:N}:H";
-                        var prior = await bankingUnitOfWork.ShareTransactionRepository.FirstOrDefaultAsync(
-                            t => t.TenantId == tenantId && t.ReferenceNumber == reference, cancellationToken);
-
-                        Guid productId;
-
-                        if (prior is not null)
-                        {
-                            var account = await bankingUnitOfWork.ShareAccountRepository.FirstOrDefaultAsync(
-                                a => a.TenantId == tenantId && a.Id == prior.ShareAccountId, cancellationToken)
-                                ?? throw new InvalidOperationException("Original share account was not found.");
-
-                            productId = account.ShareProductId;
-                        }
-                        else
-                        {
-                            var products = await bankingUnitOfWork.ShareProductRepository.ListAsync(
-                            q => q
-                                .Where(p => p.TenantId == tenantId && p.IsActive)
-                                .Take(2),
-                            cancellationToken);
-
-                            if (products.Count != 1)
-                            {
-                                throw new InvalidOperationException("Exactly one active checkoff share product is required.");
-                            }
-
-                            productId = products.Single().Id;
-                        }
+                        var productId = await depositTargets.ResolveShareProductAsync(tenantId, reference, cancellationToken).ConfigureAwait(false);
                         var result = await sender.SendAsync(
                         new PurchaseSharesCommand(
                         memberId,

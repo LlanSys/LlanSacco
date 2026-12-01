@@ -22,6 +22,28 @@ public sealed class ContextDependencyTests
         AssemblyReferences.SharedKernelValidation
     ];
 
+    // Reviewed platform workflows only. Product features must reach another context's data
+    // through that context's application contracts or integration contracts instead.
+    private static readonly Dictionary<string, string[]> ForeignUnitOfWorkCallers = new(StringComparer.Ordinal)
+    {
+        ["IAM"] =
+        [
+            InfrastructureFeatures + "ControlPlane.Staff.PlatformStaffService",
+            InfrastructureFeatures + "ControlPlane.Tenants.CommandHandlers.InviteTenantAdministratorCommandHandler"
+        ],
+        ["ControlPlane"] =
+        [
+            InfrastructureFeatures + "Banking.GuarantorReservations.Jobs.TenantGuarantorReservationJob",
+            InfrastructureFeatures + "Banking.Savings.Jobs.TenantSavingsInterestJob",
+            InfrastructureFeatures + "IAM.Users.Contracts.Implementations.Services.IamAccessActivator"
+        ]
+    };
+
+    private static readonly Dictionary<string, string[]> ForeignPersistenceCallers = new(StringComparer.Ordinal)
+    {
+        ["IAM"] = [InfrastructureFeatures + "ControlPlane.Staff.PlatformStaffService"]
+    };
+
     [Fact]
     public void Platform_And_Product_Features_Respect_Iam_Ownership()
     {
@@ -62,6 +84,40 @@ public sealed class ContextDependencyTests
 
         violations.Should().BeEmpty(
             because: "product contexts use IAM through stable contracts and IAM is independent of product features");
+    }
+
+    [Fact]
+    public void Feature_Workflows_Use_Their_Own_Context_Persistence()
+    {
+        var violations = new List<string>();
+        var domainTypes = AssemblyReferences.Domain.GetTypes().Where(type => type.IsInterface).ToArray();
+        var domainContexts = GetFeatureContexts(AssemblyReferences.Domain).ToArray();
+
+        foreach (var assembly in new[] { AssemblyReferences.Application, AssemblyReferences.Infrastructure })
+        {
+            foreach (var context in GetFeatureContexts(assembly))
+            {
+                foreach (var owner in domainContexts.Where(owner => owner != context))
+                {
+                    var dataPorts = domainTypes
+                        .Where(type => type.Namespace?.StartsWith(DomainFeatures + owner + ".", StringComparison.Ordinal) == true)
+                        .Where(type => type.Name.EndsWith("UnitOfWork", StringComparison.Ordinal) ||
+                                       type.Namespace!.EndsWith(".Contracts.Repositories", StringComparison.Ordinal))
+                        .Select(type => type.FullName!)
+                        .ToArray();
+
+                    var unitCallers = ForeignUnitOfWorkCallers.GetValueOrDefault(owner) ?? [];
+                    var persistenceCallers = ForeignPersistenceCallers.GetValueOrDefault(owner) ?? [];
+
+                    violations.AddRange(FindViolations(assembly, context, dataPorts, unitCallers));
+                    violations.AddRange(FindViolations(
+                        assembly, context, [PersistenceFeatures + owner + "."], persistenceCallers));
+                }
+            }
+        }
+
+        violations.Should().BeEmpty(
+            because: "cross-context data access belongs behind the owning context or in a named platform workflow");
     }
 
     [Fact]

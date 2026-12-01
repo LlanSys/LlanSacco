@@ -61,6 +61,10 @@ if (-not (Test-Path -LiteralPath $envFile)) {
     ) | Set-Content -LiteralPath $envFile -Encoding ascii
 }
 
+# Give LlanSacco its own registered block of local ports (shared registry with StarterTemplate clones).
+# It writes the *_HOST_PORT keys to ops/local/.env, or keeps the current ports when they are free.
+& (Join-Path $PSScriptRoot 'allocate-local-ports.ps1')
+
 $environment = Read-EnvironmentFile $envFile
 if (-not $environment.ContainsKey('REDIS_HOST_PORT')) {
     Add-Content -LiteralPath $envFile -Value 'REDIS_HOST_PORT=6381'
@@ -84,6 +88,16 @@ if (-not $environment.ContainsKey('SEQ_PASSWORD')) {
     Add-Content -LiteralPath $envFile -Value "SEQ_PASSWORD=$(New-LocalSecret)"
 }
 $environment = Read-EnvironmentFile $envFile
+
+# Host ports: .env values written by allocate-local-ports.ps1, else the Compose defaults.
+$portDefaults = @{
+    RABBITMQ_HOST_PORT = 5673; RABBITMQ_MANAGEMENT_HOST_PORT = 15673; MAILPIT_SMTP_HOST_PORT = 1026; MAILPIT_UI_HOST_PORT = 8036
+    SEQ_HOST_PORT = 5343; AZURITE_BLOB_HOST_PORT = 10010; AZURITE_QUEUE_HOST_PORT = 10011; AZURITE_TABLE_HOST_PORT = 10012
+    POSTGRES_HOST_PORT = 5436
+}
+foreach ($key in $portDefaults.Keys) {
+    if ([string]::IsNullOrWhiteSpace($environment[$key])) { $environment[$key] = "$($portDefaults[$key])" }
+}
 
 $requiredKeys = @(
     'RABBITMQ_USER',
@@ -122,7 +136,7 @@ foreach ($volumeName in $volumeNames) {
 dotnet user-secrets set 'Messaging:Enabled' 'true' --project $apiProject
 dotnet user-secrets set 'Messaging:Transport' 'RabbitMq' --project $apiProject
 dotnet user-secrets set 'Messaging:RabbitMq:Host' 'localhost' --project $apiProject
-dotnet user-secrets set 'Messaging:RabbitMq:Port' '5673' --project $apiProject
+dotnet user-secrets set 'Messaging:RabbitMq:Port' $environment.RABBITMQ_HOST_PORT --project $apiProject
 dotnet user-secrets set 'Messaging:RabbitMq:VirtualHost' '/' --project $apiProject
 dotnet user-secrets set 'Messaging:RabbitMq:Username' $environment.RABBITMQ_USER --project $apiProject
 dotnet user-secrets set 'Messaging:RabbitMq:Password' $environment.RABBITMQ_PASSWORD --project $apiProject
@@ -130,7 +144,7 @@ dotnet user-secrets set 'CacheSettings:Provider' 'Redis' --project $apiProject
 dotnet user-secrets set 'CacheSettings:Redis:ConnectionString' "localhost:$($environment.REDIS_HOST_PORT),password=$($environment.REDIS_PASSWORD),abortConnect=false" --project $apiProject
 dotnet user-secrets set 'EmailSettings:Provider' 'LocalMailpit' --project $apiProject
 dotnet user-secrets set 'EmailSettings:LocalMailpit:Host' 'localhost' --project $apiProject
-dotnet user-secrets set 'EmailSettings:LocalMailpit:Port' '1026' --project $apiProject
+dotnet user-secrets set 'EmailSettings:LocalMailpit:Port' $environment.MAILPIT_SMTP_HOST_PORT --project $apiProject
 dotnet user-secrets remove 'EmailSettings:Host' --project $apiProject *> $null
 dotnet user-secrets remove 'EmailSettings:Port' --project $apiProject *> $null
 dotnet user-secrets remove 'EmailSettings:Username' --project $apiProject *> $null
@@ -139,12 +153,12 @@ dotnet user-secrets remove 'EmailSettings:EnableSsl' --project $apiProject *> $n
 dotnet user-secrets remove 'EmailSettings:UseAuthentication' --project $apiProject *> $null
 dotnet user-secrets remove 'SmtpSettings:Password' --project $apiProject *> $null
 dotnet user-secrets set 'ProfileImageStorage:Provider' 'Azurite' --project $apiProject
-$storageConnection = "DefaultEndpointsProtocol=http;AccountName=$($environment.AZURITE_ACCOUNT_NAME);AccountKey=$($environment.AZURITE_ACCOUNT_KEY);BlobEndpoint=http://127.0.0.1:10010/$($environment.AZURITE_ACCOUNT_NAME);QueueEndpoint=http://127.0.0.1:10011/$($environment.AZURITE_ACCOUNT_NAME);TableEndpoint=http://127.0.0.1:10012/$($environment.AZURITE_ACCOUNT_NAME);"
+$storageConnection = "DefaultEndpointsProtocol=http;AccountName=$($environment.AZURITE_ACCOUNT_NAME);AccountKey=$($environment.AZURITE_ACCOUNT_KEY);BlobEndpoint=http://127.0.0.1:$($environment.AZURITE_BLOB_HOST_PORT)/$($environment.AZURITE_ACCOUNT_NAME);QueueEndpoint=http://127.0.0.1:$($environment.AZURITE_QUEUE_HOST_PORT)/$($environment.AZURITE_ACCOUNT_NAME);TableEndpoint=http://127.0.0.1:$($environment.AZURITE_TABLE_HOST_PORT)/$($environment.AZURITE_ACCOUNT_NAME);"
 dotnet user-secrets set 'ProfileImageStorage:Azurite:ConnectionString' $storageConnection --project $apiProject
 dotnet user-secrets set 'ProfileImageStorage:Azurite:ContainerName' 'profile-images' --project $apiProject
 
 $profiles = @()
-$pgConnection = "Host=localhost;Port=5436;Database=llansacco;Username=$($environment.POSTGRES_USER);Password=$($environment.POSTGRES_PASSWORD)"
+$pgConnection = "Host=localhost;Port=$($environment.POSTGRES_HOST_PORT);Database=llansacco;Username=$($environment.POSTGRES_USER);Password=$($environment.POSTGRES_PASSWORD)"
 dotnet user-secrets set 'ConnectionStrings:DefaultConnection' $pgConnection --project $apiProject
 if ($IncludeSeq) {
     $profiles += @('--profile', 'observability')
@@ -182,7 +196,7 @@ function New-AzuriteContainer([string]$account, [string]$key, [string]$container
     }
 
     $response = Invoke-WebRequest -Method Put -UseBasicParsing -SkipHttpErrorCheck `
-        -Uri "http://127.0.0.1:10010/$account/${container}?restype=container" `
+        -Uri "http://127.0.0.1:$($environment.AZURITE_BLOB_HOST_PORT)/$account/${container}?restype=container" `
         -Headers @{ 'x-ms-date' = $date; 'x-ms-version' = '2021-08-06'; 'Authorization' = "SharedKey ${account}:$signature" } `
         -Body ([byte[]]@())
     # 201 = created, 409 = already exists.
@@ -195,10 +209,10 @@ New-AzuriteContainer $environment.AZURITE_ACCOUNT_NAME $environment.AZURITE_ACCO
 
 Write-Host ''
 Write-Host 'Local platform is ready:'
-Write-Host '  RabbitMQ:  amqp://localhost:5673'
-Write-Host '  Management: http://localhost:15673'
+Write-Host "  RabbitMQ:  amqp://localhost:$($environment.RABBITMQ_HOST_PORT)"
+Write-Host "  Management: http://localhost:$($environment.RABBITMQ_MANAGEMENT_HOST_PORT)"
 Write-Host "  Redis:      localhost:$($environment.REDIS_HOST_PORT)"
-Write-Host '  Mailpit:    http://localhost:8036'
-if ($IncludeSeq) { Write-Host '  Seq:        http://localhost:5343' }
-Write-Host '  Azurite:    http://localhost:10010'
-Write-Host '  PostgreSQL: localhost:5436 (database llansacco)'
+Write-Host "  Mailpit:    http://localhost:$($environment.MAILPIT_UI_HOST_PORT)"
+if ($IncludeSeq) { Write-Host "  Seq:        http://localhost:$($environment.SEQ_HOST_PORT)" }
+Write-Host "  Azurite:    http://localhost:$($environment.AZURITE_BLOB_HOST_PORT)"
+Write-Host "  PostgreSQL: localhost:$($environment.POSTGRES_HOST_PORT) (database llansacco)"

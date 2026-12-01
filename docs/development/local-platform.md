@@ -209,6 +209,14 @@ Development explicitly disables external Data Protection key storage and selects
 
 LlanSacco pins MassTransit `8.5.10`, which targets .NET 10 and is published under Apache-2.0. MassTransit v9 is a commercial release and is not used by the reusable template. Revisit this decision deliberately if a future application purchases MassTransit v9 support and features.
 
+## Local port allocation
+
+Ported from StarterTemplate (#28–#30). Every local host port is now a `*_HOST_PORT` value in `ops/local/.env`, with LlanSacco's existing ports as the Compose defaults (PostgreSQL 5436, RabbitMQ 5673/15673, Redis 6381, Mailpit 1026/8036, Seq 5343, Azurite 10010–10012, Docker apps 8090/8091). `scripts/setup-local-platform.ps1` runs `scripts/allocate-local-ports.ps1` first, which records LlanSacco's ports in the per-user registry shared with StarterTemplate and its clones (`%LOCALAPPDATA%\StarterTemplate\port-allocations.json`, or `$env:ST_PORT_REGISTRY`), so applications on one machine never claim each other's ports.
+
+- When the current ports are free (other registered applications, other repositories' Docker containers and Compose services, and listening ports are checked), they are registered unchanged.
+- When another application holds them, the script allocates the first free block in the template's slot layout and writes it to `ops/local/.env`, both `launchSettings.json` files and the `localhost:<port>` URLs in the API and Blazor `appsettings*.json`. Rerun `setup-local-platform.ps1` afterwards so user-secrets use the new ports, and recreate the containers.
+- Containers started from another checkout of LlanSacco count as another application. Run local setup from the checkout that owns the stack.
+- `allocate-local-ports.ps1 -WhatIf` previews; `-Force` allocates a new block.
 ## Git hooks and automatic local stack refresh
 
 Ported from StarterTemplate (#31, #35). The first local `dotnet build` or `dotnet restore` installs the committed Husky.Net hooks: `Directory.Build.targets` runs `dotnet tool restore` and `dotnet husky install` while `.husky/_/husky.sh` is missing. It is skipped when `HUSKY=0` or `CI` is set and when there is no `.git` (Docker builds). To install them without building, run `dotnet tool restore` and `dotnet husky install`.

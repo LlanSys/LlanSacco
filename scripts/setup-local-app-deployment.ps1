@@ -107,4 +107,4 @@ Write-Host 'Local app deployment is ready:'
 Write-Host "  API:    http://localhost:$($environment.APP_API_HOST_PORT)"
 Write-Host "  Scalar: http://localhost:$($environment.APP_API_HOST_PORT)/scalar/v1"
 Write-Host "  UI:     http://localhost:$($environment.APP_BLAZOR_HOST_PORT)"
-Write-Host '  Mail:   http://localhost:8036'
+Write-Host "  Mail:   http://localhost:$(if ($environment.MAILPIT_UI_HOST_PORT) { $environment.MAILPIT_UI_HOST_PORT } else { 8036 })"

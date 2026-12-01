@@ -1,12 +1,15 @@
 @description('Name of the Container Apps Environment')
 param environmentName string
 
-@description('The Customer ID of the Log Analytics Workspace')
-param logAnalyticsCustomerId string
+@description('Store Container Apps platform logs in Log Analytics. When false, platform logs are not stored (live log streaming still works).')
+param platformLogsToLogAnalytics bool = true
 
-@description('The Shared Key of the Log Analytics Workspace')
+@description('The Customer ID of the Log Analytics Workspace (required when platformLogsToLogAnalytics is true)')
+param logAnalyticsCustomerId string = ''
+
+@description('The Shared Key of the Log Analytics Workspace (required when platformLogsToLogAnalytics is true)')
 @secure()
-param logAnalyticsSharedKey string
+param logAnalyticsSharedKey string = ''
 
 
 @description('Name of the API Container App')
@@ -40,17 +43,35 @@ param otlpHeaders string = ''
 
 
 
+// Container Apps rejects empty secret values, so the secret and its reference exist only when headers are set.
+var otlpHeadersSecretName = 'otlp-headers'
+var otlpHeadersSecret = empty(otlpHeaders) ? [] : [
+  {
+    name: otlpHeadersSecretName
+    value: otlpHeaders
+  }
+]
+var otlpHeadersEnv = empty(otlpHeaders) ? [] : [
+  {
+    name: 'Observability__Otlp__Headers'
+    secretRef: otlpHeadersSecretName
+  }
+]
+
 // Container Apps Environment
 resource containerAppEnv 'Microsoft.App/managedEnvironments@2023-05-01' = {
   name: environmentName
   location: location
   properties: {
-    appLogsConfiguration: {
+    // A null destination is Azure's "none": platform logs are not stored.
+    appLogsConfiguration: platformLogsToLogAnalytics ? {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {
         customerId: logAnalyticsCustomerId
         sharedKey: logAnalyticsSharedKey
       }
+    } : {
+      destination: null
     }
   }
 }
@@ -67,6 +88,8 @@ resource apiApp 'Microsoft.App/containerApps@2023-05-01' = if (manageContainerAp
     managedEnvironmentId: containerAppEnv.id
     configuration: {
       activeRevisionsMode: 'Single'
+      // Credentials are Container Apps secrets, so they are not readable as plain configuration.
+      secrets: otlpHeadersSecret
       // Bootstrap with a public image. The deployment workflow configures the
       // selected private registry only when it replaces this revision.
       ingress: {
@@ -79,7 +102,7 @@ resource apiApp 'Microsoft.App/containerApps@2023-05-01' = if (manageContainerAp
         {
           name: 'api'
           image: 'mcr.microsoft.com/dotnet/samples:aspnetapp'
-          env: [
+          env: concat([
             {
               name: 'Tenant__CentralApiHosts__0'
               value: '${apiAppName}.${containerAppEnv.properties.defaultDomain}'
@@ -128,11 +151,7 @@ resource apiApp 'Microsoft.App/containerApps@2023-05-01' = if (manageContainerAp
               name: 'Observability__Otlp__Endpoint'
               value: otlpEndpoint
             }
-            {
-              name: 'Observability__Otlp__Headers'
-              value: otlpHeaders
-            }
-          ]
+          ], otlpHeadersEnv)
           resources: {
             cpu: json('0.5')
             memory: '1.0Gi'

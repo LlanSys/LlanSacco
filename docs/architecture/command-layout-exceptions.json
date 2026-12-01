@@ -320,5 +320,19 @@
     "Handler": "LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers.InviteTenantAdministratorCommandHandler",
     "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/ControlPlane/Tenants/CommandHandlers/InviteTenantAdministratorCommandHandler.cs",
     "Reason": "Infrastructure owns the Identity adapter, the tenant-scoped execution context and activation email delivery the invitation uses. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.ControlPlane.Staff.Commands.UpdatePlatformStaffCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/ControlPlane/Staff/Commands/UpdatePlatformStaffCommand.cs",
+    "Handler": "LS.Infrastructure.Features.ControlPlane.Staff.UpdatePlatformStaffCommandHandler",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/ControlPlane/Staff/UpdatePlatformStaffCommandHandler.cs",
+    "Reason": "Infrastructure owns the Identity adapter, its claim store and activation email delivery that platform staff changes use. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.ControlPlane.Staff.Commands.InvitePlatformStaffCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/ControlPlane/Staff/Commands/InvitePlatformStaffCommand.cs",
+    "Handler": "LS.Infrastructure.Features.ControlPlane.Staff.InvitePlatformStaffCommandHandler",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/ControlPlane/Staff/InvitePlatformStaffCommandHandler.cs",
+    "Reason": "Infrastructure owns the Identity adapter, its claim store and activation email delivery that platform staff changes use. Application owns the request."
   }
 ]

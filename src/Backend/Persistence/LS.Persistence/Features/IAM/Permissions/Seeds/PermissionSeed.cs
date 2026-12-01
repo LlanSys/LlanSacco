@@ -46,6 +46,8 @@ internal static class PermissionSeed
         Create("01a20ff5-7ebe-75cc-a91f-a8411f89e7da", "ControlPlane", "control_plane", "view_tenants", "View tenants and their status."),
         Create("01a20ff5-7ec3-7e3e-b946-56071d9d37a4", "ControlPlane", "control_plane", "create_tenants", "Create tenants."),
         Create("01a20ff5-7ec3-7966-9733-057851b1f9a2", "ControlPlane", "control_plane", "edit_tenants", "Update tenant details."),
+        Create("01a22f58-ab75-7b53-91ba-ec06f9bba6c6", "ControlPlane", "control_plane", "view_platform_staff", "View platform staff and their permission history."),
+        Create("01a22f58-ab7b-7b95-8d2f-03db34e57d12", "ControlPlane", "control_plane", "manage_platform_staff", "Invite platform staff and change their platform permissions."),
         Create("01a22968-42ed-7dae-8b84-7307ad35021f", "ControlPlane", "control_plane", "manage_tenant_administrators", "Invite and re-invite a tenant's administrators."),
         Create("01a20ff5-7ec3-79dc-91b8-0c3e7d5bf784", "ControlPlane", "control_plane", "manage_tenant_lifecycle", "Activate, suspend and complete provisioning of tenants."),
         Create("01a20ff5-7ec3-7b6b-b994-9b7f7b67e508", "ControlPlane", "control_plane", "manage_tenant_modules", "Enable or disable tenant modules."),

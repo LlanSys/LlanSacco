@@ -278,5 +278,10 @@
     "Entity": "LS.Domain.Features.Cutover.Entities.OpeningBalanceRow",
     "Mode": "FinancialHistory",
     "Reason": "Each source row and its dry-run outcome evidence what was carried over from the legacy book."
+  },
+  {
+    "Entity": "LS.Domain.Features.IAM.PlatformStaff.Entities.PlatformStaffChange",
+    "Mode": "FinancialHistory",
+    "Reason": "Append-only audit of who granted or revoked platform access, why, and the permissions before and after; never deleted."
   }
 ]

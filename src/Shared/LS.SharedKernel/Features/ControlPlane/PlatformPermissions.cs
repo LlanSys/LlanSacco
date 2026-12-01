@@ -23,6 +23,8 @@ public static class PlatformPermissions
     public const string ManageStamps = "control_plane.manage_stamps";
     public const string ViewAudit = "control_plane.view_audit";
     public const string ManageSupport = "control_plane.manage_support";
+    public const string ViewPlatformStaff = "control_plane.view_platform_staff";
+    public const string ManagePlatformStaff = "control_plane.manage_platform_staff";
 
     public static IReadOnlySet<string> All { get; } = new[]
     {
@@ -38,6 +40,8 @@ public static class PlatformPermissions
         ManageStamps,
         ViewAudit,
         ManageSupport,
+        ViewPlatformStaff,
+        ManagePlatformStaff,
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     public static bool IsDefined(string permission) => All.Contains(permission);

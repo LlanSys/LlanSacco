@@ -105,6 +105,7 @@
     // Passkey Conditional UI state
     private DotNetObjectReference<SignIn>? _dotNetRef;
     private Guid _conditionalCorrelationId;
+    private bool _disposed;
 
     protected override void OnInitialized()
     {
@@ -163,6 +164,19 @@
         {
             Logger.LogError(ex, "Failed to start conditional passkey assertion.");
         }
+    }
+
+    [JSInvokable]
+    public async Task RestartConditionalAssertionAsync()
+    {
+        // The browser ended passkey autofill (timeout, another tab's request or a dismissed picker).
+        // Fresh options are requested because each challenge is single-use.
+        if (_disposed || _isBusy)
+        {
+            return;
+        }
+
+        await StartConditionalPasskeyAsync();
     }
 
     [JSInvokable]
@@ -342,6 +356,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         try
         {
             await JSRuntime.InvokeVoidAsync("webauthn.cancelConditionalAssertion");

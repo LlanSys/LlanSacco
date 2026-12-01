@@ -29,7 +29,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - After protected data has been issued, `DataProtection:ApplicationName` is immutable without an explicit migration or security reset.
 - Target framework: `.NET 10`
 - Architecture: modular monolith with Clean Architecture boundaries and bounded-context feature folders.
-- Current bounded contexts: `Accounting`, `Banking`, `CheckOff`, `ControlPlane`, `Dividends`, `HR`, `IAM`, `Loans`, `Membership`, and `Shared`. The machine-readable registry is `docs/architecture/bounded-contexts.json`.
+- Current bounded contexts: `Accounting`, `Banking`, `CheckOff`, `ControlPlane`, `Cutover`, `Dividends`, `HR`, `IAM`, `Loans`, `Membership`, and `Shared`. The machine-readable registry is `docs/architecture/bounded-contexts.json`.
 
 ## Architecture Rules
 

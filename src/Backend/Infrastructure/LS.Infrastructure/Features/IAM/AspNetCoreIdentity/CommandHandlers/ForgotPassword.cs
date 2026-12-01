@@ -3,6 +3,7 @@ using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.Shared.Notifications.Contracts.Interfaces;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using LS.Infrastructure.Features.IAM.Users.Security;
 using LS.Infrastructure.Logging;
 using LS.SharedKernel.Dtos.Common;
@@ -21,6 +22,7 @@ internal sealed class ForgotPassword(
     IEmailService emailService,
     IOptions<PasswordRecoverySettings> recoveryOptions,
     IOptions<EmailSettings> emailOptions,
+    IamAccessActivator accessActivator,
     ILogger<ForgotPassword> logger)
     : IRequestHandler<ForgotPasswordCommand, AppResponse<ForgotPasswordResponse>>
 {
@@ -61,7 +63,11 @@ internal sealed class ForgotPassword(
         }
 
         var token = await userManager.GeneratePasswordResetTokenAsync(user).ConfigureAwait(false);
-        var resetUri = PasswordResetLinkBuilder.Build(_emailSettings, _recoverySettings, user.Email, token);
+        // A tenant with its own UI gets the link on that address; the shared UI would resolve to the host tenant.
+        var tenantOrigin = await accessActivator.GetTenantFrontendOriginAsync(user).ConfigureAwait(false);
+        var resetUri = tenantOrigin is null
+            ? PasswordResetLinkBuilder.Build(_emailSettings, _recoverySettings, user.Email, token)
+            : PasswordResetLinkBuilder.Build(tenantOrigin, _recoverySettings, user.Email, token);
         var displayName = WebUtility.HtmlEncode($"{user.FirstName} {user.LastName}".Trim());
         var encodedUri = WebUtility.HtmlEncode(resetUri.ToString());
 

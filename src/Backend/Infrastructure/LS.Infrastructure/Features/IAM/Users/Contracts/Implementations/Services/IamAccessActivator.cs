@@ -1,4 +1,5 @@
 using LS.Application.Features.Shared.Notifications.Contracts.Interfaces;
+using LS.Domain.Features.ControlPlane.Contracts;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
 using System.Globalization;
@@ -24,7 +25,8 @@ internal sealed class IamAccessActivator(
     IEmailService emailService,
     IOptions<IamProvisioningSettings> provisioningOptions,
     IOptions<EmailSettings> emailOptions,
-    IOptions<PasswordRecoverySettings> recoveryOptions)
+    IOptions<PasswordRecoverySettings> recoveryOptions,
+    IControlPlaneUnitOfWork controlPlane)
 {
     private const int RandomPasswordBytes = 48;
 
@@ -78,7 +80,22 @@ internal sealed class IamAccessActivator(
             UserManager<AppUser>.ResetPasswordTokenPurpose)
             .ConfigureAwait(false);
 
-        return PasswordResetLinkBuilder.Build(emailOptions.Value, recoveryOptions.Value, user.Email!, token);
+        var tenantOrigin = await GetTenantFrontendOriginAsync(user).ConfigureAwait(false);
+        return tenantOrigin is null
+            ? PasswordResetLinkBuilder.Build(emailOptions.Value, recoveryOptions.Value, user.Email!, token)
+            : PasswordResetLinkBuilder.Build(tenantOrigin, recoveryOptions.Value, user.Email!, token);
+    }
+
+    /// <summary>
+    /// The tenant's own UI address, when it has one. Links for that tenant's users must open there: the shared UI
+    /// resolves to the host tenant and would not find them.
+    /// </summary>
+    public async Task<Uri?> GetTenantFrontendOriginAsync(AppUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var origin = await controlPlane.TenantRepository.FirstOrDefaultAsync(
+            query => query.Where(tenant => tenant.Id == user.TenantId).Select(tenant => tenant.DedicatedFrontendOrigin)).ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(origin) ? null : new Uri(origin.TrimEnd('/') + "/");
     }
 
     public async Task<AppResponse<SendEmailResponse>> SendActivationEmailAsync(
@@ -111,7 +128,8 @@ internal sealed class IamAccessActivator(
         }
 
         var link = WebUtility.HtmlEncode(setPasswordLink.ToString());
-        var signInUrl = WebUtility.HtmlEncode(settings.SignInUrl);
+        var tenantOrigin = await GetTenantFrontendOriginAsync(user).ConfigureAwait(false);
+        var signInUrl = WebUtility.HtmlEncode(tenantOrigin is null ? settings.SignInUrl : new Uri(tenantOrigin, "iam/sign-in").ToString());
         var lifetime = settings.ActivationLinkLifetimeHours.ToString(CultureInfo.InvariantCulture);
 
         var body = $"""

@@ -188,6 +188,10 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<string>("DatabaseProvider")
                         .HasColumnType("text");
 
+                    b.Property<string>("DedicatedFrontendOrigin")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
                     b.Property<Guid>("DeploymentStampId")
                         .HasColumnType("uuid");
 
@@ -235,6 +239,10 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         .HasColumnType("character varying(128)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DedicatedFrontendOrigin")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Tenants_DedicatedFrontendOrigin");
 
                     b.HasIndex("DeploymentStampId");
 

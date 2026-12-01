@@ -16,6 +16,7 @@ internal static class IamReferenceDataSeed
         CreateContext("018fd81d-2c94-7ad0-a4a3-f1edb9d10105", "Shared", "Shared", "Cross-cutting platform services and reusable capability showcases."),
         CreateContext("01a20921-9d64-734c-a76d-af07344ad421", "Accounting", "Accounting", "Accounting operations."),
         CreateContext("01a20921-9d64-74cb-924a-c2b7fc80dcfc", "CheckOff", "CheckOff", "CheckOff operations."),
+        CreateContext("01a229fb-a490-759b-a48b-55b52f440e8b", "Cutover", "Cutover", "Legacy book cutover and opening balances."),
         CreateContext("01a20921-9d64-70bd-8750-72c87b5a85b1", "Loans", "Loans", "Loans operations."),
         CreateContext("01a20ff5-7ec4-7ab9-83de-48bbc150f20c", "ControlPlane", "Control plane", "Platform tenant, stamp and support operations."),
         CreateContext("01a20ff5-7ec4-7b14-bdc8-8fbee734a628", "Dividends", "Dividends", "Dividend declaration and distribution.")
@@ -39,6 +40,7 @@ internal static class IamReferenceDataSeed
         CreateResource("01a20921-9d64-7238-a409-21e5dd782ad3", "teller-tills", "Teller tills", "Banking", "Teller tills operations."),
         CreateResource("01a20921-9d64-707f-bd5e-99454f749c7b", "vault-transfers", "Vault transfers", "Banking", "Vault transfers operations."),
         CreateResource("01a20921-9d64-7316-9f44-d15fd2a67243", "checkoff", "Check-off", "CheckOff", "Check-off operations."),
+        CreateResource("01a229fb-a490-7675-a2cc-945eca63dffa", "opening-balances", "Opening balances", "Cutover", "Opening-balance import batches."),
         CreateResource("01a20921-9d64-7ad6-9330-b48828498b6c", "collections", "Collections", "Loans", "Collections operations."),
         CreateResource("01a20921-9d64-7afa-abd0-86f52a7c5564", "applications", "Loan applications", "Loans", "Loan applications operations."),
         CreateResource("01a20929-f9ad-7254-9d94-0fb71645df4a", "hr.payroll", "Payroll", "HR", "Payroll operations."),
@@ -68,6 +70,7 @@ internal static class IamReferenceDataSeed
         CreateAction("01a20ff5-7ec4-70fe-a798-acf2360f2db6", "view_tenants", "View Tenants", "View tenants and their status."),
         CreateAction("01a20ff5-7ec4-7847-893c-a4a0fca0de49", "create_tenants", "Create Tenants", "Create tenants."),
         CreateAction("01a20ff5-7ec4-7a77-9b10-5402fd51d4ba", "edit_tenants", "Edit Tenants", "Update tenant details."),
+        CreateAction("01a2c3e1-5b7d-7c42-9e18-3f6a2d9b0c11", "manage_tenant_administrators", "Manage Tenant Administrators", "Invite and re-invite a tenant's administrators."),
         CreateAction("01a20ff5-7ec4-7894-b42a-86a02c70229e", "manage_tenant_lifecycle", "Manage Tenant Lifecycle", "Activate, suspend and complete provisioning of tenants."),
         CreateAction("01a20ff5-7ec4-79dd-858f-e4f1b4bb973b", "manage_tenant_modules", "Manage Tenant Modules", "Enable or disable tenant modules."),
         CreateAction("01a20ff5-7ec4-7709-8eed-3bcafe603de4", "migrate_tenants", "Migrate Tenants", "Move tenants between deployment stamps."),

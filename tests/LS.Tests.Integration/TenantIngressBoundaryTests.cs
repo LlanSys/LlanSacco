@@ -21,6 +21,80 @@ namespace LS.Tests.Integration;
 public sealed class TenantIngressBoundaryTests
 {
     private const string CentralHost = "api.central.test";
+    private const string CentralFrontend = "https://app.central.test";
+
+    [Fact]
+    public async Task Dedicated_frontend_origin_binds_its_tenant()
+    {
+        var tenant = NewTenant("alpha.example.test");
+        tenant.DedicatedFrontendOrigin = "https://alpha.app.test";
+        var http = Request(CentralHost);
+        http.Request.Headers["X-Frontend-Origin"] = "https://ALPHA.app.test/";
+
+        var context = await Resolve(http, tenant);
+
+        Assert.True(context.Passed);
+        Assert.Equal(tenant.Id, context.Http.Items[TenantResolutionMiddleware.FrontendTenantItem]);
+        Assert.Equal(tenant.Id, context.Http.Items[TenantResolutionMiddleware.ResolvedTenantItem]);
+    }
+
+    [Fact]
+    public async Task Selector_conflicting_with_frontend_origin_is_rejected()
+    {
+        var tenant = NewTenant("alpha.example.test");
+        tenant.DedicatedFrontendOrigin = "https://alpha.app.test";
+        var other = NewTenant("beta.example.test");
+        var http = Request(CentralHost, other.Id.ToString());
+        http.Request.Headers["X-Frontend-Origin"] = "https://alpha.app.test";
+
+        var context = await Resolve(http, tenant, other);
+
+        Assert.False(context.Passed);
+        Assert.Equal(StatusCodes.Status400BadRequest, context.Http.Response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("https://unknown.app.test", StatusCodes.Status404NotFound)]
+    [InlineData("https://alpha.app.test/path", StatusCodes.Status400BadRequest)]
+    [InlineData("http://alpha.app.test", StatusCodes.Status400BadRequest)]
+    public async Task Unknown_or_malformed_frontend_origin_is_refused(string origin, int status)
+    {
+        var tenant = NewTenant("alpha.example.test");
+        tenant.DedicatedFrontendOrigin = "https://alpha.app.test";
+        var http = Request(CentralHost);
+        http.Request.Headers["X-Frontend-Origin"] = origin;
+
+        var context = await Resolve(http, tenant);
+
+        Assert.False(context.Passed);
+        Assert.Equal(status, context.Http.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Frontend_origin_of_a_suspended_tenant_is_unavailable()
+    {
+        var tenant = NewTenant("alpha.example.test", status: TenantStatus.Suspended);
+        tenant.DedicatedFrontendOrigin = "https://alpha.app.test";
+        var http = Request(CentralHost);
+        http.Request.Headers["X-Frontend-Origin"] = "https://alpha.app.test";
+
+        var context = await Resolve(http, tenant);
+
+        Assert.False(context.Passed);
+        Assert.Equal(StatusCodes.Status404NotFound, context.Http.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Central_frontend_origin_does_not_bind_a_tenant()
+    {
+        var http = Request(CentralHost);
+        http.Request.Headers["X-Frontend-Origin"] = CentralFrontend;
+
+        var context = await Resolve(http, NewTenant("alpha.example.test"));
+
+        Assert.True(context.Passed);
+        Assert.False(context.Http.Items.ContainsKey(TenantResolutionMiddleware.FrontendTenantItem));
+    }
 
     [Fact]
     public async Task Tenant_host_resolves_its_active_tenant()
@@ -173,6 +247,7 @@ public sealed class TenantIngressBoundaryTests
     private static IOptions<OrgSettings> Settings(Guid? stamp) => Options.Create(new OrgSettings
     {
         CentralApiHosts = [CentralHost],
+        CentralFrontendOrigins = [CentralFrontend],
         DeploymentStampId = stamp,
     });
 

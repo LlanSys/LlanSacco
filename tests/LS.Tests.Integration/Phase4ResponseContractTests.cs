@@ -145,6 +145,7 @@ public sealed class Phase4ResponseContractTests
         => new(
             client,
             Substitute.For<ITokenStorage>(),
+            new Blazor::LS.UI.Blazor.Features.IAM.Users.Implementations.FrontendTenantContext(),
             Options.Create(new BackendApiSettings()),
             NullLogger<BackendApiClient>.Instance);
 

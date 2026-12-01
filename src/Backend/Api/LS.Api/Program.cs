@@ -16,6 +16,7 @@ using LS.Infrastructure.Features.IAM.Users.Seeding;
 using LS.Infrastructure.Features.Membership.Extensions;
 using LS.Infrastructure.Features.Loans.Extensions;
 using LS.Infrastructure.Features.CheckOff.Extensions;
+using LS.Infrastructure.Features.Cutover.Extensions;
 using LS.Infrastructure.Features.Dividends.Extensions;
 using LS.Infrastructure.Middleware;
 using LS.Persistence.Features.ControlPlane.Extensions;
@@ -162,6 +163,7 @@ try
     builder.Services.AddMembershipModule(builder.Configuration);
     builder.Services.AddLoansModule(builder.Configuration);
     builder.Services.AddCheckOffModule(builder.Configuration);
+    builder.Services.AddCutoverModule(builder.Configuration);
     builder.Services.AddDividendsModule(builder.Configuration);
     builder.Services.AddSharedPersistence(builder.Configuration, builder.Environment);
     builder.Services.AddBankingModule(builder.Configuration, builder.Environment.IsProduction());

@@ -306,5 +306,19 @@
     "Handler": "LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers.VerifyPasswordResetOtp",
     "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/AspNetCoreIdentity/CommandHandlers/VerifyPasswordResetOtp.cs",
     "Reason": "Infrastructure owns the IAM adapter and its Identity, credential, session or delivery services. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.SetTenantFrontendAddressCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/ControlPlane/Tenants/Commands/SetTenantFrontendAddressCommand.cs",
+    "Handler": "LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers.SetTenantFrontendAddressCommandHandler",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/ControlPlane/Tenants/CommandHandlers/SetTenantFrontendAddressCommandHandler.cs",
+    "Reason": "Infrastructure owns the Control Plane adapter and the tenant ingress configuration (Tenant:CentralFrontendOrigins) the handler checks. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.InviteTenantAdministratorCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/ControlPlane/Tenants/Commands/InviteTenantAdministratorCommand.cs",
+    "Handler": "LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers.InviteTenantAdministratorCommandHandler",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/ControlPlane/Tenants/CommandHandlers/InviteTenantAdministratorCommandHandler.cs",
+    "Reason": "Infrastructure owns the Identity adapter, the tenant-scoped execution context and activation email delivery the invitation uses. Application owns the request."
   }
 ]

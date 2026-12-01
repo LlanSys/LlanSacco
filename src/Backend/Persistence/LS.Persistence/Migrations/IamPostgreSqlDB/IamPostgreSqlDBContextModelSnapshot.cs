@@ -1291,6 +1291,21 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a22968-42ed-7dae-8b84-7307ad35021f"),
+                            Action = "manage_tenant_administrators",
+                            Context = "ControlPlane",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Invite and re-invite a tenant's administrators.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "control_plane.manage_tenant_administrators",
+                            Resource = "control_plane",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20ff5-7ec3-79dc-91b8-0c3e7d5bf784"),
                             Action = "manage_tenant_lifecycle",
                             Context = "ControlPlane",
@@ -1856,6 +1871,51 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "checkoff.post",
                             Resource = "checkoff",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a229fb-a490-7f30-8d75-2ab537a3c2b1"),
+                            Action = "view",
+                            Context = "Cutover",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "View opening-balance batches, exceptions and control reports.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "opening-balances.view",
+                            Resource = "opening-balances",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a229fb-a490-7add-aea4-aac5ca5ef4bc"),
+                            Action = "prepare",
+                            Context = "Cutover",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Upload opening-balance batches and run the dry run.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "opening-balances.prepare",
+                            Resource = "opening-balances",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a229fb-a490-764e-88df-3a67106828d4"),
+                            Action = "approve",
+                            Context = "Cutover",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject a validated opening-balance batch (not its preparer).",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "opening-balances.approve",
+                            Resource = "opening-balances",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },
@@ -3007,6 +3067,19 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2c3e1-5b7d-7c42-9e18-3f6a2d9b0c11"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Invite and re-invite a tenant's administrators.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "manage_tenant_administrators",
+                            Label = "Manage Tenant Administrators",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20ff5-7ec4-7894-b42a-86a02c70229e"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -3279,6 +3352,19 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "CheckOff",
                             Label = "CheckOff",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a229fb-a490-759b-a48b-55b52f440e8b"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Legacy book cutover and opening balances.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "Cutover",
+                            Label = "Cutover",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },
@@ -3619,6 +3705,20 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "checkoff",
                             Label = "Check-off",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a229fb-a490-7675-a2cc-945eca63dffa"),
+                            ContextKey = "Cutover",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Opening-balance import batches.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "opening-balances",
+                            Label = "Opening balances",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

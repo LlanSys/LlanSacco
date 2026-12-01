@@ -49,6 +49,23 @@ public sealed class TenantsController(ISender sender) : BaseController
     public async Task<IActionResult> UpdateTenant(Guid id, UpdateTenantRequest request)
         => HandleResponse(await sender.Send(new UpdateTenantCommand(id, request)).ConfigureAwait(false));
 
+    [HttpPost("{id:guid}/administrator-invitations")]
+    [RequirePermission(PlatformPermissions.ManageTenantAdministrators)]
+    public async Task<IActionResult> InviteAdministrator(Guid id, InviteTenantAdministratorRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return HandleResponse(await sender.Send(
+            new InviteTenantAdministratorCommand(id, request.Email, request.FirstName, request.LastName), cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPut("{id:guid}/frontend-address")]
+    [RequirePermission(PlatformPermissions.EditTenants)]
+    public async Task<IActionResult> SetFrontendAddress(Guid id, SetTenantFrontendAddressRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return HandleResponse(await sender.Send(new SetTenantFrontendAddressCommand(id, request.Origin), cancellationToken).ConfigureAwait(false));
+    }
+
     [HttpPost("{id:guid}/activate")]
     [RequirePermission(PlatformPermissions.ManageTenantLifecycle)]
     public async Task<IActionResult> ActivateTenant(Guid id)

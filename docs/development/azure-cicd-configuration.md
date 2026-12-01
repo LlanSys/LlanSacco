@@ -124,6 +124,21 @@ The old publish-profile secrets are no longer required:
 
 Remove them after the first successful OIDC deployment.
 
+## Observability
+
+Ported from StarterTemplate (#23, #24, #27).
+
+Provisioning (`provision-azure.yml` and `provision-isolated-stamp.yml`) reads the optional `AZURE_OBSERVABILITY_MODE` repository variable:
+
+- `azure-monitor` (default): provisions Log Analytics and Application Insights, stores Container Apps platform logs in Log Analytics, and gives the API an Application Insights connection string.
+- `otlp-only`: provisions neither. Application logs, traces and metrics go only to the OTLP endpoint in the `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_HEADERS` secrets, so set those first. Container Apps platform logs are not stored: live log streaming still works, but historical Log Analytics queries are not available.
+
+The OTLP headers are stored as the Container Apps secret `otlp-headers` and referenced by `Observability__Otlp__Headers`, so they are not readable as plain configuration. Log Analytics and Redis keys are no longer module outputs (deployment outputs are visible in deployment history).
+
+The API exports over OTLP HTTP/protobuf to `<endpoint>/v1/traces`, `/v1/metrics` and `/v1/logs` (`OtlpExport`), which is what hosted gateways such as Grafana Cloud accept. Headers may be percent-encoded or plain. Logs carry the same `service.name`, `service.namespace` and `deployment.environment` labels as traces.
+
+When OTLP is used without Azure Monitor, `RequestFocusedSampler` keeps every incoming request with all its spans and samples work outside requests: `Observability:Sampling:OutboundWithoutRequestRatio` (default 0, so background polling queries are not traced) and `Observability:Sampling:BackgroundRatio` (default 0.1).
+
 ## Troubleshooting
 
 - `DefaultAzureCredential failed`: confirm `azure/login@v2` succeeded and the federated credential subject targets the `production` GitHub environment.

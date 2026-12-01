@@ -15,6 +15,7 @@ using LS.Domain.Features.IAM.Users.Contracts.Repositories;
 using LS.Domain.Shared.Contracts.Repositories;
 using LS.Domain.Shared.Contracts.Settings;
 using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Observability;
 using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.Infrastructure.Contracts.Implementations.Settings;
 using LS.Infrastructure.Contracts.Implementations.Caching;
@@ -792,15 +793,14 @@ public static class DependencyInjection
 
             if (hasOtlp)
             {
-                tracing.AddOtlpExporter(options =>
+                // Keep requests whole; sample work outside requests (e.g. background polling).
+                // Azure Monitor installs its own sampler, so this applies to OTLP-only export.
+                if (!hasAzureMonitor)
                 {
-                    options.Endpoint = new Uri(observabilitySettings.Otlp!.Endpoint);
+                    tracing.SetSampler(RequestFocusedSampler.Create(observabilitySettings.Sampling));
+                }
 
-                    if (!string.IsNullOrWhiteSpace(observabilitySettings.Otlp.Headers))
-                    {
-                        options.Headers = observabilitySettings.Otlp.Headers;
-                    }
-                });
+                tracing.AddOtlpExporter(options => OtlpExport.ConfigureExporter(options, observabilitySettings.Otlp!, OtlpExport.Traces));
             }
         });
 
@@ -815,15 +815,7 @@ public static class DependencyInjection
 
             if (hasOtlp)
             {
-                metrics.AddOtlpExporter(options =>
-                {
-                    options.Endpoint = new Uri(observabilitySettings.Otlp!.Endpoint);
-
-                    if (!string.IsNullOrWhiteSpace(observabilitySettings.Otlp.Headers))
-                    {
-                        options.Headers = observabilitySettings.Otlp.Headers;
-                    }
-                });
+                metrics.AddOtlpExporter(options => OtlpExport.ConfigureExporter(options, observabilitySettings.Otlp!, OtlpExport.Metrics));
             }
         });
 

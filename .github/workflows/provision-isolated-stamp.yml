@@ -102,6 +102,9 @@ jobs:
             postgresAdministratorLoginPassword="${{ secrets.AZURE_POSTGRES_ADMIN_PASSWORD }}"
             resourcePrefix="${{ steps.validate.outputs.resource_prefix }}"
             provisionerPrincipalId="${{ vars.AZURE_PROVISIONER_OBJECT_ID }}"
+            otlpEndpoint="${{ secrets.GRAFANA_OTLP_ENDPOINT }}"
+            otlpHeaders="${{ secrets.GRAFANA_OTLP_HEADERS }}"
+            observabilityMode="${{ vars.AZURE_OBSERVABILITY_MODE || 'azure-monitor' }}"
 
       - name: Report successful provisioning attempt
         shell: pwsh

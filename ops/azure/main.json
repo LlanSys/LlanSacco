@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.45.15.27210",
-      "templateHash": "4252673445638068705"
+      "templateHash": "16330065739151587520"
     }
   },
   "parameters": {
@@ -73,9 +73,21 @@
       "metadata": {
         "description": "The Grafana Cloud OTLP headers (e.g. Authorization=Basic ...)"
       }
+    },
+    "observabilityMode": {
+      "type": "string",
+      "defaultValue": "azure-monitor",
+      "allowedValues": [
+        "azure-monitor",
+        "otlp-only"
+      ],
+      "metadata": {
+        "description": "Observability mode. azure-monitor: provisions Log Analytics and Application Insights and stores Container Apps platform logs in Log Analytics. otlp-only: provisions neither; application logs, traces and metrics go only to the OTLP endpoint (set otlpEndpoint), and Container Apps platform logs are not stored, although live log streaming still works."
+      }
     }
   },
   "variables": {
+    "useAzureMonitor": "[equals(parameters('observabilityMode'), 'azure-monitor')]",
     "postgresServerName": "[format('{0}-sql-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id))]",
     "logAnalyticsName": "[format('{0}-law-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id))]",
     "acaEnvName": "[format('{0}-env-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id))]",
@@ -230,6 +242,7 @@
       }
     },
     {
+      "condition": "[variables('useAzureMonitor')]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
       "name": "logAnalyticsDeploy",
@@ -253,7 +266,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "9772354710304753533"
+              "templateHash": "14661133413809979209"
             }
           },
           "parameters": {
@@ -292,10 +305,6 @@
             "customerId": {
               "type": "string",
               "value": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('logAnalyticsWorkspaceName')), '2022-10-01').customerId]"
-            },
-            "primarySharedKey": {
-              "type": "string",
-              "value": "[listKeys(resourceId('Microsoft.OperationalInsights/workspaces', parameters('logAnalyticsWorkspaceName')), '2022-10-01').primarySharedKey]"
             }
           }
         }
@@ -315,12 +324,11 @@
           "environmentName": {
             "value": "[variables('acaEnvName')]"
           },
-          "logAnalyticsCustomerId": {
-            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'logAnalyticsDeploy'), '2025-04-01').outputs.customerId.value]"
+          "platformLogsToLogAnalytics": {
+            "value": "[variables('useAzureMonitor')]"
           },
-          "logAnalyticsSharedKey": {
-            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'logAnalyticsDeploy'), '2025-04-01').outputs.primarySharedKey.value]"
-          },
+          "logAnalyticsCustomerId": "[if(variables('useAzureMonitor'), createObject('value', reference(resourceId('Microsoft.Resources/deployments', 'logAnalyticsDeploy'), '2025-04-01').outputs.customerId.value), createObject('value', ''))]",
+          "logAnalyticsSharedKey": "[if(variables('useAzureMonitor'), createObject('value', listKeys(resourceId('Microsoft.OperationalInsights/workspaces', variables('logAnalyticsName')), '2022-10-01').primarySharedKey), createObject('value', ''))]",
           "apiAppName": {
             "value": "[variables('apiAppName')]"
           },
@@ -356,7 +364,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "15407984958775709533"
+              "templateHash": "2303045262424722503"
             }
           },
           "parameters": {
@@ -366,16 +374,25 @@
                 "description": "Name of the Container Apps Environment"
               }
             },
+            "platformLogsToLogAnalytics": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Store Container Apps platform logs in Log Analytics. When false, platform logs are not stored (live log streaming still works)."
+              }
+            },
             "logAnalyticsCustomerId": {
               "type": "string",
+              "defaultValue": "",
               "metadata": {
-                "description": "The Customer ID of the Log Analytics Workspace"
+                "description": "The Customer ID of the Log Analytics Workspace (required when platformLogsToLogAnalytics is true)"
               }
             },
             "logAnalyticsSharedKey": {
               "type": "securestring",
+              "defaultValue": "",
               "metadata": {
-                "description": "The Shared Key of the Log Analytics Workspace"
+                "description": "The Shared Key of the Log Analytics Workspace (required when platformLogsToLogAnalytics is true)"
               }
             },
             "apiAppName": {
@@ -440,6 +457,11 @@
               }
             }
           },
+          "variables": {
+            "otlpHeadersSecretName": "otlp-headers",
+            "otlpHeadersSecret": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', variables('otlpHeadersSecretName'), 'value', parameters('otlpHeaders'))))]",
+            "otlpHeadersEnv": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', 'Observability__Otlp__Headers', 'secretRef', variables('otlpHeadersSecretName'))))]"
+          },
           "resources": [
             {
               "type": "Microsoft.App/managedEnvironments",
@@ -447,13 +469,7 @@
               "name": "[parameters('environmentName')]",
               "location": "[parameters('location')]",
               "properties": {
-                "appLogsConfiguration": {
-                  "destination": "log-analytics",
-                  "logAnalyticsConfiguration": {
-                    "customerId": "[parameters('logAnalyticsCustomerId')]",
-                    "sharedKey": "[parameters('logAnalyticsSharedKey')]"
-                  }
-                }
+                "appLogsConfiguration": "[if(parameters('platformLogsToLogAnalytics'), createObject('destination', 'log-analytics', 'logAnalyticsConfiguration', createObject('customerId', parameters('logAnalyticsCustomerId'), 'sharedKey', parameters('logAnalyticsSharedKey'))), createObject('destination', null()))]"
               }
             },
             {
@@ -469,6 +485,7 @@
                 "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', parameters('environmentName'))]",
                 "configuration": {
                   "activeRevisionsMode": "Single",
+                  "secrets": "[variables('otlpHeadersSecret')]",
                   "ingress": {
                     "external": true,
                     "targetPort": 8080
@@ -479,52 +496,7 @@
                     {
                       "name": "api",
                       "image": "mcr.microsoft.com/dotnet/samples:aspnetapp",
-                      "env": [
-                        {
-                          "name": "KeyVault__Uri",
-                          "value": "[parameters('keyVaultUri')]"
-                        },
-                        {
-                          "name": "ProfileImageStorage__AzureBlob__ContainerUri",
-                          "value": "[if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))]"
-                        },
-                        {
-                          "name": "ProfileImageStorage__Provider",
-                          "value": "AzureBlob"
-                        },
-                        {
-                          "name": "DataProtection__BlobKeyUri",
-                          "value": "[if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))]"
-                        },
-                        {
-                          "name": "DataProtection__KeyEncryptionMode",
-                          "value": "KeyVault"
-                        },
-                        {
-                          "name": "DataProtection__KeyVaultKeyIdentifier",
-                          "value": "[parameters('dataProtectionKeyIdentifier')]"
-                        },
-                        {
-                          "name": "CacheSettings__Provider",
-                          "value": "Auto"
-                        },
-                        {
-                          "name": "AllowedOrigins__0",
-                          "value": "[format('https://{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)]"
-                        },
-                        {
-                          "name": "Messaging__Transport",
-                          "value": "AzureServiceBus"
-                        },
-                        {
-                          "name": "Observability__Otlp__Endpoint",
-                          "value": "[parameters('otlpEndpoint')]"
-                        },
-                        {
-                          "name": "Observability__Otlp__Headers",
-                          "value": "[parameters('otlpHeaders')]"
-                        }
-                      ],
+                      "env": "[concat(createArray(createObject('name', 'Tenant__CentralApiHosts__0', 'value', format('{0}.{1}', parameters('apiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'Tenant__CentralFrontendOrigins__0', 'value', format('https://{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'KeyVault__Uri', 'value', parameters('keyVaultUri')), createObject('name', 'ProfileImageStorage__AzureBlob__ContainerUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'ProfileImageStorage__Provider', 'value', 'AzureBlob'), createObject('name', 'DataProtection__BlobKeyUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'DataProtection__KeyEncryptionMode', 'value', 'KeyVault'), createObject('name', 'DataProtection__KeyVaultKeyIdentifier', 'value', parameters('dataProtectionKeyIdentifier')), createObject('name', 'CacheSettings__Provider', 'value', 'Auto'), createObject('name', 'AllowedOrigins__0', 'value', format('https://{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'Messaging__Transport', 'value', 'AzureServiceBus'), createObject('name', 'Observability__Otlp__Endpoint', 'value', parameters('otlpEndpoint'))), variables('otlpHeadersEnv'))]",
                       "resources": {
                         "cpu": "[json('0.5')]",
                         "memory": "1.0Gi"
@@ -660,7 +632,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "6998676932523410367"
+              "templateHash": "14485651200477507603"
             }
           },
           "parameters": {
@@ -755,6 +727,14 @@
                   "linuxFxVersion": "DOTNETCORE|10.0",
                   "alwaysOn": true,
                   "appSettings": [
+                    {
+                      "name": "Tenant__CentralApiHosts__0",
+                      "value": "[format('{0}.azurewebsites.net', parameters('apiAppName'))]"
+                    },
+                    {
+                      "name": "Tenant__CentralFrontendOrigins__0",
+                      "value": "[format('https://{0}.azurewebsites.net', parameters('uiAppName'))]"
+                    },
                     {
                       "name": "KeyVault__Uri",
                       "value": "[parameters('keyVaultUri')]"
@@ -879,7 +859,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "4139479196462193855"
+              "templateHash": "15737702493904127682"
             }
           },
           "parameters": {
@@ -914,15 +894,16 @@
             }
           ],
           "outputs": {
-            "redisConnectionString": {
+            "redisHostName": {
               "type": "string",
-              "value": "[format('{0},abortConnect=false,ssl=true,password={1}', reference(resourceId('Microsoft.Cache/redis', parameters('redisCacheName')), '2023-08-01').hostName, listKeys(resourceId('Microsoft.Cache/redis', parameters('redisCacheName')), '2023-08-01').primaryKey)]"
+              "value": "[reference(resourceId('Microsoft.Cache/redis', parameters('redisCacheName')), '2023-08-01').hostName]"
             }
           }
         }
       }
     },
     {
+      "condition": "[variables('useAzureMonitor')]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
       "name": "appInsightsDeploy",
@@ -1211,16 +1192,14 @@
           "serviceBusNamespaceName": {
             "value": "[reference(resourceId('Microsoft.Resources/deployments', 'serviceBusDeploy'), '2025-04-01').outputs.serviceBusNamespaceName.value]"
           },
-          "azureCacheConnectionString": "[if(not(empty(parameters('azureCacheConnectionString'))), createObject('value', parameters('azureCacheConnectionString')), createObject('value', reference(resourceId('Microsoft.Resources/deployments', 'redisDeploy'), '2025-04-01').outputs.redisConnectionString.value))]",
+          "azureCacheConnectionString": "[if(not(empty(parameters('azureCacheConnectionString'))), createObject('value', parameters('azureCacheConnectionString')), createObject('value', format('{0},abortConnect=false,ssl=true,password={1}', reference(resourceId('Microsoft.Resources/deployments', 'redisDeploy'), '2025-04-01').outputs.redisHostName.value, listKeys(resourceId('Microsoft.Cache/redis', variables('redisName')), '2023-08-01').primaryKey)))]",
           "communicationConnectionString": {
             "value": "[reference(resourceId('Microsoft.Resources/deployments', 'communicationDeploy'), '2025-04-01').outputs.communicationConnectionString.value]"
           },
           "communicationFromAddress": {
             "value": "[reference(resourceId('Microsoft.Resources/deployments', 'communicationDeploy'), '2025-04-01').outputs.communicationFromAddress.value]"
           },
-          "appInsightsConnectionString": {
-            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'appInsightsDeploy'), '2025-04-01').outputs.appInsightsConnectionString.value]"
-          }
+          "appInsightsConnectionString": "[if(variables('useAzureMonitor'), createObject('value', reference(resourceId('Microsoft.Resources/deployments', 'appInsightsDeploy'), '2025-04-01').outputs.appInsightsConnectionString.value), createObject('value', ''))]"
         },
         "template": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
@@ -1229,7 +1208,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "4615712646435723266"
+              "templateHash": "3227463685827277883"
             }
           },
           "parameters": {
@@ -1250,6 +1229,13 @@
               "defaultValue": "",
               "metadata": {
                 "description": "The Principal ID of the API application (to grant access)"
+              }
+            },
+            "provisionerPrincipalId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional object ID of the provisioning workflow identity, granted secret read so it can report the workspace connection string."
               }
             },
             "databaseConnectionString": {
@@ -1424,6 +1410,21 @@
               "properties": {
                 "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultCryptoUserRoleId'))]",
                 "principalId": "[parameters('apiPrincipalId')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]"
+              ]
+            },
+            {
+              "condition": "[not(empty(parameters('provisionerPrincipalId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), parameters('provisionerPrincipalId'), variables('keyVaultSecretsUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRoleId'))]",
+                "principalId": "[parameters('provisionerPrincipalId')]",
                 "principalType": "ServicePrincipal"
               },
               "dependsOn": [

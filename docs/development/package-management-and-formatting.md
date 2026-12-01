@@ -4,6 +4,8 @@ Set direct NuGet versions in [Directory.Packages.props](../../Directory.Packages
 
 Repository restores use NuGet.org through [nuget.config](../../nuget.config), which clears inherited sources and mappings. Use `dotnet tool restore --configfile nuget.config` to restore the pinned EF and Husky tools. The API and Blazor Dockerfiles copy the central manifest into their restore stage. GitHub Container Registry serves container images through the deployment workflow.
 
+Dependabot updates a package that a project only receives transitively by adding a `PackageReference` with `VersionOverride`. Overrides are disabled here, so restore fails with NU1013. The [Dependabot Override Cleanup](../../.github/workflows/dependabot-override-cleanup.yml) workflow strips `VersionOverride` from Dependabot pull requests and pushes the fix, which leaves a plain `PackageReference` that takes the central version. It needs a repository secret `DEPENDABOT_FIXUP_TOKEN`: a fine-grained token or GitHub App token with `contents: write` on this repository, because pushes made with `GITHUB_TOKEN` do not re-run the pull request checks. Once the workflow pushes to a Dependabot branch, Dependabot stops rebasing that pull request; use **Update branch** instead.
+
 ## Format the files you changed
 
 From the repository root, run the StarterTemplate-derived formatter on the relevant feature or file. It combines .NET and Roslynator fixes with C# and Razor layout checks.

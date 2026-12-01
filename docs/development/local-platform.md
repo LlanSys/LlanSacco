@@ -208,3 +208,9 @@ Development explicitly disables external Data Protection key storage and selects
 ## Messaging License Decision
 
 LlanSacco pins MassTransit `8.5.10`, which targets .NET 10 and is published under Apache-2.0. MassTransit v9 is a commercial release and is not used by the reusable template. Revisit this decision deliberately if a future application purchases MassTransit v9 support and features.
+
+## Git hooks and automatic local stack refresh
+
+Ported from StarterTemplate (#31, #35). The first local `dotnet build` or `dotnet restore` installs the committed Husky.Net hooks: `Directory.Build.targets` runs `dotnet tool restore` and `dotnet husky install` while `.husky/_/husky.sh` is missing. It is skipped when `HUSKY=0` or `CI` is set and when there is no `.git` (Docker builds). To install them without building, run `dotnet tool restore` and `dotnet husky install`.
+
+The `post-merge`, `post-rewrite` (rebase) and `post-checkout` (branch switch) hooks run `scripts/refresh-local-stack.ps1` through `.husky/refresh-local-stack`. When the local Docker stack is running, the PostgreSQL container gets pending migrations (`update-local-database.ps1 -LocalCompose -Apply`) and existing API and Blazor containers are rebuilt from the new checkout. Nothing that was stopped is started. A failure is reported but never fails the Git operation. It needs PowerShell 7 (`pwsh`). Set `SKIP_LOCAL_STACK_REFRESH=1` to skip it, for example during a long rebase, and run the script by hand afterwards.

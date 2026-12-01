@@ -56,6 +56,8 @@ public class IamDBContext : IdentityDbContext<AppUser, AppRole, string>, ITenant
     public DbSet<MenuItem> MenuItems { get; set; }
     public DbSet<PermissionContext> PermissionContexts { get; set; }
     public DbSet<PermissionResource> PermissionResources { get; set; }
+
+    public DbSet<LS.Domain.Features.IAM.PlatformStaff.Entities.PlatformStaffChange> PlatformStaffChanges { get; set; }
     public DbSet<PermissionAction> PermissionActions { get; set; }
     public DbSet<MenuPlacement> MenuPlacements { get; set; }
     public DbSet<MenuIcon> MenuIcons { get; set; }

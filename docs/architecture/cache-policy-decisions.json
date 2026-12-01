@@ -562,5 +562,13 @@
   {
     "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.InviteTenantAdministratorCommand",
     "Reason": "Writes identity accounts and roles in the target tenant; identity and authority reads are not cached and are re-read on every request."
+  },
+  {
+    "Symbol": "LS.Application.Features.ControlPlane.Staff.Commands.UpdatePlatformStaffCommand",
+    "Reason": "Writes platform permission claims and audit rows; authority and staff reads are not cached and are re-read on every request."
+  },
+  {
+    "Symbol": "LS.Application.Features.ControlPlane.Staff.Commands.InvitePlatformStaffCommand",
+    "Reason": "Writes platform permission claims and audit rows; authority and staff reads are not cached and are re-read on every request."
   }
 ]

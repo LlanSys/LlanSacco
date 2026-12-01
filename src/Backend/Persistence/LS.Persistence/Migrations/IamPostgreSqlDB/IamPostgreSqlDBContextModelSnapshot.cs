@@ -1291,6 +1291,36 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a22f58-ab75-7b53-91ba-ec06f9bba6c6"),
+                            Action = "view_platform_staff",
+                            Context = "ControlPlane",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "View platform staff and their permission history.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "control_plane.view_platform_staff",
+                            Resource = "control_plane",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a22f58-ab7b-7b95-8d2f-03db34e57d12"),
+                            Action = "manage_platform_staff",
+                            Context = "ControlPlane",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Invite platform staff and change their platform permissions.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "control_plane.manage_platform_staff",
+                            Resource = "control_plane",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a22968-42ed-7dae-8b84-7307ad35021f"),
                             Action = "manage_tenant_administrators",
                             Context = "ControlPlane",
@@ -2024,6 +2054,54 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         });
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.IAM.PlatformStaff.Entities.PlatformStaffChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("CurrentPermissionsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PreviousPermissionsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UserId", "OccurredAt")
+                        .HasDatabaseName("IX_PlatformStaffChanges_Tenant_User_OccurredAt");
+
+                    b.ToTable("PlatformStaffChanges", (string)null);
                 });
 
             modelBuilder.Entity("LS.Domain.Features.IAM.ReferenceData.Entities.MenuIcon", b =>
@@ -3075,6 +3153,32 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "manage_tenant_administrators",
                             Label = "Manage Tenant Administrators",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a22f58-ab7b-75ca-a789-36d8c2312b91"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "View platform staff and their permission history.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "view_platform_staff",
+                            Label = "View Platform Staff",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a22f58-ab7b-7e8b-be69-4af68e9d4fea"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Invite platform staff and change their platform permissions.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "manage_platform_staff",
+                            Label = "Manage Platform Staff",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

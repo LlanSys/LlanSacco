@@ -977,6 +977,7 @@ h1:focus {
 @keyframes auth-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .auth-loading-spinner { animation: none; } }
 body:has([data-app-interactive]) #app-startup { display: none; }
+html.app-starting, html.app-starting * { cursor: progress !important; }
 
 /* --- STARTERTEMPLATE APP SHELL (ported; the theme wave replaces the remaining --bt-* styles) --- */
 :root {

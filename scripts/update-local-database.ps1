@@ -34,9 +34,10 @@ try {
             if (-not $values[$required]) { throw "ops/local/.env does not set $required." }
         }
 
-        # ops/local/docker-compose.yml publishes PostgreSQL on 5436 with database 'llansacco'.
+        # ops/local/docker-compose.yml publishes PostgreSQL on POSTGRES_HOST_PORT (default 5436) with database 'llansacco'.
+        $port = if ($values['POSTGRES_HOST_PORT']) { $values['POSTGRES_HOST_PORT'] } else { '5436' }
         $database = if ($values['POSTGRES_DB']) { $values['POSTGRES_DB'] } else { 'llansacco' }
-        $env:LS_DATABASE_CONNECTION = "Host=localhost;Port=5436;Database=$database;Username=$($values['POSTGRES_USER']);Password=$($values['POSTGRES_PASSWORD'])"
+        $env:LS_DATABASE_CONNECTION = "Host=localhost;Port=$port;Database=$database;Username=$($values['POSTGRES_USER']);Password=$($values['POSTGRES_PASSWORD'])"
     }
 
     & dotnet run --project tools/LS.DatabaseTools -- $operation

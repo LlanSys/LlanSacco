@@ -1,6 +1,6 @@
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.GuarantorReservations.Enums;
-using LS.Domain.Features.Membership.Contracts;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Loans.Dtos;
@@ -9,7 +9,7 @@ using MediatR;
 namespace LS.Application.Features.Banking.GuarantorReservations.Queries;
 
 internal sealed class GetGuarantorReconciliationQueryHandler(IBankingUnitOfWork unitOfWork,
-    IMembershipUnitOfWork membership, ICurrentTenantProvider tenant)
+    IMemberDirectory members, ICurrentTenantProvider tenant)
     : IRequestHandler<GetGuarantorReconciliationQuery, AppResponse<List<GuarantorReconciliationResponse>>>
 {
     public async Task<AppResponse<List<GuarantorReconciliationResponse>>> Handle(GetGuarantorReconciliationQuery request, CancellationToken ct)
@@ -61,13 +61,7 @@ internal sealed class GetGuarantorReconciliationQueryHandler(IBankingUnitOfWork 
             .ConfigureAwait(false);
 
         var memberIds = rows.Select(x => x.MemberId).Distinct().ToArray();
-        var members = await membership.MemberRepository.ListAsync(
-            q => q.Where(x => memberIds.Contains(x.Id))
-                .Select(x => new { x.Id, Name = x.FirstName + " " + x.LastName }),
-            ct)
-            .ConfigureAwait(false);
-
-        var names = members.ToDictionary(x => x.Id, x => x.Name);
+        var names = await members.GetDisplayNamesAsync(memberIds, ct).ConfigureAwait(false);
         return AppResponses.Success(rows.Select(x => x with { MemberName = names.GetValueOrDefault(x.MemberId, "Member record unavailable") }).ToList());
     }
 }

@@ -19,7 +19,7 @@ namespace LS.Infrastructure.Messaging.Consumers;
 
 
 public abstract class EmailComposer<TEvent>(
-    ISharedUnitOfWork _sharedUnitOfWork,
+    IEmailTemplateProvider templates,
     ILogger<EmailComposer<TEvent>> logger) : IEmailComposer<TEvent> where TEvent : IIntegrationEvent
 {
 
@@ -48,9 +48,7 @@ public abstract class EmailComposer<TEvent>(
     {
         try
         {
-            var name = emailTemplateType.ToDisplayString();
-            return await _sharedUnitOfWork.EmailTemplateRepository
-                .FirstOrDefaultAsync(template => template.Name == name, cancellationToken).ConfigureAwait(false);
+            return await templates.FindAsync(emailTemplateType, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

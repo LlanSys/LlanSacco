@@ -1,4 +1,4 @@
-using LS.Domain.Features.Banking.Contracts;
+using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Shared.Contracts.Common;
@@ -13,7 +13,7 @@ public class ApproveLoanCommand : IRequest<AppResponse<bool>>
     public string? Remarks { get; set; }
 }
 
-internal sealed class ApproveLoanCommandHandler(ILoansUnitOfWork unitOfWork, IBankingUnitOfWork banking,
+internal sealed class ApproveLoanCommandHandler(ILoansUnitOfWork unitOfWork, IMemberFundsQueries memberFunds,
     ICurrentActorProvider actor, TimeProvider clock) : IRequestHandler<ApproveLoanCommand, AppResponse<bool>>
 {
     public Task<AppResponse<bool>> Handle(ApproveLoanCommand request, CancellationToken ct) =>
@@ -57,13 +57,7 @@ internal sealed class ApproveLoanCommandHandler(ILoansUnitOfWork unitOfWork, IBa
                     return AppResponses.Failure<bool>(AppError.BusinessRule("The credit product requires an active deposit-limit policy."));
                 }
 
-                var deposits = await banking.SavingsAccountRepository.FirstOrDefaultAsync(
-                q => q.Where(x => x.MemberId == loan.MemberId &&
-                    x.IsActive && x.Product.IsActive && x.Product.CountsTowardLoanLimit)
-                    .GroupBy(x => x.MemberId)
-                    .Select(x => x.Sum(y => y.Balance)),
-                ct)
-                    .ConfigureAwait(false);
+                var deposits = await memberFunds.GetLoanLimitDepositsAsync(loan.MemberId, ct).ConfigureAwait(false);
 
                 var committed = await unitOfWork.LoanApplicationRepository.FirstOrDefaultAsync(
                 q => q.Where(x => x.MemberId == loan.MemberId &&

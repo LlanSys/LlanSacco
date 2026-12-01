@@ -27,7 +27,7 @@ public class ApplyForLoanCommand : IRequest<AppResponse<Guid>>
 
 internal sealed partial class ApplyForLoanCommandHandler(
     ILoansUnitOfWork unitOfWork,
-    LS.Domain.Features.Banking.Contracts.IBankingUnitOfWork bankingUnitOfWork,
+    LS.Application.Features.Banking.Contracts.Interfaces.IMemberFundsQueries memberFunds,
     ICreditScoringService creditScoringService,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider,
@@ -61,29 +61,14 @@ internal sealed partial class ApplyForLoanCommandHandler(
         var appNumber = $"LN-{now:yyyyMMddHHmmss}-{Guid.CreateVersion7():N}";
 
         // Fetch member's savings and shares
-        var savingsAccounts = await bankingUnitOfWork.SavingsAccountRepository.ListAsync(q => q.Where(x => x.MemberId == request.MemberId), cancellationToken).ConfigureAwait(false);
-        var shareAccounts = await bankingUnitOfWork.ShareAccountRepository.ListAsync(q => q.Where(x => x.MemberId == request.MemberId), cancellationToken).ConfigureAwait(false);
-
-        decimal totalSavings = 0;
-
-        foreach (var acc in savingsAccounts)
-        {
-            totalSavings += acc.Balance;
-        }
-
-        decimal totalShares = 0;
-
-        foreach (var acc in shareAccounts)
-        {
-            totalShares += acc.TotalValue;
-        }
+        var holdings = await memberFunds.GetHoldingsAsync(request.MemberId, cancellationToken).ConfigureAwait(false);
 
         var assessment = new CreditAssessment
         {
             MemberId = request.MemberId,
             RequestedAmount = request.PrincipalAmount,
-            TotalSavings = totalSavings,
-            TotalShares = totalShares
+            TotalSavings = holdings.TotalSavings,
+            TotalShares = holdings.TotalShares
         };
 
         var scoringResult = await creditScoringService.EvaluateAsync(assessment, cancellationToken).ConfigureAwait(false);

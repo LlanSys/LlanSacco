@@ -26,7 +26,7 @@ namespace LS.Infrastructure.Messaging.Consumers;
 
 public abstract class IntegrationEventEmailConsumer<TEvent>(
     IEmailComposer<TEvent> composer,
-    ISharedUnitOfWork sharedUnitOfWork,
+    IFailedMessageRecorder failedMessages,
     ILogger<IntegrationEventEmailConsumer<TEvent>> logger) : IConsumer<TEvent> where TEvent : class, IIntegrationEvent
 
 {
@@ -69,8 +69,7 @@ public abstract class IntegrationEventEmailConsumer<TEvent>(
                 messageId,
                 ex.StackTrace);
 
-            await sharedUnitOfWork.FailedMessageRepository.CreateAsync(failed, context.CancellationToken).ConfigureAwait(false);
-            await sharedUnitOfWork.CompleteAsync(context.CancellationToken).ConfigureAwait(false);
+            await failedMessages.RecordAsync(failed, context.CancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

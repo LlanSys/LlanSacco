@@ -139,6 +139,7 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         var unit = implementations.Single(t => t.IsClass && !t.IsAbstract && typeof(IBankingUnitOfWork).IsAssignableFrom(t));
         services.AddScoped(typeof(IBankingUnitOfWork), sp => ActivatorUtilities.CreateInstance(sp, unit));
         services.AddScoped<ILoansUnitOfWork, LoansUnitOfWork>();
+        services.AddScoped<LS.Application.Features.Banking.Contracts.Interfaces.IMemberFundsQueries, LS.Application.Features.Banking.Contracts.Implementations.MemberFundsQueries>();
         services.AddScoped<IContextEventPublisher<IBankingUnitOfWork>, ContextEventPublisher<IBankingUnitOfWork, BankingDBContext>>();
         services.AddScoped<IContextEventPublisher<ILoansUnitOfWork>, ContextEventPublisher<ILoansUnitOfWork, LoansDBContext>>();
         services.AddMassTransit(bus =>

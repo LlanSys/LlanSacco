@@ -234,6 +234,8 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IEmailService, EmailDeliveryService>();
+        services.AddScoped<IEmailTemplateProvider, EmailTemplateProvider>();
+        services.AddScoped<IFailedMessageRecorder, FailedMessageRecorder>();
         services.AddScoped<ISmsService, SmsService>();
         services.AddScoped<IBackgroundJobService>(_ =>
             backgroundJobSettings.Enabled

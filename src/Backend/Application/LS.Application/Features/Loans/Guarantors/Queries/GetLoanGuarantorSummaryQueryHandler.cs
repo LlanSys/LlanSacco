@@ -1,12 +1,12 @@
 using LS.Domain.Features.Loans.Contracts;
-using LS.Domain.Features.Membership.Contracts;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Loans.Dtos;
 using MediatR;
 
 namespace LS.Application.Features.Loans.Guarantors.Queries;
 
-internal sealed class GetLoanGuarantorSummaryQueryHandler(ILoansUnitOfWork unitOfWork, IMembershipUnitOfWork membership)
+internal sealed class GetLoanGuarantorSummaryQueryHandler(ILoansUnitOfWork unitOfWork, IMemberDirectory members)
     : IRequestHandler<GetLoanGuarantorSummaryQuery, AppResponse<LoanApplicationResponse>>
 {
     public async Task<AppResponse<LoanApplicationResponse>> Handle(GetLoanGuarantorSummaryQuery request, CancellationToken ct)
@@ -20,13 +20,7 @@ internal sealed class GetLoanGuarantorSummaryQueryHandler(ILoansUnitOfWork unitO
 
         var pledges = await unitOfWork.LoanGuarantorRepository.ListAsync(q => q.Where(x => x.LoanApplicationId == loan.Id), ct).ConfigureAwait(false);
         var memberIds = pledges.Select(x => x.GuarantorMemberId).Distinct().ToArray();
-        var members = await membership.MemberRepository.ListAsync(
-            q => q.Where(x => memberIds.Contains(x.Id))
-                .Select(x => new { x.Id, Name = x.FirstName + " " + x.LastName }),
-            ct)
-            .ConfigureAwait(false);
-
-        var names = members.ToDictionary(x => x.Id, x => x.Name);
+        var names = await members.GetDisplayNamesAsync(memberIds, ct).ConfigureAwait(false);
         return AppResponses.Success(new LoanApplicationResponse
         {
             Id = loan.Id,

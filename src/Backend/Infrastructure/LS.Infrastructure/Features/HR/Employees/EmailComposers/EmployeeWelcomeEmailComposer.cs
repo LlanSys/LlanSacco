@@ -7,7 +7,6 @@ using LS.SharedKernel.Extensions;
 using LS.Application.Features.HR.Employees.IntegrationEvents;
 using LS.Application.Features.IAM.Users.IntegrationEvents;
 using LS.Application.Utilities;
-using LS.Domain.Shared.Contracts;
 using LS.Domain.Shared.Entities;
 using LS.Infrastructure.Logging;
 using LS.Infrastructure.Messaging.Consumers;
@@ -24,8 +23,8 @@ namespace LS.Infrastructure.Features.HR.Employees.EmailComposers;
 
 
 internal sealed class EmployeeWelcomeEmailComposer(
-    ISharedUnitOfWork _sharedUnitOfWork,
-    ILogger<EmployeeWelcomeEmailComposer> _logger) : EmailComposer<EmployeeCreatedIntegrationEvent>(_sharedUnitOfWork, _logger)
+    IEmailTemplateProvider templates,
+    ILogger<EmployeeWelcomeEmailComposer> _logger) : EmailComposer<EmployeeCreatedIntegrationEvent>(templates, _logger)
 {
     public override async Task<AppResponse<ComposeEmailResponse>> ComposeAsync(EmployeeCreatedIntegrationEvent evt, CancellationToken ct)
     {

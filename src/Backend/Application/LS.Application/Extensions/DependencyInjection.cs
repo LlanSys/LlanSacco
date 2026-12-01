@@ -1,3 +1,7 @@
+using LS.Application.Features.Banking.Contracts.Implementations;
+using LS.Application.Features.Banking.Contracts.Interfaces;
+using LS.Application.Features.Loans.Contracts.Implementations;
+using LS.Application.Features.Loans.Contracts.Interfaces;
 using LS.Application.Behaviours;
 using LS.Application.Configuration;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
@@ -64,6 +68,10 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeNumberGenerator, EmployeeNumberGenerator>();
         services.AddScoped<IMemberNumberGenerator, MemberNumberGenerator>();
         services.AddScoped<ICurrentMemberResolver, CurrentMemberResolver>();
+        services.AddScoped<IMemberDirectory, MemberDirectory>();
+        services.AddScoped<IMemberFundsQueries, MemberFundsQueries>();
+        services.AddScoped<ICheckoffDepositTargets, CheckoffDepositTargets>();
+        services.AddScoped<ILoanOwnershipQueries, LoanOwnershipQueries>();
         services.AddScoped<IServiceManager, ServiceManager>();
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<IKenyaTaxCalculatorService, KenyaTaxCalculatorService>();

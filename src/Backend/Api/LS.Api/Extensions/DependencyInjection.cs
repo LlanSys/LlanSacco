@@ -12,6 +12,7 @@ using LS.Application.Exceptions;
 using LS.Domain.Exceptions;
 using LS.Infrastructure.Configuration;
 using LS.Infrastructure.Logging;
+using LS.Infrastructure.Messaging;
 using LS.Infrastructure.Messaging.Consumers;
 using LS.Persistence.Features.Shared.DataContext;
 
@@ -536,25 +537,7 @@ internal static partial class DependencyInjection
 
                         cfg.Host(connectionString);
 
-                        cfg.UseMessageRetry(r =>
-                        {
-                            r.Exponential
-                            (
-                                retryLimit: 5,
-                                minInterval: TimeSpan.FromSeconds(2),
-                                maxInterval: TimeSpan.FromMinutes(2),
-                                intervalDelta: TimeSpan.FromSeconds(10)
-                            );
-
-                            r.Handle<EmailServiceException>();
-                            r.Handle<TimeoutException>();
-                            r.Handle<HttpRequestException>();
-                            r.Handle<Npgsql.NpgsqlException>();
-
-                            r.Ignore<ArgumentException>();
-                            r.Ignore<InvalidEmailAddressException>();
-                            r.Ignore<DomainException>();
-                        });
+                        cfg.UseMessageRetry(MessageRetryPolicy.Configure);
 
                         cfg.ConfigureEndpoints(context);
                         cfg.UseMessageScope(context);
@@ -578,23 +561,8 @@ internal static partial class DependencyInjection
 
                         cfg.UseMessageRetry(r =>
                         {
-                            r.Exponential
-                            (
-                                retryLimit: 5,
-                                minInterval: TimeSpan.FromSeconds(2),
-                                maxInterval: TimeSpan.FromMinutes(2),
-                                intervalDelta: TimeSpan.FromSeconds(10)
-                            );
-
-                            r.Handle<EmailServiceException>();
-                            r.Handle<TimeoutException>();
-                            r.Handle<HttpRequestException>();
-                            r.Handle<Npgsql.NpgsqlException>();
+                            MessageRetryPolicy.Configure(r);
                             r.Handle<RabbitMqConnectionException>();
-
-                            r.Ignore<ArgumentException>();
-                            r.Ignore<InvalidEmailAddressException>();
-                            r.Ignore<DomainException>();
                         });
 
                         cfg.ConfigureEndpoints(context);

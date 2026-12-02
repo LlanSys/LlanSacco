@@ -29,6 +29,8 @@ $script:StEnvPortDefaults = [ordered]@{
     AZURITE_TABLE_HOST_PORT = 10022
     APP_API_HOST_PORT = 8180
     APP_BLAZOR_HOST_PORT = 8181
+    PROMETHEUS_HOST_PORT = 9400
+    GRAFANA_HOST_PORT = 3300
 }
 $script:StEnvPortDefaults['POSTGRES_HOST_PORT'] = 15435
 
@@ -46,6 +48,8 @@ $script:StCurrentPortFallbacks = @{
     APP_API_HOST_PORT = 8090
     APP_BLAZOR_HOST_PORT = 8091
     POSTGRES_HOST_PORT = 5436
+    PROMETHEUS_HOST_PORT = 9190
+    GRAFANA_HOST_PORT = 3010
 }
 
 # Visual Studio launch ports (Properties/launchSettings.json).

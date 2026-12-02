@@ -145,7 +145,9 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
 
         // A guarantor sees only pledgeable accounts, with availability floored at zero.
         var pledgeable = await funds.ListPledgeableAccountsAsync(member, CancellationToken.None);
-        Assert.Equal([guaranteeAccount, strainedAccount], pledgeable.Select(x => x.Id).Order().ToArray());
+        // Ids made in the same millisecond have random low bits, so compare membership, then PostgreSQL's uuid order.
+        Assert.Equal(new[] { guaranteeAccount, strainedAccount }.Order(), pledgeable.Select(x => x.Id).Order());
+        Assert.Equal(InUuidOrder(pledgeable.Select(x => x.Id)), pledgeable.Select(x => x.Id));
         Assert.Equal(35000m, pledgeable.Single(x => x.Id == guaranteeAccount).AvailableBalance);
         Assert.Equal(0m, pledgeable.Single(x => x.Id == strainedAccount).AvailableBalance);
         Assert.Equal("Guarantee", pledgeable.Single(x => x.Id == guaranteeAccount).ProductName);
@@ -154,7 +156,7 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
         // Credit review sees every account, unfloored, with locked funds and status.
         var review = await funds.ListGuarantorReviewAccountsAsync(member, CancellationToken.None);
         Assert.Equal(5, review.Count);
-        Assert.Equal(review.Select(x => x.Id).Order(), review.Select(x => x.Id));
+        Assert.Equal(InUuidOrder(review.Select(x => x.Id)), review.Select(x => x.Id));
         var strainedReview = review.Single(x => x.Id == strainedAccount);
         Assert.Equal(-1000m, strainedReview.AvailableBalance);
         Assert.Equal(2000m, strainedReview.LockedFunds);
@@ -278,6 +280,10 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
         Assert.False(await directory.ExistsInTenantAsync(outsider.Id, _tenant.TenantId, CancellationToken.None));
         Assert.False(await directory.ExistsInTenantAsync(ada.Id, otherTenant.TenantId, CancellationToken.None));
     }
+
+    // PostgreSQL orders uuids by their bytes, which matches the ordinal order of the canonical string, not Guid.CompareTo.
+    private static Guid[] InUuidOrder(IEnumerable<Guid> ids) =>
+        ids.OrderBy(id => id.ToString(), StringComparer.Ordinal).ToArray();
 
     private static SavingsAccount Account(Guid member, SavingsProduct product, decimal balance, decimal locked = 0)
     {

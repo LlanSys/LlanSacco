@@ -87,13 +87,17 @@ if (-not $environment.ContainsKey('SEQ_PASSWORD')) {
     # Compose interpolates every service, so Seq's first-run admin password must exist even without the observability profile.
     Add-Content -LiteralPath $envFile -Value "SEQ_PASSWORD=$(New-LocalSecret)"
 }
+if (-not $environment.ContainsKey('GRAFANA_ADMIN_PASSWORD')) {
+    # Grafana (observability profile) signs in as "admin" with this password.
+    Add-Content -LiteralPath $envFile -Value "GRAFANA_ADMIN_PASSWORD=$(New-LocalSecret)"
+}
 $environment = Read-EnvironmentFile $envFile
 
 # Host ports: .env values written by allocate-local-ports.ps1, else the Compose defaults.
 $portDefaults = @{
     RABBITMQ_HOST_PORT = 5673; RABBITMQ_MANAGEMENT_HOST_PORT = 15673; MAILPIT_SMTP_HOST_PORT = 1026; MAILPIT_UI_HOST_PORT = 8036
     SEQ_HOST_PORT = 5343; AZURITE_BLOB_HOST_PORT = 10010; AZURITE_QUEUE_HOST_PORT = 10011; AZURITE_TABLE_HOST_PORT = 10012
-    POSTGRES_HOST_PORT = 5436
+    POSTGRES_HOST_PORT = 5436; PROMETHEUS_HOST_PORT = 9190; GRAFANA_HOST_PORT = 3010
 }
 foreach ($key in $portDefaults.Keys) {
     if ([string]::IsNullOrWhiteSpace($environment[$key])) { $environment[$key] = "$($portDefaults[$key])" }
@@ -214,5 +218,7 @@ Write-Host "  Management: http://localhost:$($environment.RABBITMQ_MANAGEMENT_HO
 Write-Host "  Redis:      localhost:$($environment.REDIS_HOST_PORT)"
 Write-Host "  Mailpit:    http://localhost:$($environment.MAILPIT_UI_HOST_PORT)"
 if ($IncludeSeq) { Write-Host "  Seq:        http://localhost:$($environment.SEQ_HOST_PORT)" }
+if ($IncludeSeq) { Write-Host "  Grafana:    http://localhost:$($environment.GRAFANA_HOST_PORT) (admin / GRAFANA_ADMIN_PASSWORD in ops/local/.env)" }
+if ($IncludeSeq) { Write-Host "  Prometheus: http://localhost:$($environment.PROMETHEUS_HOST_PORT)" }
 Write-Host "  Azurite:    http://localhost:$($environment.AZURITE_BLOB_HOST_PORT)"
 Write-Host "  PostgreSQL: localhost:$($environment.POSTGRES_HOST_PORT) (database llansacco)"

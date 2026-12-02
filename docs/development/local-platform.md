@@ -113,10 +113,21 @@ The full app deployment is for deployability confidence and local smoke tests. F
 | Mailpit | `http://localhost:8036` | Captured email UI |
 | Mailpit SMTP | `localhost:1026` | Local-only capture relay used by `EmailSettings:Provider=LocalMailpit` |
 | Seq | `http://localhost:5343` | Structured logs, optional profile |
+| Grafana | `http://localhost:3010` | Error-queue alerts, `observability` profile; sign in as `admin` / `GRAFANA_ADMIN_PASSWORD` |
+| Prometheus | `http://localhost:9190` | RabbitMQ queue metrics for Grafana, `observability` profile |
 | Azurite Blob | `http://localhost:10010` | Storage emulator, optional profile |
 | PostgreSQL 17 | `localhost:5436` | Database `llansacco`, core service |
 | Containerized API | `http://localhost:8090` | Optional local deployment profile |
 | Containerized Blazor | `http://localhost:8091` | Optional local deployment profile |
+
+## RabbitMQ Error Queues
+
+When a consumer fails a message on every retry (`MessageRetryPolicy`), MassTransit moves it to `<queue>_error`. A message there needs a person; nothing replays it automatically.
+
+- **Alerting.** With the `observability` profile, Prometheus collects RabbitMQ per-queue counts (`/metrics/detailed?family=queue_coarse_metrics`), and Grafana evaluates the provisioned rule *RabbitMQ error queue has messages* (folder *LlanSacco*). Any `*_error` queue with a message for 1 minute emails `GRAFANA_ALERT_EMAIL` (default `ops@llansacco.local`), which arrives in Mailpit locally. The configuration lives in `ops/local/monitoring/`.
+- **Inspect.** RabbitMQ Management → *Queues and Streams* → filter `_error` → open the queue → *Get messages*. The `MT-Fault-*` headers hold the exception.
+- **Replay.** Fix the cause, then on the error queue page use *Move messages* (shovel plugins, enabled in `ops/local/rabbitmq/enabled_plugins`) with the source queue name as the destination.
+- **Production.** Keep the same rule wherever RabbitMQ runs: alert on any `*_error` queue holding messages, and never give `_error` queues a message TTL or length limit, which would silently drop failed messages. Managed brokers (CloudAMQP, Amazon MQ) can use their own queue alarms instead.
 
 ## Operations
 

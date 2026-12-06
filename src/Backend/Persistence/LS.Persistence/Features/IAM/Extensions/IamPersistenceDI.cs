@@ -76,6 +76,8 @@ public static class IamPersistenceDI
         services.AddScoped<IMenuIconRepository, MenuIconRepository>();
         services.AddScoped<IMenuRouteRepository, MenuRouteRepository>();
         services.AddScoped<IFido2CredentialRepository, Fido2CredentialRepository>();
+        services.AddScoped<LS.Domain.Features.IAM.ExternalSignIn.Contracts.Repositories.ISignInBindingRepository, LS.Persistence.Features.IAM.ExternalSignIn.Repositories.SignInBindingRepository>();
+        services.AddScoped<LS.Domain.Features.IAM.ExternalSignIn.Contracts.Repositories.ISignInBindingRequestRepository, LS.Persistence.Features.IAM.ExternalSignIn.Repositories.SignInBindingRequestRepository>();
         services.AddScoped<IIamUnitOfWork, IamUnitOfWork>();
 
         return services;

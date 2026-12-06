@@ -52,6 +52,8 @@ public class IamDBContext : IdentityDbContext<AppUser, AppRole, string>, ITenant
     public DbSet<AppUserDevice> AppUserDevices { get; set; }
     public DbSet<Fido2Credential> Fido2Credentials { get; set; }
     public DbSet<SsoAuthorizationCode> SsoAuthorizationCodes { get; set; }
+    public DbSet<LS.Domain.Features.IAM.ExternalSignIn.Entities.WorkspaceSignInBinding> WorkspaceSignInBindings { get; set; }
+    public DbSet<LS.Domain.Features.IAM.ExternalSignIn.Entities.SignInBindingRequest> SignInBindingRequests { get; set; }
     public DbSet<TempTotpSecret> TempTotpSecrets { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<Permission> Permissions { get; set; }

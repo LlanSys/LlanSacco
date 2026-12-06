@@ -27,6 +27,7 @@ services:
       ExternalSignIn__PublicApiOrigin: http://localhost:${APP_API_HOST_PORT:-8090}
       ExternalSignIn__ClientOrigins__0: http://${APP_WEB_HOST:-llansacco.localhost}:${APP_BLAZOR_HOST_PORT:-8091}
       ExternalSignIn__ClientOrigins__1: http://localhost:${APP_BLAZOR_HOST_PORT:-8091}
+      ExternalSignIn__RequireDirectoryBinding: ${APP_REQUIRE_SIGN_IN_DIRECTORY_BINDING:-false}
       EntraId__Enabled: ${APP_ENTRA_SSO_ENABLED:-false}
       EntraId__TenantId: ${APP_ENTRA_SSO_TENANT_ID:-}
       EntraId__ClientId: ${APP_ENTRA_SSO_CLIENT_ID:-}

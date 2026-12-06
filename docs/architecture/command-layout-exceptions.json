@@ -341,5 +341,40 @@
     "Handler": "LS.Infrastructure.Features.ControlPlane.Staff.InvitePlatformStaffCommandHandler",
     "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/ControlPlane/Staff/InvitePlatformStaffCommandHandler.cs",
     "Reason": "Infrastructure owns the Identity adapter, its claim store and activation email delivery that platform staff changes use. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.IAM.ExternalSignIn.Commands.CompleteSignInBindingCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/IAM/ExternalSignIn/Commands/CompleteSignInBindingCommand.cs",
+    "Handler": "LS.Infrastructure.Features.IAM.ExternalSignIn.CommandHandlers.CompleteSignInBinding",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/ExternalSignIn/CommandHandlers/CompleteSignInBinding.cs",
+    "Reason": "Infrastructure owns the IAM adapter and its Identity, credential, session or delivery services. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.IAM.ExternalSignIn.Commands.ReleaseSignInBindingCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/IAM/ExternalSignIn/Commands/ReleaseSignInBindingCommand.cs",
+    "Handler": "LS.Infrastructure.Features.IAM.ExternalSignIn.CommandHandlers.ReleaseSignInBinding",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/ExternalSignIn/CommandHandlers/ReleaseSignInBinding.cs",
+    "Reason": "Infrastructure owns the IAM adapter and its Identity, credential, session or delivery services. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.IAM.ExternalSignIn.Commands.RemoveSignInBindingCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/IAM/ExternalSignIn/Commands/RemoveSignInBindingCommand.cs",
+    "Handler": "LS.Infrastructure.Features.IAM.ExternalSignIn.CommandHandlers.RemoveSignInBinding",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/ExternalSignIn/CommandHandlers/RemoveSignInBinding.cs",
+    "Reason": "Infrastructure owns the IAM adapter and its Identity, credential, session or delivery services. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.IAM.ExternalSignIn.Commands.RequestSignInBindingCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/IAM/ExternalSignIn/Commands/RequestSignInBindingCommand.cs",
+    "Handler": "LS.Infrastructure.Features.IAM.ExternalSignIn.CommandHandlers.RequestSignInBinding",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/ExternalSignIn/CommandHandlers/RequestSignInBinding.cs",
+    "Reason": "Infrastructure owns the IAM adapter and its Identity, credential, session or delivery services. Application owns the request."
+  },
+  {
+    "Symbol": "LS.Application.Features.IAM.ExternalSignIn.Commands.RevokeSignInBindingRequestCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/IAM/ExternalSignIn/Commands/RevokeSignInBindingRequestCommand.cs",
+    "Handler": "LS.Infrastructure.Features.IAM.ExternalSignIn.CommandHandlers.RevokeSignInBindingRequest",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/ExternalSignIn/CommandHandlers/RevokeSignInBindingRequest.cs",
+    "Reason": "Infrastructure owns the IAM adapter and its Identity, credential, session or delivery services. Application owns the request."
   }
 ]

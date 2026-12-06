@@ -68,7 +68,9 @@ public sealed class ApplicationLayerTests
 
         result.IsSuccessful.Should().BeTrue(
             because: "All IRequestHandler<,> implementations must end in 'Handler'. " +
-                     "Failing types: {0}", string.Join(", ",
+                     "Failing types: {0}",
+            string.Join(
+                ", ",
                 result.FailingTypes?.Select(t => t.Name) ?? []));
     }
 
@@ -87,7 +89,9 @@ public sealed class ApplicationLayerTests
         result.IsSuccessful.Should().BeTrue(
             because: "Handlers are internal implementation details. " +
                      "They must be internal or private, never public. " +
-                     "Failing types: {0}", string.Join(", ",
+                     "Failing types: {0}",
+            string.Join(
+                ", ",
                 result.FailingTypes?.Select(t => t.Name) ?? []));
     }
 
@@ -105,7 +109,9 @@ public sealed class ApplicationLayerTests
 
         result.IsSuccessful.Should().BeTrue(
             because: "All AbstractValidator<T> subclasses must end in 'Validator'. " +
-                     "Failing types: {0}", string.Join(", ",
+                     "Failing types: {0}",
+            string.Join(
+                ", ",
                 result.FailingTypes?.Select(t => t.Name) ?? []));
     }
 
@@ -124,7 +130,9 @@ public sealed class ApplicationLayerTests
         result.IsSuccessful.Should().BeTrue(
             because: "All handlers must live inside LS.Application.Features.* " +
                      "to enforce VSA feature-slice structure. " +
-                     "Failing types: {0}", string.Join(", ",
+                     "Failing types: {0}",
+            string.Join(
+                ", ",
                 result.FailingTypes?.Select(t => t.Name) ?? []));
     }
 
@@ -134,7 +142,7 @@ public sealed class ApplicationLayerTests
         var forbiddenReferences = AssemblyReferences.Application
             .GetReferencedAssemblies()
             .Where(reference => reference.Name is not null &&
-                                reference.Name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal))
+                reference.Name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal))
             .Select(reference => reference.Name)
             .ToList();
 
@@ -154,7 +162,7 @@ public sealed class ApplicationLayerTests
             "LS.Application");
 
         var iamRoot = Path.Combine(applicationRoot, "Features", "IAM");
-        string[] approvedFeatureRoots = ["Users", "Permissions", "Menus", "ReferenceData"];
+        string[] approvedFeatureRoots = ["Users", "Permissions", "Menus", "ReferenceData", "ExternalSignIn"];
 
         var misplacedArtifacts = Directory
             .EnumerateFiles(iamRoot, "*.cs", SearchOption.AllDirectories)

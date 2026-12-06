@@ -184,6 +184,22 @@ public sealed class ExternalSignInTests : IAsyncDisposable
     }
 
     [Fact]
+    public void TheDirectoryComesFromTheSignedTokenAndConsumerGmailHasNone()
+    {
+        var tenant = Guid.CreateVersion7();
+        var microsoft = ExternalDirectory.Read("EntraId", Principal(("tid", tenant.ToString("D").ToUpperInvariant()), ("preferred_username", "ada@Alder.Example")));
+        Assert.Equal(tenant.ToString("D"), microsoft!.Value.Key);
+        Assert.Equal("alder.example", microsoft.Value.Label);
+        Assert.Null(ExternalDirectory.Read("EntraId", Principal(("tid", "not-a-guid"))));
+        Assert.Null(ExternalDirectory.Read("EntraId", Principal(("tid", Guid.Empty.ToString()))));
+
+        Assert.Equal("alder.example", ExternalDirectory.Read("Google", Principal(("hd", "Alder.Example"), ("email_verified", "true")))!.Value.Key);
+        Assert.Null(ExternalDirectory.Read("Google", Principal(("email", "someone@gmail.com"), ("email_verified", "true"))));
+        Assert.Null(ExternalDirectory.Read("Google", Principal(("hd", "alder.example"), ("email_verified", "false"))));
+        Assert.Null(ExternalDirectory.Read("Other", Principal(("hd", "alder.example"))));
+    }
+
+    [Fact]
     public void EnabledExternalSignInNeedsApprovedOrigins()
     {
         Assert.False(DependencyInjection.IsValidExternalSignIn(new ExternalSignInSettings()));

@@ -7,54 +7,94 @@
 
 <PageTitle>Chart of Accounts</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-4">Chart of Accounts</MudText>
+<MudText Typo="Typo.h5"
+         Class="mb-4">Chart of Accounts</MudText>
 
-<MudButton Variant="Variant.Text" Href="/accounting" Class="px-0 mb-3" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
 
-@if (Accounts != null)
-{
-    <MudTable Items="Accounts" Hover="true" Breakpoint="Breakpoint.Sm" Loading="@IsLoading" Dense="true" Elevation="1">
-        <ToolBarContent>
-            <MudText Typo="Typo.h6">Accounts List</MudText>
-            <MudSpacer Variant="Variant.Outlined" />
-            <MudTextField @bind-Value="searchString" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0"></MudTextField>
-        </ToolBarContent>
-        <HeaderContent>
-            <MudTh>Code</MudTh>
-            <MudTh>Name</MudTh>
-            <MudTh>Type</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Description</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Code">@context.AccountCode</MudTd>
-            <MudTd DataLabel="Name">@context.AccountName</MudTd>
-            <MudTd DataLabel="Type">@context.AccountType</MudTd>
-            <MudTd DataLabel="Status">
-                <MudChip Variant="Variant.Outlined" T="string" Color="@(context.IsActive ? Color.Success : Color.Default)">
-                    @(context.IsActive ? "Active" : "Inactive")
-                </MudChip>
-            </MudTd>
-            <MudTd DataLabel="Description">@context.Description</MudTd>
-        </RowTemplate>
-        <PagerContent>
-            <MudTablePager />
-        </PagerContent>
-    </MudTable>
-}
-else if (IsLoading)
-{
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-}
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by code, name or type..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@(Accounts ?? [])"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<AccountResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Code</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Type</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Description</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Code">@context.AccountCode</MudTd>
+                <MudTd DataLabel="Name">@context.AccountName</MudTd>
+                <MudTd DataLabel="Type">@context.AccountType</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@(context.IsActive ? "Active" : "Inactive")" />
+                </MudTd>
+                <MudTd DataLabel="Description">@context.Description</MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(IsLoading ? "Loading accounts..." : "No accounts found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="IsLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
     private bool IsLoading { get; set; }
     private IReadOnlyList<AccountResponse>? Accounts;
     private string searchString = "";
+    private MudTable<AccountResponse>? _table;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadAccounts();
+    }
+
+    private bool FilterFunc(AccountResponse account)
+    {
+        if (string.IsNullOrWhiteSpace(searchString))
+        {
+            return true;
+        }
+
+        return account.AccountCode.Contains(searchString, StringComparison.OrdinalIgnoreCase)
+            || account.AccountName.Contains(searchString, StringComparison.OrdinalIgnoreCase)
+            || account.AccountType.Contains(searchString, StringComparison.OrdinalIgnoreCase)
+            || account.Description?.Contains(searchString, StringComparison.OrdinalIgnoreCase) == true;
     }
 
     private async Task LoadAccounts()
@@ -82,9 +122,3 @@ else if (IsLoading)
         }
     }
 }
-
-
-
-
-
-

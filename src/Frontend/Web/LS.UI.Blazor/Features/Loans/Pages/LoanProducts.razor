@@ -10,7 +10,11 @@
 <PageTitle>Loan Products</PageTitle>
 
 
-<MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/loans" Class="px-0 mb-3">Back To Loans</MudButton>
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/loans"
+           Class="px-0 mb-3">Back To Loans</MudButton>
 <div class="d-flex justify-space-between align-center mb-4">
     <MudText Typo="Typo.h5">Loan Products</MudText>
     <MudButton Variant="Variant.Outlined"
@@ -19,62 +23,76 @@
                OnClick="OpenCreateDialog">New Product</MudButton>
 </div>
 
-@if (_isLoading)
-{
-    <MudProgressCircular Color="Color.Primary"
-                         Indeterminate="true" />
-}
-else
-{
-    <MudTable Items="@_products"
-              Hover="true"
-              Breakpoint="Breakpoint.Sm"
-              Elevation="1"
-              Dense="true">
-        <HeaderContent>
-            <MudTh>Code</MudTh>
-            <MudTh>Name</MudTh>
-            <MudTh>Interest Rate</MudTh>
-            <MudTh>Method</MudTh>
-            <MudTh>Max Term</MudTh>
-            <MudTh>Max Amount</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Actions</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Code">@context.ProductCode</MudTd>
-            <MudTd DataLabel="Name">@context.ProductName</MudTd>
-            <MudTd DataLabel="Interest Rate">@context.InterestRate%</MudTd>
-            <MudTd DataLabel="Method">@context.InterestMethod</MudTd>
-            <MudTd DataLabel="Max Term">@context.MaxTermInMonths mo</MudTd>
-            <MudTd DataLabel="Max Amount">@context.MaxAmount.ToString("N2")</MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.IsActive)
-                {
-                    <MudChip Variant="Variant.Outlined"
-                             T="string"
-                             Color="Color.Success">Active</MudChip>
-                }
-                else
-                {
-                    <MudChip Variant="Variant.Outlined"
-                             T="string"
-                             Color="Color.Error">Inactive</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Actions">
-                <MudButton Variant="Variant.Outlined"
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by code or name..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
                            Color="Color.Primary"
-                           OnClick="@(() => OpenEditDialog(context))" StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
-            </MudTd>
-        </RowTemplate>
-        <PagerContent>
-            <MudTablePager />
-        </PagerContent>
-    </MudTable>
-}
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@_products"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<LoanProductResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Code</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Interest Rate</MudTh>
+                <MudTh>Method</MudTh>
+                <MudTh>Max Term</MudTh>
+                <MudTh>Max Amount</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Code">@context.ProductCode</MudTd>
+                <MudTd DataLabel="Name">@context.ProductName</MudTd>
+                <MudTd DataLabel="Interest Rate">@context.InterestRate%</MudTd>
+                <MudTd DataLabel="Method">@context.InterestMethod</MudTd>
+                <MudTd DataLabel="Max Term">@context.MaxTermInMonths mo</MudTd>
+                <MudTd DataLabel="Max Amount">@context.MaxAmount.ToString("N2")</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@(context.IsActive ? "Active" : "Inactive")" />
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions CanView="false"
+                                     CanDelete="false"
+                                     OnEdit="@(() => OpenEditDialog(context))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading loan products..." : "No loan products found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
+    private MudTable<LoanProductResponse>? _table;
+    private string _searchString = "";
     private bool _isLoading = true;
     private List<LoanProductResponse> _products = new();
 
@@ -106,6 +124,17 @@ else
         {
             _isLoading = false;
         }
+    }
+
+    private bool FilterFunc(LoanProductResponse product)
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return product.ProductCode?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
+            || product.ProductName?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
     }
 
     private async Task OpenCreateDialog()
@@ -209,9 +238,3 @@ else
         }
     }
 }
-
-
-
-
-
-

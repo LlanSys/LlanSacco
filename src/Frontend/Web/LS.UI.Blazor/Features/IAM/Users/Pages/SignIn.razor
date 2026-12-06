@@ -12,83 +12,102 @@
 @inject LS.UI.Blazor.Features.IAM.Users.Implementations.FrontendTenantContext Frontend
 @implements IAsyncDisposable
 
-<PageTitle>Sign in | LlanSacco</PageTitle>
+<PageTitle>Sign In | @BrandName</PageTitle>
 
-<div class="auth-header">
-    <h1>Welcome back</h1>
-    <p>Sign in to your SACCO management workspace</p>
-</div>
-
-<div class="auth-card">
-    <EditForm FormName="@SignInFormName"
-              Model="FormModel"
-              OnValidSubmit="SignInAsync">
-        <DataAnnotationsValidator />
-
-        <div class="form-stack">
-            <div>
-                <label for="username">Username or email</label>
-                <InputText id="username"
-                           class="form-control form-control-lg"
-                           @bind-Value="FormModel!.UserName"
-                           autocomplete="username webauthn" />
-                <ValidationMessage For="@(() => FormModel!.UserName)" />
-            </div>
-
-            <div>
-                <label for="password">Password</label>
-                <InputText id="password"
-                           type="password"
-                           class="form-control form-control-lg"
-                           @bind-Value="FormModel!.Password"
-                           autocomplete="current-password" />
-                <ValidationMessage For="@(() => FormModel!.Password)" />
-            </div>
-
-
-            <a class="auth-recovery-link"
-               href="/iam/forgot-password">Forgot password?</a>
-
-            @if (!string.IsNullOrWhiteSpace(_message))
-            {
-                <div class="alert @(_isError ? "alert-danger" : "alert-success")"
-                     role="alert">@_message</div>
-            }
-
-            <button class="btn btn-bt-primary btn-lg"
-                    type="submit"
-                    disabled="@_isBusy">
-                @(_isBusy ? "Signing in..." : "Sign in")
-            </button>
-
-            <div class="auth-separator"
-                 style="text-align: center; margin: 1rem 0;">
-                <span style="background-color: var(--mud-palette-surface); padding: 0 10px; color: var(--mud-palette-text-secondary); font-size: 0.875rem; text-transform: uppercase;">or</span>
-            </div>
-
-            <button class="btn btn-outline-primary btn-lg w-100 mb-2"
-                    type="button"
-                    @onclick="SignInWithPasskeyAsync"
-                    disabled="@_isBusy">
-                Sign in with passkey
-            </button>
-
-            @foreach (var provider in _providers)
-            {
-                <a class="btn btn-outline-secondary btn-lg w-100 mb-2"
-                   href="@ProviderSignInUrl(provider.Scheme)">
-                    Sign in with @provider.DisplayName
-                </a>
-            }
-        </div>
-    </EditForm>
-
-    <div class="dev-hint">
-        <span>Local development admin</span>
-        <code>aamodhiambo@gmail.com</code>
+<div class="auth-card sign-in-card">
+    <AuthBrand OrganizationName="@BrandName" />
+    <div class="auth-heading">
+        <h1>Sign in</h1>
+        @if (CanChangeOrganization && !_changingWorkspace)
+        {
+            <MudButton OnClick="ChangeOrganization"
+                       Size="Size.Small"
+                       Variant="Variant.Text"
+                       Disabled="_isBusy">Change Organization</MudButton>
+        }
     </div>
-</div>
 
+    @if (_changingWorkspace)
+    {
+        <div class="form-stack">
+            <p class="auth-provider-note">
+                Each SACCO signs in at its own address. Open the sign-in link from your invitation, or ask your
+                administrator for your organization's sign-in address.
+            </p>
+            <MudButton OnClick="CancelOrganizationChange"
+                       StartIcon="@Icons.Material.Filled.ArrowBack"
+                       Variant="Variant.Outlined"
+                       Color="Color.Primary">Back To Sign In</MudButton>
+        </div>
+    }
+    else
+    {
+        <EditForm FormName="@SignInFormName"
+                  Model="FormModel"
+                  OnValidSubmit="SignInAsync">
+            <DataAnnotationsValidator />
+
+            <div class="form-stack">
+                <div>
+                    <label for="username">Username or email</label>
+                    <InputText id="username"
+                               class="form-control form-control-lg"
+                               @bind-Value="FormModel!.UserName"
+                               autocomplete="username webauthn" />
+                    <ValidationMessage For="@(() => FormModel!.UserName)" />
+                </div>
+
+                <div>
+                    <label for="password">Password</label>
+                    <InputText id="password"
+                               type="password"
+                               class="form-control form-control-lg"
+                               @bind-Value="FormModel!.Password"
+                               autocomplete="current-password" />
+                    <ValidationMessage For="@(() => FormModel!.Password)" />
+                </div>
+
+                <a class="auth-recovery-link"
+                   href="/iam/forgot-password">Forgot password?</a>
+
+                @if (!string.IsNullOrWhiteSpace(_message))
+                {
+                    <div class="alert @(_isError ? "alert-danger" : "alert-success")"
+                         role="alert">@_message</div>
+                }
+
+                <button class="btn btn-bt-primary btn-lg w-100"
+                        type="submit"
+                        disabled="@_isBusy">@(_isBusy ? "Signing In..." : "Sign In")</button>
+
+                <div class="auth-separator">
+                    <span>Or continue with</span>
+                </div>
+
+                <div class="auth-providers"
+                     style="--auth-provider-count: @(_providers.Count + 1)"
+                     aria-label="Other sign-in methods">
+                    @foreach (var provider in _providers)
+                    {
+                        <a class="auth-provider"
+                           href="@ProviderSignInUrl(provider.Scheme)">
+                            <MudIcon Icon="@ProviderIcon(provider.Scheme)"
+                                     Size="Size.Small" />@provider.DisplayName
+                        </a>
+                    }
+                    <button class="auth-provider"
+                            type="button"
+                            title="Sign In With A Passkey"
+                            @onclick="SignInWithPasskeyAsync"
+                            disabled="@_isBusy">
+                        <MudIcon Icon="@Icons.Material.Filled.Key"
+                                 Size="Size.Small" />Passkey
+                    </button>
+                </div>
+            </div>
+        </EditForm>
+    }
+</div>
 
 @code {
     private const string SignInFormName = "iam-sign-in";
@@ -105,6 +124,34 @@
     private Guid _conditionalCorrelationId;
     private bool _disposed;
     private IReadOnlyList<LS.SharedKernel.Features.IAM.Users.Dtos.SsoProviderResponse> _providers = [];
+    private bool _changingWorkspace;
+
+    /// <summary>
+    /// A SACCO's own address shows its name; the shared address shows the product name. The workspace always comes
+    /// from the address (see <c>Routes</c>), so it is known before this page renders.
+    /// </summary>
+    private string BrandName => OrganizationBranding.DisplayName(Frontend.IsBound ? Frontend.Workspace?.DisplayName : null);
+
+    /// <summary>As in StarterTemplate, only a shared address offers to change organization.</summary>
+    private bool CanChangeOrganization => Frontend.Workspace is not null && !Frontend.IsBound;
+
+    private void ChangeOrganization()
+    {
+        _changingWorkspace = true;
+        _message = null;
+    }
+
+    private void CancelOrganizationChange()
+    {
+        _changingWorkspace = false;
+    }
+
+    private static string ProviderIcon(string scheme)
+    {
+        return string.Equals(scheme, LS.SharedKernel.Features.IAM.ExternalSignIn.ExternalSignInProviders.Google, StringComparison.OrdinalIgnoreCase)
+            ? Icons.Custom.Brands.Google
+            : Icons.Custom.Brands.Microsoft;
+    }
 
     protected override void OnInitialized()
     {

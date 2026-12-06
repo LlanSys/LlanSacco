@@ -10,58 +10,93 @@
 <PageTitle>Checkoff Batches | LlanSacco</PageTitle>
 
 
-<MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/hr" Class="px-0 mb-3">Back To HR & Payroll</MudButton>
-<MudText Typo="Typo.h5"
-         Class="mb-4">Checkoff Batches</MudText>
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/hr"
+           Class="px-0 mb-3">Back To HR & Payroll</MudButton>
+<div class="d-flex justify-space-between align-center flex-wrap gap-2 mb-4">
+    <MudText Typo="Typo.h5">Checkoff Batches</MudText>
+    <AuthorizeView Policy="checkoff.prepare">
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   OnClick="OpenUploadDialog"
+                   StartIcon="@Icons.Material.Filled.CloudUpload">
+            Upload Batch
+        </MudButton>
+    </AuthorizeView>
+</div>
 
-<MudTable Items="@Batches"
-          Loading="@IsLoading"
-          Hover="true"
-          Breakpoint="Breakpoint.Sm"
-          Striped="true"
-          Elevation="1">
-    <ToolBarContent>
-        <MudSpacer />
-        <AuthorizeView Policy="checkoff.prepare">
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       OnClick="OpenUploadDialog"
-                       StartIcon="@Icons.Material.Filled.CloudUpload">
-                Upload Batch
-            </MudButton>
-        </AuthorizeView>
-    </ToolBarContent>
-    <HeaderContent>
-        <MudTh>Reference</MudTh>
-        <MudTh>Employer</MudTh>
-        <MudTh>Period</MudTh>
-        <MudTh>Total Amount</MudTh>
-        <MudTh>Status</MudTh>
-        <MudTh>Uploaded</MudTh>
-        <MudTh Style="width: 100px;">Actions</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="Reference">@context.BatchReference</MudTd>
-        <MudTd DataLabel="Employer">@context.EmployerName</MudTd>
-        <MudTd DataLabel="Period">@context.ProcessingPeriod.ToString("MMMM yyyy")</MudTd>
-        <MudTd DataLabel="Total Amount">@context.TotalAmount.ToString("N2")</MudTd>
-        <MudTd DataLabel="Status">
-            <MudChip T="string"
-                     Color="@GetStatusColor(context.Status)"
-                     Size="Size.Small">@context.Status</MudChip>
-        </MudTd>
-        <MudTd DataLabel="Uploaded">@context.CreatedAt.ToString("MMM dd, yyyy")</MudTd>
-        <MudTd DataLabel="Actions">
-            <MudButton Variant="Variant.Text"
-                       Color="Color.Info"
-                       OnClick="@(() => ViewDetails(context.Id))" StartIcon="@Icons.Material.Filled.Visibility">View</MudButton>
-        </MudTd>
-    </RowTemplate>
-</MudTable>
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by reference, employer or status..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@Batches"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<CheckoffBatchResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Reference</MudTh>
+                <MudTh>Employer</MudTh>
+                <MudTh>Period</MudTh>
+                <MudTh>Total Amount</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Uploaded</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Reference">@context.BatchReference</MudTd>
+                <MudTd DataLabel="Employer">@context.EmployerName</MudTd>
+                <MudTd DataLabel="Period">@context.ProcessingPeriod.ToString("MMMM yyyy")</MudTd>
+                <MudTd DataLabel="Total Amount">@context.TotalAmount.ToString("N2")</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@context.Status" />
+                </MudTd>
+                <MudTd DataLabel="Uploaded">@context.CreatedAt.ToString("MMM dd, yyyy")</MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions CanEdit="false"
+                                     CanDelete="false"
+                                     OnView="@(() => ViewDetails(context.Id))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(IsLoading ? "Loading batches..." : "No batches found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="IsLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
     private List<CheckoffBatchResponse> Batches = new();
     private bool IsLoading = true;
+    private MudTable<CheckoffBatchResponse>? _table;
+    private string _searchString = "";
 
     protected override async Task OnInitializedAsync()
     {
@@ -96,13 +131,15 @@
         NavigationManager.NavigateTo($"/checkoff/batches/{batchId}");
     }
 
-    private Color GetStatusColor(string status) => status switch
+    private bool FilterFunc(CheckoffBatchResponse batch)
     {
-        "Pending" => Color.Warning,
-        "Validated" => Color.Info,
-        "Posting" => Color.Secondary,
-        "Processed" => Color.Success,
-        "Failed" => Color.Error,
-        _ => Color.Default
-    };
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return batch.BatchReference.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || batch.EmployerName.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || batch.Status.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+    }
 }

@@ -5,23 +5,47 @@
 
 <MudDialog>
     <DialogContent>
-        <MudText Typo="Typo.body1" Class="mb-4">Transfer <strong>@ProductName</strong> shares</MudText>
-        <MudText Typo="Typo.body2" Class="mb-4" Color="Color.Info">Available Shares: @AvailableShares</MudText>
+        <MudText Typo="Typo.body1"
+                 Class="mb-4">Transfer <strong>@ProductName</strong> shares</MudText>
+        <MudText Typo="Typo.body2"
+                 Class="mb-4"
+                 Color="Color.Info">Available Shares: @AvailableShares</MudText>
 
-        <MudForm @ref="_form" @bind-IsValid="@_success">
-            <MudTextField @bind-Value="_model.ToMemberIdStr" Label="To Member ID (GUID)" Required="true" RequiredError="Recipient Member ID is required" />
-            
-            <MudNumericField @bind-Value="_model.NumberOfShares" Label="Number of Shares" Min="1" Max="AvailableShares" Required="true" RequiredError="Number of shares is required" Class="mt-4" />
-            
-            <MudTextField @bind-Value="_model.Notes" Label="Notes" Lines="2" Class="mt-4" />
+        <MudForm @ref="_form"
+                 @bind-IsValid="@_success">
+            <MudTextField @bind-Value="_model.ToMemberIdStr"
+                          Label="To Member ID (GUID)"
+                          Required="true"
+                          RequiredError="Recipient Member ID is required" />
+
+            <MudNumericField @bind-Value="_model.NumberOfShares"
+                             Label="Number of Shares"
+                             Min="1"
+                             Max="AvailableShares"
+                             Required="true"
+                             RequiredError="Number of shares is required"
+                             Class="mt-4" />
+
+            <MudTextField @bind-Value="_model.Notes"
+                          Label="Notes"
+                          Lines="2"
+                          Class="mt-4" />
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Disabled="@(!_success || _isSubmitting)" StartIcon="@Icons.Material.Filled.SwapHoriz">
+        <MudButton OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Color="Color.Success"
+                   Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@(!_success || _isSubmitting)"
+                   StartIcon="@Icons.Material.Filled.SwapHoriz">
             @if (_isSubmitting)
             {
-                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                <MudProgressCircular Class="ms-n1"
+                                     Size="Size.Small"
+                                     Indeterminate="true" />
                 <MudText Class="ms-2">Processing...</MudText>
             }
             else

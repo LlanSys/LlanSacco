@@ -10,49 +10,79 @@
 <PageTitle>Share Products</PageTitle>
 
 
-<MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/banking" Class="px-0 mb-3">Back To Banking</MudButton>
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/banking"
+           Class="px-0 mb-3">Back To Banking</MudButton>
 <div class="d-flex justify-space-between align-center mb-4">
     <MudText Typo="Typo.h5">Share Products</MudText>
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateDialog">New Product</MudButton>
+    <MudButton Variant="Variant.Outlined"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OpenCreateDialog">New Product</MudButton>
 </div>
 
-@if (_isLoading)
-{
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-}
-else
-{
-    <MudTable Items="@_products" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="1" Dense="true">
-        <HeaderContent>
-            <MudTh>Code</MudTh>
-            <MudTh>Name</MudTh>
-            <MudTh>Min Shares</MudTh>
-            <MudTh>Price Per Share</MudTh>
-            <MudTh>Status</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Code">@context.Code</MudTd>
-            <MudTd DataLabel="Name">@context.Name</MudTd>
-            <MudTd DataLabel="Min Shares">@context.MinimumShares</MudTd>
-            <MudTd DataLabel="Price Per Share">@context.PricePerShare.ToString("N2")</MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.IsActive)
-                {
-                    <MudChip Variant="Variant.Outlined" T="string" Color="Color.Success">Active</MudChip>
-                }
-                else
-                {
-                    <MudChip Variant="Variant.Outlined" T="string" Color="Color.Error">Inactive</MudChip>
-                }
-            </MudTd>
-        </RowTemplate>
-        <PagerContent>
-            <MudTablePager />
-        </PagerContent>
-    </MudTable>
-}
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by code or name..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@_products"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<ShareProductResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Code</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Min Shares</MudTh>
+                <MudTh>Price Per Share</MudTh>
+                <MudTh>Status</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Code">@context.Code</MudTd>
+                <MudTd DataLabel="Name">@context.Name</MudTd>
+                <MudTd DataLabel="Min Shares">@context.MinimumShares</MudTd>
+                <MudTd DataLabel="Price Per Share">@context.PricePerShare.ToString("N2")</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@(context.IsActive ? "Active" : "Inactive")" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading share products..." : "No share products found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
+    private MudTable<ShareProductResponse>? _table;
+    private string _searchString = "";
     private bool _isLoading = true;
     private List<ShareProductResponse> _products = new();
 
@@ -78,6 +108,17 @@ else
 
         _isLoading = false;
         StateHasChanged();
+    }
+
+    private bool FilterFunc(ShareProductResponse product)
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return product.Code?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
+            || product.Name?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
     }
 
     private async Task OpenCreateDialog()

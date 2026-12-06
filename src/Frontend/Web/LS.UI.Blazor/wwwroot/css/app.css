@@ -637,7 +637,8 @@ a, .btn-link {
     align-items: center;
     display: inline-flex;
     gap: 0.05rem;
-    justify-content: flex-end;
+    /* Start-aligned so rows with fewer actions keep their icons in the same columns. */
+    justify-content: flex-start;
     min-width: 6.5rem;
 }
 
@@ -1003,6 +1004,31 @@ h1:focus {
     text-decoration: underline;
 }
 
+/* --- SIGN-IN CARD (StarterTemplate's form layout in LlanSacco colours) --- */
+.sign-in-card { border-radius: .85rem; box-shadow: 0 2px 12px rgba(17, 34, 80, 0.06); }
+.auth-brand-header { display: flex; justify-content: center; margin-bottom: 1.5rem; }
+.auth-brand { display: inline-flex; align-items: center; gap: .65rem; max-width: 100%; color: var(--bt-ink); text-decoration: none; font-size: 1rem; font-weight: 650; }
+.auth-brand:hover { color: var(--bt-ink); }
+.auth-brand-mark { display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; border-radius: .4rem; background: var(--bt-accent-dark); color: var(--bt-gold); font-size: .75rem; font-weight: 700; }
+.auth-brand-name { overflow-wrap: anywhere; line-height: 1.3; }
+.auth-brand-placeholder .auth-brand-mark,
+.auth-brand-name-placeholder { background: var(--bt-line); }
+.auth-brand-name-placeholder { display: block; width: 10rem; height: 1rem; border-radius: .25rem; }
+.sign-in-card .auth-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.sign-in-card .auth-heading h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.3; letter-spacing: -.025em; color: var(--bt-ink); margin: 0; }
+.sign-in-card .form-stack label { font-weight: 600; font-size: .875rem; }
+.sign-in-card .form-control { font-size: .9375rem; min-height: 2.75rem; border-radius: .35rem; }
+.sign-in-card .btn { font-size: .9375rem; min-height: 2.75rem; border-radius: .35rem; }
+.auth-separator { display: flex; align-items: center; gap: .75rem; color: var(--bt-muted); font-size: .75rem; margin: .25rem 0; }
+.auth-separator::before,
+.auth-separator::after { content: ''; height: 1px; background: var(--bt-line); flex: 1; }
+.auth-providers { display: grid; grid-template-columns: repeat(var(--auth-provider-count, 3), minmax(0, 1fr)); gap: .5rem; }
+.auth-provider { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; padding: .65rem .2rem; min-width: 0; border: 1px solid var(--bt-line); border-radius: .35rem; background: #fff; color: var(--bt-accent-dark); font-size: .75rem; font-weight: 500; text-decoration: none; }
+.auth-provider:hover:not(:disabled) { background: var(--bt-cream); border-color: var(--bt-accent); color: var(--bt-accent-dark); }
+.auth-provider:focus-visible { outline: 2px solid var(--bt-accent); outline-offset: 2px; }
+.auth-provider:disabled { opacity: .5; cursor: not-allowed; }
+.auth-provider-note { font-size: .85rem; color: var(--bt-muted); margin: 0; line-height: 1.5; }
+
 /* --- APP STARTUP / SESSION LOADING --- */
 .app-loading-page { display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 1.5rem; }
 .auth-loading-card { background: var(--bt-surface); border: 1px solid var(--bt-line); border-radius: 1.25rem; }
@@ -1103,4 +1129,84 @@ html.app-starting, html.app-starting * { cursor: progress !important; }
 
 .admin-module-grid.compact-modules .admin-tile:hover {
     transform: translateY(-2px);
+}
+
+/* A module tile's icon and heading share one line; the description sits below. */
+.admin-tile .tile-heading {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.admin-tile .tile-heading strong {
+    margin-bottom: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-tile .tile-heading .tile-icon {
+    flex-shrink: 0;
+}
+
+/* Listing tables (the Identity & Access style): one line per row, wide tables scroll sideways in .bt-table-scroll. */
+.bt-table-nowrap .mud-table-root td,
+.bt-table-nowrap .mud-table-root th {
+    white-space: nowrap;
+}
+
+.status-chip.mud-chip {
+    font-size: 0.72rem;
+    height: 1.4rem;
+    margin: 0;
+}
+
+/* Read-only record details: label over value, up to four per row, fewer on narrow screens. */
+.member-detail-tabs {
+    background: #FFFFFF;
+    border: 1px solid var(--bt-line);
+    border-radius: 0.85rem;
+    overflow: hidden;
+}
+
+.detail-grid {
+    display: grid;
+    gap: 1.1rem 1.5rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+}
+
+.detail-grid > div {
+    border-bottom: 1px solid color-mix(in srgb, var(--bt-line) 55%, transparent);
+    min-width: 0;
+    padding-bottom: 0.6rem;
+}
+
+.detail-grid dt {
+    color: var(--bt-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.3rem;
+    text-transform: uppercase;
+}
+
+.detail-grid dd {
+    color: var(--bt-ink);
+    font-size: 0.9rem;
+    font-weight: 500;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+    .detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .detail-grid {
+        grid-template-columns: 1fr;
+    }
 }

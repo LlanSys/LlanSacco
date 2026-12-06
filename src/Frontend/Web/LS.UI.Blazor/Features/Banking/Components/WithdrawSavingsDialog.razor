@@ -5,23 +5,43 @@
 
 <MudDialog>
     <DialogContent>
-        <MudForm @ref="_form" @bind-IsValid="@_success">
-            <MudSelect T="Guid" Label="Select Savings Account" @bind-Value="_selectedProductId" Required="true" RequiredError="You must select an account">
+        <MudForm @ref="_form"
+                 @bind-IsValid="@_success">
+            <MudSelect T="Guid"
+                       Label="Select Savings Account"
+                       @bind-Value="_selectedProductId"
+                       Required="true"
+                       RequiredError="You must select an account">
                 @foreach (var account in Accounts)
                 {
                     <MudSelectItem Value="@account.SavingsProductId">@account.ProductName - Bal: @account.Balance.ToString("N2")</MudSelectItem>
                 }
             </MudSelect>
-            <MudNumericField @bind-Value="_amount" Label="Amount" Format="N2" Min="1.0M" Required="true" RequiredError="Amount must be greater than 0" />
-            <MudTextField @bind-Value="_notes" Label="Notes" Lines="2" />
+            <MudNumericField @bind-Value="_amount"
+                             Label="Amount"
+                             Format="N2"
+                             Min="1.0M"
+                             Required="true"
+                             RequiredError="Amount must be greater than 0" />
+            <MudTextField @bind-Value="_notes"
+                          Label="Notes"
+                          Lines="2" />
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Disabled="@(!_success || _isSubmitting)" StartIcon="@Icons.Material.Filled.Payments">
+        <MudButton OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Color="Color.Success"
+                   Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@(!_success || _isSubmitting)"
+                   StartIcon="@Icons.Material.Filled.Payments">
             @if (_isSubmitting)
             {
-                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                <MudProgressCircular Class="ms-n1"
+                                     Size="Size.Small"
+                                     Indeterminate="true" />
                 <MudText Class="ms-2">Processing...</MudText>
             }
             else

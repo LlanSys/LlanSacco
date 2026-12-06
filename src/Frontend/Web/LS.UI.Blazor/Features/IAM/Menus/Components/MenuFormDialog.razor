@@ -4,61 +4,108 @@
 
 <MudDialog>
     <DialogContent>
-    <EditForm FormName="iam-menu-form" Model="_model" OnValidSubmit="SaveAsync">
-        <DataAnnotationsValidator />
+        <EditForm FormName="iam-menu-form"
+                  Model="_model"
+                  OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
             <MudGrid Spacing="2">
-                <MudItem xs="12" sm="4">
-                    <MudTextField @bind-Value="_model.Title" Label="Title" Required />
+                <MudItem xs="12"
+                         sm="4">
+                    <MudTextField @bind-Value="_model.Title"
+                                  Label="Title"
+                                  Required />
                 </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudTextField Value="@GeneratedKey" Label="Generated key" ReadOnly="true" HelperText="Generated from the title. Use lowercase words separated by hyphens." />
+                <MudItem xs="12"
+                         sm="4">
+                    <MudTextField Value="@GeneratedKey"
+                                  Label="Generated key"
+                                  ReadOnly="true"
+                                  HelperText="Generated from the title. Use lowercase words separated by hyphens." />
                 </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudSelect Margin="Margin.Dense" T="string" Value="_model.Placement" ValueChanged="OnPlacementChanged" Label="Placement" Variant="Variant.Outlined" Required>
+                <MudItem xs="12"
+                         sm="4">
+                    <MudSelect Margin="Margin.Dense"
+                               T="string"
+                               Value="_model.Placement"
+                               ValueChanged="OnPlacementChanged"
+                               Label="Placement"
+                               Variant="Variant.Outlined"
+                               Required>
                         @foreach (var placement in _referenceData.MenuPlacements)
                         {
                             <MudSelectItem Value="@placement.Key">@placement.Label</MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudSelect Margin="Margin.Dense" T="Guid?" Value="_model.DepartmentId" ValueChanged="OnDepartmentChanged" Label="Department scope" Variant="Variant.Outlined" Clearable="true">
-                        <MudSelectItem T="Guid?" Value="null">Global</MudSelectItem>
+                <MudItem xs="12"
+                         sm="6">
+                    <MudSelect Margin="Margin.Dense"
+                               T="Guid?"
+                               Value="_model.DepartmentId"
+                               ValueChanged="OnDepartmentChanged"
+                               Label="Department scope"
+                               Variant="Variant.Outlined"
+                               Clearable="true">
+                        <MudSelectItem T="Guid?"
+                                       Value="null">Global</MudSelectItem>
                         @foreach (var department in _departments)
                         {
-                            <MudSelectItem T="Guid?" Value="@department.Id">@department.Name</MudSelectItem>
+                            <MudSelectItem T="Guid?"
+                                           Value="@department.Id">@department.Name</MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudSelect Margin="Margin.Dense" T="Guid?" @bind-Value="_model.ParentId" Label="Parent" Variant="Variant.Outlined" Clearable="true" ToStringFunc="ParentLabel">
+                <MudItem xs="12"
+                         sm="6">
+                    <MudSelect Margin="Margin.Dense"
+                               T="Guid?"
+                               @bind-Value="_model.ParentId"
+                               Label="Parent"
+                               Variant="Variant.Outlined"
+                               Clearable="true"
+                               ToStringFunc="ParentLabel">
                         @foreach (var menu in ParentOptions)
                         {
-                            <MudSelectItem T="Guid?" Value="@menu.Id">@menu.Title</MudSelectItem>
+                            <MudSelectItem T="Guid?"
+                                           Value="@menu.Id">@menu.Title</MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudSelect Margin="Margin.Dense" @bind-Value="_model.Url" Label="Route" Variant="Variant.Outlined" Clearable="true">
+                <MudItem xs="12"
+                         sm="6">
+                    <MudSelect Margin="Margin.Dense"
+                               @bind-Value="_model.Url"
+                               Label="Route"
+                               Variant="Variant.Outlined"
+                               Clearable="true">
                         @foreach (var route in RouteOptions)
                         {
                             <MudSelectItem Value="@route.Key">@route.Label (@route.Key)</MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudSelect Margin="Margin.Dense" @bind-Value="_model.Icon" Label="Icon" Variant="Variant.Outlined">
+                <MudItem xs="12"
+                         sm="6">
+                    <MudSelect Margin="Margin.Dense"
+                               @bind-Value="_model.Icon"
+                               Label="Icon"
+                               Variant="Variant.Outlined">
                         @foreach (var option in _referenceData.MenuIcons)
                         {
                             <MudSelectItem Value="@option.Key">
-                                <MudIcon Icon="@MenuIconMapper.Resolve(option.Key)" Class="me-1" />
+                                <MudIcon Icon="@MenuIconMapper.Resolve(option.Key)"
+                                         Class="me-1" />
                                 @option.Label
                             </MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12">
-                    <MudSelect Margin="Margin.Dense" @bind-Value="_model.RequiredPermissionKey" Label="Required Permission" Variant="Variant.Outlined" Clearable="true">
+                    <MudSelect Margin="Margin.Dense"
+                               @bind-Value="_model.RequiredPermissionKey"
+                               Label="Required Permission"
+                               Variant="Variant.Outlined"
+                               Clearable="true">
                         @foreach (var permission in _permissions)
                         {
                             <MudSelectItem Value="@permission.Key">@permission.Key</MudSelectItem>
@@ -66,23 +113,37 @@
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_model.RequiredModule" Label="Required Module (e.g. HR, Banking)" Clearable="true" />
+                    <MudTextField @bind-Value="_model.RequiredModule"
+                                  Label="Required Module (e.g. HR, Banking)"
+                                  Clearable="true" />
                 </MudItem>
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_model.Description" Label="Description" Lines="3" />
+                    <MudTextField @bind-Value="_model.Description"
+                                  Label="Description"
+                                  Lines="3" />
                 </MudItem>
                 @if (ExistingMenu is not null)
                 {
                     <MudItem xs="12">
-                        <MudSwitch T="bool" @bind-Value="_model.IsActive" Color="Color.Success" Label="Active" />
+                        <MudSwitch T="bool"
+                                   @bind-Value="_model.IsActive"
+                                   Color="Color.Success"
+                                   Label="Active" />
                     </MudItem>
                 }
             </MudGrid>
         </EditForm>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSaving" OnClick="SaveAsync" StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
+        <MudButton Variant="Variant.Text"
+                   OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="_isSaving"
+                   OnClick="SaveAsync"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
     </DialogActions>
 </MudDialog>
 

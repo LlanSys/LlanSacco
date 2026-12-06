@@ -4,27 +4,46 @@
 
 <MudDialog>
     <DialogContent>
-    <EditForm FormName="iam-permission-form" Model="_model" OnValidSubmit="SaveAsync">
-        <DataAnnotationsValidator />
+        <EditForm FormName="iam-permission-form"
+                  Model="_model"
+                  OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
             <MudGrid Spacing="2">
-                <MudItem xs="12" sm="4">
-                    <MudSelect Margin="Margin.Dense" T="string" Value="_model.Context" ValueChanged="OnContextChanged" Label="Context" Variant="Variant.Outlined" Required>
+                <MudItem xs="12"
+                         sm="4">
+                    <MudSelect Margin="Margin.Dense"
+                               T="string"
+                               Value="_model.Context"
+                               ValueChanged="OnContextChanged"
+                               Label="Context"
+                               Variant="Variant.Outlined"
+                               Required>
                         @foreach (var context in _referenceData.PermissionContexts)
                         {
                             <MudSelectItem Value="@context.Key">@context.Label</MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudSelect Margin="Margin.Dense" @bind-Value="_model.Resource" Label="Resource" Variant="Variant.Outlined" Required>
+                <MudItem xs="12"
+                         sm="4">
+                    <MudSelect Margin="Margin.Dense"
+                               @bind-Value="_model.Resource"
+                               Label="Resource"
+                               Variant="Variant.Outlined"
+                               Required>
                         @foreach (var resource in ResourceOptions)
                         {
                             <MudSelectItem Value="@resource.Key">@resource.Label</MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudSelect Margin="Margin.Dense" @bind-Value="_model.Action" Label="Action" Variant="Variant.Outlined" Required>
+                <MudItem xs="12"
+                         sm="4">
+                    <MudSelect Margin="Margin.Dense"
+                               @bind-Value="_model.Action"
+                               Label="Action"
+                               Variant="Variant.Outlined"
+                               Required>
                         @foreach (var action in _referenceData.PermissionActions)
                         {
                             <MudSelectItem Value="@action.Key">@action.Label</MudSelectItem>
@@ -32,32 +51,53 @@
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12">
-                    <MudSelect Margin="Margin.Dense" T="Guid?" @bind-Value="_model.DepartmentId" Label="Department scope" Variant="Variant.Outlined" Clearable="true">
-                        <MudSelectItem T="Guid?" Value="null">Global</MudSelectItem>
+                    <MudSelect Margin="Margin.Dense"
+                               T="Guid?"
+                               @bind-Value="_model.DepartmentId"
+                               Label="Department scope"
+                               Variant="Variant.Outlined"
+                               Clearable="true">
+                        <MudSelectItem T="Guid?"
+                                       Value="null">Global</MudSelectItem>
                         @foreach (var department in _departments)
                         {
-                            <MudSelectItem T="Guid?" Value="@department.Id">@department.Name</MudSelectItem>
+                            <MudSelectItem T="Guid?"
+                                           Value="@department.Id">@department.Name</MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12">
-                    <MudTextField Value="@PreviewKey" Label="Generated key" ReadOnly="true" />
+                    <MudTextField Value="@PreviewKey"
+                                  Label="Generated key"
+                                  ReadOnly="true" />
                 </MudItem>
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_model.Description" Label="Description" Lines="3" />
+                    <MudTextField @bind-Value="_model.Description"
+                                  Label="Description"
+                                  Lines="3" />
                 </MudItem>
                 @if (ExistingPermission is not null)
                 {
                     <MudItem xs="12">
-                        <MudSwitch T="bool" @bind-Value="_model.IsActive" Color="Color.Success" Label="Active" />
+                        <MudSwitch T="bool"
+                                   @bind-Value="_model.IsActive"
+                                   Color="Color.Success"
+                                   Label="Active" />
                     </MudItem>
                 }
             </MudGrid>
         </EditForm>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSaving" OnClick="SaveAsync" StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
+        <MudButton Variant="Variant.Text"
+                   OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="_isSaving"
+                   OnClick="SaveAsync"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
     </DialogActions>
 </MudDialog>
 

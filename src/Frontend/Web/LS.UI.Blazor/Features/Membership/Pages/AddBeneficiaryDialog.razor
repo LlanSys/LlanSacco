@@ -5,37 +5,68 @@
 
 <MudDialog>
     <DialogContent>
-        <EditForm Model="@_model" OnValidSubmit="Submit">
+        <EditForm Model="@_model"
+                  OnValidSubmit="Submit">
             <DataAnnotationsValidator />
-            
+
             <MudGrid>
-                <MudItem xs="12" md="6">
-                    <MudTextField @bind-Value="_model.FirstName" Label="First Name" Required="true" />
+                <MudItem xs="12"
+                         md="6">
+                    <MudTextField @bind-Value="_model.FirstName"
+                                  Label="First Name"
+                                  Required="true" />
                 </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudTextField @bind-Value="_model.LastName" Label="Last Name" Required="true" />
+                <MudItem xs="12"
+                         md="6">
+                    <MudTextField @bind-Value="_model.LastName"
+                                  Label="Last Name"
+                                  Required="true" />
                 </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudTextField @bind-Value="_model.Relationship" Label="Relationship (e.g. Spouse, Child)" Required="true" />
+                <MudItem xs="12"
+                         md="6">
+                    <MudTextField @bind-Value="_model.Relationship"
+                                  Label="Relationship (e.g. Spouse, Child)"
+                                  Required="true" />
                 </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudTextField @bind-Value="_model.NationalId" Label="National ID / Birth Cert No" Required="true" />
+                <MudItem xs="12"
+                         md="6">
+                    <MudTextField @bind-Value="_model.NationalId"
+                                  Label="National ID / Birth Cert No"
+                                  Required="true" />
                 </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudTextField @bind-Value="_model.PhoneNumber" Label="Phone Number" Required="true" />
+                <MudItem xs="12"
+                         md="6">
+                    <MudTextField @bind-Value="_model.PhoneNumber"
+                                  Label="Phone Number"
+                                  Required="true" />
                 </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudNumericField @bind-Value="_model.AllocationPercentage" Label="Allocation %" Required="true" Min="1M" Max="100M" Adornment="Adornment.End" AdornmentText="%" />
+                <MudItem xs="12"
+                         md="6">
+                    <MudNumericField @bind-Value="_model.AllocationPercentage"
+                                     Label="Allocation %"
+                                     Required="true"
+                                     Min="1M"
+                                     Max="100M"
+                                     Adornment="Adornment.End"
+                                     AdornmentText="%" />
                 </MudItem>
                 <MudItem xs="12">
-                    <MudCheckBox @bind-Value="_model.IsNextOfKin" Label="Is Next of Kin?" Color="Color.Primary" />
+                    <MudCheckBox @bind-Value="_model.IsNextOfKin"
+                                 Label="Is Next of Kin?"
+                                 Color="Color.Primary" />
                 </MudItem>
             </MudGrid>
         </EditForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Disabled="@_isSubmitting" StartIcon="@Icons.Material.Filled.Add">
+        <MudButton OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Color="Color.Success"
+                   Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@_isSubmitting"
+                   StartIcon="@Icons.Material.Filled.Add">
             @(_isSubmitting ? "Adding..." : "Add Beneficiary")
         </MudButton>
     </DialogActions>

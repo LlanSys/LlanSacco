@@ -12,24 +12,28 @@
 
 <MudButton Variant="Variant.Text"
            Href="/accounting"
-           Class="px-0 mb-3" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
 
-<MudTable Items="Errors"
-          Hover="true"
-          Breakpoint="Breakpoint.Sm"
-          Loading="@IsLoading"
-          Dense="true"
-          Elevation="1">
-    <ToolBarContent>
-        <MudText Typo="Typo.h6">Failed Integration Events</MudText>
-        <MudSpacer Variant="Variant.Outlined" />
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <MudText Typo="Typo.h6"
+             Class="mb-2">Failed Integration Events</MudText>
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by event type or error..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
         <MudSelect T="string"
                    Label="Status Filter"
                    Value="@selectedStatus"
                    ValueChanged="OnStatusChanged"
                    Variant="Variant.Outlined"
                    Margin="Margin.Dense"
-                   Class="mr-4"
                    Style="max-width: 200px;">
             <MudSelectItem Value="@((string)null)">All</MudSelectItem>
             <MudSelectItem Value="@("Failed")">Failed</MudSelectItem>
@@ -41,49 +45,71 @@
                    Color="Color.Primary"
                    OnClick="LoadErrors"
                    StartIcon="@Icons.Material.Filled.Refresh">Refresh</MudButton>
-    </ToolBarContent>
-    <HeaderContent>
-        <MudTh>Date</MudTh>
-        <MudTh>Event Type</MudTh>
-        <MudTh>Status</MudTh>
-        <MudTh>Error Message</MudTh>
-        <MudTh>Actions</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="Date">@context.OccurredAt.ToString("g")</MudTd>
-        <MudTd DataLabel="Event Type">@context.EventType</MudTd>
-        <MudTd DataLabel="Status">
-            <MudChip Variant="Variant.Outlined"
-                     T="string"
-                     Color="@GetStatusColor(context.Status)">
-                @context.Status
-            </MudChip>
-        </MudTd>
-        <MudTd DataLabel="Error Message">@context.ErrorMessage</MudTd>
-        <MudTd DataLabel="Actions">
-            @* Retrying records become retriable again once their outcome is overdue; the API enforces the window. *@
-            @if (context.Status is "Failed" or "PendingRetry" or "Retrying")
-            {
-                <AuthorizeView Policy="accounting-integrations.retry"
-                               Context="authorization">
-                    <MudButton Variant="Variant.Text"
-                               Color="Color.Primary"
-                               OnClick="@(() => RetryEvent(context.Id))"
-                               Disabled="isRetrying" StartIcon="@Icons.Material.Filled.Replay">Retry</MudButton>
-                </AuthorizeView>
-            }
-        </MudTd>
-    </RowTemplate>
-    <PagerContent>
-        <MudTablePager />
-    </PagerContent>
-</MudTable>
+    </div>
+
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@(Errors ?? [])"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<AccountingIntegrationErrorResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Date</MudTh>
+                <MudTh>Event Type</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Error Message</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Date">@context.OccurredAt.ToString("g")</MudTd>
+                <MudTd DataLabel="Event Type">@context.EventType</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@context.Status" />
+                </MudTd>
+                <MudTd DataLabel="Error Message">@context.ErrorMessage</MudTd>
+                <MudTd DataLabel="Actions">
+                    @* Retrying records become retriable again once their outcome is overdue; the API enforces the window. *@
+                    <AuthorizeView Policy="accounting-integrations.retry"
+                                   Context="authorization">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="false"
+                                         ExtraActions="@ErrorExtraActions(context)"
+                                         OnExtraAction="@(action => HandleErrorActionAsync(context, action))" />
+                    </AuthorizeView>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(IsLoading ? "Loading integration errors..." : "No records found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="IsLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
     private bool IsLoading { get; set; }
     private IEnumerable<AccountingIntegrationErrorResponse>? Errors;
     private string? selectedStatus = "Failed";
     private bool isRetrying = false;
+    private const string RetryAction = "Retry";
+    private MudTable<AccountingIntegrationErrorResponse>? _table;
+    private string _searchString = "";
 
     protected override async Task OnInitializedAsync()
     {
@@ -147,14 +173,26 @@
         }
     }
 
-    private Color GetStatusColor(string status)
+    private bool FilterFunc(AccountingIntegrationErrorResponse error)
     {
-        return status switch
+        if (string.IsNullOrWhiteSpace(_searchString))
         {
-            "Failed" => Color.Error,
-            "Resolved" => Color.Success,
-            "Retrying" => Color.Warning,
-            _ => Color.Default
-        };
+            return true;
+        }
+
+        return error.EventType.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || error.ErrorMessage.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private IReadOnlyList<string> ErrorExtraActions(AccountingIntegrationErrorResponse error)
+    {
+        return !isRetrying && error.Status is "Failed" or "PendingRetry" or "Retrying"
+            ? [RetryAction]
+            : [];
+    }
+
+    private Task HandleErrorActionAsync(AccountingIntegrationErrorResponse error, string action)
+    {
+        return action == RetryAction ? RetryEvent(error.Id) : Task.CompletedTask;
     }
 }

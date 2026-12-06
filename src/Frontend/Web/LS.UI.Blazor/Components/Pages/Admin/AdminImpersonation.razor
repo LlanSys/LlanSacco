@@ -15,38 +15,70 @@
 
 <section class="dashboard-page">
     <div class="mb-4">
-        <MudButton Href="/control-panel" Variant="Variant.Text" Color="Color.Primary" Class="px-0" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Control Panel</MudButton>
+        <MudButton Href="/control-panel"
+                   Variant="Variant.Text"
+                   Color="Color.Primary"
+                   Class="px-0"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">Back To Control Panel</MudButton>
     </div>
 
-    <MudPaper Class="poc-panel" Elevation="0">
+    <MudPaper Class="poc-panel"
+              Elevation="0">
         <div class="panel-heading">
             <h2 style="color: var(--bt-moss); font-weight: 700;">Impersonation History</h2>
             <div class="d-flex align-center gap-3">
-                <MudSwitch @bind-Value="_activeOnly" Color="Color.Primary" Label="Active only" />
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadRecordsAsync">Refresh</MudButton>
+                <MudSwitch @bind-Value="_activeOnly"
+                           Color="Color.Primary"
+                           Label="Active only" />
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Refresh"
+                           OnClick="LoadRecordsAsync">Refresh</MudButton>
             </div>
+        </div>
+
+        <div class="list-toolbar">
+            <MudTextField @bind-Value="_searchString"
+                          Margin="Margin.Dense"
+                          Placeholder="Search by actor, tenant or reason..."
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Variant="Variant.Outlined"
+                          Immediate="true" />
         </div>
 
         @if (_isLoading)
         {
-            <MudProgressLinear Color="Color.Success" Indeterminate="true" Class="my-2" />
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true"
+                               Class="my-2" />
         }
 
         @if (!string.IsNullOrWhiteSpace(_message))
         {
-            <MudAlert Severity="Severity.Error" Dense="true" Class="my-2">@_message</MudAlert>
+            <MudAlert Severity="Severity.Error"
+                      Dense="true"
+                      Class="my-2">@_message</MudAlert>
         }
 
-        <div class="bt-table-scroll">
-            <MudTable Items="_records" Dense="true" Hover="true" Elevation="0" FixedHeader="true" RowsPerPage="50" Height="calc(100vh - 25rem)" Style="min-width: 900px;" Breakpoint="Breakpoint.None">
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable @ref="_table"
+                      Items="_records"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="25"
+                      Breakpoint="Breakpoint.None"
+                      Filter="new Func<ImpersonationRecordResponse, bool>(FilterFunc)">
                 <HeaderContent>
                     <MudTh>Started</MudTh>
                     <MudTh>Actor</MudTh>
                     <MudTh>Target Tenant</MudTh>
                     <MudTh>Reason</MudTh>
                     <MudTh>Expiry</MudTh>
-                    <MudTh Style="width: 10rem;">Status</MudTh>
-                    <MudTh Style="width: 10rem;">Actions</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Actions</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Started">@context.StartTime.ToLocalTime().ToString("g")</MudTd>
@@ -55,22 +87,23 @@
                     <MudTd DataLabel="Reason">@context.Reason</MudTd>
                     <MudTd DataLabel="Expiry">@context.ExpiryTime.ToLocalTime().ToString("g")</MudTd>
                     <MudTd DataLabel="Status">
-                        <MudChip T="string" Color="@(context.Status == "Active" ? Color.Success : Color.Default)">
-                            @context.Status
-                        </MudChip>
+                        <StatusChip Status="@context.Status" />
                     </MudTd>
                     <MudTd DataLabel="Actions">
-                        @if (context.Status == "Active" && context.ActorId == AuthSession.CurrentUser?.AppUserId)
-                        {
-                            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => ConfirmEndAsync(context))" StartIcon="@Icons.Material.Filled.StopCircle">End</MudButton>
-                        }
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="false"
+                                         ExtraActions="@RecordExtraActions(context)"
+                                         OnExtraAction="@(action => HandleRecordActionAsync(context, action))" />
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>
-                    <MudAlert Severity="Severity.Info" Dense="true">No records found.</MudAlert>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">No records found.</MudAlert>
                 </NoRecordsContent>
                 <PagerContent>
-                    <MudTablePager />
+                    <ListTablePager Table="_table"
+                                    IsLoading="_isLoading" />
                 </PagerContent>
             </MudTable>
         </div>
@@ -82,6 +115,9 @@
     private bool _isLoading = true;
     private string? _message;
     private bool _activeOnly = false;
+    private const string EndAction = "End";
+    private MudTable<ImpersonationRecordResponse>? _table;
+    private string _searchString = "";
 
     // Use a backing field to trigger reload on switch change
     private bool ActiveOnly
@@ -129,6 +165,31 @@
         StateHasChanged();
     }
 
+    private bool FilterFunc(ImpersonationRecordResponse record)
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return record.ActorId.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || record.TargetTenantName.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || record.TargetTenantId.ToString().Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || record.Reason.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private IReadOnlyList<string> RecordExtraActions(ImpersonationRecordResponse record)
+    {
+        return record.Status == "Active" && record.ActorId == AuthSession.CurrentUser?.AppUserId
+            ? [EndAction]
+            : [];
+    }
+
+    private Task HandleRecordActionAsync(ImpersonationRecordResponse record, string action)
+    {
+        return action == EndAction ? ConfirmEndAsync(record) : Task.CompletedTask;
+    }
+
     private async Task ConfirmEndAsync(ImpersonationRecordResponse record)
     {
         var confirmed = await Swal.FireConfirmAsync(
@@ -150,7 +211,3 @@
         await LoadRecordsAsync();
     }
 }
-
-
-
-

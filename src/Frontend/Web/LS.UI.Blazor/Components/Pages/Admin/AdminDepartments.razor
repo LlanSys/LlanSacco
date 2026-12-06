@@ -11,46 +11,72 @@
 
 <section class="dashboard-page">
     <div class="mb-4">
-        <MudButton Href="/admin" Variant="Variant.Text" Color="Color.Primary" Class="px-0" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Admin</MudButton>
+        <MudButton Href="/admin"
+                   Variant="Variant.Text"
+                   Color="Color.Primary"
+                   Class="px-0"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">Back To Admin</MudButton>
     </div>
 
-    <MudPaper Class="poc-panel" Elevation="0">
+    <MudPaper Class="poc-panel"
+              Elevation="0">
         <div class="panel-heading">
             <h2 style="color: var(--bt-moss); font-weight: 700;">Departments</h2>
             <div class="d-flex align-center gap-3">
                 @if (AuthSession.HasPermission("departments.create"))
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AccountTree" Class="bt-small-button" OnClick="@(() => OpenFormDialogAsync(null))">Create department</MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.AccountTree"
+                               Class="bt-small-button"
+                               OnClick="@(() => OpenFormDialogAsync(null))">Create department</MudButton>
                 }
             </div>
         </div>
 
         <div class="list-toolbar">
-            <MudTextField Margin="Margin.Dense" @bind-Value="_searchText"
+            <MudTextField Margin="Margin.Dense"
+                          @bind-Value="_searchText"
                           Placeholder="Search code, name, description..."
                           Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search"
-                         
                           Variant="Variant.Outlined"
                           Immediate="false"
                           DebounceInterval="400"
                           OnDebounceIntervalElapsed="ApplyFiltersAsync"
                           OnKeyDown="HandleSearchKeyDown" />
-            <MudIconButton Icon="@Icons.Material.Filled.FilterList" Color="@(_showFilters ? Color.Success : Color.Default)" OnClick="ToggleFilters" title="Advanced filters" />
+            <MudIconButton Icon="@Icons.Material.Filled.FilterList"
+                           Color="@(_showFilters ? Color.Success : Color.Default)"
+                           OnClick="ToggleFilters"
+                           title="Advanced filters" />
             @if (HasActiveFilters)
             {
-                <MudIconButton Icon="@Icons.Material.Filled.FilterAltOff" Color="Color.Error" OnClick="ClearFiltersAsync" title="Clear filters" />
+                <MudIconButton Icon="@Icons.Material.Filled.FilterAltOff"
+                               Color="Color.Error"
+                               OnClick="ClearFiltersAsync"
+                               title="Clear filters" />
             }
         </div>
 
         @if (_showFilters)
         {
             <MudDivider Class="my-2" />
-            <MudGrid Spacing="2" Class="mb-2">
-                <MudItem xs="12" sm="6" lg="3">
-                    <MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="bool?" Value="_isActiveFilter" ValueChanged="@(async (bool? val) => { _isActiveFilter = val; await ApplyFiltersAsync(); })" Label="Status" Clearable="true">
-                        <MudSelectItem T="bool?" Value="@((bool?)true)">Active</MudSelectItem>
-                        <MudSelectItem T="bool?" Value="@((bool?)false)">Inactive</MudSelectItem>
+            <MudGrid Spacing="2"
+                     Class="mb-2">
+                <MudItem xs="12"
+                         sm="6"
+                         lg="3">
+                    <MudSelect Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               T="bool?"
+                               Value="_isActiveFilter"
+                               ValueChanged="@(async (bool? val) => { _isActiveFilter = val; await ApplyFiltersAsync(); })"
+                               Label="Status"
+                               Clearable="true">
+                        <MudSelectItem T="bool?"
+                                       Value="@((bool? )true)">Active</MudSelectItem>
+                        <MudSelectItem T="bool?"
+                                       Value="@((bool? )false)">Inactive</MudSelectItem>
                     </MudSelect>
                 </MudItem>
             </MudGrid>
@@ -58,16 +84,28 @@
 
         @if (_isLoading)
         {
-            <MudProgressLinear Color="Color.Success" Indeterminate="true" Class="my-2" />
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true"
+                               Class="my-2" />
         }
 
         @if (!string.IsNullOrWhiteSpace(_message))
         {
-            <MudAlert Severity="Severity.Error" Dense="true" Class="my-2">@_message</MudAlert>
+            <MudAlert Severity="Severity.Error"
+                      Dense="true"
+                      Class="my-2">@_message</MudAlert>
         }
 
         <div class="bt-table-scroll">
-            <MudTable Items="_departments" Dense="true" Hover="true" Elevation="0" FixedHeader="true" RowsPerPage="PageSize" Height="calc(100vh - 25rem)" Style="min-width: 760px;" Breakpoint="Breakpoint.None">
+            <MudTable Items="_departments"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="PageSize"
+                      Height="calc(100vh - 25rem)"
+                      Style="min-width: 760px;"
+                      Breakpoint="Breakpoint.None">
                 <HeaderContent>
                     <MudTh Style="width: 8rem;">Code</MudTh>
                     <MudTh Style="width: 18rem;">Name</MudTh>
@@ -80,7 +118,8 @@
                     <MudTd DataLabel="Name">@context.Name</MudTd>
                     <MudTd DataLabel="Description">@context.Description</MudTd>
                     <MudTd DataLabel="Status">
-                        <MudChip T="string" Color="@(context.IsActive ? Color.Success : Color.Default)">
+                        <MudChip T="string"
+                                 Color="@(context.IsActive ? Color.Success : Color.Default)">
                             @(context.IsActive ? "Active" : "Inactive")
                         </MudChip>
                     </MudTd>
@@ -94,7 +133,8 @@
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>
-                    <MudAlert Severity="Severity.Info" Dense="true">No records found.</MudAlert>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">No records found.</MudAlert>
                 </NoRecordsContent>
                 <PagerContent>
                     <GlobalTablePager CurrentPage="_currentPage"

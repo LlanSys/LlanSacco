@@ -3,17 +3,27 @@
 
 <MudDialog>
     <DialogContent>
-    <EditForm FormName="control-plane-stamp-form" Model="_model" OnValidSubmit="SaveAsync">
-        <DataAnnotationsValidator />
+        <EditForm FormName="control-plane-stamp-form"
+                  Model="_model"
+                  OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
             <MudGrid Spacing="2">
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_model.Name" Label="Stamp Name" Required />
+                    <MudTextField @bind-Value="_model.Name"
+                                  Label="Stamp Name"
+                                  Required />
                 </MudItem>
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_model.TargetResourceGroup" Label="Resource Group" Required />
+                    <MudTextField @bind-Value="_model.TargetResourceGroup"
+                                  Label="Resource Group"
+                                  Required />
                 </MudItem>
                 <MudItem xs="12">
-                    <MudSelect Margin="Margin.Dense" @bind-Value="_model.IsolationTier" Label="Isolation Tier" Variant="Variant.Outlined" Required>
+                    <MudSelect Margin="Margin.Dense"
+                               @bind-Value="_model.IsolationTier"
+                               Label="Isolation Tier"
+                               Variant="Variant.Outlined"
+                               Required>
                         <MudSelectItem Value="@("Pooled")">Pooled</MudSelectItem>
                         <MudSelectItem Value="@("Isolated")">Isolated</MudSelectItem>
                     </MudSelect>
@@ -22,15 +32,23 @@
                 {
 
                     <MudItem xs="12">
-                        <MudTextField @bind-Value="_model.KeyVaultUri" Label="Key Vault URI" />
+                        <MudTextField @bind-Value="_model.KeyVaultUri"
+                                      Label="Key Vault URI" />
                     </MudItem>
                 }
             </MudGrid>
         </EditForm>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Cancel" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSaving" OnClick="SaveAsync" StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Default"
+                   OnClick="Cancel"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="_isSaving"
+                   OnClick="SaveAsync"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
     </DialogActions>
 </MudDialog>
 

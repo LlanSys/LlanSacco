@@ -3,30 +3,49 @@
 
 <MudDialog>
     <DialogContent>
-    <EditForm FormName="hr-department-form" Model="_model" OnValidSubmit="SaveAsync">
-        <DataAnnotationsValidator />
+        <EditForm FormName="hr-department-form"
+                  Model="_model"
+                  OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
             <MudGrid Spacing="2">
-                <MudItem xs="12" sm="4">
-                    <MudTextField @bind-Value="_model.Code" Label="Code" Required />
+                <MudItem xs="12"
+                         sm="4">
+                    <MudTextField @bind-Value="_model.Code"
+                                  Label="Code"
+                                  Required />
                 </MudItem>
-                <MudItem xs="12" sm="8">
-                    <MudTextField @bind-Value="_model.Name" Label="Name" Required />
+                <MudItem xs="12"
+                         sm="8">
+                    <MudTextField @bind-Value="_model.Name"
+                                  Label="Name"
+                                  Required />
                 </MudItem>
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_model.Description" Label="Description" Lines="3" />
+                    <MudTextField @bind-Value="_model.Description"
+                                  Label="Description"
+                                  Lines="3" />
                 </MudItem>
                 @if (ExistingDepartment is not null)
                 {
                     <MudItem xs="12">
-                        <MudSwitch @bind-Value="_model.IsActive" Color="Color.Success" Label="Active" />
+                        <MudSwitch @bind-Value="_model.IsActive"
+                                   Color="Color.Success"
+                                   Label="Active" />
                     </MudItem>
                 }
             </MudGrid>
         </EditForm>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Cancel" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSaving" OnClick="SaveAsync" StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Default"
+                   OnClick="Cancel"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="_isSaving"
+                   OnClick="SaveAsync"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
     </DialogActions>
 </MudDialog>
 

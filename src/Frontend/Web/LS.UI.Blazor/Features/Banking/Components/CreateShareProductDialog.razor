@@ -6,20 +6,46 @@
 
 <MudDialog>
     <DialogContent>
-        <MudForm @ref="_form" @bind-IsValid="@_success">
-            <MudTextField @bind-Value="_model.Name" Label="Product Name" Required="true" RequiredError="Product Name is required!" />
-            <MudTextField @bind-Value="_model.Code" Label="Product Code" Required="true" RequiredError="Product Code is required!" />
-            <MudTextField @bind-Value="_model.Description" Label="Description" Lines="3" />
-            <MudNumericField @bind-Value="_model.PricePerShare" Label="Price Per Share" Format="N2" Min="0.01M" Required="true" RequiredError="Price per share must be greater than 0" />
-            <MudNumericField @bind-Value="_model.MinimumShares" Label="Minimum Shares" Min="1" Required="true" RequiredError="Minimum shares must be at least 1" />
+        <MudForm @ref="_form"
+                 @bind-IsValid="@_success">
+            <MudTextField @bind-Value="_model.Name"
+                          Label="Product Name"
+                          Required="true"
+                          RequiredError="Product Name is required!" />
+            <MudTextField @bind-Value="_model.Code"
+                          Label="Product Code"
+                          Required="true"
+                          RequiredError="Product Code is required!" />
+            <MudTextField @bind-Value="_model.Description"
+                          Label="Description"
+                          Lines="3" />
+            <MudNumericField @bind-Value="_model.PricePerShare"
+                             Label="Price Per Share"
+                             Format="N2"
+                             Min="0.01M"
+                             Required="true"
+                             RequiredError="Price per share must be greater than 0" />
+            <MudNumericField @bind-Value="_model.MinimumShares"
+                             Label="Minimum Shares"
+                             Min="1"
+                             Required="true"
+                             RequiredError="Minimum shares must be at least 1" />
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Disabled="@(!_success || _isSubmitting)" StartIcon="@Icons.Material.Filled.Save">
+        <MudButton OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Color="Color.Success"
+                   Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@(!_success || _isSubmitting)"
+                   StartIcon="@Icons.Material.Filled.Save">
             @if (_isSubmitting)
             {
-                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                <MudProgressCircular Class="ms-n1"
+                                     Size="Size.Small"
+                                     Indeterminate="true" />
                 <MudText Class="ms-2">Saving...</MudText>
             }
             else

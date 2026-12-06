@@ -10,27 +10,51 @@
 
             @foreach (var module in _enabledModules)
             {
-                <MudItem xs="12" Class="d-flex align-center">
-                    <MudText Typo="Typo.body1" Class="flex-grow-1">@module</MudText>
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => RemoveModuleAsync(module))" title="Remove module" Disabled="_isBusy" />
+                <MudItem xs="12"
+                         Class="d-flex align-center">
+                    <MudText Typo="Typo.body1"
+                             Class="flex-grow-1">@module</MudText>
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                   Color="Color.Error"
+                                   OnClick="@(() => RemoveModuleAsync(module))"
+                                   title="Remove module"
+                                   Disabled="_isBusy" />
                 </MudItem>
             }
 
-            <MudItem xs="12" Class="mt-4">
+            <MudItem xs="12"
+                     Class="mt-4">
                 <div class="d-flex gap-2">
-                    <MudSelect Margin="Margin.Dense" T="string" @bind-Value="_newModuleKey" Label="Module" Variant="Variant.Outlined" Disabled="_isBusy">
-                        <MudSelectItem T="string" Value="@("IAM")">IAM</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("HR")">HR</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("Banking")">Banking</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("Shared")">Shared</MudSelectItem>
+                    <MudSelect Margin="Margin.Dense"
+                               T="string"
+                               @bind-Value="_newModuleKey"
+                               Label="Module"
+                               Variant="Variant.Outlined"
+                               Disabled="_isBusy">
+                        <MudSelectItem T="string"
+                                       Value="@("IAM")">IAM</MudSelectItem>
+                        <MudSelectItem T="string"
+                                       Value="@("HR")">HR</MudSelectItem>
+                        <MudSelectItem T="string"
+                                       Value="@("Banking")">Banking</MudSelectItem>
+                        <MudSelectItem T="string"
+                                       Value="@("Shared")">Shared</MudSelectItem>
                     </MudSelect>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-1" OnClick="AddModuleAsync" Disabled="@(string.IsNullOrWhiteSpace(_newModuleKey) || _isBusy)" StartIcon="@Icons.Material.Filled.Add">Add</MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Class="mt-1"
+                               OnClick="AddModuleAsync"
+                               Disabled="@(string.IsNullOrWhiteSpace(_newModuleKey) || _isBusy)"
+                               StartIcon="@Icons.Material.Filled.Add">Add</MudButton>
                 </div>
             </MudItem>
         </MudGrid>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Close</MudButton>
+        <MudButton Variant="Variant.Text"
+                   OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Close</MudButton>
     </DialogActions>
 </MudDialog>
 

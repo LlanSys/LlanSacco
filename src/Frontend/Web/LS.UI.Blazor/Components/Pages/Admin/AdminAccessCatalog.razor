@@ -11,19 +11,31 @@
 
 <section class="dashboard-page">
     <div class="mb-4">
-        <MudButton Href="/admin" Variant="Variant.Text" Color="Color.Primary" Class="px-0" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Admin</MudButton>
+        <MudButton Href="/admin"
+                   Variant="Variant.Text"
+                   Color="Color.Primary"
+                   Class="px-0"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">Back To Admin</MudButton>
     </div>
 
-    <MudPaper Class="poc-panel" Elevation="0">
+    <MudPaper Class="poc-panel"
+              Elevation="0">
         <div class="panel-heading">
             <h2 style="color: var(--bt-moss); font-weight: 700;">Access Catalog</h2>
             <div class="d-flex align-center gap-3">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="CreateAsync">
                     Create item
                 </MudButton>
             </div>
         </div>
-        <MudTabs ActivePanelIndex="_activeTab" ActivePanelIndexChanged="OnTabChanged" Rounded="true" Elevation="0" Class="bt-catalog-tabs">
+        <MudTabs ActivePanelIndex="_activeTab"
+                 ActivePanelIndexChanged="OnTabChanged"
+                 Rounded="true"
+                 Elevation="0"
+                 Class="bt-catalog-tabs">
             @foreach (var definition in _catalogs)
             {
                 <MudTabPanel Text="@definition.Label" />
@@ -31,22 +43,33 @@
         </MudTabs>
 
         <div class="list-toolbar">
-            <MudTextField Margin="Margin.Dense" @bind-Value="_searchText"
+            <MudTextField Margin="Margin.Dense"
+                          @bind-Value="_searchText"
                           Placeholder="Search key, label, description..."
                           Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search"
-                         
                           Variant="Variant.Outlined"
                           Immediate="true" />
         </div>
 
         @if (_isLoading)
         {
-            <MudProgressLinear Color="Color.Success" Indeterminate="true" Class="my-2" />
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true"
+                               Class="my-2" />
         }
 
         <div class="bt-table-scroll">
-            <MudTable @ref="_table" Items="FilteredItems" Dense="true" Hover="true" Elevation="0" FixedHeader="true" RowsPerPage="100" Height="calc(100vh - 25rem)" Style="min-width: 980px;" Breakpoint="Breakpoint.None">
+            <MudTable @ref="_table"
+                      Items="FilteredItems"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="100"
+                      Height="calc(100vh - 25rem)"
+                      Style="min-width: 980px;"
+                      Breakpoint="Breakpoint.None">
                 <HeaderContent>
                     <MudTh>Key</MudTh>
                     <MudTh>Label</MudTh>
@@ -63,7 +86,8 @@
                     <MudTd DataLabel="URL">@(context.Url ?? "-")</MudTd>
                     <MudTd DataLabel="Description">@context.Description</MudTd>
                     <MudTd DataLabel="Status">
-                        <MudChip T="string" Color="@(context.IsActive ? Color.Success : Color.Default)">@(context.IsActive ? "Active" : "Inactive")</MudChip>
+                        <MudChip T="string"
+                                 Color="@(context.IsActive ? Color.Success : Color.Default)">@(context.IsActive ? "Active" : "Inactive")</MudChip>
                     </MudTd>
                     <MudTd DataLabel="Actions">
                         <TableRowActions OnView="@(() => Snackbar.Add(context.Description, Severity.Info))"
@@ -72,7 +96,8 @@
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>
-                    <MudAlert Severity="Severity.Info" Dense="true">No records found.</MudAlert>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">No records found.</MudAlert>
                 </NoRecordsContent>
                 <PagerContent>
                     <GlobalTablePager CurrentPage="(_table?.CurrentPage ?? 0) + 1"

@@ -9,10 +9,13 @@
 
 <div class="d-flex justify-space-between align-center mb-4">
     <MudButton Variant="Variant.Text"
-               Href="/accounting" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Class="px-0 mb-3">Back To Accounting</MudButton>
+               Href="/accounting"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.ArrowBack"
+               Class="px-0 mb-3">Back To Accounting</MudButton>
     <AuthorizeView Policy="gl-mappings.manage"
                    Context="createPermission">
-        <MudButton Variant="Variant.Filled"
+        <MudButton Variant="Variant.Outlined"
                    Color="Color.Primary"
                    StartIcon="@Icons.Material.Filled.Add"
                    OnClick="@(() => OpenEditor(null))">New mapping</MudButton>
@@ -57,7 +60,8 @@
                            Context="editPermission">
                 <MudButton Variant="Variant.Text"
                            Color="Color.Primary"
-                           OnClick="@(() => OpenEditor(context))" StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
+                           OnClick="@(() => OpenEditor(context))"
+                           StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
             </AuthorizeView>
         </MudTd>
     </RowTemplate>
@@ -165,13 +169,16 @@
         </MudGrid>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="CloseEditor" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton OnClick="CloseEditor"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
         <AuthorizeView Policy="gl-mappings.manage"
                        Context="savePermission">
-            <MudButton Color="Color.Primary"
+            <MudButton Color="Color.Success"
                        Variant="Variant.Filled"
                        Disabled="_isSaving"
-                       OnClick="SaveAsync" StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : "Save")</MudButton>
+                       OnClick="SaveAsync"
+                       StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : "Save")</MudButton>
         </AuthorizeView>
     </DialogActions>
 </MudDialog>

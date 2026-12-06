@@ -1,0 +1,33 @@
+@* A list row's status as a soft-tinted chip, coloured the same way on every listing page. *@
+<MudChip T="string"
+         Size="Size.Small"
+         Variant="Variant.Filled"
+         Color="@StatusColor(Status)"
+         Class="status-chip">@Label</MudChip>
+
+@code {
+    /// <summary>The status as the API sends it, for example <c>PendingApproval</c>.</summary>
+    [Parameter]
+    public string? Status { get; set; }
+
+    /// <summary>Overrides the label shown; defaults to the status split into words.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    private string Label => Text ?? UiText.Words(Status);
+
+    private static Color StatusColor(string? status)
+    {
+        return (status ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant() switch
+        {
+            "ACTIVE" or "APPROVED" or "COMPLETED" or "POSTED" or "PAID" or "ACCEPTED" or "PROCESSED" or "SUCCEEDED"
+                or "SUCCESS" or "VERIFIED" or "CLOSEDPAID" or "REPAID" or "SETTLED" or "ENABLED" or "RESOLVED" => Color.Success,
+            "PENDING" or "PENDINGAPPROVAL" or "SUBMITTED" or "UNDERREVIEW" or "INREVIEW" or "DRAFT" or "PROCESSING"
+                or "AWAITINGAPPROVAL" or "REQUESTED" or "QUEUED" or "RETRYING" => Color.Warning,
+            "REJECTED" or "FAILED" or "DECLINED" or "SUSPENDED" or "DEFAULTED" or "CANCELLED" or "CANCELED"
+                or "WRITTENOFF" or "REVOKED" or "DISABLED" or "ERROR" => Color.Error,
+            "DISBURSED" or "OPEN" or "INPROGRESS" or "RUNNING" or "VALIDATED" or "POSTING" => Color.Info,
+            _ => Color.Default
+        };
+    }
+}

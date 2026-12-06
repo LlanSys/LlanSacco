@@ -7,10 +7,11 @@ using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.CheckOff.Commands.Batches;
 
-public record ValidateCheckoffBatchCommand(Guid BatchId) : IRequest<AppResponse<bool>>;
+public record ValidateCheckoffBatchCommand(Guid BatchId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ValidateCheckoffBatchCommandHandler(
     ICheckOffUnitOfWork unitOfWork,

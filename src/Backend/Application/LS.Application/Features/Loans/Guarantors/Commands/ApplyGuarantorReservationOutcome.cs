@@ -11,7 +11,7 @@ using MediatR;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
-public sealed record ApplyGuarantorReservationOutcomeCommand(GuarantorReservationOutcome Outcome) : IRequest<AppResponse<bool>>;
+public sealed record ApplyGuarantorReservationOutcomeCommand(GuarantorReservationOutcome Outcome) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentTenantProvider tenant, IContextEventPublisher<ILoansUnitOfWork> publisher,

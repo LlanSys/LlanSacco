@@ -7,10 +7,11 @@ using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.FOSA.Commands;
 
-public record CloseTillCommand(Guid TellerTillId, DenominationBreakdown Breakdown, string Remarks) : IRequest<AppResponse<Guid>>;
+public record CloseTillCommand(Guid TellerTillId, DenominationBreakdown Breakdown, string Remarks) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal class CloseTillCommandHandler(IBankingUnitOfWork unitOfWork) : IRequestHandler<CloseTillCommand, AppResponse<Guid>>
 {

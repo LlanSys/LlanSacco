@@ -17,7 +17,7 @@ public record TransferSharesCommand(
     Guid ShareProductId,
     int NumberOfShares,
     string? Notes
-) : IRequest<AppResponse<Guid>>;
+) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal partial class TransferSharesCommandHandler(
     IBankingUnitOfWork unitOfWork,

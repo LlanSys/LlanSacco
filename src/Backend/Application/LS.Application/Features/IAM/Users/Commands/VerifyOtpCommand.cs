@@ -4,8 +4,10 @@ using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.IAM.Users.Commands;
 
-public sealed record VerifyOtpCommand(VerifyOtpRequest Request) : IRequest<AppResponse<VerifyOtpResponse>>;
+// No cache invalidation: Updates MFA challenge or login state. Sign-in and MFA checks use current records.
+public sealed record VerifyOtpCommand(VerifyOtpRequest Request) : IRequest<AppResponse<VerifyOtpResponse>>, INoCacheInvalidation;
 

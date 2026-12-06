@@ -3,10 +3,11 @@ using LS.Domain.Features.Membership.Contracts;
 using LS.Domain.Features.Membership.Enums;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public sealed record GrantMemberPortalAccessCommand(Guid MemberId, string GrantedBy) : IRequest<AppResponse<bool>>;
+public sealed record GrantMemberPortalAccessCommand(Guid MemberId, string GrantedBy) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class GrantMemberPortalAccessCommandHandler(
     IMembershipUnitOfWork unitOfWork,

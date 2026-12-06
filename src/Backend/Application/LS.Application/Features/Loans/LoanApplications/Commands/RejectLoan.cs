@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Loans.LoanApplications.Commands;
 
-public class RejectLoanCommand : IRequest<AppResponse<bool>>
+public class RejectLoanCommand : IRequest<AppResponse<bool>>, INoCacheInvalidation
 {
     public Guid LoanApplicationId { get; set; }
     public required string Reason { get; set; }

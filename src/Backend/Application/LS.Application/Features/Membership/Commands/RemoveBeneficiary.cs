@@ -5,10 +5,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public record RemoveBeneficiaryCommand(Guid MemberId, Guid BeneficiaryId) : IRequest<AppResponse<bool>>;
+public record RemoveBeneficiaryCommand(Guid MemberId, Guid BeneficiaryId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class RemoveBeneficiaryCommandHandler(
     IMembershipUnitOfWork unitOfWork,

@@ -5,6 +5,7 @@ using LS.Domain.Shared.Contracts.Specifications;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.CheckOff.Commands.Instructions;
 
@@ -15,7 +16,7 @@ public record CreateCheckoffInstructionCommand(
     decimal Amount,
     string Purpose,
     DateTime EffectiveDate,
-    DateTime? ExpiryDate) : IRequest<AppResponse<Guid>>;
+    DateTime? ExpiryDate) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class CreateCheckoffInstructionCommandHandler(
     ICheckOffUnitOfWork unitOfWork,

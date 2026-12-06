@@ -8,13 +8,14 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Dividends.Commands;
 
 public record SetDividendPreferenceCommand(
     decimal CapitalizePercentage,
     decimal FosaPercentage,
-    decimal ExternalBankPercentage) : IRequest<AppResponse<Guid>>;
+    decimal ExternalBankPercentage) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal class SetDividendPreferenceCommandHandler(
     IDividendsUnitOfWork uow,

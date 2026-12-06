@@ -5,6 +5,7 @@ using LS.Domain.Shared.Contracts.Specifications;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.CheckOff.Commands.Employers;
 
@@ -12,7 +13,7 @@ public record RegisterEmployerCommand(
     string Name,
     string ContactPerson,
     string Email,
-    string PhoneNumber) : IRequest<AppResponse<Guid>>;
+    string PhoneNumber) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class RegisterEmployerCommandHandler(
     ICheckOffUnitOfWork unitOfWork,

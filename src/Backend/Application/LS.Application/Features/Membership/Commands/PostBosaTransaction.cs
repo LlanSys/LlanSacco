@@ -17,7 +17,7 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public record PostBosaTransactionCommand(PostBosaTransactionRequest Request) : IRequest<AppResponse<Guid>>;
+public record PostBosaTransactionCommand(PostBosaTransactionRequest Request) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal partial class PostBosaTransactionCommandHandler(
     IMembershipUnitOfWork _unitOfWork,

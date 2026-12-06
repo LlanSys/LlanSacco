@@ -7,15 +7,8 @@ public sealed class SourceArchitectureTests
     {
         var sources = SourceArchitectureRules.RepositorySources();
         Assert.True(sources.Count > 100, "A missing source inventory must not silently pass.");
-        var decisions = System.Text.Json.JsonSerializer.Deserialize<CachePolicyDecision[]>(File.ReadAllText(Path.Combine(
-            AssemblyReferences.RepoRoot, "docs", "architecture", "cache-policy-decisions.json")))!;
-
-        Assert.Equal(decisions.Length, decisions.Select(d => d.Symbol).Distinct(StringComparer.Ordinal).Count());
-        Assert.All(decisions, d => Assert.True(d.Reason.Length >= 20 && !d.Symbol.Contains('*'), "Cache decisions require an exact symbol and concrete reason."));
         var retainedEntities = ReviewedRecordLifecycles.Read().Keys.ToHashSet(StringComparer.Ordinal);
         var findings = SourceArchitectureRules.Analyze(sources, retainedEntities);
-        Assert.All(decisions, d => Assert.Contains(findings, f => f.Rule == "CACHE002" && f.Symbol == d.Symbol));
-        findings = findings.Where(f => f.Rule != "CACHE002" || !decisions.Any(d => d.Symbol == f.Symbol)).ToArray();
         findings = ApplyCommandLayoutExceptions(sources, findings);
         var failures = new List<Exception>();
 
@@ -187,6 +180,24 @@ public sealed class SourceArchitectureTests
         Assert.Contains(findings, f => f.Rule == "DEP001");
         Assert.Contains(findings, f => f.Rule == "ERR001");
         Assert.Contains(findings, f => f.Rule == "CACHE002");
+    }
+
+    [Theory]
+    [InlineData("IRequest<AppResponse<bool>>, INoCacheInvalidation", false)]
+    [InlineData("IRequest<AppResponse<bool>>, ICacheInvalidatorRequest", false)]
+    [InlineData("IRequest<AppResponse<bool>>", true)]
+    [InlineData("IRequest<AppResponse<bool>>, INoCacheInvalidation, ICacheInvalidatorRequest", true)]
+    public void Commands_declare_exactly_one_cache_invalidation_marker(string bases, bool flagged)
+    {
+        var source = $$"""
+            using MediatR;
+            using LS.Application.Contracts.Interfaces.Common;
+            namespace LS.Application.Contracts.Interfaces.Common { public interface INoCacheInvalidation; public interface ICacheInvalidatorRequest; }
+            namespace LS.Application.Features.Orders.Orders { public record CreateOrderCommand : {{bases}}; }
+            """;
+
+        var findings = SourceArchitectureRules.Analyze(new Dictionary<string, string> { ["src/Backend/Application/LS.Application/Features/Orders/Orders/CreateOrder.cs"] = source });
+        Assert.Equal(flagged, findings.Any(f => f.Rule == "CACHE002"));
     }
 
     [Fact]

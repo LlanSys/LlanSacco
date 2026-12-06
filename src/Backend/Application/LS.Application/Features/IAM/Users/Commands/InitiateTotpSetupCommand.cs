@@ -4,7 +4,9 @@ using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.IAM.Users.Commands;
 
-public sealed record InitiateTotpSetupCommand(string UserId) : IRequest<AppResponse<TwoFactorSetupInfo>>;
+// No cache invalidation: Creates authenticator enrolment state. Security reads use the IAM store.
+public sealed record InitiateTotpSetupCommand(string UserId) : IRequest<AppResponse<TwoFactorSetupInfo>>, INoCacheInvalidation;

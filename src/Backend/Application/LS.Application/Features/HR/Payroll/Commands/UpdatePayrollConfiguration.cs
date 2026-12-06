@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.HR.Payroll.Commands;
 
@@ -19,7 +20,7 @@ public record UpdatePayrollConfigurationCommand(
     decimal HousingLevyRate,
     decimal PersonalReliefAmount,
     List<PayeTaxBandResponse> PayeTaxBands,
-    string UpdatedBy) : IRequest<AppResponse<Guid>>;
+    string UpdatedBy) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal class UpdatePayrollConfigurationCommandHandler(IHrUnitOfWork unitOfWork) : IRequestHandler<UpdatePayrollConfigurationCommand, AppResponse<Guid>>
 {

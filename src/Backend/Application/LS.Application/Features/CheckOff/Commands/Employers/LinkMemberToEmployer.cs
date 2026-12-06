@@ -5,13 +5,14 @@ using LS.Domain.Shared.Contracts.Specifications;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.CheckOff.Commands.Employers;
 
 public record LinkMemberToEmployerCommand(
     Guid MemberId,
     Guid EmployerId,
-    string EmployeePayrollNumber) : IRequest<AppResponse<Guid>>;
+    string EmployeePayrollNumber) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class LinkMemberToEmployerCommandHandler(
     ICheckOffUnitOfWork unitOfWork,

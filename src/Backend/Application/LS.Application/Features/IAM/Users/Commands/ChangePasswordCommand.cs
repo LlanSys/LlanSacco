@@ -5,4 +5,5 @@ using MediatR;
 
 namespace LS.Application.Features.IAM.Users.Commands;
 
-public sealed record ChangePasswordCommand(ChangePasswordRequest Request) : IRequest<AppResponse<bool>>;
+// No cache invalidation: Changes credentials and invalidates sessions according to IAM policy. Authentication and session reads use their own lifecycle.
+public sealed record ChangePasswordCommand(ChangePasswordRequest Request) : IRequest<AppResponse<bool>>, INoCacheInvalidation;

@@ -4,9 +4,11 @@ using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.IAM.Users.Commands;
 
 
-public record VerifyEmailOtpCommand(VerifyEmailOtpRequest Request) : IRequest<AppResponse<VerifyEmailOtpResponse>>;
+// No cache invalidation: Consumes or updates a verification challenge. IAM verifies current challenge and session state.
+public record VerifyEmailOtpCommand(VerifyEmailOtpRequest Request) : IRequest<AppResponse<VerifyEmailOtpResponse>>, INoCacheInvalidation;
     

@@ -6,10 +6,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Dividends.Commands;
 
-public record PostDividendDistributionsCommand(Guid DeclarationId) : IRequest<AppResponse<bool>>;
+public record PostDividendDistributionsCommand(Guid DeclarationId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class PostDividendDistributionsCommandHandler(
     IDividendsUnitOfWork uow) : IRequestHandler<PostDividendDistributionsCommand, AppResponse<bool>>

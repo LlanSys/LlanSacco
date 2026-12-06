@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Loans.LoanRepayments.Commands;
 
-public class ProcessRepaymentCommand : IRequest<AppResponse<Guid>>
+public class ProcessRepaymentCommand : IRequest<AppResponse<Guid>>, INoCacheInvalidation
 {
     public Guid LoanApplicationId { get; set; }
     public decimal Amount { get; set; }

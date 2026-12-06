@@ -11,7 +11,7 @@ namespace LS.Application.Features.Loans.LoanApplications.Commands;
 
 public sealed record AcceptGuarantorPledgeCommand(Guid LoanApplicationId, Guid GuarantorMemberId,
     decimal AcceptedAmount, Guid SavingsAccountId = default, bool TermsAccepted = false,
-    string TermsVersion = "", Guid PledgeId = default) : IRequest<AppResponse<bool>>;
+    string TermsVersion = "", Guid PledgeId = default) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class AcceptGuarantorPledgeCommandHandler(
     ILoansUnitOfWork unitOfWork, ICurrentActorProvider actor, ICurrentMemberResolver currentMember,

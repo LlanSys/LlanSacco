@@ -7,10 +7,11 @@ using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Shared.Payments.Dtos;
 using MediatR;
 using System.Globalization;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Shared.Payments.CommandHandlers;
 
-public sealed record InitiatePaymentCommand(PaymentInitiationRequest Request) : IRequest<AppResponse<PaymentInitiationResponse>>;
+public sealed record InitiatePaymentCommand(PaymentInitiationRequest Request) : IRequest<AppResponse<PaymentInitiationResponse>>, INoCacheInvalidation;
 
 internal sealed class InitiatePaymentCommandHandler(
     IPaymentGateway paymentGateway,

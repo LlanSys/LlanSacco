@@ -12,7 +12,7 @@ using System.Text.Json;
 
 namespace LS.Application.Features.Accounting.Commands;
 
-public record RetryIntegrationEventCommand(Guid ErrorId) : IRequest<AppResponse<bool>>;
+public record RetryIntegrationEventCommand(Guid ErrorId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 /// <summary>
 /// Sends a failed ledger event again. The record moves to Retrying in the same commit that places the message in the

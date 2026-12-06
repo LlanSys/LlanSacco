@@ -4,10 +4,11 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using System;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.HR.Payroll.Commands;
 
-public record ClosePayrollPeriodCommand(Guid PayrollPeriodId) : IRequest<AppResponse<bool>>;
+public record ClosePayrollPeriodCommand(Guid PayrollPeriodId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ClosePayrollPeriodCommandHandler(
     IHrUnitOfWork unitOfWork,

@@ -8,7 +8,7 @@ using MediatR;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
-public sealed record ApproveGuarantorSecurityReviewCommand(Guid ReviewId) : IRequest<AppResponse<bool>>;
+public sealed record ApproveGuarantorSecurityReviewCommand(Guid ReviewId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ApproveGuarantorSecurityReviewCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentActorProvider actor, IContextEventPublisher<ILoansUnitOfWork> publisher, TimeProvider clock)

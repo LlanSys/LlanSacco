@@ -4,10 +4,11 @@ using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.LoanApplications.Commands;
 
-public class ApproveLoanCommand : IRequest<AppResponse<bool>>
+public class ApproveLoanCommand : IRequest<AppResponse<bool>>, INoCacheInvalidation
 {
     public Guid LoanApplicationId { get; set; }
     public string? Remarks { get; set; }

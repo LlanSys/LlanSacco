@@ -13,7 +13,7 @@ using MediatR;
 namespace LS.Application.Features.Banking.GuarantorReservations.Commands;
 
 public sealed record ProcessGuarantorReservationCommand(GuarantorReservationInstruction Instruction)
-    : IRequest<AppResponse<GuarantorReservationOutcome>>;
+    : IRequest<AppResponse<GuarantorReservationOutcome>>, INoCacheInvalidation;
 
 internal sealed class ProcessGuarantorReservationCommandHandler(
     IBankingUnitOfWork unitOfWork, ICurrentTenantProvider tenant,

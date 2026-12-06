@@ -11,10 +11,11 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.HR.Payroll.Commands;
 
-public record RunPayrollCommand(Guid PayrollPeriodId) : IRequest<AppResponse<bool>>;
+public record RunPayrollCommand(Guid PayrollPeriodId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class RunPayrollCommandHandler(
     IHrUnitOfWork unitOfWork,

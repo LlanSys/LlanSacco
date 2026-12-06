@@ -5,11 +5,12 @@ using LS.Domain.Features.Loans.Guarantors.Entities;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
 public sealed record RequestGuarantorSecurityReviewCommand(Guid ReviewId, Guid LoanId, Guid PledgeId,
-    string Kind, string EvidenceReference, Guid? SavingsAccountId = null, Guid? ReplacementMemberId = null) : IRequest<AppResponse<Guid>>;
+    string Kind, string EvidenceReference, Guid? SavingsAccountId = null, Guid? ReplacementMemberId = null) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class RequestGuarantorSecurityReviewCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentActorProvider actor, TimeProvider clock) : IRequestHandler<RequestGuarantorSecurityReviewCommand, AppResponse<Guid>>

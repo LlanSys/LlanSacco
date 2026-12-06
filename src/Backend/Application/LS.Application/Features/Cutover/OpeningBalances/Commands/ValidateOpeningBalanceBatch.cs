@@ -12,6 +12,7 @@ using LS.Domain.Features.Cutover.Enums;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using System.Text.Json;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Cutover.OpeningBalances.Commands;
 
@@ -19,7 +20,7 @@ namespace LS.Application.Features.Cutover.OpeningBalances.Commands;
 /// The dry run. Resolves every row through the owning contexts' own queries, records per-row exceptions and the
 /// control comparison, and fingerprints the batch. It can be repeated; it writes nothing to any ledger.
 /// </summary>
-public sealed record ValidateOpeningBalanceBatchCommand(Guid BatchId) : IRequest<AppResponse<bool>>;
+public sealed record ValidateOpeningBalanceBatchCommand(Guid BatchId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ValidateOpeningBalanceBatchCommandHandler(ICutoverUnitOfWork unitOfWork, ISender sender)
     : IRequestHandler<ValidateOpeningBalanceBatchCommand, AppResponse<bool>>

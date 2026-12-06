@@ -1,3 +1,5 @@
+using LS.Domain.Features.IAM.ExternalSignIn.Contracts.Repositories;
+using LS.Persistence.Features.IAM.ExternalSignIn.Repositories;
 using LS.Domain.Features.IAM.ReferenceData.Contracts.Repositories;
 using LS.Domain.Features.HR.Contracts;
 using LS.Domain.Features.IAM.Contracts;
@@ -29,6 +31,8 @@ public sealed class IamUnitOfWork(
     IMenuIconRepository menuIconRepository,
     IMenuRouteRepository menuRouteRepository,
     IFido2CredentialRepository fido2CredentialRepository,
+    ISignInBindingRepository signInBindingRepository,
+    ISignInBindingRequestRepository signInBindingRequestRepository,
     IPublisher publisher,
     ILogger<IamUnitOfWork> logger
 ) : BaseUnitOfWork<IamDBContext>(context, publisher, logger), IIamUnitOfWork
@@ -48,4 +52,6 @@ public sealed class IamUnitOfWork(
     public IMenuIconRepository MenuIconRepository { get; } = menuIconRepository;
     public IMenuRouteRepository MenuRouteRepository { get; } = menuRouteRepository;
     public IFido2CredentialRepository Fido2CredentialRepository { get; } = fido2CredentialRepository;
+    public ISignInBindingRepository SignInBindingRepository { get; } = signInBindingRepository;
+    public ISignInBindingRequestRepository SignInBindingRequestRepository { get; } = signInBindingRequestRepository;
 }

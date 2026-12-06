@@ -1,4 +1,5 @@
 using LS.Domain.Features.IAM.ReferenceData.Contracts.Repositories;
+using LS.Domain.Features.IAM.ExternalSignIn.Contracts.Repositories;
 using LS.Domain.Shared.Contracts;
 using LS.Domain.Features.IAM.Menus.Contracts.Repositories;
 using LS.Domain.Features.IAM.Permissions.Contracts.Repositories;
@@ -23,4 +24,6 @@ public interface IIamUnitOfWork : ITransactionalUnitOfWork
     IMenuIconRepository MenuIconRepository { get; }
     IMenuRouteRepository MenuRouteRepository { get; }
     IFido2CredentialRepository Fido2CredentialRepository { get; }
+    ISignInBindingRepository SignInBindingRepository { get; }
+    ISignInBindingRequestRepository SignInBindingRequestRepository { get; }
 }

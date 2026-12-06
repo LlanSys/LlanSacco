@@ -13,7 +13,9 @@ using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.ControlPlane.Tenants;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
+using LS.Application.Features.IAM.ExternalSignIn.Contracts.Interfaces;
 using MediatR;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -35,7 +37,7 @@ namespace LS.Api.Features.IAM.Users.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/iam/auth/sso")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ExternalSignInController(
+public sealed partial class ExternalSignInController(
     ISender sender,
     IAuthenticationSchemeProvider schemes,
     IControlPlaneUnitOfWork controlPlane,
@@ -43,7 +45,10 @@ public sealed class ExternalSignInController(
     IPasswordResetLinkInspector activationLinks,
     IExternalIdentityConnection connections,
     IOptions<ExternalSignInSettings> configuration,
-    IOptions<OrgSettings> hostSettings) : BaseController
+    IOptions<OrgSettings> hostSettings,
+    IOptions<EntraIdSettings> entraId,
+    IDataProtectionProvider dataProtection,
+    ISignInDirectoryPolicy directories) : BaseController
 {
     internal const string CallbackPath = "/iam/sso-callback";
     internal const string TenantItem = "ls_tenant";
@@ -52,6 +57,8 @@ public sealed class ExternalSignInController(
     internal const string InvitationEmailItem = "ls_invitation_email";
     internal const string InvitationTokenItem = "ls_invitation_token";
     internal const string ConnectionItem = "ls_connection";
+    internal const string BindingItem = "ls_binding";
+    internal const string ExpectedDirectoryItem = "ls_expected_directory";
 
     [HttpGet("providers")]
     [AllowAnonymous]
@@ -127,6 +134,25 @@ public sealed class ExternalSignInController(
         var items = external.Properties.Items;
         string? ReadState(string key) => items.TryGetValue(key, out var value) ? value : null;
 
+        if (ReadState(BindingItem) is { } bindingTicket)
+        {
+            if (!Guid.TryParse(ReadState(TenantItem), out var bindingTenant) || ReadState(ProviderItem) is not { } bindingProvider
+                || !await IsWorkspaceActiveAsync(bindingTenant, cancellationToken).ConfigureAwait(false)
+                || !await IsEnabledAsync(bindingProvider).ConfigureAwait(false))
+            {
+                return BadRequest("External sign-in could not be verified for this workspace.");
+            }
+
+            return await CompleteBindingAsync(
+                bindingTenant,
+                bindingProvider,
+                bindingTicket,
+                external.Principal,
+                ReadState(ExpectedDirectoryItem),
+                cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         if (!Guid.TryParse(ReadState(TenantItem), out var tenantId)
             || (await ValidateReturnUrlAsync(ReadState(ReturnItem), tenantId, cancellationToken).ConfigureAwait(false)) is not { } returnUrl
             || !await IsWorkspaceActiveAsync(tenantId, cancellationToken).ConfigureAwait(false)
@@ -139,6 +165,19 @@ public sealed class ExternalSignInController(
         workspace.Initialize(tenantId, ICurrentActorProvider.SystemActor);
 
         if (ProviderKey(external.Principal) is not { } providerKey)
+        {
+            return Redirect(QueryHelpers.AddQueryString(returnUrl, "error", "identity"));
+        }
+
+        // Once enforced, a token must come from a directory bound to this workspace. A first administrator accepting
+        // an activation link before any binding exists is protected by the proven-email rule instead.
+        if (configuration.Value.RequireDirectoryBinding
+            && !await IsDirectoryAllowedAsync(
+                provider,
+                external.Principal,
+                ReadState(InvitationEmailItem) is not null,
+                cancellationToken)
+                .ConfigureAwait(false))
         {
             return Redirect(QueryHelpers.AddQueryString(returnUrl, "error", "identity"));
         }

@@ -25,6 +25,7 @@ public static class PlatformPermissions
     public const string ManageSupport = "control_plane.manage_support";
     public const string ViewPlatformStaff = "control_plane.view_platform_staff";
     public const string ManagePlatformStaff = "control_plane.manage_platform_staff";
+    public const string ReleaseSignInBinding = "control_plane.release_sign_in_binding";
 
     public static IReadOnlySet<string> All { get; } = new[]
     {
@@ -42,7 +43,9 @@ public static class PlatformPermissions
         ManageSupport,
         ViewPlatformStaff,
         ManagePlatformStaff,
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        ReleaseSignInBinding,
+    }
+        .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     public static bool IsDefined(string permission) => All.Contains(permission);
 

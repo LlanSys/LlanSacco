@@ -5,6 +5,7 @@ using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Extensions;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
 using LS.SharedKernel.Features.Banking.Savings.Events;
 using MediatR;
@@ -114,6 +115,6 @@ internal class DepositSavingsCommandHandler(
             account.CreatedAt
         );
 
-        return AppResponses.Success<SavingsAccountResponse>($"Successfully deposited {request.Amount:C} to {product.Name}.", response);
+        return AppResponses.Success<SavingsAccountResponse>($"Successfully deposited {request.Amount.ToKes()} to {product.Name}.", response);
     }
 }

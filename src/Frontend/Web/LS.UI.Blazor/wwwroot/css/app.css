@@ -8,6 +8,8 @@
     --bt-accent-dark: #112250;
     --bt-gold: #E0C68F;
     --bt-danger: #B71C1C;
+    --bt-header-surface: color-mix(in srgb, var(--mud-palette-primary, #112250) 12%, #FFFFFF);
+    --bt-header-line: color-mix(in srgb, var(--mud-palette-primary, #112250) 22%, #FFFFFF);
 }
 
 /* --- BASE STYLES --- */
@@ -552,59 +554,11 @@ a, .btn-link {
     margin-bottom: 0.55rem;
 }
 
-.profile-summary-card {
-    align-items: center;
-    background: #FFFFFF !important;
-    border: 1px solid var(--bt-line);
-    border-radius: 1.15rem;
-    display: grid;
-    gap: 0.65rem;
-    justify-items: center;
-    min-height: 17rem;
-    padding: 1.25rem;
-    text-align: center;
-}
-
-.profile-detail-card {
-    padding: 1.35rem;
-}
-
-.profile-detail-grid {
-    align-items: center;
-}
-
-.profile-summary-card.embedded {
-    background: rgba(36, 75, 49, 0.04) !important;
-    min-height: 14rem;
-}
-
 .profile-avatar-large {
     background: var(--bt-accent-dark) !important;
     color: #fff !important;
     font-size: 1.4rem !important;
     font-weight: 900 !important;
-}
-
-.profile-summary-card h2 {
-    font-size: 1.4rem;
-    margin: 0;
-}
-
-.profile-summary-card span {
-    color: var(--bt-muted);
-}
-
-.profile-upload-control {
-    display: grid;
-    gap: 0.35rem;
-    justify-items: center;
-    width: 100%;
-}
-
-.profile-upload-control input[type="file"] {
-    max-width: 100%;
-    color: var(--bt-muted);
-    font-size: 0.75rem;
 }
 
 .profile-upload-control small {
@@ -618,7 +572,9 @@ a, .btn-link {
 }
 
 .mud-table-root th {
-    color: var(--bt-muted) !important;
+    background: var(--bt-header-surface) !important;
+    border-bottom: 1px solid var(--bt-header-line) !important;
+    color: var(--bt-ink) !important;
     font-size: 0.68rem !important;
     letter-spacing: 0.08em;
     padding-bottom: 0.35rem !important;
@@ -1073,9 +1029,23 @@ html.app-starting, html.app-starting * { cursor: progress !important; }
 
 /* Dialog headers: tinted band with a divider. */
 .mud-dialog .mud-dialog-title {
-    background-color: color-mix(in srgb, var(--mud-palette-primary) 8%, #FFFFFF);
-    border-bottom: 1px solid color-mix(in srgb, var(--mud-palette-primary) 16%, #FFFFFF);
+    background-color: var(--bt-header-surface);
+    border-bottom: 1px solid var(--bt-header-line);
     color: var(--mud-palette-primary);
+}
+
+/* Confirmation pop-ups get the same band: the title moves above the icon and spans the pop-up. */
+.swal2-popup:not(.swal2-toast) {
+    overflow: hidden;
+}
+
+.swal2-popup:not(.swal2-toast) .swal2-title {
+    background-color: var(--bt-header-surface);
+    border-bottom: 1px solid var(--bt-header-line);
+    color: var(--mud-palette-primary);
+    font-size: 1.1rem;
+    order: -1;
+    padding: 0.8rem 1.25rem;
 }
 
 .mud-dialog .mud-dialog-title .mud-typography {
@@ -1209,4 +1179,144 @@ html.app-starting, html.app-starting * { cursor: progress !important; }
     .detail-grid {
         grid-template-columns: 1fr;
     }
+}
+
+/* Module dashboards: a chart card fills its row, and a linked tile keeps the tile's own colours. */
+.dashboard-chart-card {
+    border-radius: 12px;
+    height: 100%;
+}
+
+.dashboard-tile-link {
+    color: inherit;
+    display: block;
+    text-decoration: none;
+}
+
+/* Profile page. */
+.profile-page {
+    display: grid;
+    gap: 1rem;
+    max-width: 66rem;
+    margin-inline: auto;
+}
+
+.profile-overview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.25rem;
+    justify-content: space-between;
+}
+
+.profile-identity {
+    display: flex;
+    align-items: center;
+    flex: 1 1 20rem;
+    gap: 1.25rem;
+    min-width: 0;
+}
+
+.profile-identity-copy {
+    min-width: 0;
+}
+
+.profile-identity h1 {
+    font-size: clamp(1.4rem, 3vw, 1.85rem);
+    color: var(--bt-ink);
+    margin: 0.25rem 0;
+    overflow-wrap: anywhere;
+}
+
+.profile-identity p {
+    margin: 0;
+    color: var(--bt-muted);
+    overflow-wrap: anywhere;
+}
+
+.profile-identity .profile-email {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+
+.profile-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+}
+
+.profile-badges .mud-chip {
+    margin: 0;
+}
+
+.profile-page .profile-avatar-large {
+    width: 4.5rem;
+    height: 4.5rem;
+    flex-shrink: 0;
+}
+
+.profile-page .profile-upload-control {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.profile-upload-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--bt-line);
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--mud-palette-primary);
+}
+
+.profile-upload-button:hover,
+.profile-upload-control:focus-within .profile-upload-button {
+    background: rgba(17, 34, 80, 0.04);
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.profile-upload-button[aria-disabled="true"] {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.profile-details-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1.25rem 2rem;
+    margin: 0;
+}
+
+.profile-details-grid > div {
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--bt-line);
+    min-width: 0;
+}
+
+.profile-details-grid dt {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--bt-muted);
+    margin-bottom: 0.35rem;
+}
+
+.profile-details-grid dd {
+    margin: 0;
+    color: var(--bt-ink);
+    overflow-wrap: anywhere;
+}
+
+.profile-details-grid .mud-chip {
+    margin: 0;
 }

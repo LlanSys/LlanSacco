@@ -18,7 +18,7 @@
            Class="px-0 mb-3">Back To Loans</MudButton>
 <div class="d-flex justify-space-between align-center mb-4">
     <MudText Typo="Typo.h5">Loan Applications</MudText>
-    <MudButton Variant="Variant.Outlined"
+    <MudButton Variant="Variant.Filled"
                Color="Color.Primary"
                StartIcon="@Icons.Material.Filled.Add"
                Href="/loans/apply">Apply for Loan</MudButton>
@@ -56,8 +56,8 @@
             <HeaderContent>
                 <MudTh>App #</MudTh>
                 <MudTh>Date</MudTh>
-                <MudTh>Member ID</MudTh>
-                <MudTh>Product ID</MudTh>
+                <MudTh>Member</MudTh>
+                <MudTh>Product</MudTh>
                 <MudTh>Principal</MudTh>
                 <MudTh>Term</MudTh>
                 <MudTh>Status</MudTh>
@@ -66,8 +66,8 @@
             <RowTemplate>
                 <MudTd DataLabel="App #">@context.ApplicationNumber</MudTd>
                 <MudTd DataLabel="Date">@context.ApplicationDate.ToString("yyyy-MM-dd")</MudTd>
-                <MudTd DataLabel="Member ID">@context.MemberId</MudTd>
-                <MudTd DataLabel="Product ID">@context.LoanProductId</MudTd>
+                <MudTd DataLabel="Member">@context.MemberName</MudTd>
+                <MudTd DataLabel="Product">@context.ProductName</MudTd>
                 <MudTd DataLabel="Principal">@context.PrincipalAmount.ToString("N2")</MudTd>
                 <MudTd DataLabel="Term">@context.TermInMonths mo</MudTd>
                 <MudTd DataLabel="Status">
@@ -154,8 +154,8 @@
         }
 
         return app.ApplicationNumber?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
-            || app.MemberId.ToString().Contains(_searchString, StringComparison.OrdinalIgnoreCase)
-            || app.LoanProductId.ToString().Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || app.MemberName.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || app.ProductName.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
             || app.Status?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
     }
 

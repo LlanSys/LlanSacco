@@ -30,65 +30,38 @@
 
             @if (Stats != null)
             {
-                <MudGrid Class="mb-6">
-                    <MudItem xs="12"
-                             sm="6"
-                             md="3">
-                        <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-primary"
-                                  Elevation="2"
-                                  Style="border-radius: 12px; min-height: 140px;">
-                            <MudIcon Icon="@Icons.Material.Filled.AccountBalance"
-                                     Size="Size.Large"
-                                     Class="mb-2" />
-                            <MudText Typo="Typo.h5"
-                                     Class="fw-bold">@Stats.TotalAssets.ToString("C")</MudText>
-                            <MudText Typo="Typo.body1">Total Assets</MudText>
-                        </MudPaper>
+                <MudGrid>
+                    <MudItem xs="12" sm="6" md="3">
+                        <DashboardTile Icon="@Icons.Material.Filled.AccountBalance"
+                                       Value="@Stats.TotalAssets.ToKes()"
+                                       Label="Total Assets"
+                                       Theme="primary" />
                     </MudItem>
-
-                    <MudItem xs="12"
-                             sm="6"
-                             md="3">
-                        <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-error"
-                                  Elevation="2"
-                                  Style="border-radius: 12px; min-height: 140px;">
-                            <MudIcon Icon="@Icons.Material.Filled.CreditCard"
-                                     Size="Size.Large"
-                                     Class="mb-2" />
-                            <MudText Typo="Typo.h5"
-                                     Class="fw-bold">@Stats.TotalLiabilities.ToString("C")</MudText>
-                            <MudText Typo="Typo.body1">Total Liabilities</MudText>
-                        </MudPaper>
+                    <MudItem xs="12" sm="6" md="3">
+                        <DashboardTile Icon="@Icons.Material.Filled.CreditCard"
+                                       Value="@Stats.TotalLiabilities.ToKes()"
+                                       Label="Total Liabilities"
+                                       Theme="error" />
                     </MudItem>
-
-                    <MudItem xs="12"
-                             sm="6"
-                             md="3">
-                        <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-success"
-                                  Elevation="2"
-                                  Style="border-radius: 12px; min-height: 140px;">
-                            <MudIcon Icon="@Icons.Material.Filled.TrendingUp"
-                                     Size="Size.Large"
-                                     Class="mb-2" />
-                            <MudText Typo="Typo.h5"
-                                     Class="fw-bold">@Stats.NetIncomeYtd.ToString("C")</MudText>
-                            <MudText Typo="Typo.body1">Net Income (YTD)</MudText>
-                        </MudPaper>
+                    <MudItem xs="12" sm="6" md="3">
+                        <DashboardTile Icon="@Icons.Material.Filled.TrendingUp"
+                                       Value="@Stats.NetIncomeYtd.ToKes()"
+                                       Label="Net Income (YTD)"
+                                       Theme="success" />
                     </MudItem>
-
-                    <MudItem xs="12"
-                             sm="6"
-                             md="3">
-                        <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-warning"
-                                  Elevation="2"
-                                  Style="border-radius: 12px; min-height: 140px;">
-                            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong"
-                                     Size="Size.Large"
-                                     Class="mb-2" />
-                            <MudText Typo="Typo.h4"
-                                     Class="fw-bold">@Stats.PendingTransactions</MudText>
-                            <MudText Typo="Typo.body1">Pending Transactions</MudText>
-                        </MudPaper>
+                    <MudItem xs="12" sm="6" md="3">
+                        <DashboardTile Icon="@Icons.Material.Filled.ReceiptLong"
+                                       Value="@Stats.PendingTransactions.ToString("N0")"
+                                       Label="Pending Transactions"
+                                       Theme="warning" />
+                    </MudItem>
+                    <MudItem xs="12" md="12">
+                        <MonthlyChartCard Title="Income And Expenses By Month"
+                                          SeriesName="Income"
+                                          Points="Stats.IncomeByMonth"
+                                          SecondSeriesName="Expenses"
+                                          SecondPoints="Stats.ExpensesByMonth"
+                                          EmptyText="No income or expenses in the last six months." />
                     </MudItem>
                 </MudGrid>
             }

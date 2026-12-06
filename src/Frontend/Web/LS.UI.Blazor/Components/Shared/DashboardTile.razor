@@ -1,0 +1,39 @@
+@* One headline figure on a module dashboard; with an Href the whole tile is a link. *@
+@if (Href is null)
+{
+    @Tile
+}
+else
+{
+    <a href="@Href" class="dashboard-tile-link">@Tile</a>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The theme colour name: primary, success, warning, error or info.</summary>
+    [Parameter]
+    public string Theme { get; set; } = "primary";
+
+    [Parameter]
+    public string? Href { get; set; }
+
+    private RenderFragment Tile =>
+        @<MudPaper Class="@($"pa-4 d-flex flex-column align-center justify-center mud-theme-{Theme}")"
+                   Elevation="2"
+                   Style="border-radius: 12px; min-height: 140px;">
+            <MudIcon Icon="@Icon"
+                     Size="Size.Large"
+                     Class="mb-2" />
+            <MudText Typo="Typo.h4"
+                     Class="fw-bold">@Value</MudText>
+            <MudText Typo="Typo.body1">@Label</MudText>
+        </MudPaper>;
+}

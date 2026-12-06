@@ -5,6 +5,7 @@ using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Extensions;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
 using LS.SharedKernel.Features.Banking.Savings.Events;
 using MediatR;
@@ -100,7 +101,7 @@ internal class WithdrawSavingsCommandHandler(
 
                         if (todayTotal + request.Amount > product.DailyWithdrawalLimit.Value)
                         {
-                            return AppResponses.Failure<SavingsAccountResponse>($"Withdrawal exceeds the daily limit of {product.DailyWithdrawalLimit.Value:C}.");
+                            return AppResponses.Failure<SavingsAccountResponse>($"Withdrawal exceeds the daily limit of {product.DailyWithdrawalLimit.Value.ToKes()}.");
                         }
                     }
 
@@ -110,7 +111,7 @@ internal class WithdrawSavingsCommandHandler(
 
                         if (monthTotal + request.Amount > product.MonthlyWithdrawalLimit.Value)
                         {
-                            return AppResponses.Failure<SavingsAccountResponse>($"Withdrawal exceeds the monthly limit of {product.MonthlyWithdrawalLimit.Value:C}.");
+                            return AppResponses.Failure<SavingsAccountResponse>($"Withdrawal exceeds the monthly limit of {product.MonthlyWithdrawalLimit.Value.ToKes()}.");
                         }
                     }
                 }
@@ -121,7 +122,7 @@ internal class WithdrawSavingsCommandHandler(
                 if (availableBalance < totalDeduction)
                 {
                     return AppResponses.Failure<SavingsAccountResponse>(
-                        $"Insufficient available balance. You requested {request.Amount:C} + {product.WithdrawalFee:C} fee. Available: {availableBalance:C}");
+                        $"Insufficient available balance. You requested {request.Amount.ToKes()} + {product.WithdrawalFee.ToKes()} fee. Available: {availableBalance.ToKes()}");
                 }
 
                 // Update balance
@@ -181,7 +182,7 @@ internal class WithdrawSavingsCommandHandler(
                     account.CreatedAt
                 );
 
-                return AppResponses.Success<SavingsAccountResponse>($"Successfully withdrew {request.Amount:C} from {product.Name}.", response);
+                return AppResponses.Success<SavingsAccountResponse>($"Successfully withdrew {request.Amount.ToKes()} from {product.Name}.", response);
             },
             cancellationToken: cancellationToken);
 }

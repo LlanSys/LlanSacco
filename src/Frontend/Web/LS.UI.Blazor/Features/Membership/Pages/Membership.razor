@@ -23,7 +23,7 @@
                    Class="me-2">
             View All Members
         </MudButton>
-        <MudButton Variant="Variant.Outlined"
+        <MudButton Variant="Variant.Filled"
                    Href="/membership/onboarding"
                    Color="Color.Primary"
                    StartIcon="@Icons.Material.Filled.PersonAdd">
@@ -45,100 +45,42 @@ else if (Stats == null)
 else
 {
     <MudGrid>
-        <MudItem xs="12"
-                 sm="6"
-                 md="3">
-            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-primary"
-                      Elevation="2"
-                      Style="border-radius: 12px; min-height: 140px;">
-                <MudIcon Icon="@Icons.Material.Filled.Groups"
-                         Size="Size.Large"
-                         Class="mb-2" />
-                <MudText Typo="Typo.h4"
-                         Class="fw-bold">@Stats.TotalMembers</MudText>
-                <MudText Typo="Typo.body1">Total Members</MudText>
-            </MudPaper>
+        <MudItem xs="12" sm="6" md="3">
+            <DashboardTile Icon="@Icons.Material.Filled.Groups"
+                           Value="@Stats.TotalMembers.ToString("N0")"
+                           Label="Total Members"
+                           Theme="primary" />
         </MudItem>
-
-        <MudItem xs="12"
-                 sm="6"
-                 md="3">
-            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-success"
-                      Elevation="2"
-                      Style="border-radius: 12px; min-height: 140px;">
-                <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline"
-                         Size="Size.Large"
-                         Class="mb-2" />
-                <MudText Typo="Typo.h4"
-                         Class="fw-bold">@Stats.ActiveMembers</MudText>
-                <MudText Typo="Typo.body1">Active Members</MudText>
-            </MudPaper>
+        <MudItem xs="12" sm="6" md="3">
+            <DashboardTile Icon="@Icons.Material.Filled.CheckCircleOutline"
+                           Value="@Stats.ActiveMembers.ToString("N0")"
+                           Label="Active Members"
+                           Theme="success" />
         </MudItem>
-
-        <MudItem xs="12"
-                 sm="6"
-                 md="3">
-            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-warning"
-                      Elevation="2"
-                      Style="border-radius: 12px; min-height: 140px; cursor: pointer;"
-                      @onclick="@(() => Navigation.NavigateTo("/membership/pending-approvals"))">
-                <MudIcon Icon="@Icons.Material.Filled.PendingActions"
-                         Size="Size.Large"
-                         Class="mb-2" />
-                <MudText Typo="Typo.h4"
-                         Class="fw-bold">@Stats.PendingApprovals</MudText>
-                <MudText Typo="Typo.body1">Pending Approvals</MudText>
-            </MudPaper>
+        <MudItem xs="12" sm="6" md="3">
+            <DashboardTile Icon="@Icons.Material.Filled.PendingActions"
+                           Value="@Stats.PendingApprovals.ToString("N0")"
+                           Label="Pending Approvals"
+                           Theme="warning"
+                           Href="/membership/pending-approvals" />
         </MudItem>
-
-        <MudItem xs="12"
-                 sm="6"
-                 md="3">
-            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-info"
-                      Elevation="2"
-                      Style="border-radius: 12px; min-height: 140px;">
-                <MudIcon Icon="@Icons.Material.Filled.TrendingUp"
-                         Size="Size.Large"
-                         Class="mb-2" />
-                <MudText Typo="Typo.h4"
-                         Class="fw-bold">@Stats.NewMembersThisMonth</MudText>
-                <MudText Typo="Typo.body1">New This Month</MudText>
-            </MudPaper>
+        <MudItem xs="12" sm="6" md="3">
+            <DashboardTile Icon="@Icons.Material.Filled.TrendingUp"
+                           Value="@Stats.NewMembersThisMonth.ToString("N0")"
+                           Label="New This Month"
+                           Theme="info" />
         </MudItem>
-    </MudGrid>
-
-    <MudGrid Class="mt-4">
-        <MudItem xs="12">
-            <MudCard Elevation="2"
-                     Style="border-radius: 12px;">
-                <MudCardHeader>
-                    <CardHeaderContent>
-                        <MudText Typo="Typo.h6">Quick Actions</MudText>
-                    </CardHeaderContent>
-                </MudCardHeader>
-                <MudCardContent>
-                    <div class="d-flex flex-wrap gap-4">
-                        <MudButton Variant="Variant.Outlined"
-                                   Href="/membership/onboarding"
-                                   Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Add">
-                            Register Member
-                        </MudButton>
-                        <MudButton Variant="Variant.Outlined"
-                                   Href="/membership/pending-approvals"
-                                   Color="Color.Info"
-                                   StartIcon="@Icons.Material.Filled.Rule">
-                            Review Approvals
-                        </MudButton>
-                        <MudButton Variant="Variant.Outlined"
-                                   Href="/membership/list"
-                                   Color="Color.Info"
-                                   StartIcon="@Icons.Material.Filled.List">
-                            Member Directory
-                        </MudButton>
-                    </div>
-                </MudCardContent>
-            </MudCard>
+        <MudItem xs="12" md="8">
+            <MonthlyChartCard Title="New Members By Month"
+                              SeriesName="New members"
+                              Points="Stats.NewMembersByMonth"
+                              EmptyText="No new members in the last six months." />
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <BreakdownCard Title="Members By Status"
+                           Points="Stats.MembersByStatus"
+                           EmptyText="No members yet."
+                           SplitWords="true" />
         </MudItem>
     </MudGrid>
 }
@@ -146,8 +88,6 @@ else
 @code {
     private MembershipDashboardStatsResponse? Stats { get; set; }
     private bool IsLoading { get; set; } = true;
-
-    [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {

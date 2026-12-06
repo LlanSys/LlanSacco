@@ -1,3 +1,4 @@
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Loans.Dtos;
 using LS.Domain.Features.Loans.Contracts;
@@ -9,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Loans.LoanApplications.Queries;
 
-internal sealed class GetLoanApplicationsQueryHandler(ILoansUnitOfWork unitOfWork)
+internal sealed class GetLoanApplicationsQueryHandler(ILoansUnitOfWork unitOfWork, IMemberDirectory members)
     : IRequestHandler<GetLoanApplicationsQuery, AppResponse<List<LoanApplicationResponse>>>
 {
     public async Task<AppResponse<List<LoanApplicationResponse>>> Handle(GetLoanApplicationsQuery request, CancellationToken cancellationToken)
@@ -54,7 +55,22 @@ internal sealed class GetLoanApplicationsQueryHandler(ILoansUnitOfWork unitOfWor
             },
             cancellationToken);
 
-        return AppResponses.Success(applications);
+        var memberIds = applications.Select(a => a.MemberId).Distinct().ToArray();
+        var memberNames = await members.GetDisplayNamesAsync(memberIds, cancellationToken);
+        var productIds = applications.Select(a => a.LoanProductId).Distinct().ToArray();
+        var products = await unitOfWork.LoanProductRepository.ListAsync(
+            q => q.Where(p => productIds.Contains(p.Id)).Select(p => new { p.Id, p.ProductName }),
+            cancellationToken);
+
+        var productNames = products.ToDictionary(p => p.Id, p => p.ProductName);
+
+        return AppResponses.Success(applications
+            .Select(a => a with
+            {
+                MemberName = memberNames.GetValueOrDefault(a.MemberId, "Member unavailable"),
+                ProductName = productNames.GetValueOrDefault(a.LoanProductId, "Product unavailable")
+            })
+            .ToList());
     }
 }
 

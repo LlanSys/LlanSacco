@@ -11,7 +11,11 @@
 <PageTitle>Savings Products</PageTitle>
 
 
-<MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/banking" Class="px-0 mb-3">Back To Banking</MudButton>
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/banking"
+           Class="px-0 mb-3">Back To Banking</MudButton>
 <div class="d-flex justify-space-between align-center mb-4">
     <MudText Typo="Typo.h5">Savings Products</MudText>
     <MudButton Variant="Variant.Outlined"
@@ -20,61 +24,77 @@
                OnClick="OpenCreateDialog">New Product</MudButton>
 </div>
 
-@if (_isLoading)
-{
-    <MudProgressCircular Color="Color.Primary"
-                         Indeterminate="true" />
-}
-else
-{
-    <MudTable Items="@_products"
-              Hover="true"
-              Breakpoint="Breakpoint.Sm"
-              Elevation="1"
-              Dense="true">
-        <HeaderContent>
-            <MudTh>Code</MudTh>
-            <MudTh>Name</MudTh>
-            <MudTh>Interest Rate (%)</MudTh>
-            <MudTh>Minimum Balance</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Guarantees</MudTh>
-            <MudTh>Borrowing limit</MudTh>
-            <MudTh>Security policy</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Code">@context.Code</MudTd>
-            <MudTd DataLabel="Name">@context.Name</MudTd>
-            <MudTd DataLabel="Interest Rate">@context.InterestRate.ToString("N2")</MudTd>
-            <MudTd DataLabel="Minimum Balance">@context.MinimumBalance.ToString("N2")</MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.IsActive)
-                {
-                    <MudChip Variant="Variant.Outlined"
-                             T="string"
-                             Color="Color.Success">Active</MudChip>
-                }
-                else
-                {
-                    <MudChip Variant="Variant.Outlined"
-                             T="string"
-                             Color="Color.Error">Inactive</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Guarantees">@(context.AllowsGuarantorReservations ? "Eligible" : "Not eligible")</MudTd>
-            <MudTd DataLabel="Borrowing limit">@(context.CountsTowardLoanLimit ? "Eligible deposits" : "Excluded")</MudTd>
-            <MudTd>
-                <AuthorizeView Policy="banking-products.manage"
-                               Context="policyPermission">
-                    <MudButton OnClick="@(() => SelectSecurityPolicy(context))" StartIcon="@Icons.Material.Filled.Tune">Configure</MudButton>
-                </AuthorizeView>
-            </MudTd>
-        </RowTemplate>
-        <PagerContent>
-            <MudTablePager />
-        </PagerContent>
-    </MudTable>
-}
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by code or name..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@_products"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<SavingsProductResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Code</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Interest Rate (%)</MudTh>
+                <MudTh>Minimum Balance</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Guarantees</MudTh>
+                <MudTh>Borrowing limit</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Code">@context.Code</MudTd>
+                <MudTd DataLabel="Name">@context.Name</MudTd>
+                <MudTd DataLabel="Interest Rate">@context.InterestRate.ToString("N2")</MudTd>
+                <MudTd DataLabel="Minimum Balance">@context.MinimumBalance.ToString("N2")</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@(context.IsActive ? "Active" : "Inactive")" />
+                </MudTd>
+                <MudTd DataLabel="Guarantees">@(context.AllowsGuarantorReservations ? "Eligible" : "Not eligible")</MudTd>
+                <MudTd DataLabel="Borrowing limit">@(context.CountsTowardLoanLimit ? "Eligible deposits" : "Excluded")</MudTd>
+                <MudTd DataLabel="Actions">
+                    <AuthorizeView Policy="banking-products.manage"
+                                   Context="policyPermission">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="false"
+                                         ExtraActions="@ProductExtraActions"
+                                         OnExtraAction="@(action => HandleProductAction(context, action))" />
+                    </AuthorizeView>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading savings products..." : "No savings products found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @if (_securityProduct is not null)
 {
@@ -98,14 +118,22 @@ else
                           Variant="Variant.Outlined" />
             <MudButton Color="Color.Primary"
                        OnClick="SaveSecurityAsync"
-                       Disabled="@(_savingSecurity || string.IsNullOrWhiteSpace(_securityEvidence))" StartIcon="@Icons.Material.Filled.Save">Save policy</MudButton>
+                       Disabled="@(_savingSecurity || string.IsNullOrWhiteSpace(_securityEvidence))"
+                       StartIcon="@Icons.Material.Filled.Save">Save policy</MudButton>
             <MudButton OnClick="@(() => _securityProduct = null)"
-                       Disabled="_savingSecurity" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Close</MudButton>
+                       Disabled="_savingSecurity"
+                       Color="Color.Default"
+                       StartIcon="@Icons.Material.Filled.Close">Close</MudButton>
         </MudPaper>
     </AuthorizeView>
 }
 
 @code {
+    private const string ConfigureSecurityAction = "Configure security policy";
+    private static readonly IReadOnlyList<string> ProductExtraActions = [ConfigureSecurityAction];
+
+    private MudTable<SavingsProductResponse>? _table;
+    private string _searchString = "";
     private SavingsProductResponse? _securityProduct;
     private bool _allowGuarantees, _countForLoans, _savingSecurity;
     private string _securityEvidence = "";
@@ -151,6 +179,25 @@ else
 
         _isLoading = false;
         StateHasChanged();
+    }
+
+    private bool FilterFunc(SavingsProductResponse product)
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return product.Code?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
+            || product.Name?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private void HandleProductAction(SavingsProductResponse product, string action)
+    {
+        if (action == ConfigureSecurityAction)
+        {
+            SelectSecurityPolicy(product);
+        }
     }
 
     private async Task OpenCreateDialog()

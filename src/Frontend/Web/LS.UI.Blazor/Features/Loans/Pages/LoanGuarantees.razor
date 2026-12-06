@@ -10,15 +10,23 @@
 
 <PageTitle>Loan guarantee operations</PageTitle>
 
-<MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/loans/applications" Class="px-0 mb-3">Back To Applications</MudButton>
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/loans/applications"
+           Class="px-0 mb-3">Back To Applications</MudButton>
 <div class="d-flex justify-end gap-2 mb-3">
-    <MudButton Href="/loans/applications" StartIcon="@Icons.Material.Filled.Assignment">Applications</MudButton>
+    <MudButton Href="/loans/applications"
+               StartIcon="@Icons.Material.Filled.Assignment">Applications</MudButton>
     <AuthorizeView Policy="banking-accounts.view"
                    Context="reconciliationPermission">
-        <MudButton Href="/loans/guarantor-reconciliation" Color="Color.Warning" StartIcon="@Icons.Material.Filled.PauseCircle">Hold reconciliation</MudButton>
+        <MudButton Href="/loans/guarantor-reconciliation"
+                   Color="Color.Warning"
+                   StartIcon="@Icons.Material.Filled.PauseCircle">Hold reconciliation</MudButton>
     </AuthorizeView>
     <MudButton OnClick="LoadAsync"
-               Disabled="_busy" StartIcon="@Icons.Material.Filled.Refresh">Refresh status</MudButton>
+               Disabled="_busy"
+               StartIcon="@Icons.Material.Filled.Refresh">Refresh status</MudButton>
 </div>
 @if (_loan is null)
 {
@@ -41,35 +49,49 @@ else
         {
             <MudAlert Severity="Severity.Info">Disbursement is waiting for confirmed security. Refresh to check the outcome.</MudAlert>
         }
-        <MudTable T="LoanGuarantorResponse"
-                  Items="_loan.Guarantors"
-                  Dense="true"
-                  Hover="true"
-                  HorizontalScrollbar="true">
-            <HeaderContent>
-                <MudTh>Guarantor</MudTh>
-                <MudTh>Nominated</MudTh>
-                <MudTh>Accepted</MudTh>
-                <MudTh>Held</MudTh>
-                <MudTh>Status</MudTh>
-                <MudTh>Terms / consent</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Guarantor">@context.MemberName</MudTd>
-                <MudTd DataLabel="Nominated">@context.GuaranteedAmount.ToString("N2")</MudTd>
-                <MudTd DataLabel="Accepted">@context.AcceptedAmount.ToString("N2")</MudTd>
-                <MudTd DataLabel="Held">@context.LockedAmount.ToString("N2")</MudTd>
-                <MudTd DataLabel="Status">@(context.Status == "Accepted" ? "Legacy review required" : context.Status) @if (context.ReservationFailure is not null)
-                    {
-                        <MudText Typo="Typo.caption">@UserMessageSanitizer.Normalize(context.ReservationFailure, "Review this pledge.")</MudText>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Terms / consent">@context.PolicyVersion @context.ConsentAt?.ToString("yyyy-MM-dd HH:mm 'UTC'")</MudTd>
-            </RowTemplate>
-            <PagerContent>
-                <MudTablePager />
-            </PagerContent>
-        </MudTable>
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable @ref="_guarantorTable"
+                      T="LoanGuarantorResponse"
+                      Items="_loan.Guarantors"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      Breakpoint="Breakpoint.None"
+                      RowsPerPage="25">
+                <HeaderContent>
+                    <MudTh>Guarantor</MudTh>
+                    <MudTh>Nominated</MudTh>
+                    <MudTh>Accepted</MudTh>
+                    <MudTh>Held</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Terms / consent</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Guarantor">@context.MemberName</MudTd>
+                    <MudTd DataLabel="Nominated">@context.GuaranteedAmount.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Accepted">@context.AcceptedAmount.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Held">@context.LockedAmount.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Status">
+                        <StatusChip Status="@(context.Status == "Accepted" ? "LegacyReviewRequired" : context.Status)"
+                                    Text="@(context.Status == "Accepted" ? "Legacy review required" : null)" />
+                        @if (context.ReservationFailure is not null)
+                        {
+                            <MudText Typo="Typo.caption">@UserMessageSanitizer.Normalize(context.ReservationFailure, "Review this pledge.")</MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Terms / consent">@context.PolicyVersion @context.ConsentAt?.ToString("yyyy-MM-dd HH:mm 'UTC'")</MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">No guarantors found.</MudAlert>
+                </NoRecordsContent>
+                <PagerContent>
+                    <ListTablePager Table="_guarantorTable"
+                                    IsLoading="_busy" />
+                </PagerContent>
+            </MudTable>
+        </div>
         <AuthorizeView Policy="applications.disburse"
                        Context="disbursementPermission">
             @if (_loan.Status == "Approved")
@@ -77,7 +99,8 @@ else
                 <MudButton Class="mt-3"
                            Color="Color.Primary"
                            OnClick="DisburseAsync"
-                           Disabled="_busy" StartIcon="@Icons.Material.Filled.Send">Request disbursement</MudButton>
+                           Disabled="_busy"
+                           StartIcon="@Icons.Material.Filled.Send">Request disbursement</MudButton>
             }
         </AuthorizeView>
     </MudPaper>
@@ -155,7 +178,8 @@ else
             <MudButton Color="Color.Primary"
                        Variant="Variant.Filled"
                        OnClick="PrepareAsync"
-                       Disabled="@(_busy || string.IsNullOrWhiteSpace(_evidence))" StartIcon="@Icons.Material.Filled.Send">Prepare request</MudButton>
+                       Disabled="@(_busy || string.IsNullOrWhiteSpace(_evidence))"
+                       StartIcon="@Icons.Material.Filled.Send">Prepare request</MudButton>
             @if (_loan.Status is "Draft" or "Submitted" or "Approved" or "UnderReview")
             {
                 <MudDivider Class="my-4" />
@@ -166,7 +190,8 @@ else
                               Margin="Margin.Dense" />
                 <MudButton Color="Color.Error"
                            OnClick="CancelLoanAsync"
-                           Disabled="@(_busy || string.IsNullOrWhiteSpace(_cancelReason))" StartIcon="@Icons.Material.Filled.Block">Cancel loan and request release</MudButton>
+                           Disabled="@(_busy || string.IsNullOrWhiteSpace(_cancelReason))"
+                           StartIcon="@Icons.Material.Filled.Block">Cancel loan and request release</MudButton>
             }
         </MudPaper>
     </AuthorizeView>
@@ -176,58 +201,77 @@ else
             <MudText Typo="Typo.h6">Latest recovery and security reviews</MudText>
             <MudChip T="string">Showing @_operations.Count</MudChip>
         </div>
-        <MudTextField @bind-Value="_filter"
-                      Label="Filter these operations"
-                      Immediate="true"
-                      Class="my-3"
-                      Variant="Variant.Outlined"
-                      Margin="Margin.Dense" />
-        <MudTable T="GuarantorOperationResponse"
-                  Items="_operations"
-                  Filter="Matches"
-                  Dense="true"
-                  Hover="true"
-                  HorizontalScrollbar="true">
-            <HeaderContent>
-                <MudTh>Prepared</MudTh>
-                <MudTh>Operation</MudTh>
-                <MudTh>Principal / held amount</MudTh>
-                <MudTh>Evidence</MudTh>
-                <MudTh>Status</MudTh>
-                <MudTh>Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Prepared">@context.CreatedAt.ToString("yyyy-MM-dd HH:mm 'UTC'")</MudTd>
-                <MudTd DataLabel="Operation">@context.Kind @OperationTarget(context)</MudTd>
-                <MudTd DataLabel="Principal / held amount">@context.Amount.ToString("N2") KES</MudTd>
-                <MudTd DataLabel="Evidence">@context.EvidenceReference</MudTd>
-                <MudTd DataLabel="Status">@context.Status @if (context.FailureReason is not null)
-                    {
-                        <MudText Typo="Typo.caption">@UserMessageSanitizer.Normalize(context.FailureReason, "Review the recorded exception.")</MudText>
-                    }
-                </MudTd>
-                <MudTd>
-                    <AuthorizeView Policy="applications.approve"
-                                   Context="approvalPermission">
-                        @if (context.Status == "AwaitingApproval")
+        <div class="list-toolbar">
+            <MudTextField @bind-Value="_filter"
+                          Margin="Margin.Dense"
+                          Placeholder="Filter by operation, status or evidence..."
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Variant="Variant.Outlined"
+                          Immediate="true" />
+        </div>
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable @ref="_operationTable"
+                      T="GuarantorOperationResponse"
+                      Items="_operations"
+                      Filter="Matches"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      Breakpoint="Breakpoint.None"
+                      RowsPerPage="25">
+                <HeaderContent>
+                    <MudTh>Prepared</MudTh>
+                    <MudTh>Operation</MudTh>
+                    <MudTh>Principal / held amount</MudTh>
+                    <MudTh>Evidence</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Prepared">@context.CreatedAt.ToString("yyyy-MM-dd HH:mm 'UTC'")</MudTd>
+                    <MudTd DataLabel="Operation">@context.Kind @OperationTarget(context)</MudTd>
+                    <MudTd DataLabel="Principal / held amount">@context.Amount.ToString("N2") KES</MudTd>
+                    <MudTd DataLabel="Evidence">@context.EvidenceReference</MudTd>
+                    <MudTd DataLabel="Status">
+                        <StatusChip Status="@context.Status" />
+                        @if (context.FailureReason is not null)
                         {
-                            <MudButton OnClick="@(() => ApproveAsync(context))"
-                                       Disabled="_busy" Color="Color.Success" StartIcon="@Icons.Material.Filled.CheckCircle">Approve</MudButton>
-                            <MudButton OnClick="@(() => CancelReviewAsync(context))"
-                                       Disabled="_busy">Cancel request</MudButton>
+                            <MudText Typo="Typo.caption">@UserMessageSanitizer.Normalize(context.FailureReason, "Review the recorded exception.")</MudText>
                         }
-                    </AuthorizeView>
-                </MudTd>
-            </RowTemplate>
-            <PagerContent>
-                <MudTablePager />
-            </PagerContent>
-        </MudTable>
+                    </MudTd>
+                    <MudTd DataLabel="Actions">
+                        <AuthorizeView Policy="applications.approve"
+                                       Context="approvalPermission">
+                            <TableRowActions CanView="false"
+                                             CanEdit="false"
+                                             CanDelete="false"
+                                             ExtraActions="@OperationExtraActions(context)"
+                                             OnExtraAction="@(action => HandleOperationActionAsync(context, action))" />
+                        </AuthorizeView>
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">No security operations found.</MudAlert>
+                </NoRecordsContent>
+                <PagerContent>
+                    <ListTablePager Table="_operationTable"
+                                    IsLoading="_busy" />
+                </PagerContent>
+            </MudTable>
+        </div>
     </MudPaper>
 }
 
 @code {
+    private const string ApproveOperationAction = "Approve";
+    private const string CancelRequestAction = "Cancel request";
+
     [Parameter] public Guid LoanId { get; set; }
+    private MudTable<LoanGuarantorResponse>? _guarantorTable;
+    private MudTable<GuarantorOperationResponse>? _operationTable;
     private readonly CancellationTokenSource _lifetime = new();
     private LoanApplicationResponse? _loan;
     private List<GuarantorOperationResponse> _operations = [];
@@ -292,6 +336,23 @@ else
     private async Task CancelReviewAsync(GuarantorOperationResponse operation) => await RunAsync(() => operation.Kind == "RecoverPrincipal"
         ? LoanService.CancelGuarantorRecoveryAsync(operation.Id, _lifetime.Token)
         : LoanService.CancelGuarantorSecurityReviewAsync(operation.Id, _lifetime.Token));
+    private IReadOnlyList<string> OperationExtraActions(GuarantorOperationResponse operation)
+    {
+        return !_busy && operation.Status == "AwaitingApproval"
+            ? [ApproveOperationAction, CancelRequestAction]
+            : [];
+    }
+
+    private Task HandleOperationActionAsync(GuarantorOperationResponse operation, string action)
+    {
+        return action switch
+        {
+            ApproveOperationAction => ApproveAsync(operation),
+            CancelRequestAction => CancelReviewAsync(operation),
+            _ => Task.CompletedTask
+        };
+    }
+
     private async Task DisburseAsync() => await RunAsync(() => LoanService.DisburseLoanAsync(LoanId, _lifetime.Token));
     private async Task CancelLoanAsync() => await RunAsync(() => LoanService.CancelLoanAsync(LoanId, _cancelReason, _lifetime.Token));
     private async Task RunAsync(Func<Task<LS.SharedKernel.Dtos.Common.AppResponse<bool>>> action)

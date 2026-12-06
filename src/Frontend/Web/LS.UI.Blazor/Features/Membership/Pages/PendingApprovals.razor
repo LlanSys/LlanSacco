@@ -11,70 +11,106 @@
 
 <PageTitle>Pending Member Approvals</PageTitle>
 
-<MudButton Variant="Variant.Text" Href="/membership" Class="px-0 mb-3" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Membership</MudButton>
+<MudButton Variant="Variant.Text"
+           Href="/membership"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Membership</MudButton>
 
-<MudText Typo="Typo.h6" Class="mb-4">
+<MudText Typo="Typo.h6"
+         Class="mb-4">
     Pending Member Approvals
     @if (PendingMembers != null)
     {
-        <MudChip Variant="Variant.Outlined" T="string" Color="Color.Info" Class="ms-2">@PendingMembers.Count</MudChip>
+        <MudChip Variant="Variant.Outlined"
+                 T="string"
+                 Color="Color.Info"
+                 Class="ms-2">@PendingMembers.Count</MudChip>
     }
 </MudText>
 
-@if (IsLoading)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (PendingMembers == null || PendingMembers.Count == 0)
-{
-    <MudAlert Severity="Severity.Info" Class="mt-4">No pending member applications.</MudAlert>
-}
-else
-{
-    <MudTable Items="PendingMembers" Hover="true" Breakpoint="Breakpoint.Sm" Dense="true" Elevation="1">
-        <HeaderContent>
-            <MudTh>Member #</MudTh>
-            <MudTh>Name</MudTh>
-            <MudTh>Email</MudTh>
-            <MudTh>Phone</MudTh>
-            <MudTh>ID Number</MudTh>
-            <MudTh>Type</MudTh>
-            <MudTh>Applied</MudTh>
-            <MudTh>Actions</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Member #">@context.MemberNumber</MudTd>
-            <MudTd DataLabel="Name">@context.FirstName @context.LastName</MudTd>
-            <MudTd DataLabel="Email">@context.Email</MudTd>
-            <MudTd DataLabel="Phone">@context.PhoneNumber</MudTd>
-            <MudTd DataLabel="ID Number">@context.IdentificationNumber</MudTd>
-            <MudTd DataLabel="Type">@context.MembershipType</MudTd>
-            <MudTd DataLabel="Applied">@context.JoinedAt.ToString("dd MMM yyyy")</MudTd>
-            <MudTd DataLabel="Actions">
-                @if (AuthSession.HasPermission("membership.onboard.approve"))
-                {
-                    <MudButtonGroup Variant="Variant.Outlined" OverrideStyles="false">
-                        <MudButton Variant="Variant.Outlined" Color="Color.Success"
-                                   OnClick="@(() => ApproveAsync(context))" Disabled="@IsProcessing" StartIcon="@Icons.Material.Filled.CheckCircle">
-                            Approve
-                        </MudButton>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Error"
-                                   OnClick="@(() => OpenRejectDialog(context))" Disabled="@IsProcessing" StartIcon="@Icons.Material.Filled.Block">
-                            Reject
-                        </MudButton>
-                    </MudButtonGroup>
-                }
-                else
-                {
-                    <MudChip Variant="Variant.Filled" T="string" Color="Color.Warning" Size="Size.Small">Pending Approval</MudChip>
-                }
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
-}
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by name, member #, email, phone or ID..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@(PendingMembers ?? [])"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<MemberResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Member #</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Email</MudTh>
+                <MudTh>Phone</MudTh>
+                <MudTh>ID Number</MudTh>
+                <MudTh>Type</MudTh>
+                <MudTh>Applied</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Member #">@context.MemberNumber</MudTd>
+                <MudTd DataLabel="Name">@context.FirstName @context.LastName</MudTd>
+                <MudTd DataLabel="Email">@context.Email</MudTd>
+                <MudTd DataLabel="Phone">@context.PhoneNumber</MudTd>
+                <MudTd DataLabel="ID Number">@context.IdentificationNumber</MudTd>
+                <MudTd DataLabel="Type">@context.MembershipType</MudTd>
+                <MudTd DataLabel="Applied">@context.JoinedAt.ToString("dd MMM yyyy")</MudTd>
+                <MudTd DataLabel="Actions">
+                    @if (AuthSession.HasPermission("membership.onboard.approve"))
+                    {
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="false"
+                                         ExtraActions="@(IsProcessing ? [] : PendingExtraActions)"
+                                         OnExtraAction="@(action => HandleMemberActionAsync(context, action))" />
+                    }
+                    else
+                    {
+                        <StatusChip Status="PendingApproval" />
+                    }
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(IsLoading ? "Loading pending members..." : "No pending member applications.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="IsLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
+    private const string ApproveAction = "Approve";
+    private const string RejectAction = "Reject";
+    private static readonly IReadOnlyList<string> PendingExtraActions = [ApproveAction, RejectAction];
+
     private List<MemberResponse>? PendingMembers { get; set; }
+    private MudTable<MemberResponse>? _table;
+    private string _searchString = "";
     private bool IsLoading { get; set; } = true;
     private bool IsProcessing { get; set; }
 
@@ -106,6 +142,30 @@ else
         {
             IsLoading = false;
         }
+    }
+
+    private bool FilterFunc(MemberResponse element)
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return $"{element.FirstName} {element.LastName}".Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || element.MemberNumber?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
+            || element.Email?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
+            || element.PhoneNumber?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
+            || element.IdentificationNumber?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private Task HandleMemberActionAsync(MemberResponse member, string action)
+    {
+        return action switch
+        {
+            ApproveAction => ApproveAsync(member),
+            RejectAction => OpenRejectDialog(member),
+            _ => Task.CompletedTask
+        };
     }
 
     private async Task ApproveAsync(MemberResponse member)
@@ -199,8 +259,3 @@ else
         }
     }
 }
-
-
-
-
-

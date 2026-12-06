@@ -4,13 +4,18 @@
 @inject ILoanService LoanService
 @inject ISnackbar Snackbar
 @inject SweetAlertService Swal
+@inject NavigationManager Navigation
 @* SACCO credit staff work here; actions mirror the API permissions they call. *@
 @attribute [Authorize(Policy = "applications.view")]
 
 <PageTitle>Loan Applications</PageTitle>
 
 
-<MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/loans" Class="px-0 mb-3">Back To Loans</MudButton>
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/loans"
+           Class="px-0 mb-3">Back To Loans</MudButton>
 <div class="d-flex justify-space-between align-center mb-4">
     <MudText Typo="Typo.h5">Loan Applications</MudText>
     <MudButton Variant="Variant.Outlined"
@@ -19,83 +24,95 @@
                Href="/loans/apply">Apply for Loan</MudButton>
 </div>
 
-@if (_isLoading)
-{
-    <MudProgressCircular Color="Color.Primary"
-                         Indeterminate="true" />
-}
-else
-{
-    <MudTable Items="@_applications"
-              Hover="true"
-              Breakpoint="Breakpoint.Sm"
-              Elevation="1"
-              Dense="true">
-        <HeaderContent>
-            <MudTh>App #</MudTh>
-            <MudTh>Date</MudTh>
-            <MudTh>Member ID</MudTh>
-            <MudTh>Product ID</MudTh>
-            <MudTh>Principal</MudTh>
-            <MudTh>Term</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Actions</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="App #">@context.ApplicationNumber</MudTd>
-            <MudTd DataLabel="Date">@context.ApplicationDate.ToString("yyyy-MM-dd")</MudTd>
-            <MudTd DataLabel="Member ID">@context.MemberId</MudTd>
-            <MudTd DataLabel="Product ID">@context.LoanProductId</MudTd>
-            <MudTd DataLabel="Principal">@context.PrincipalAmount.ToString("N2")</MudTd>
-            <MudTd DataLabel="Term">@context.TermInMonths mo</MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.Status == "Submitted")
-                {
-                    <MudChip Variant="Variant.Outlined"
-                             T="string"
-                             Color="Color.Warning">Pending</MudChip>
-                }
-                else if (context.Status == "Approved")
-                {
-                    <MudChip Variant="Variant.Outlined"
-                             T="string"
-                             Color="Color.Success">Approved</MudChip>
-                }
-                else if (context.Status == "Rejected")
-                {
-                    <MudChip Variant="Variant.Outlined"
-                             T="string"
-                             Color="Color.Error">Rejected</MudChip>
-                }
-                else
-                {
-                    <MudChip Variant="Variant.Outlined"
-                             T="string"
-                             Color="Color.Info">@context.Status.ToString()</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Actions">
-                <MudButton Href="@($"/loans/applications/{context.Id}/guarantees")" StartIcon="@Icons.Material.Filled.Handshake">Guarantees</MudButton>
-                @if (context.Status == "Submitted")
-                {
-                    <AuthorizeView Policy="applications.approve" Context="approvalPermission">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Success"
-                                   OnClick="@(() => ApproveApplication(context))" StartIcon="@Icons.Material.Filled.CheckCircle">Approve</MudButton>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Error"
-                                   OnClick="@(() => RejectApplication(context))" StartIcon="@Icons.Material.Filled.Block">Reject</MudButton>
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by application #, member, product or status..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@_applications"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<LoanApplicationResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>App #</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh>Member ID</MudTh>
+                <MudTh>Product ID</MudTh>
+                <MudTh>Principal</MudTh>
+                <MudTh>Term</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="App #">@context.ApplicationNumber</MudTd>
+                <MudTd DataLabel="Date">@context.ApplicationDate.ToString("yyyy-MM-dd")</MudTd>
+                <MudTd DataLabel="Member ID">@context.MemberId</MudTd>
+                <MudTd DataLabel="Product ID">@context.LoanProductId</MudTd>
+                <MudTd DataLabel="Principal">@context.PrincipalAmount.ToString("N2")</MudTd>
+                <MudTd DataLabel="Term">@context.TermInMonths mo</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@context.Status"
+                                Text="@(context.Status == "Submitted" ? "Pending" : null)" />
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    <AuthorizeView Policy="applications.approve"
+                                   Context="approvalPermission">
+                        <Authorized>
+                            <TableRowActions CanView="false"
+                                             CanEdit="false"
+                                             CanDelete="false"
+                                             ExtraActions="@ApplicationExtraActions(context, canApprove: true)"
+                                             OnExtraAction="@(action => HandleApplicationActionAsync(context, action))" />
+                        </Authorized>
+                        <NotAuthorized>
+                            <TableRowActions CanView="false"
+                                             CanEdit="false"
+                                             CanDelete="false"
+                                             ExtraActions="@ApplicationExtraActions(context, canApprove: false)"
+                                             OnExtraAction="@(action => HandleApplicationActionAsync(context, action))" />
+                        </NotAuthorized>
                     </AuthorizeView>
-                }
-            </MudTd>
-        </RowTemplate>
-        <PagerContent>
-            <MudTablePager />
-        </PagerContent>
-    </MudTable>
-}
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading applications..." : "No loan applications found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
+    private const string GuaranteesAction = "Guarantees";
+    private const string ApproveAction = "Approve";
+    private const string RejectAction = "Reject";
+
+    private MudTable<LoanApplicationResponse>? _table;
+    private string _searchString = "";
     private bool _isLoading = true;
     private List<LoanApplicationResponse> _applications = new();
 
@@ -126,6 +143,42 @@ else
         finally
         {
             _isLoading = false;
+        }
+    }
+
+    private bool FilterFunc(LoanApplicationResponse app)
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return app.ApplicationNumber?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
+            || app.MemberId.ToString().Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || app.LoanProductId.ToString().Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || app.Status?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private static IReadOnlyList<string> ApplicationExtraActions(LoanApplicationResponse app, bool canApprove)
+    {
+        return canApprove && app.Status == "Submitted"
+            ? [GuaranteesAction, ApproveAction, RejectAction]
+            : [GuaranteesAction];
+    }
+
+    private Task HandleApplicationActionAsync(LoanApplicationResponse app, string action)
+    {
+        switch (action)
+        {
+            case GuaranteesAction:
+                Navigation.NavigateTo($"/loans/applications/{app.Id}/guarantees");
+                return Task.CompletedTask;
+            case ApproveAction:
+                return ApproveApplication(app);
+            case RejectAction:
+                return RejectApplication(app);
+            default:
+                return Task.CompletedTask;
         }
     }
 
@@ -188,12 +241,3 @@ else
         }
     }
 }
-
-
-
-
-
-
-
-
-

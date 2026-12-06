@@ -13,91 +13,114 @@
 <PageTitle>Members List | LlanSacco</PageTitle>
 
 
-<MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/membership" Class="px-0 mb-3">Back To Membership</MudButton>
-<div class="d-flex justify-space-between align-center mb-4">
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/membership"
+           Class="px-0 mb-3">Back To Membership</MudButton>
+<div class="d-flex justify-space-between align-center flex-wrap gap-2 mb-4">
     <MudText Typo="Typo.h5">
         Members List
         @if (Members != null)
         {
-            <MudChip Variant="Variant.Outlined" T="string" Color="Color.Info" Class="ms-2">@Members.Count</MudChip>
+            <MudChip Variant="Variant.Outlined"
+                     T="string"
+                     Color="Color.Info"
+                     Class="ms-2">@Members.Count</MudChip>
         }
     </MudText>
-    
-    <div>
-        <MudButton Variant="Variant.Outlined" Href="/membership/pending-approvals" Color="Color.Warning" Class="me-2" StartIcon="@Icons.Material.Filled.PendingActions">
+
+    <div class="d-flex flex-wrap gap-2">
+        <MudButton Variant="Variant.Outlined"
+                   Href="/membership/pending-approvals"
+                   Color="Color.Warning"
+                   StartIcon="@Icons.Material.Filled.PendingActions">
             Pending Approvals
         </MudButton>
-        <MudButton Variant="Variant.Filled" Href="/membership/onboarding" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd">
+        <MudButton Variant="Variant.Filled"
+                   Href="/membership/onboarding"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.PersonAdd">
             Onboard New Member
         </MudButton>
     </div>
 </div>
 
-@if (IsLoading)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (Members == null || Members.Count == 0)
-{
-    <MudAlert Severity="Severity.Info" Class="mt-4">No members found.</MudAlert>
-}
-else
-{
-    <MudTable Items="Members" Hover="true" Breakpoint="Breakpoint.Sm" Dense="true" Elevation="1" Filter="new Func<MemberResponse,bool>(FilterFunc)">
-        <ToolBarContent>
-            <MudTextField @bind-Value="searchString" Placeholder="Search by name, ID, or phone..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0"></MudTextField>
-        </ToolBarContent>
-        <HeaderContent>
-            <MudTh>Member #</MudTh>
-            <MudTh>Name</MudTh>
-            <MudTh>Phone</MudTh>
-            <MudTh>ID Number</MudTh>
-            <MudTh>Type</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Applied</MudTh>
-            <MudTh>Actions</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Member #">@context.MemberNumber</MudTd>
-            <MudTd DataLabel="Name">@context.FirstName @context.LastName</MudTd>
-            <MudTd DataLabel="Phone">@context.PhoneNumber</MudTd>
-            <MudTd DataLabel="ID Number">@context.IdentificationNumber</MudTd>
-            <MudTd DataLabel="Type">@context.MembershipType</MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.Status == "Active")
-                {
-                    <MudChip Variant="Variant.Outlined" T="string" Color="Color.Success" Size="Size.Small">Active</MudChip>
-                }
-                else if (context.Status == "PendingApproval")
-                {
-                    <MudChip Variant="Variant.Filled" T="string" Color="Color.Warning" Size="Size.Small">Pending Approval</MudChip>
-                }
-                else
-                {
-                    <MudChip Variant="Variant.Outlined" T="string" Size="Size.Small">@context.Status</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Applied">@context.JoinedAt.ToString("dd MMM yyyy")</MudTd>
-            <MudTd DataLabel="Actions">
-                <MudMenu Variant="Variant.Outlined" Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true">
-                    <MudMenuItem Icon="@Icons.Material.Filled.Visibility" OnClick="@(() => Navigation.NavigateTo($"/membership/{context.Id}"))">View Details</MudMenuItem>
-                    
-                    @if (context.Status == "PendingApproval" && AuthSession.HasPermission("membership.onboard.approve"))
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success" OnClick="@(() => ApproveAsync(context))">Approve</MudMenuItem>
-                        <MudMenuItem Icon="@Icons.Material.Filled.Cancel" IconColor="Color.Error" OnClick="@(() => RejectAsync(context))">Reject</MudMenuItem>
-                    }
-                </MudMenu>
-            </MudTd>
-        </RowTemplate>
-        <PagerContent>
-            <MudTablePager />
-        </PagerContent>
-    </MudTable>
-}
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by name, ID, or phone..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@(Members ?? [])"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<MemberResponse,bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Member #</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Phone</MudTh>
+                <MudTh>ID Number</MudTh>
+                <MudTh>Type</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Applied</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Member #">@context.MemberNumber</MudTd>
+                <MudTd DataLabel="Name">@context.FirstName @context.LastName</MudTd>
+                <MudTd DataLabel="Phone">@context.PhoneNumber</MudTd>
+                <MudTd DataLabel="ID Number">@context.IdentificationNumber</MudTd>
+                <MudTd DataLabel="Type">@context.MembershipType</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@context.Status" />
+                </MudTd>
+                <MudTd DataLabel="Applied">@context.JoinedAt.ToString("dd MMM yyyy")</MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions OnView="@(() => Navigation.NavigateTo($"/membership/members/{context.Id}"))"
+                                     CanEdit="false"
+                                     CanDelete="false"
+                                     ExtraActions="@MemberExtraActions(context)"
+                                     OnExtraAction="@(action => HandleMemberActionAsync(context, action))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(IsLoading ? "Loading members..." : "No members found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="IsLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
+    private const string ApproveAction = "Approve";
+    private const string RejectAction = "Reject";
+
     private List<MemberResponse>? Members { get; set; }
+    private MudTable<MemberResponse>? _table;
     private bool IsLoading { get; set; } = true;
     private string searchString = "";
 
@@ -144,6 +167,23 @@ else
         if (element.MemberNumber?.Contains(searchString, StringComparison.OrdinalIgnoreCase) == true)
             return true;
         return false;
+    }
+
+    private IReadOnlyList<string> MemberExtraActions(MemberResponse member)
+    {
+        return member.Status == "PendingApproval" && AuthSession.HasPermission("membership.onboard.approve")
+            ? [ApproveAction, RejectAction]
+            : [];
+    }
+
+    private Task HandleMemberActionAsync(MemberResponse member, string action)
+    {
+        return action switch
+        {
+            ApproveAction => ApproveAsync(member),
+            RejectAction => RejectAsync(member),
+            _ => Task.CompletedTask
+        };
     }
 
     private async Task ApproveAsync(MemberResponse member)

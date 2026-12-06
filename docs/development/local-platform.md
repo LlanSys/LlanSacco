@@ -99,7 +99,7 @@ Default app endpoints:
 | --- | --- |
 | API | `http://localhost:8090` |
 | Scalar | `http://localhost:8090/scalar/v1` |
-| Blazor UI | `http://localhost:8091` |
+| Blazor UI | `http://llansacco.localhost:8091` (plain `http://localhost:8091` also works, without passkeys) |
 
 The full app deployment is for deployability confidence and local smoke tests. For day-to-day breakpoint debugging, continue running API and Blazor from Visual Studio while keeping the infrastructure containers running.
 
@@ -118,7 +118,20 @@ The full app deployment is for deployability confidence and local smoke tests. F
 | Azurite Blob | `http://localhost:10010` | Storage emulator, optional profile |
 | PostgreSQL 17 | `localhost:5436` | Database `llansacco`, core service |
 | Containerized API | `http://localhost:8090` | Optional local deployment profile |
-| Containerized Blazor | `http://localhost:8091` | Optional local deployment profile |
+| Containerized Blazor | `http://llansacco.localhost:8091` | Optional local deployment profile |
+
+### A web host name for LlanSacco
+
+LlanSacco's local web app has its own host name under `.localhost`: `llansacco.localhost`. `APP_WEB_HOST` in `ops/local/.env` holds it, and the Compose file uses it as the default. `scripts/setup-local-app-deployment.ps1` writes it when the value is missing. Open the web app at `http://llansacco.localhost:<web port>`. Browsers resolve every `*.localhost` name to this machine and treat it as a secure context, so no hosts-file change is needed. Set `APP_WEB_HOST` yourself only to choose a different name.
+
+- **Passkeys:** a passkey belongs to a domain, not a port. On plain `localhost`, every local application (StarterTemplate, LlanEd, LlanPharm, LlanSacco) shares one domain, so each one offers the others' passkeys and refuses those it has never seen. On `llansacco.localhost`, LlanSacco's passkey domain (`Passkeys:ServerDomain`) is that name, and only its own passkeys appear.
+- **Tenant UI addresses** for local testing go under the same host, such as `alder.llansacco.localhost`, so they can use the same passkeys. A plain `alder.localhost` address still routes, but it cannot use passkeys.
+- **Cookies** are kept separate in the same way.
+- **The API stays on `localhost`.**
+- **Plain `localhost` still works** for password sign-in, but don't use it for passkeys.
+- **Moving an existing checkout:** the Compose default already uses `llansacco.localhost`, so the next stack refresh (or `scripts/setup-local-app-deployment.ps1`) moves the app. Remove the old `localhost` passkeys from your device (Windows: Settings > Accounts > Passkeys, or the browser's password manager), because browsers offer them to every local application. Sign in at the new address and register a new passkey from the Security page. Your old passkeys stay on your account, marked as not usable at this address; remove them with Remove (see below).
+- **Removing old passkeys:** each new passkey records the domain it was registered for (`Passkeys:ServerDomain` at the time). The Security page shows that domain and marks passkeys registered for another domain, or before the domain was recorded, as not usable at this address. Remove deletes one of your own passkeys from your account (an audited soft delete). It doesn't remove the passkey from your device; do that in the device or browser settings.
+- **Outside local development** there is no default: `Passkeys:ServerDomain` (the web app's host name) and `Passkeys:Origins` (its HTTPS origins) must be set, or the API refuses to start.
 
 ## RabbitMQ Error Queues
 

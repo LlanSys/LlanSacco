@@ -208,14 +208,16 @@ public sealed class AuthController(ISender sender) : BaseController
     public async Task<IActionResult> SsoCallback([FromQuery] string returnUrl = "/")
     {
         var result = await HttpContext.AuthenticateAsync(Microsoft.AspNetCore.Identity.IdentityConstants.ExternalScheme).ConfigureAwait(false);
+
         if (!result.Succeeded)
         {
             return BadRequest("External authentication failed.");
         }
 
         var claims = result.Principal.Claims;
-        var email = claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value 
+        var email = claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value
             ?? claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
+
         var name = claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value ?? "Unknown";
         var nameParts = name.Split(' ', 2);
         var firstName = nameParts.Length > 0 ? nameParts[0] : "Unknown";
@@ -319,6 +321,17 @@ public sealed class AuthController(ISender sender) : BaseController
     {
         var response = await sender
             .Send(new GetPasskeysQuery())
+            .ConfigureAwait(false);
+
+        return HandleResponse(response);
+    }
+
+    [HttpDelete("passkeys/{passkeyId:guid}")]
+    [Authorize]
+    public async Task<IActionResult> RemovePasskey(Guid passkeyId)
+    {
+        var response = await sender
+            .Send(new RemovePasskeyCommand(passkeyId))
             .ConfigureAwait(false);
 
         return HandleResponse(response);

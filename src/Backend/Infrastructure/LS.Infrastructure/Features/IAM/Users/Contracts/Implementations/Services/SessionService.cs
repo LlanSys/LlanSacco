@@ -312,9 +312,9 @@ internal sealed class SessionService(
 
             return AppResponses.Success("Session is valid", true);
         }
-        catch (DbUpdateConcurrencyException ex)
+        catch (DbUpdateConcurrencyException)
         {
-            ServiceLogDefinitions.LogSessionConcurrencyConflict(_logger, sessionId, ex);
+            ServiceLogDefinitions.LogSessionConcurrencyConflict(_logger, sessionId);
 
             // Fetch a fresh copy from DB without tracking to verify state
             var freshSession = await _unitOfWork.SessionRepository
@@ -381,9 +381,9 @@ internal sealed class SessionService(
 
             return AppResponses.Success("Session is valid", true);
         }
-        catch (DbUpdateConcurrencyException ex)
+        catch (DbUpdateConcurrencyException)
         {
-            ServiceLogDefinitions.LogSessionConcurrencyConflict(_logger, sessionId, ex);
+            ServiceLogDefinitions.LogSessionConcurrencyConflict(_logger, sessionId);
 
             // Fetch a fresh copy from DB without tracking to verify state
             var freshSession = await _unitOfWork.SessionRepository

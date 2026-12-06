@@ -1210,3 +1210,15 @@ html.app-starting, html.app-starting * { cursor: progress !important; }
         grid-template-columns: 1fr;
     }
 }
+
+/* Module dashboards: a chart card fills its row, and a linked tile keeps the tile's own colours. */
+.dashboard-chart-card {
+    border-radius: 12px;
+    height: 100%;
+}
+
+.dashboard-tile-link {
+    color: inherit;
+    display: block;
+    text-decoration: none;
+}

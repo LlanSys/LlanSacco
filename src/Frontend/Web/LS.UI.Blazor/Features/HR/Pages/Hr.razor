@@ -4,7 +4,6 @@
 @using LS.SharedKernel.Features.HR.Payroll.Dtos
 @using LS.UI.Rcl.Features.HR.Payroll.Contracts.Interfaces
 @inject IPayrollService PayrollService
-@inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @attribute [Authorize]
 
@@ -18,7 +17,7 @@
                 <MudText Typo="Typo.body2" Color="Color.Surface">Overview of personnel and payroll metrics.</MudText>
             </div>
             <div>
-                <MudButton Variant="Variant.Filled" Href="/hr/payroll" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Payments">
+                <MudButton Variant="Variant.Outlined" Href="/hr/payroll" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Payments">
                     Manage Payroll
                 </MudButton>
             </div>
@@ -34,56 +33,41 @@
         }
         else
         {
-            <MudGrid Class="mb-6">
+            <MudGrid>
                 <MudItem xs="12" sm="6" md="3">
-                    <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-primary" Elevation="2" Style="border-radius: 12px; min-height: 140px;">
-                        <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Large" Class="mb-2" />
-                        <MudText Typo="Typo.h4" Class="fw-bold">@Stats.TotalEmployees</MudText>
-                        <MudText Typo="Typo.body1">Total Employees</MudText>
-                    </MudPaper>
+                    <DashboardTile Icon="@Icons.Material.Filled.Badge"
+                                   Value="@Stats.TotalEmployees.ToString("N0")"
+                                   Label="Total Employees"
+                                   Theme="primary" />
                 </MudItem>
-
                 <MudItem xs="12" sm="6" md="3">
-                    <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-warning" Elevation="2" Style="border-radius: 12px; min-height: 140px;">
-                        <MudIcon Icon="@Icons.Material.Filled.EventNote" Size="Size.Large" Class="mb-2" />
-                        <MudText Typo="Typo.h4" Class="fw-bold">@Stats.PendingLeaveRequests</MudText>
-                        <MudText Typo="Typo.body1">Pending Leave</MudText>
-                    </MudPaper>
+                    <DashboardTile Icon="@Icons.Material.Filled.EventNote"
+                                   Value="@Stats.OpenPayrollPeriods.ToString("N0")"
+                                   Label="Open Payroll Periods"
+                                   Theme="warning" />
                 </MudItem>
-
                 <MudItem xs="12" sm="6" md="3">
-                    <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-success" Elevation="2" Style="border-radius: 12px; min-height: 140px;">
-                        <MudIcon Icon="@Icons.Material.Filled.Payments" Size="Size.Large" Class="mb-2" />
-                        <MudText Typo="Typo.h5" Class="fw-bold">@Stats.TotalPayrollExpenseThisMonth.ToString("C")</MudText>
-                        <MudText Typo="Typo.body1">Monthly Payroll</MudText>
-                    </MudPaper>
+                    <DashboardTile Icon="@Icons.Material.Filled.Payments"
+                                   Value="@Stats.TotalPayrollExpenseThisMonth.ToString("C")"
+                                   Label="Monthly Payroll"
+                                   Theme="success" />
                 </MudItem>
-
                 <MudItem xs="12" sm="6" md="3">
-                    <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-info" Elevation="2" Style="border-radius: 12px; min-height: 140px;">
-                        <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Large" Class="mb-2" />
-                        <MudText Typo="Typo.h6" Class="fw-bold">@Stats.NextPayrollPeriod</MudText>
-                        <MudText Typo="Typo.body1">Next Payroll</MudText>
-                    </MudPaper>
+                    <DashboardTile Icon="@Icons.Material.Filled.CalendarMonth"
+                                   Value="@Stats.NextPayrollPeriod"
+                                   Label="Next Payroll"
+                                   Theme="info" />
                 </MudItem>
-            </MudGrid>
-            
-            <MudGrid Class="mt-4">
-                <MudItem xs="12">
-                    <MudCard Elevation="2" Style="border-radius: 12px;">
-                        <MudCardHeader>
-                            <CardHeaderContent>
-                                <MudText Typo="Typo.h6">Quick Actions</MudText>
-                            </CardHeaderContent>
-                        </MudCardHeader>
-                        <MudCardContent>
-                            <div class="d-flex flex-wrap gap-4">
-                                <MudButton Variant="Variant.Outlined" Href="/hr/payroll" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AccountBalanceWallet">
-                                    Payroll Dashboard
-                                </MudButton>
-                            </div>
-                        </MudCardContent>
-                    </MudCard>
+                <MudItem xs="12" md="8">
+                    <MonthlyChartCard Title="Gross Pay By Month"
+                                      SeriesName="Gross pay"
+                                      Points="Stats.GrossPayByMonth"
+                                      EmptyText="No payroll run in the last six months." />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <BreakdownCard Title="Employees By Department"
+                                   Points="Stats.EmployeesByDepartment"
+                                   EmptyText="No employees yet." />
                 </MudItem>
             </MudGrid>
         }

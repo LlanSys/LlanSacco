@@ -1,0 +1,92 @@
+@using LS.SharedKernel.Dtos.Common
+@* A module dashboard's month-by-month bars, with an empty message when every month is zero. *@
+<MudPaper Class="dashboard-chart-card pa-4 pb-8"
+          Elevation="2">
+    <MudText Typo="Typo.h6"
+             Class="mb-3">@Title</MudText>
+    @if (IsEmpty)
+    {
+        <MudText Typo="Typo.body2"
+                 Class="mud-text-secondary">@EmptyText</MudText>
+    }
+    else
+    {
+        <MudChart T="double"
+                  ChartType="ChartType.Bar"
+                  ChartSeries="_series"
+                  ChartLabels="_labels"
+                  ChartOptions="_options"
+                  MatchBoundsToSize="true"
+                  Width="100%"
+                  Height="260px" />
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string SeriesName { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DashboardPointResponse> Points { get; set; } = [];
+
+    /// <summary>A second set of bars over the same months.</summary>
+    [Parameter]
+    public IReadOnlyList<DashboardPointResponse>? SecondPoints { get; set; }
+
+    [Parameter]
+    public string SecondSeriesName { get; set; } = string.Empty;
+
+    [Parameter]
+    public string EmptyText { get; set; } = "Nothing recorded in this period.";
+
+    private List<ChartSeries<double>> _series = [];
+    private string[] _labels = [];
+    private BarChartOptions _options = new();
+
+    private bool IsEmpty => Points.All(point => point.Value == 0) && SecondPoints?.All(point => point.Value == 0) != false;
+
+    protected override void OnParametersSet()
+    {
+        _labels = [.. Points.Select(point => point.Label)];
+        _series = [Series(SeriesName, Points)];
+
+        if (SecondPoints is not null)
+        {
+            _series.Add(Series(SecondSeriesName, SecondPoints));
+        }
+
+        _options = new BarChartOptions
+        {
+            // Lighter than the theme's navy and clear of its gold for colour-blind readers.
+            ChartPalette = ["#2A4B9B", "#B8860B"],
+            ShowLegend = SecondPoints is not null,
+            YAxisFormat = "N0",
+            YAxisTicks = RoundTick((double)Points.Concat(SecondPoints ?? []).Select(point => Math.Abs(point.Value)).DefaultIfEmpty().Max())
+        };
+    }
+
+    /// <summary>The gridline step: 1, 2 or 5 times a power of ten, giving about five lines.</summary>
+    private static int RoundTick(double highest)
+    {
+        var step = Math.Max(1, highest / 5);
+        var power = Math.Pow(10, Math.Floor(Math.Log10(step)));
+        var multiple = (step / power) switch
+        {
+            <= 1 => 1,
+            <= 2 => 2,
+            <= 5 => 5,
+            _ => 10
+        };
+
+        return (int)Math.Min(int.MaxValue, multiple * power);
+    }
+
+    private static ChartSeries<double> Series(string name, IEnumerable<DashboardPointResponse> points) => new()
+    {
+        Name = name,
+        Data = points.Select(point => (double)point.Value).ToArray()
+    };
+}

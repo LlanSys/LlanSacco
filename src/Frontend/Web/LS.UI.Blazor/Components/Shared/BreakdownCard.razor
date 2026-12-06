@@ -1,0 +1,45 @@
+@using LS.SharedKernel.Dtos.Common
+@* How a module's records split by status or department: one labelled bar each. *@
+<MudPaper Class="dashboard-chart-card pa-4"
+          Elevation="2">
+    <MudText Typo="Typo.h6"
+             Class="mb-3">@Title</MudText>
+    @if (Points.Count == 0)
+    {
+        <MudText Typo="Typo.body2"
+                 Class="mud-text-secondary">@EmptyText</MudText>
+    }
+    @foreach (var point in Points)
+    {
+        <div class="mb-3">
+            <div class="d-flex justify-space-between mb-1">
+                <MudText Typo="Typo.body2">@(SplitWords ? UiText.Words(point.Label) : point.Label)</MudText>
+                <MudText Typo="Typo.body2"
+                         Class="fw-bold">@point.Value.ToString("N0")</MudText>
+            </div>
+            <MudProgressLinear Color="Color.Info"
+                               Rounded="true"
+                               Size="Size.Medium"
+                               Max="@Total"
+                               Value="@((double)point.Value)"
+                               aria-label="@point.Label" />
+        </div>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DashboardPointResponse> Points { get; set; } = [];
+
+    /// <summary>Set when the labels are API identifiers such as <c>PendingApproval</c>.</summary>
+    [Parameter]
+    public bool SplitWords { get; set; }
+
+    [Parameter]
+    public string EmptyText { get; set; } = "No records yet.";
+
+    private double Total => Math.Max(1, (double)Points.Sum(point => point.Value));
+}

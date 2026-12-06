@@ -8,6 +8,8 @@
     --bt-accent-dark: #112250;
     --bt-gold: #E0C68F;
     --bt-danger: #B71C1C;
+    --bt-header-surface: color-mix(in srgb, var(--mud-palette-primary, #112250) 12%, #FFFFFF);
+    --bt-header-line: color-mix(in srgb, var(--mud-palette-primary, #112250) 22%, #FFFFFF);
 }
 
 /* --- BASE STYLES --- */
@@ -570,7 +572,9 @@ a, .btn-link {
 }
 
 .mud-table-root th {
-    color: var(--bt-muted) !important;
+    background: var(--bt-header-surface) !important;
+    border-bottom: 1px solid var(--bt-header-line) !important;
+    color: var(--bt-ink) !important;
     font-size: 0.68rem !important;
     letter-spacing: 0.08em;
     padding-bottom: 0.35rem !important;
@@ -1025,9 +1029,23 @@ html.app-starting, html.app-starting * { cursor: progress !important; }
 
 /* Dialog headers: tinted band with a divider. */
 .mud-dialog .mud-dialog-title {
-    background-color: color-mix(in srgb, var(--mud-palette-primary) 8%, #FFFFFF);
-    border-bottom: 1px solid color-mix(in srgb, var(--mud-palette-primary) 16%, #FFFFFF);
+    background-color: var(--bt-header-surface);
+    border-bottom: 1px solid var(--bt-header-line);
     color: var(--mud-palette-primary);
+}
+
+/* Confirmation pop-ups get the same band: the title moves above the icon and spans the pop-up. */
+.swal2-popup:not(.swal2-toast) {
+    overflow: hidden;
+}
+
+.swal2-popup:not(.swal2-toast) .swal2-title {
+    background-color: var(--bt-header-surface);
+    border-bottom: 1px solid var(--bt-header-line);
+    color: var(--mud-palette-primary);
+    font-size: 1.1rem;
+    order: -1;
+    padding: 0.8rem 1.25rem;
 }
 
 .mud-dialog .mud-dialog-title .mud-typography {

@@ -9,14 +9,24 @@
 
 <div class="d-flex justify-space-between align-center mb-6">
     <div>
-        <MudText Typo="Typo.h4" Class="fw-bold" Color="Color.Primary">Membership Dashboard</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Surface">Overview of membership statistics and key metrics.</MudText>
+        <MudText Typo="Typo.h4"
+                 Class="fw-bold"
+                 Color="Color.Primary">Membership Dashboard</MudText>
+        <MudText Typo="Typo.body2"
+                 Color="Color.Surface">Overview of membership statistics and key metrics.</MudText>
     </div>
     <div>
-        <MudButton Variant="Variant.Outlined" Href="/membership/list" Color="Color.Info" StartIcon="@Icons.Material.Filled.People" Class="me-2">
+        <MudButton Variant="Variant.Outlined"
+                   Href="/membership/list"
+                   Color="Color.Info"
+                   StartIcon="@Icons.Material.Filled.People"
+                   Class="me-2">
             View All Members
         </MudButton>
-        <MudButton Variant="Variant.Filled" Href="/membership/onboarding" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd">
+        <MudButton Variant="Variant.Outlined"
+                   Href="/membership/onboarding"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.PersonAdd">
             Onboard Member
         </MudButton>
     </div>
@@ -24,7 +34,9 @@
 
 @if (IsLoading)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+    <MudProgressLinear Indeterminate="true"
+                       Color="Color.Primary"
+                       Class="my-4" />
 }
 else if (Stats == null)
 {
@@ -33,42 +45,72 @@ else if (Stats == null)
 else
 {
     <MudGrid>
-        <MudItem xs="12" sm="6" md="3">
-            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-primary" Elevation="2" Style="border-radius: 12px; min-height: 140px;">
-                <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Large" Class="mb-2" />
-                <MudText Typo="Typo.h4" Class="fw-bold">@Stats.TotalMembers</MudText>
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-primary"
+                      Elevation="2"
+                      Style="border-radius: 12px; min-height: 140px;">
+                <MudIcon Icon="@Icons.Material.Filled.Groups"
+                         Size="Size.Large"
+                         Class="mb-2" />
+                <MudText Typo="Typo.h4"
+                         Class="fw-bold">@Stats.TotalMembers</MudText>
                 <MudText Typo="Typo.body1">Total Members</MudText>
             </MudPaper>
         </MudItem>
 
-        <MudItem xs="12" sm="6" md="3">
-            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-success" Elevation="2" Style="border-radius: 12px; min-height: 140px;">
-                <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Size="Size.Large" Class="mb-2" />
-                <MudText Typo="Typo.h4" Class="fw-bold">@Stats.ActiveMembers</MudText>
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-success"
+                      Elevation="2"
+                      Style="border-radius: 12px; min-height: 140px;">
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline"
+                         Size="Size.Large"
+                         Class="mb-2" />
+                <MudText Typo="Typo.h4"
+                         Class="fw-bold">@Stats.ActiveMembers</MudText>
                 <MudText Typo="Typo.body1">Active Members</MudText>
             </MudPaper>
         </MudItem>
 
-        <MudItem xs="12" sm="6" md="3">
-            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-warning" Elevation="2" Style="border-radius: 12px; min-height: 140px; cursor: pointer;" @onclick="@(() => Navigation.NavigateTo("/membership/pending-approvals"))">
-                <MudIcon Icon="@Icons.Material.Filled.PendingActions" Size="Size.Large" Class="mb-2" />
-                <MudText Typo="Typo.h4" Class="fw-bold">@Stats.PendingApprovals</MudText>
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-warning"
+                      Elevation="2"
+                      Style="border-radius: 12px; min-height: 140px; cursor: pointer;"
+                      @onclick="@(() => Navigation.NavigateTo("/membership/pending-approvals"))">
+                <MudIcon Icon="@Icons.Material.Filled.PendingActions"
+                         Size="Size.Large"
+                         Class="mb-2" />
+                <MudText Typo="Typo.h4"
+                         Class="fw-bold">@Stats.PendingApprovals</MudText>
                 <MudText Typo="Typo.body1">Pending Approvals</MudText>
             </MudPaper>
         </MudItem>
 
-        <MudItem xs="12" sm="6" md="3">
-            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-info" Elevation="2" Style="border-radius: 12px; min-height: 140px;">
-                <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Large" Class="mb-2" />
-                <MudText Typo="Typo.h4" Class="fw-bold">@Stats.NewMembersThisMonth</MudText>
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudPaper Class="pa-4 d-flex flex-column align-center justify-center mud-theme-info"
+                      Elevation="2"
+                      Style="border-radius: 12px; min-height: 140px;">
+                <MudIcon Icon="@Icons.Material.Filled.TrendingUp"
+                         Size="Size.Large"
+                         Class="mb-2" />
+                <MudText Typo="Typo.h4"
+                         Class="fw-bold">@Stats.NewMembersThisMonth</MudText>
                 <MudText Typo="Typo.body1">New This Month</MudText>
             </MudPaper>
         </MudItem>
     </MudGrid>
-    
+
     <MudGrid Class="mt-4">
         <MudItem xs="12">
-            <MudCard Elevation="2" Style="border-radius: 12px;">
+            <MudCard Elevation="2"
+                     Style="border-radius: 12px;">
                 <MudCardHeader>
                     <CardHeaderContent>
                         <MudText Typo="Typo.h6">Quick Actions</MudText>
@@ -76,13 +118,22 @@ else
                 </MudCardHeader>
                 <MudCardContent>
                     <div class="d-flex flex-wrap gap-4">
-                        <MudButton Variant="Variant.Outlined" Href="/membership/onboarding" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">
+                        <MudButton Variant="Variant.Outlined"
+                                   Href="/membership/onboarding"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Add">
                             Register Member
                         </MudButton>
-                        <MudButton Variant="Variant.Outlined" Href="/membership/pending-approvals" Color="Color.Info" StartIcon="@Icons.Material.Filled.Rule">
+                        <MudButton Variant="Variant.Outlined"
+                                   Href="/membership/pending-approvals"
+                                   Color="Color.Info"
+                                   StartIcon="@Icons.Material.Filled.Rule">
                             Review Approvals
                         </MudButton>
-                        <MudButton Variant="Variant.Outlined" Href="/membership/list" Color="Color.Info" StartIcon="@Icons.Material.Filled.List">
+                        <MudButton Variant="Variant.Outlined"
+                                   Href="/membership/list"
+                                   Color="Color.Info"
+                                   StartIcon="@Icons.Material.Filled.List">
                             Member Directory
                         </MudButton>
                     </div>

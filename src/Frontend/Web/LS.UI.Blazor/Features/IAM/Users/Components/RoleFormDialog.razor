@@ -4,18 +4,35 @@
 
 <MudDialog>
     <DialogContent>
-        <MudTextField @bind-Value="_name" Label="Role name" Required />
-        <MudSelect Margin="Margin.Dense" T="Guid?" @bind-Value="_departmentId" Label="Department scope" Variant="Variant.Outlined" Clearable="true" Class="mt-2">
-            <MudSelectItem T="Guid?" Value="null">Global</MudSelectItem>
+        <MudTextField @bind-Value="_name"
+                      Label="Role name"
+                      Required />
+        <MudSelect Margin="Margin.Dense"
+                   T="Guid?"
+                   @bind-Value="_departmentId"
+                   Label="Department scope"
+                   Variant="Variant.Outlined"
+                   Clearable="true"
+                   Class="mt-2">
+            <MudSelectItem T="Guid?"
+                           Value="null">Global</MudSelectItem>
             @foreach (var department in _departments)
             {
-                <MudSelectItem T="Guid?" Value="@department.Id">@department.Name</MudSelectItem>
+                <MudSelectItem T="Guid?"
+                               Value="@department.Id">@department.Name</MudSelectItem>
             }
         </MudSelect>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSaving" OnClick="SaveAsync" StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : ExistingRole is null ? "Create" : "Save")</MudButton>
+        <MudButton Variant="Variant.Text"
+                   OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="_isSaving"
+                   OnClick="SaveAsync"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : ExistingRole is null ? "Create" : "Save")</MudButton>
     </DialogActions>
 </MudDialog>
 

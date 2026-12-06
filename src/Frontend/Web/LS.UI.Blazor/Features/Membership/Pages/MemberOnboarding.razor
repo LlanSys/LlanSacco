@@ -8,32 +8,64 @@
 
 <PageTitle>Member Onboarding</PageTitle>
 
-<MudButton Variant="Variant.Text" Href="/membership" Class="px-0 mb-3" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Membership</MudButton>
+<MudButton Variant="Variant.Text"
+           Href="/membership"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Membership</MudButton>
 
-<MudText Typo="Typo.h6" Class="mb-4">Member Onboarding</MudText>
+<MudText Typo="Typo.h6"
+         Class="mb-4">Member Onboarding</MudText>
 
-<MudPaper Class="pa-4" Elevation="1">
+<MudPaper Class="pa-4"
+          Elevation="1">
     <MudGrid>
-        <MudItem xs="12" md="6">
-            <MudTextField @bind-Value="FirstName" Label="First Name" Required="true"  />
+        <MudItem xs="12"
+                 md="6">
+            <MudTextField @bind-Value="FirstName"
+                          Label="First Name"
+                          Required="true" />
         </MudItem>
-        <MudItem xs="12" md="6">
-            <MudTextField @bind-Value="LastName" Label="Last Name" Required="true"  />
+        <MudItem xs="12"
+                 md="6">
+            <MudTextField @bind-Value="LastName"
+                          Label="Last Name"
+                          Required="true" />
         </MudItem>
-        <MudItem xs="12" md="6">
-            <MudTextField @bind-Value="Email" Label="Email" InputType="InputType.Email" Required="true"  />
+        <MudItem xs="12"
+                 md="6">
+            <MudTextField @bind-Value="Email"
+                          Label="Email"
+                          InputType="InputType.Email"
+                          Required="true" />
         </MudItem>
-        <MudItem xs="12" md="6">
-            <MudTextField @bind-Value="PhoneNumber" Label="Phone Number" Required="true"  />
+        <MudItem xs="12"
+                 md="6">
+            <MudTextField @bind-Value="PhoneNumber"
+                          Label="Phone Number"
+                          Required="true" />
         </MudItem>
-        <MudItem xs="12" md="6">
-            <MudTextField @bind-Value="IdentificationNumber" Label="ID Number / Passport" Required="true"  />
+        <MudItem xs="12"
+                 md="6">
+            <MudTextField @bind-Value="IdentificationNumber"
+                          Label="ID Number / Passport"
+                          Required="true" />
         </MudItem>
-        <MudItem xs="12" md="6">
-            <MudDatePicker Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Date="DateOfBirth" Label="Date of Birth" Required="true"  />
+        <MudItem xs="12"
+                 md="6">
+            <MudDatePicker Margin="Margin.Dense"
+                           Variant="Variant.Outlined"
+                           @bind-Date="DateOfBirth"
+                           Label="Date of Birth"
+                           Required="true" />
         </MudItem>
-        <MudItem xs="12" md="6">
-            <MudSelect Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Value="SelectedMembershipType" Label="Membership Type" Required="true" >
+        <MudItem xs="12"
+                 md="6">
+            <MudSelect Margin="Margin.Dense"
+                       Variant="Variant.Outlined"
+                       @bind-Value="SelectedMembershipType"
+                       Label="Membership Type"
+                       Required="true">
                 <MudSelectItem Value="@("Individual")">Individual</MudSelectItem>
                 <MudSelectItem Value="@("Group")">Group</MudSelectItem>
                 <MudSelectItem Value="@("Corporate")">Corporate</MudSelectItem>
@@ -41,10 +73,16 @@
         </MudItem>
     </MudGrid>
 
-    <MudButton Variant="Variant.Outlined" Class="mt-4" Color="Color.Primary" OnClick="Submit" Disabled="@IsSubmitting" StartIcon="@Icons.Material.Filled.Send">
+    <MudButton Variant="Variant.Filled"
+               Class="mt-4"
+               Color="Color.Success"
+               OnClick="Submit"
+               Disabled="@IsSubmitting"
+               StartIcon="@Icons.Material.Filled.Send">
         @if (IsSubmitting)
         {
-            <MudProgressCircular Class="ms-n1" Indeterminate="true"/>
+            <MudProgressCircular Class="ms-n1"
+                                 Indeterminate="true" />
             <MudText Class="ms-2">Submitting...</MudText>
         }
         else

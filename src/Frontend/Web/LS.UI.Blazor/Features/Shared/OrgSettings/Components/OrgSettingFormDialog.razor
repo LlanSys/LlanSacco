@@ -5,51 +5,68 @@
     <DialogContent>
         @if (_isLoading)
         {
-            <MudProgressLinear Color="Color.Success" Indeterminate="true" Class="my-2" />
-        }
-        
-        @if (!string.IsNullOrWhiteSpace(_message))
-        {
-            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-4">@_message</MudAlert>
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true"
+                               Class="my-2" />
         }
 
-        <MudForm @ref="_form" @bind-IsValid="@_isValid" Model="@_model">
-            <MudTextField Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Value="_model.Key"
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <MudAlert Severity="Severity.Error"
+                      Dense="true"
+                      Class="mb-4">@_message</MudAlert>
+        }
+
+        <MudForm @ref="_form"
+                 @bind-IsValid="@_isValid"
+                 Model="@_model">
+            <MudTextField Margin="Margin.Dense"
+                          Variant="Variant.Outlined"
+                          @bind-Value="_model.Key"
                           For="@(() => _model.Key)"
                           Label="Key"
-                         
                           Required="true"
                           RequiredError="Key is required"
                           Class="mb-3" />
 
-            <MudTextField Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Value="_model.Value"
+            <MudTextField Margin="Margin.Dense"
+                          Variant="Variant.Outlined"
+                          @bind-Value="_model.Value"
                           For="@(() => _model.Value)"
                           Label="Value"
-                         
                           Required="true"
                           RequiredError="Value is required"
                           Lines="3"
                           HelperText="@(IsEditMode && ExistingSetting?.Value == "***" ? "Leave as '***' to keep existing secret value." : null)"
                           Class="mb-3" />
 
-            <MudTextField Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Value="_model.Description"
+            <MudTextField Margin="Margin.Dense"
+                          Variant="Variant.Outlined"
+                          @bind-Value="_model.Description"
                           For="@(() => _model.Description)"
                           Label="Description"
-                         
                           Lines="2"
                           Class="mb-3" />
 
             @if (IsEditMode)
             {
-                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                <MudAlert Severity="Severity.Info"
+                          Dense="true"
+                          Class="mb-3">
                     Editing existing configuration key.
                 </MudAlert>
             }
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="@(!_isValid || _isLoading)" StartIcon="@Icons.Material.Filled.Save">
+        <MudButton OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Color="Color.Success"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isLoading)"
+                   StartIcon="@Icons.Material.Filled.Save">
             @(IsEditMode ? "Save Changes" : "Create")
         </MudButton>
     </DialogActions>

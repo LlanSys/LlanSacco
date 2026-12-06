@@ -13,32 +13,53 @@
 
 <section class="dashboard-page">
     <div class="mb-4">
-        <MudButton Href="/control-panel" Variant="Variant.Text" Color="Color.Primary" Class="px-0" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Control Panel</MudButton>
+        <MudButton Href="/control-panel"
+                   Variant="Variant.Text"
+                   Color="Color.Primary"
+                   Class="px-0"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">Back To Control Panel</MudButton>
     </div>
 
-    <MudPaper Class="poc-panel" Elevation="0">
+    <MudPaper Class="poc-panel"
+              Elevation="0">
         <div class="panel-heading">
             <h2 style="color: var(--bt-moss); font-weight: 700;">Deployment Stamps</h2>
             <div class="d-flex align-center gap-3">
                 @if (AuthSession.HasPermission(PlatformPermissions.ManageStamps))
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Dns" OnClick="@(() => OpenFormDialogAsync(null))">Create stamp</MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Dns"
+                               OnClick="@(() => OpenFormDialogAsync(null))">Create stamp</MudButton>
                 }
             </div>
         </div>
 
         @if (_isLoading)
         {
-            <MudProgressLinear Color="Color.Success" Indeterminate="true" Class="my-2" />
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true"
+                               Class="my-2" />
         }
 
         @if (!string.IsNullOrWhiteSpace(_message))
         {
-            <MudAlert Severity="Severity.Error" Dense="true" Class="my-2">@_message</MudAlert>
+            <MudAlert Severity="Severity.Error"
+                      Dense="true"
+                      Class="my-2">@_message</MudAlert>
         }
 
         <div class="bt-table-scroll">
-            <MudTable @ref="_table" Items="_stamps" Dense="true" Hover="true" Elevation="0" FixedHeader="true" RowsPerPage="100" Height="calc(100vh - 25rem)" Style="min-width: 760px;" Breakpoint="Breakpoint.None">
+            <MudTable @ref="_table"
+                      Items="_stamps"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="100"
+                      Height="calc(100vh - 25rem)"
+                      Style="min-width: 760px;"
+                      Breakpoint="Breakpoint.None">
                 <HeaderContent>
                     <MudTh Style="width: 15rem;">Name</MudTh>
                     <MudTh>Resource Group</MudTh>
@@ -49,20 +70,22 @@
                     <MudTd DataLabel="Name">@context.Name</MudTd>
                     <MudTd DataLabel="Resource Group">@context.TargetResourceGroup</MudTd>
                     <MudTd DataLabel="Tier">
-                        <MudChip T="string" Color="Color.Primary">
+                        <MudChip T="string"
+                                 Color="Color.Primary">
                             @context.IsolationTier
                         </MudChip>
                     </MudTd>
                     <MudTd DataLabel="Actions">
                         <TableRowActions OnEdit="@(() => OpenFormDialogAsync(context))"
-                                         CanEdit="@AuthSession.HasPermission(PlatformPermissions.ManageStamps)" 
+                                         CanEdit="@AuthSession.HasPermission(PlatformPermissions.ManageStamps)"
                                          CanView="true"
                                          OnView="@(() => Snackbar.Add($"Stamp: {context.Name} ({context.IsolationTier})", Severity.Info))"
                                          CanDelete="false" />
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>
-                    <MudAlert Severity="Severity.Info" Dense="true">No records found.</MudAlert>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">No records found.</MudAlert>
                 </NoRecordsContent>
                 <PagerContent>
                     <GlobalTablePager CurrentPage="(_table?.CurrentPage ?? 0) + 1"

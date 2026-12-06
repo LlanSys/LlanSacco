@@ -21,7 +21,8 @@
     <ToolBarContent>
         <MudText Typo="Typo.h6">Product and channel ledger accounts</MudText>
         <MudSpacer />
-        <AuthorizeView Policy="gl-mappings.manage" Context="createPermission">
+        <AuthorizeView Policy="gl-mappings.manage"
+                       Context="createPermission">
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
                        StartIcon="@Icons.Material.Filled.Add"
@@ -43,10 +44,12 @@
         <MudTd DataLabel="Interest account">@(context.InterestAccountCode is null ? "—" : $"{context.InterestAccountCode} {context.InterestAccountName}")</MudTd>
         <MudTd DataLabel="Updated">@context.UpdatedAt?.ToString("g")</MudTd>
         <MudTd DataLabel="Actions">
-            <AuthorizeView Policy="gl-mappings.manage" Context="editPermission">
+            <AuthorizeView Policy="gl-mappings.manage"
+                           Context="editPermission">
                 <MudButton Variant="Variant.Text"
                            Color="Color.Primary"
-                           OnClick="@(() => OpenEditor(context))" StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
+                           OnClick="@(() => OpenEditor(context))"
+                           StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
             </AuthorizeView>
         </MudTd>
     </RowTemplate>
@@ -55,60 +58,88 @@
     </NoRecordsContent>
 </MudTable>
 
-<MudDialog @bind-Visible="_editorOpen" Options="_dialogOptions">
+<MudDialog @bind-Visible="_editorOpen"
+           Options="_dialogOptions">
     <TitleContent>
         <MudText Typo="Typo.h6">@(_isNew ? "Map ledger accounts" : "Edit ledger accounts")</MudText>
     </TitleContent>
     <DialogContent>
         <MudGrid Spacing="2">
-            <MudItem xs="12" sm="6">
-                <MudSelect T="string" Label="Subject" @bind-Value="_form.Subject" Disabled="@(!_isNew)" Required="true">
+            <MudItem xs="12"
+                     sm="6">
+                <MudSelect T="string"
+                           Label="Subject"
+                           @bind-Value="_form.Subject"
+                           Disabled="@(!_isNew)"
+                           Required="true">
                     @foreach (var subject in Subjects)
                     {
                         <MudSelectItem Value="@subject">@SubjectLabel(subject)</MudSelectItem>
                     }
                 </MudSelect>
             </MudItem>
-            <MudItem xs="12" sm="6">
+            <MudItem xs="12"
+                     sm="6">
                 @if (_form.Subject != DefaultChannel)
                 {
-                    <MudSelect T="Guid?" Label="Product" @bind-Value="_form.SubjectId" Disabled="@(!_isNew)" Required="true">
+                    <MudSelect T="Guid?"
+                               Label="Product"
+                               @bind-Value="_form.SubjectId"
+                               Disabled="@(!_isNew)"
+                               Required="true">
                         @foreach (var product in ProductsFor(_form.Subject))
                         {
-                            <MudSelectItem T="Guid?" Value="@product.Key">@product.Value</MudSelectItem>
+                            <MudSelectItem T="Guid?"
+                                           Value="@product.Key">@product.Value</MudSelectItem>
                         }
                     </MudSelect>
                 }
             </MudItem>
-            <MudItem xs="12" sm="6">
-                <MudSelect T="Guid?" Label="Control account" @bind-Value="_form.ControlAccountId" Required="true"
+            <MudItem xs="12"
+                     sm="6">
+                <MudSelect T="Guid?"
+                           Label="Control account"
+                           @bind-Value="_form.ControlAccountId"
+                           Required="true"
                            HelperText="Loans and channels: Asset. Savings and deposits: Liability. Shares: Equity.">
                     @foreach (var account in Accounts)
                     {
-                        <MudSelectItem T="Guid?" Value="@account.Id">@AccountLabel(account)</MudSelectItem>
+                        <MudSelectItem T="Guid?"
+                                       Value="@account.Id">@AccountLabel(account)</MudSelectItem>
                     }
                 </MudSelect>
             </MudItem>
-            <MudItem xs="12" sm="6">
+            <MudItem xs="12"
+                     sm="6">
                 @if (_form.Subject is LoanProduct or SavingsProduct or DepositProduct)
                 {
-                    <MudSelect T="Guid?" Label="Interest account" @bind-Value="_form.InterestAccountId" Clearable="true"
+                    <MudSelect T="Guid?"
+                               Label="Interest account"
+                               @bind-Value="_form.InterestAccountId"
+                               Clearable="true"
                                HelperText="Loans: Revenue (interest income). Savings and deposits: Expense (interest paid).">
                         @foreach (var account in Accounts)
                         {
-                            <MudSelectItem T="Guid?" Value="@account.Id">@AccountLabel(account)</MudSelectItem>
+                            <MudSelectItem T="Guid?"
+                                           Value="@account.Id">@AccountLabel(account)</MudSelectItem>
                         }
                     </MudSelect>
                 }
             </MudItem>
             <MudItem xs="12">
-                <MudTextField T="string" Label="Description" @bind-Value="_form.Description" MaxLength="250" />
+                <MudTextField T="string"
+                              Label="Description"
+                              @bind-Value="_form.Description"
+                              MaxLength="250" />
             </MudItem>
         </MudGrid>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => _editorOpen = false)">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_saving || !CanSave)" OnClick="SaveAsync">Save</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="@(_saving || !CanSave)"
+                   OnClick="SaveAsync">Save</MudButton>
     </DialogActions>
 </MudDialog>
 

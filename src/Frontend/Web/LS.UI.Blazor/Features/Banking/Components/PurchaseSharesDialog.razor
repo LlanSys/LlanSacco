@@ -5,23 +5,45 @@
 
 <MudDialog>
     <DialogContent>
-        <MudForm @ref="_form" @bind-IsValid="@_success">
-            <MudSelect T="Guid" Label="Share Product" @bind-Value="_model.ShareProductId" Required="true" RequiredError="Product is required">
+        <MudForm @ref="_form"
+                 @bind-IsValid="@_success">
+            <MudSelect T="Guid"
+                       Label="Share Product"
+                       @bind-Value="_model.ShareProductId"
+                       Required="true"
+                       RequiredError="Product is required">
                 @foreach (var product in _products)
                 {
                     <MudSelectItem Value="@product.Id">@product.Name (@product.PricePerShare.ToString("C") per share)</MudSelectItem>
                 }
             </MudSelect>
-            <MudNumericField @bind-Value="_model.Amount" Label="Amount to Purchase (Total Value)" Format="N2" Min="0.01M" Required="true" RequiredError="Amount is required" Class="mt-4" />
-            <MudTextField @bind-Value="_model.Notes" Label="Notes" Lines="2" Class="mt-4" />
+            <MudNumericField @bind-Value="_model.Amount"
+                             Label="Amount to Purchase (Total Value)"
+                             Format="N2"
+                             Min="0.01M"
+                             Required="true"
+                             RequiredError="Amount is required"
+                             Class="mt-4" />
+            <MudTextField @bind-Value="_model.Notes"
+                          Label="Notes"
+                          Lines="2"
+                          Class="mt-4" />
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Disabled="@(!_success || _isSubmitting)" StartIcon="@Icons.Material.Filled.ShoppingCart">
+        <MudButton OnClick="Cancel"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <MudButton Color="Color.Success"
+                   Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@(!_success || _isSubmitting)"
+                   StartIcon="@Icons.Material.Filled.ShoppingCart">
             @if (_isSubmitting)
             {
-                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                <MudProgressCircular Class="ms-n1"
+                                     Size="Size.Small"
+                                     Indeterminate="true" />
                 <MudText Class="ms-2">Processing...</MudText>
             }
             else

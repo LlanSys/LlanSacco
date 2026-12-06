@@ -116,7 +116,8 @@
                           MaxLength="200"
                           Margin="Margin.Dense"
                           Variant="Variant.Outlined" />
-            <MudButton Color="Color.Primary"
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Success"
                        OnClick="SaveSecurityAsync"
                        Disabled="@(_savingSecurity || string.IsNullOrWhiteSpace(_securityEvidence))"
                        StartIcon="@Icons.Material.Filled.Save">Save policy</MudButton>

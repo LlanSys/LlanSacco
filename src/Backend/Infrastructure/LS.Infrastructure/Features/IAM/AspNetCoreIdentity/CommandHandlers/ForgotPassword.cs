@@ -46,11 +46,13 @@ internal sealed class ForgotPassword(
         if (_recoverySettings.Mode == PasswordRecoveryMode.EmailOtp)
         {
             var otpResponse = await sender.Send(
-                new SendEmailOtpCommand(new SendEmailOtpRequest
-                {
-                    UserId = user.Id,
-                    Purpose = "PasswordReset"
-                }),
+                new SendEmailOtpCommand(
+                    new SendEmailOtpRequest
+                    {
+                        UserId = user.Id,
+                        Purpose = "PasswordReset"
+                    },
+                    FromServerFlow: true),
                 ct)
                 .ConfigureAwait(false);
 
@@ -68,6 +70,7 @@ internal sealed class ForgotPassword(
         var resetUri = tenantOrigin is null
             ? PasswordResetLinkBuilder.Build(_emailSettings, _recoverySettings, user.Email, token)
             : PasswordResetLinkBuilder.Build(tenantOrigin, _recoverySettings, user.Email, token);
+
         var displayName = WebUtility.HtmlEncode($"{user.FirstName} {user.LastName}".Trim());
         var encodedUri = WebUtility.HtmlEncode(resetUri.ToString());
 

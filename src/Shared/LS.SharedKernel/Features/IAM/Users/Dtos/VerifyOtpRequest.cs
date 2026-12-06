@@ -15,6 +15,10 @@ public sealed record VerifyOtpRequest
     [RegularExpression(@"^\d{6}$", ErrorMessage = "Code must contain only digits")]
     public string Code { get; init; } = string.Empty;
 
+    /// <summary>The temporary token from the sign-in response that asked for a second factor.</summary>
+    [StringLength(4096)]
+    public string? ChallengeToken { get; init; }
+
     public bool RememberMe { get; init; }
 
     public bool RememberDevice { get; init; }

@@ -25,6 +25,16 @@ public class RequestBodyRedactionTests
     }
 
     [Fact]
+    public void Two_factor_challenge_token_is_redacted()
+    {
+        var logged = LoggingMiddleware.RedactRequestBody(
+            """{"userId":"u-1","code":"945445","challengeToken":"eyJhbGciOiJIUzI1NiJ9.challenge.signature"}""");
+
+        Assert.DoesNotContain("eyJhbGciOiJIUzI1NiJ9", logged, StringComparison.Ordinal);
+        Assert.Contains("u-1", logged, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Member_onboarding_body_masks_personal_identifiers_including_nested_ones()
     {
         var logged = LoggingMiddleware.RedactRequestBody(

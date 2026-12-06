@@ -504,6 +504,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
     [InlineData("email:failure")]
     [InlineData("totp:success")]
     [InlineData("totp:failure")]
+    [InlineData("totp-login:success")]
+    [InlineData("totp-login:failure")]
     [InlineData("sso:success")]
     [InlineData("sso:failure")]
     [InlineData("passkey:success")]
@@ -530,6 +532,7 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         services.AddSingleton<ICurrentTenantProvider>(tenant);
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services.SsoCodeStore>();
+        services.AddScoped<LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services.SignInChallengeFactory>();
         services.Configure<LS.Infrastructure.Configuration.EntraIdSettings>(_ => { });
         var encryption = Substitute.For<LS.Application.Contracts.Interfaces.Common.IEncryptionService>();
         var totpSecret = OtpNet.Base32Encoding.ToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(20));
@@ -602,7 +605,13 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(expires: DateTime.UtcNow.AddHours(1)));
 
         jwt.CreateTokenAsync(Arg.Any<List<System.Security.Claims.Claim>>()).Returns(mode == "jwt-rejection" ? string.Empty : accessToken);
-        jwt.CreateTempTokenAsync(Arg.Any<List<System.Security.Claims.Claim>>(), Arg.Any<TimeSpan>()).Returns("temporary-mfa-token");
+        // The challenge token round-trips through the substitute: it reads back the claims it was last issued with.
+        List<System.Security.Claims.Claim>? challengeClaims = null;
+        jwt.CreateTempTokenAsync(Arg.Do<List<System.Security.Claims.Claim>>(issued => challengeClaims = issued), Arg.Any<TimeSpan>()).Returns("temporary-mfa-token");
+        jwt.GetPrincipalFromTempToken("temporary-mfa-token").Returns(_ => challengeClaims is null
+            ? null
+            : new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(challengeClaims, "test")));
+
         jwt.IsTokenValid(Arg.Any<string>()).Returns(true);
         jwt.CreateRefreshToken().Returns("test-refresh-token");
         services.AddSingleton(jwt);
@@ -617,7 +626,7 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         var user = LS.Domain.Features.IAM.Users.Entities.AppUser.Create(tenant.TenantId, null, "login-test", "Test", "User", "login@example.test", "+254700000000", new Actor().ActorId);
         user.EmailConfirmed = true;
         user.IsActive = true;
-        user.TwoFactorEnabled = mode == "mfa";
+        user.TwoFactorEnabled = mode == "mfa" || method == "totp-login";
         Assert.True((await manager.CreateAsync(user, "Login-Test-Password1!")).Succeeded);
         var oldSession = LS.Domain.Features.IAM.Users.Entities.AppUserSession.Create(Guid.CreateVersion7(), user.Id, "127.0.0.1", "test", DateTimeOffset.UtcNow.AddHours(1), user.Id, "old-device");
         db.Add(oldSession);
@@ -640,6 +649,21 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         if (method == "totp")
         {
             db.Add(LS.Domain.Features.IAM.Users.Entities.TempTotpSecret.Create(user.Id, "test-encrypted-secret", DateTimeOffset.UtcNow.AddHours(1), user.Id));
+
+            // Authenticator setup is finished from the user's own signed-in session.
+            provider.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext!.User =
+                new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                    [
+                            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id),
+                            new System.Security.Claims.Claim("tenant_id", tenant.TenantId.ToString()),
+                            new System.Security.Claims.Claim("session_id", oldSession.Id.ToString())
+                        ],
+                    "test"));
+        }
+
+        if (method == "totp-login")
+        {
+            db.Add(LS.Domain.Features.IAM.Users.Entities.AppUserTotpSecret.Create(user.Id, "test-encrypted-secret", user.Id));
         }
 
         // External sign-in: the provider callback has already issued a single-use exchange code; redeeming it creates
@@ -666,6 +690,36 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             typeof(LS.Infrastructure.Features.IAM.Extensions.IamModuleDI).Assembly.GetType(
                 $"LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers.{name}")!);
 
+        // The password (or external) step's challenge, which a second-factor sign-in must present.
+        async Task<string> ChallengeAsync()
+        {
+            var challenge = await provider.GetRequiredService<LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services.SignInChallengeFactory>()
+                .CreateAsync(
+                    user,
+                    new LS.SharedKernel.Features.IAM.Users.Dtos.AppUserResponse(
+                        user.Id,
+                        user.UserName!,
+                        user.FirstName,
+                        user.LastName,
+                        "Test User",
+                        user.PhoneNumber,
+                        user.NationalId,
+                        user.Email!,
+                        "Unspecified",
+                        null,
+                        true,
+                        true,
+                        false,
+                        user.CreatedAt,
+                        null,
+                        [],
+                        user.TenantId,
+                        null,
+                        null));
+
+            return challenge.Data!.Token;
+        }
+
         async Task<bool> Authenticate()
         {
             switch (method)
@@ -682,13 +736,21 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
                     var email = (IRequestHandler<
                         LS.Application.Features.IAM.Users.Commands.VerifyEmailOtpCommand,
                         AppResponse<LS.SharedKernel.Features.IAM.Users.Dtos.VerifyEmailOtpResponse>>)CreateHandler("VerifyEmailOtp");
-                    return (await email.Handle(new(new() { UserId = user.Id, Code = code, DeviceFingerprint = "new-device" }), cancellation.Token)).IsSuccess;
-                case "totp":
+                    return (await email.Handle(new(new() { UserId = user.Id, Code = code, ChallengeToken = await ChallengeAsync(), DeviceFingerprint = "new-device" }), cancellation.Token)).IsSuccess;
+                case "totp" or "totp-login":
                     var totp = (IRequestHandler<
                         LS.Application.Features.IAM.Users.Commands.VerifyOtpCommand,
                         AppResponse<LS.SharedKernel.Features.IAM.Users.Dtos.VerifyOtpResponse>>)CreateHandler("VerifyTotpCode");
                     var totpCode = new OtpNet.Totp(OtpNet.Base32Encoding.ToBytes(totpSecret)).ComputeTotp();
-                    return (await totp.Handle(new(new() { UserId = user.Id, Code = totpCode, DeviceFingerprint = "new-device" }), cancellation.Token)).IsSuccess;
+                    return (await totp.Handle(
+                        new(new()
+                        {
+                            UserId = user.Id,
+                            Code = totpCode,
+                            ChallengeToken = method == "totp-login" ? await ChallengeAsync() : null,
+                            DeviceFingerprint = "new-device"
+                        }),
+                        cancellation.Token)).IsSuccess;
                 case "sso":
                     var sso = (IRequestHandler<
                         LS.Application.Features.IAM.Users.Commands.ExchangeSsoCodeCommand,

@@ -13,6 +13,10 @@ public interface IAuthSession
     CurrentUserResponse? CurrentUser { get; }
     string? ProfilePictureDataUri { get; }
     string? PendingTwoFactorUserId { get; }
+
+    /// <summary>True while a password or external sign-in in this circuit is waiting for its second factor.</summary>
+    bool HasPendingTwoFactorChallenge { get; }
+
     string? LastError { get; }
     bool HasFullAccess { get; }
     bool MfaEnrollmentRequired { get; }

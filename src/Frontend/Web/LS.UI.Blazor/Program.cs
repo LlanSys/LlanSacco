@@ -61,14 +61,19 @@ builder.Services.AddSweetAlert2();
 builder.Services.AddAuthorizationCore(options =>
 {
     // Platform policies mirror StarterTemplate: explicit platform permission plus MFA; no role bypass.
-    options.AddPolicy("ControlPlane.Access", policy => policy
-        .RequireAuthenticatedUser()
-        .RequireAssertion(context => PlatformAccess.CanOpenControlPanel(context.User)));
+    options.AddPolicy(
+        "ControlPlane.Access",
+        policy => policy
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => PlatformAccess.CanOpenControlPanel(context.User)));
+
     foreach (var permission in PlatformPermissions.All)
     {
-        options.AddPolicy(permission, policy => policy
-            .RequireAuthenticatedUser()
-            .RequireAssertion(context => PlatformAccess.Can(context.User, permission)));
+        options.AddPolicy(
+            permission,
+            policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => PlatformAccess.Can(context.User, permission)));
     }
 
     SaccoOperationPolicies.Configure(options);
@@ -102,6 +107,7 @@ builder.Services.AddScoped<IServerTokenStore, ServerTokenStore>();
 builder.Services.AddScoped<LS.UI.Blazor.Features.IAM.Users.Implementations.FrontendTenantContext>();
 builder.Services.AddScoped<IAuthSession, AuthSession>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<LS.UI.Blazor.Features.IAM.ExternalSignIn.Contracts.Interfaces.ISignInBindingService, LS.UI.Blazor.Features.IAM.ExternalSignIn.Contracts.Implementations.SignInBindingService>();
 builder.Services.AddScoped<LS.UI.Blazor.Features.IAM.Users.State.PasswordRecoveryState>();
 
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
@@ -158,7 +164,8 @@ app.MapStaticAssets();
 // server-side authorization middleware challenges [Authorize] pages on a direct link or refresh and,
 // with no HTTP authentication scheme registered, fails with a 500 (ported from StarterTemplate).
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode().AllowAnonymous();
+    .AddInteractiveServerRenderMode()
+    .AllowAnonymous();
 
 app.Run();
 

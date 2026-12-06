@@ -166,21 +166,22 @@ public sealed class ExternalSignInTests : IAsyncDisposable
     }
 
     [Fact]
-    public void TheProviderKeyNeedsTheValidatedIssuerAndSubjectAndIsStable()
+    public void GoogleIdentityIsKeyedByTheValidatedIssuerAndSubject()
     {
         var principal = Principal((ExternalSignInClaims.ValidatedIssuer, "https://accounts.google.com"), ("sub", "1234"));
 
-        var key = ExternalSignInController.ProviderKey(principal);
+        var key = ExternalIdentityKey.For("Google", principal);
 
         Assert.Equal(64, key!.Length);
-        Assert.Equal(key, ExternalSignInController.ProviderKey(principal));
+        Assert.Equal(key, ExternalIdentityKey.For("Google", principal));
         Assert.NotEqual(
             key,
-            ExternalSignInController.ProviderKey(
-                Principal((ExternalSignInClaims.ValidatedIssuer, "https://login.microsoftonline.com/x/v2.0"), ("sub", "1234"))));
+            ExternalIdentityKey.For(
+            "Google",
+                Principal((ExternalSignInClaims.ValidatedIssuer, "https://other.example"), ("sub", "1234"))));
 
-        Assert.Null(ExternalSignInController.ProviderKey(Principal(("sub", "1234"))));
-        Assert.Null(ExternalSignInController.ProviderKey(Principal((ExternalSignInClaims.ValidatedIssuer, "https://accounts.google.com"))));
+        Assert.Null(ExternalIdentityKey.For("Google", Principal(("sub", "1234"))));
+        Assert.Null(ExternalIdentityKey.For("Google", Principal((ExternalSignInClaims.ValidatedIssuer, "https://accounts.google.com"))));
     }
 
     [Fact]

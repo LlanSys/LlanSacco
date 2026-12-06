@@ -5,9 +5,9 @@ Status: **accepted**, adapted from StarterTemplate's design (template #53). Deli
 | Step | What | State |
 | --- | --- | --- |
 | 1 | A Microsoft email proves an invitation only with `xms_edov` | Done (#72) |
-| 2a | Directory bindings, backend, enforcement off | Done (this document's first PR) |
-| 2b | Admin Center → Sign-In Directories page; Control Panel release | Next |
-| 3 | Multi-tenant Microsoft (`organizations/v2.0`), per-directory issuer validation, enforcement on | Next |
+| 2a | Directory bindings, backend, enforcement off | Done (#73) |
+| 2b | Admin Center → Sign-In Directories page (`/admin/sign-in`); Control Panel → Tenants → *Sign-in directories* release dialog | Done |
+| 3 | Multi-tenant Microsoft (`organizations/v2.0`), per-directory issuer validation, `tid`+`oid` keys, enforcement on by default | Done |
 | — | Accounts on first sign-in ("auto-join", template #60) | **Not adopted**: see Decisions |
 
 When behaviour changes, update `AGENTS.md` (IAM And Security) and the [environment checklist](../development/environment-configuration-checklist.md).
@@ -59,8 +59,10 @@ Not in scope: an app registration per customer, SAML, SCIM, personal Microsoft a
 
 ## Configuration
 
-- `ExternalSignIn:RequireDirectoryBinding` (default `false` until step 3; locally `APP_REQUIRE_SIGN_IN_DIRECTORY_BINDING`).
-- Entra app registration: the admin-consent redirect URI `{PublicApiOrigin}/api/v1/iam/auth/sso/bind/consent` beside the sign-in callback, and the optional ID-token claim `xms_edov`. Until step 3, the registration is single-tenant, so only the deployment's own directory can be bound.
+- `ExternalSignIn:RequireDirectoryBinding` defaults to `true`. An environment may set it to `false` only while its workspaces bind their directories (locally `APP_REQUIRE_SIGN_IN_DIRECTORY_BINDING`).
+- `EntraId:TenantId` is removed: the authority is `https://login.microsoftonline.com/organizations/v2.0`, and each token's issuer must be its own directory's v2 issuer (`MicrosoftIssuer`).
+- Entra app registration: supported account types *Accounts in any organizational directory (multitenant)*; web redirect URIs for the sign-in callback and the admin-consent callback `{PublicApiOrigin}/api/v1/iam/auth/sso/bind/consent` (per public API origin and stamp); the optional ID-token claim `xms_edov`; publisher verification (without it, many organizations can't consent).
+- **Existing Microsoft links** stop matching after the switch (new issuer, new key). Their users connect Microsoft again once from Security. External sign-in was off by default, so none are expected.
 - Google: an External OAuth consent screen with scopes `openid email profile`.
 
 ## Decisions

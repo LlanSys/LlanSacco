@@ -7,8 +7,8 @@ internal sealed class ProcessSsoLoginCommandValidator : AbstractValidator<Proces
 {
     public ProcessSsoLoginCommandValidator()
     {
-        RuleFor(request => request.Email).NotEmpty().EmailAddress();
-        RuleFor(request => request.Provider).NotEmpty();
-        RuleFor(request => request.ProviderKey).NotEmpty();
+        RuleFor(request => request.Provider).NotEmpty().Must(provider => provider is "EntraId" or "Google");
+        RuleFor(request => request.ProviderKey).NotEmpty().MaximumLength(128);
+        RuleFor(request => request.InvitationToken).NotEmpty().When(request => request.InvitationEmail is not null);
     }
 }

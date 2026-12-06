@@ -19,8 +19,17 @@ internal sealed class ValidatePasswordResetLinkQueryHandler(IPasswordResetLinkIn
             .IsUsableAsync(query.Request.Email.Trim(), query.Request.Token, cancellationToken)
             .ConfigureAwait(false);
 
-        return usable
-            ? AppResponses.Success("The password link is valid.", true)
-            : AppResponses.Failure<bool>(AppError.BusinessRule(ValidatePasswordResetLinkQuery.UnusableMessage));
+        if (!usable)
+        {
+            return AppResponses.Failure<bool>(AppError.BusinessRule(ValidatePasswordResetLinkQuery.UnusableMessage));
+        }
+
+        // Success means the link can set a password. Data says whether it is an account activation link, which the
+        // person may also accept with Microsoft or Google instead of choosing a password.
+        var activation = await inspector
+            .IsActivationAsync(query.Request.Email.Trim(), query.Request.Token, cancellationToken)
+            .ConfigureAwait(false);
+
+        return AppResponses.Success("The password link is valid.", activation);
     }
 }

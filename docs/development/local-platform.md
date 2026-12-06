@@ -133,6 +133,17 @@ LlanSacco's local web app has its own host name under `.localhost`: `llansacco.l
 - **Removing old passkeys:** each new passkey records the domain it was registered for (`Passkeys:ServerDomain` at the time). The Security page shows that domain and marks passkeys registered for another domain, or before the domain was recorded, as not usable at this address. Remove deletes one of your own passkeys from your account (an audited soft delete). It doesn't remove the passkey from your device; do that in the device or browser settings.
 - **Outside local development** there is no default: `Passkeys:ServerDomain` (the web app's host name) and `Passkeys:Origins` (its HTTPS origins) must be set, or the API refuses to start.
 
+### Microsoft and Google sign-in locally
+
+Both are off by default. To try them, set these in the ignored `ops/local/.env` and refresh the stack (`scripts/refresh-local-stack.ps1`):
+
+- Microsoft: `APP_ENTRA_SSO_ENABLED=true`, `APP_ENTRA_SSO_TENANT_ID`, `APP_ENTRA_SSO_CLIENT_ID`, `APP_ENTRA_SSO_CLIENT_SECRET`. Register a **single-tenant** Entra app with the web redirect URI `http://localhost:8090/signin-oidc` (or your API port). To accept an invitation with Microsoft, add the optional ID-token claim `xms_edov`.
+- Google: `APP_GOOGLE_SSO_ENABLED=true`, `APP_GOOGLE_SSO_CLIENT_ID`, `APP_GOOGLE_SSO_CLIENT_SECRET`, with the redirect URI `http://localhost:8090/signin-google`.
+
+Give LlanSacco its own app registration and Google client. The API stays on `localhost`, because both providers accept plain-HTTP callbacks only there. The web app opens the sign-in on `ExternalSignIn:PublicApiOrigin` (`http://localhost:<API port>`) and comes back to `/iam/sso-callback` on `llansacco.localhost` or plain `localhost`.
+
+Existing users connect a provider from Security > Connected Sign-In after confirming their password. An invited administrator can accept the activation link with Microsoft or Google instead of setting a password, if the provider proves the invited email. Nothing links accounts by email.
+
 ## RabbitMQ Error Queues
 
 When a consumer fails a message on every retry (`MessageRetryPolicy`), MassTransit moves it to `<queue>_error`. A message there needs a person; nothing replays it automatically.

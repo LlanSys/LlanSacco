@@ -36,6 +36,12 @@
     [SupplyParameterFromQuery]
     public string? Code { get; set; }
 
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Connected { get; set; }
+
     private bool _isBusy;
     private bool _isError;
     private string _message = "Processing authentication...";
@@ -51,6 +57,21 @@
 
     private async Task ProcessCallbackAsync()
     {
+        // A provider connected from account security comes back here with connected=1 instead of a sign-in code.
+        if (Connected == "1")
+        {
+            Snackbar.Add("The external account is connected. You can now sign in with it.", Severity.Success);
+            Navigation.NavigateTo("/iam/security");
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(Error))
+        {
+            _isError = true;
+            _message = ErrorMessage(Error);
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(Code))
         {
             _isError = true;
@@ -67,7 +88,7 @@
             if (!response.IsSuccess || response.Data is null)
             {
                 _isError = true;
-                _message = GetDisplayMessage(response.Message, "We could not sign you in with Microsoft. Please try again or use another sign in method.");
+                _message = GetDisplayMessage(response.Message, "We could not sign you in with that account. Please try again or use another sign in method.");
                 Snackbar.Add(_message, Severity.Error);
                 return;
             }
@@ -101,6 +122,17 @@
         {
             _isBusy = false;
         }
+    }
+
+    /// <summary>The API returns only fixed error words, never details about the account or the provider.</summary>
+    internal static string ErrorMessage(string error)
+    {
+        return error switch
+        {
+            "connection" => "The external account couldn't be connected. The request may have expired, or that account is already connected to someone else. Try again from your security page.",
+            "invitation" => "The invitation couldn't be accepted with that account. Use the account for the invited email address, or set a password from the invitation link instead.",
+            _ => "That external account isn't connected to an account here. Sign in your usual way, then connect it from your security page."
+        };
     }
 
     private static string GetDisplayMessage(string? message, string fallback)

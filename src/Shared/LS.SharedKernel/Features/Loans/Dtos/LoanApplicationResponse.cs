@@ -8,7 +8,9 @@ public record LoanApplicationResponse
     public Guid Id { get; init; }
     public string ApplicationNumber { get; init; } = string.Empty;
     public Guid MemberId { get; init; }
+    public string MemberName { get; init; } = string.Empty;
     public Guid LoanProductId { get; init; }
+    public string ProductName { get; init; } = string.Empty;
     public decimal PrincipalAmount { get; init; }
     public int TermInMonths { get; init; }
     public decimal InterestRate { get; init; }

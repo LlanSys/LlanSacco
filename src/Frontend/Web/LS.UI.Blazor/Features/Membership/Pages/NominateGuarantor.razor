@@ -69,7 +69,7 @@
         var result = await Swal.FireAsync(new SweetAlertOptions
         {
             Title = "Confirm Nomination",
-            Text = $"Are you sure you want to nominate this member to guarantee {AmountToGuarantee:C}?",
+            Text = $"Are you sure you want to nominate this member to guarantee {AmountToGuarantee.ToKes()}?",
             Icon = SweetAlertIcon.Question,
             ShowCancelButton = true,
             ConfirmButtonText = "Yes, Nominate",

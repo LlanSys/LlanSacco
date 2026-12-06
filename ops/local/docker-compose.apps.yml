@@ -34,6 +34,8 @@ services:
       GoogleSso__Enabled: ${APP_GOOGLE_SSO_ENABLED:-false}
       GoogleSso__ClientId: ${APP_GOOGLE_SSO_CLIENT_ID:-}
       GoogleSso__ClientSecret: ${APP_GOOGLE_SSO_CLIENT_SECRET:-}
+      # Optional: without it the API starts but logs a MediatR licence error.
+      MediatR__LicenseKey: ${APP_MEDIATR_LICENSE_KEY:-}
       BackgroundJobs__Enabled: "true"
       Messaging__Enabled: "true"
       Messaging__Transport: RabbitMq

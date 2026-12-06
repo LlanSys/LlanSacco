@@ -99,4 +99,4 @@ See `docs/architecture/ui-to-backend-flow.md` for the rule of thumb and the trad
 ## Current Known Local Gaps
 
 - Quartz tables are not created yet, so background jobs stay disabled in Development.
-- The MediatR package currently emits a development/test license warning. This is not blocking local development, but production licensing or replacement must be decided later.
+- Without a licence key MediatR logs a licence error. For the Docker app, put the key in `APP_MEDIATR_LICENSE_KEY` in the ignored `ops/local/.env`; for Visual Studio, in the API's `MediatR:LicenseKey` user secret; deployed, in Key Vault as `MediatR--LicenseKey`. This is not blocking local development, but production licensing or replacement must be decided later.

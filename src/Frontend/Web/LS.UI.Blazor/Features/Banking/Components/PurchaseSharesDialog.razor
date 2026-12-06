@@ -14,7 +14,7 @@
                        RequiredError="Product is required">
                 @foreach (var product in _products)
                 {
-                    <MudSelectItem Value="@product.Id">@product.Name (@product.PricePerShare.ToString("C") per share)</MudSelectItem>
+                    <MudSelectItem Value="@product.Id">@product.Name (@product.PricePerShare.ToKes() per share)</MudSelectItem>
                 }
             </MudSelect>
             <MudNumericField @bind-Value="_model.Amount"

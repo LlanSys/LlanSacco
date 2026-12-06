@@ -33,19 +33,19 @@
                 <MudGrid>
                     <MudItem xs="12" sm="6" md="3">
                         <DashboardTile Icon="@Icons.Material.Filled.AccountBalance"
-                                       Value="@Stats.TotalAssets.ToString("C")"
+                                       Value="@Stats.TotalAssets.ToKes()"
                                        Label="Total Assets"
                                        Theme="primary" />
                     </MudItem>
                     <MudItem xs="12" sm="6" md="3">
                         <DashboardTile Icon="@Icons.Material.Filled.CreditCard"
-                                       Value="@Stats.TotalLiabilities.ToString("C")"
+                                       Value="@Stats.TotalLiabilities.ToKes()"
                                        Label="Total Liabilities"
                                        Theme="error" />
                     </MudItem>
                     <MudItem xs="12" sm="6" md="3">
                         <DashboardTile Icon="@Icons.Material.Filled.TrendingUp"
-                                       Value="@Stats.NetIncomeYtd.ToString("C")"
+                                       Value="@Stats.NetIncomeYtd.ToKes()"
                                        Label="Net Income (YTD)"
                                        Theme="success" />
                     </MudItem>

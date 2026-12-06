@@ -1,6 +1,7 @@
 using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.HR.Payroll.Queries;
 using LS.Application.Features.Loans.LoanApplications.Queries;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Application.Features.Membership.Queries;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
@@ -9,6 +10,7 @@ using LS.Domain.Features.HR.Contracts;
 using LS.Domain.Features.HR.Departments.Entities;
 using LS.Domain.Features.HR.Employees.Entities;
 using LS.Domain.Features.HR.Payroll.Entities;
+using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Contracts.Repositories;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
@@ -22,6 +24,7 @@ using LS.Persistence.Features.HR;
 using LS.Persistence.Features.HR.DataContext;
 using LS.Persistence.Features.Loans.DataContext;
 using LS.Persistence.Features.Membership.DataContext;
+using LS.SharedKernel.Extensions;
 using LS.Tests.Integration.TestFixtures;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -76,7 +79,8 @@ public sealed class DashboardStatsTests_PostgreSql(PostgreSqlDbFixture fixture) 
             .SelectMany(unit => unit.GetProperties())
             .Select(property => property.PropertyType)
             .Append(typeof(IMemberRepository))
-            .Append(typeof(ILoanApplicationRepository)))
+            .Append(typeof(ILoanApplicationRepository))
+            .Append(typeof(ILoanProductRepository)))
         {
             var implementation = implementations.Single(t => t.IsClass && !t.IsAbstract && contract.IsAssignableFrom(t));
             services.AddScoped(contract, sp => ActivatorUtilities.CreateInstance(sp, implementation));
@@ -143,6 +147,30 @@ public sealed class DashboardStatsTests_PostgreSql(PostgreSqlDbFixture fixture) 
         Assert.Equal(("Dec 26", 1000m), (stats.DisbursedByMonth[^1].Label, stats.DisbursedByMonth[^1].Value));
         Assert.Equal(1000m, stats.DisbursedByMonth.Sum(point => point.Value));
         Assert.Equal(4, stats.LoansByStatus.Sum(point => point.Value));
+    }
+
+    [Fact]
+    public async Task Loan_applications_show_member_and_product_names()
+    {
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var product = new LoanProduct { Id = Guid.CreateVersion7(), TenantId = _tenant.TenantId, ProductCode = "DEV", ProductName = "Development", CreatedBy = ActorId };
+        var known = Loan(product.Id, 1, LoanStatus.Submitted, 1000, null);
+        var unknown = Loan(product.Id, 2, LoanStatus.Submitted, 1000, null);
+        await SeedAsync(scope.ServiceProvider.GetRequiredService<LoansDBContext>(), product, known, unknown);
+        var unitOfWork = Substitute.For<ILoansUnitOfWork>();
+        unitOfWork.LoanApplicationRepository.Returns(scope.ServiceProvider.GetRequiredService<ILoanApplicationRepository>());
+        unitOfWork.LoanProductRepository.Returns(scope.ServiceProvider.GetRequiredService<ILoanProductRepository>());
+        var members = Substitute.For<IMemberDirectory>();
+        members.GetDisplayNamesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, string> { [known.MemberId] = "Ann Member" });
+
+        var result = await new GetLoanApplicationsQueryHandler(unitOfWork, members).Handle(new GetLoanApplicationsQuery(), default);
+
+        var names = result.Data!.ToDictionary(a => a.Id, a => (a.MemberName, a.ProductName));
+        Assert.Equal(("Ann Member", "Development"), names[known.Id]);
+        Assert.Equal(("Member unavailable", "Development"), names[unknown.Id]);
+        Assert.Equal("KES 1,000.00", result.Data![0].PrincipalAmount.ToKes());
     }
 
     [Fact]

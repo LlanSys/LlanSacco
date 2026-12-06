@@ -12,40 +12,45 @@
 </div>
 
 <div class="auth-card">
-        <EditForm FormName="@VerifyTwoFactorFormName" Model="VerificationModel" OnValidSubmit="VerifyAsync">
-            <DataAnnotationsValidator />
-            <input type="hidden" name="VerificationModel.UserId" value="@VerificationModel!.UserId" />
+    <EditForm FormName="@VerifyTwoFactorFormName"
+              Model="VerificationModel"
+              OnValidSubmit="VerifyAsync">
+        <DataAnnotationsValidator />
 
-            <div class="form-stack">
-                <div>
-                    <label for="code">6-digit code</label>
-                    <InputText id="code" class="form-control form-control-lg otp-input" @bind-Value="VerificationModel!.Code" inputmode="numeric" autocomplete="one-time-code" />
-                    <ValidationMessage For="@(() => VerificationModel!.Code)" />
-                </div>
-
-                <label class="remember-row">
-                    <InputCheckbox @bind-Value="VerificationModel!.RememberDevice" />
-                    <span>Trust this device where supported</span>
-                </label>
-
-                @if (!string.IsNullOrWhiteSpace(_message))
-                {
-                    <div class="alert alert-danger" role="alert">@_message</div>
-                }
-
-                <button class="btn btn-bt-primary btn-lg" type="submit" disabled="@_isBusy">
-                    @(_isBusy ? "Verifying..." : "Verify and continue")
-                </button>
+        <div class="form-stack">
+            <div>
+                <label for="code">6-digit code</label>
+                <InputText id="code"
+                           class="form-control form-control-lg otp-input"
+                           @bind-Value="VerificationModel!.Code"
+                           inputmode="numeric"
+                           autocomplete="one-time-code" />
+                <ValidationMessage For="@(() => VerificationModel!.Code)" />
             </div>
-        </EditForm>
-    </div>
+
+            <label class="remember-row">
+                <InputCheckbox @bind-Value="VerificationModel!.RememberDevice" />
+                <span>Trust this device where supported</span>
+            </label>
+
+            @if (!string.IsNullOrWhiteSpace(_message))
+            {
+                <div class="alert alert-danger"
+                     role="alert">@_message</div>
+            }
+
+            <button class="btn btn-bt-primary btn-lg"
+                    type="submit"
+                    disabled="@_isBusy">
+                @(_isBusy ? "Verifying..." : "Verify and continue")
+            </button>
+        </div>
+    </EditForm>
+</div>
 
 
 @code {
     private const string VerifyTwoFactorFormName = "iam-verify-two-factor";
-
-    [SupplyParameterFromQuery(Name = "userId")]
-    public string? UserId { get; set; }
 
     [SupplyParameterFromForm(FormName = VerifyTwoFactorFormName)]
     private TotpVerificationModel? VerificationModel { get; set; }
@@ -67,12 +72,15 @@
 
         await AuthSession.InitializeAsync();
 
-        var model = VerificationModel ??= new();
-        model.UserId = UserId ?? AuthSession.PendingTwoFactorUserId ?? model.UserId ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(model.UserId))
+        // The challenge token from the sign-in step lives only in this circuit; without it there is nothing to verify.
+        if (!AuthSession.HasPendingTwoFactorChallenge)
         {
             Navigation.NavigateTo("/iam/sign-in");
+            return;
         }
+
+        var model = VerificationModel ??= new();
+        model.UserId = AuthSession.PendingTwoFactorUserId!;
 
         StateHasChanged();
     }

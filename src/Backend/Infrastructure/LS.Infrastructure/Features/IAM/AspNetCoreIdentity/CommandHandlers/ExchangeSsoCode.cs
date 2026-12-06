@@ -25,6 +25,7 @@ namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 /// </summary>
 internal sealed class ExchangeSsoCode(
     SsoCodeStore codes,
+    SignInChallengeFactory challenges,
     UserManager<AppUser> users,
     IHttpContextAccessor httpContextAccessor,
     IJwtService jwtService,
@@ -104,22 +105,22 @@ internal sealed class ExchangeSsoCode(
                 await iam.TokenRepository.CleanupExpiredTokensAsync(current.Id, cancellationToken).ConfigureAwait(false);
 
                 return AppResponses.Success(
-                "Sign-in successful",
-                new LoginResponse(
-                    current.Id,
-                    current.FirstName ?? string.Empty,
-                    current.LastName ?? string.Empty,
-                    current.Email ?? string.Empty,
-                    false,
-                    false,
-                    true,
-                    token,
-                    refreshToken,
-                    session.Data.ToString(),
-                    now.AddMinutes(jwtSettings.Value.AccessTokenExpiryMinutes),
-                    ToUserResponse(current, roles, twoFactorEnabled: false),
-                    userClaims.ToClaimResponses(),
-                    IsMfaEnrollmentRequired(roles)));
+                    "Sign-in successful",
+                    new LoginResponse(
+                        current.Id,
+                        current.FirstName ?? string.Empty,
+                        current.LastName ?? string.Empty,
+                        current.Email ?? string.Empty,
+                        false,
+                        false,
+                        true,
+                        token,
+                        refreshToken,
+                        session.Data.ToString(),
+                        now.AddMinutes(jwtSettings.Value.AccessTokenExpiryMinutes),
+                        ToUserResponse(current, roles, twoFactorEnabled: false),
+                        userClaims.ToClaimResponses(),
+                        IsMfaEnrollmentRequired(roles)));
             },
             cancellationToken: cancellationToken,
             shouldCommit: response => response.IsSuccess)
@@ -127,40 +128,8 @@ internal sealed class ExchangeSsoCode(
     }
 
     /// <summary>The same two-factor challenge a password sign-in returns: a short-lived temporary token only.</summary>
-    private async Task<AppResponse<LoginResponse>> ChallengeAsync(AppUser user, IList<string> roles)
-    {
-        var tempClaims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id),
-            new(ClaimTypes.Name, user.UserName ?? string.Empty),
-            new("temp_auth", "true")
-        };
-
-        var tempToken = await jwtService.CreateTempTokenAsync(tempClaims, TimeSpan.FromMinutes(10)).ConfigureAwait(false);
-
-        if (string.IsNullOrWhiteSpace(tempToken))
-        {
-            ServiceLogDefinitions.LogFailedToGenerateAccessToken(logger, user.Id);
-            return AppResponses.Failure<LoginResponse>("Could not generate temporary authentication token");
-        }
-
-        return AppResponses.Success(
-            "Two-factor authentication required",
-            new LoginResponse(
-                user.Id,
-                user.FirstName ?? string.Empty,
-                user.LastName ?? string.Empty,
-                user.Email ?? string.Empty,
-                true,
-                false,
-                false,
-                tempToken,
-                string.Empty,
-                null,
-                DateTimeOffset.UtcNow.AddMinutes(10),
-                ToUserResponse(user, roles, twoFactorEnabled: true),
-                tempClaims.ToClaimResponses()));
-    }
+    private Task<AppResponse<LoginResponse>> ChallengeAsync(AppUser user, IList<string> roles) =>
+        challenges.CreateAsync(user, ToUserResponse(user, roles, twoFactorEnabled: true));
 
     private bool IsMfaEnrollmentRequired(IEnumerable<string> roles)
     {

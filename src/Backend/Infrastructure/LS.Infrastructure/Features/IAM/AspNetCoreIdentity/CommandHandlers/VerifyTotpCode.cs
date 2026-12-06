@@ -13,6 +13,7 @@ using LS.Domain.Shared.Contracts;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using LS.Infrastructure.Logging;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using LS.SharedKernel.Dtos.Common;
@@ -23,10 +24,15 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OtpNet;
+using System.Security.Claims;
 using System.Security.Cryptography;
 
 namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
+/// <summary>
+/// Completes an authenticator check. A sign-in must carry the challenge token that the password or external sign-in
+/// step issued for this user; finishing authenticator setup needs the caller's own signed-in session instead.
+/// </summary>
 internal sealed class VerifyTotpCode(
     UserManager<AppUser> userManager,
     SignInManager<AppUser> signInManager,
@@ -38,6 +44,7 @@ internal sealed class VerifyTotpCode(
     ISessionService sessionService,
     IHttpContextAccessor httpContextAccessor,
     IOptions<JwtSettings> jwtSettings,
+    SignInChallengeFactory challengeFactory,
     ILogger<VerifyTotpCode> logger) : IRequestHandler<VerifyOtpCommand, AppResponse<VerifyOtpResponse>>
 {
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
@@ -54,170 +61,205 @@ internal sealed class VerifyTotpCode(
             var recordFailedAttempt = false;
             AppUser? user = null;
 
-            var result = await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
-            {
-                recordFailedAttempt = false;
-                user = await userManager.FindByIdAsync(request.UserId).ConfigureAwait(false);
-                if (user is null || !user.IsActive || user.IsDeleted)
+            var result = await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(
+                async () =>
                 {
-                    ServiceLogDefinitions.Log2FAVerificationAttemptNonExistentUser(logger, request.UserId);
-                    return AppResponses.Failure<VerifyOtpResponse>("User not found");
-                }
+                    recordFailedAttempt = false;
+                    user = await userManager.FindByIdAsync(request.UserId).ConfigureAwait(false);
 
-                TotpVerificationResult verification;
-
-                var tempSecret = await iamUnitOfWork.TempTotpSecretRepository
-                    .GetValidTempSecretByUserIdAsync(user.Id)
-                    .ConfigureAwait(false);
-
-                if (tempSecret != null)
-                {
-                    ServiceLogDefinitions.LogUsingTempSecret(logger, user.Id);
-                    var tempSecretDecryption = TryDecryptTotpSecret(user, tempSecret.EncryptedSecret);
-
-                    if (tempSecretDecryption.IsUnavailable)
+                    if (user is null || !user.IsActive || user.IsDeleted)
                     {
-                        return AppResponses.Failure<VerifyOtpResponse>(tempSecretDecryption.Message!);
+                        ServiceLogDefinitions.Log2FAVerificationAttemptNonExistentUser(logger, request.UserId);
+                        return AppResponses.Failure<VerifyOtpResponse>("User not found");
                     }
 
-                    verification = VerifyTotp(tempSecretDecryption.Secret!, request.Code)
-                        ? TotpVerificationResult.Valid()
-                        : TotpVerificationResult.Invalid();
+                    var firstFactor = challengeFactory.Validate(user, request.ChallengeToken);
+                    TotpVerificationResult verification;
 
-                    if (verification.IsValid)
+                    var tempSecret = await iamUnitOfWork.TempTotpSecretRepository
+                        .GetValidTempSecretByUserIdAsync(user.Id)
+                        .ConfigureAwait(false);
+
+                    if (tempSecret != null && !firstFactor)
                     {
-                        await iamUnitOfWork.AppUserTotpSecretRepository.DeactivateUserSecretsAsync(user.Id).ConfigureAwait(false);
-
-                        var newSecret = AppUserTotpSecret.Create(
-                            user.Id,
-                            tempSecret.EncryptedSecret,
-                            user.Id);
-
-                        await iamUnitOfWork.AppUserTotpSecretRepository.CreateAsync(newSecret, cancellationToken).ConfigureAwait(false);
-                        await iamUnitOfWork.TempTotpSecretRepository.DeleteAsync(tempSecret.Id, cancellationToken).ConfigureAwait(false);
-
-                        var enableResult = await userManager.SetTwoFactorEnabledAsync(user, true).ConfigureAwait(false);
-                        if (!enableResult.Succeeded)
+                        if (!IsSignedInAs(user))
                         {
-                            var errors = string.Join("; ", enableResult.Errors.Select(static error => error.Description));
-                            return AppResponses.Failure<VerifyOtpResponse>($"Could not enable two-factor authentication: {errors}");
+                            return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized("Sign in before verifying authenticator setup."));
                         }
 
-                        ServiceLogDefinitions.LogOtpEnabled(logger, user.Id);
+                        ServiceLogDefinitions.LogUsingTempSecret(logger, user.Id);
+                        var tempSecretDecryption = TryDecryptTotpSecret(user, tempSecret.EncryptedSecret);
+
+                        if (tempSecretDecryption.IsUnavailable)
+                        {
+                            return AppResponses.Failure<VerifyOtpResponse>(tempSecretDecryption.Message!);
+                        }
+
+                        verification = VerifyTotp(tempSecretDecryption.Secret!, request.Code)
+                            ? TotpVerificationResult.Valid()
+                            : TotpVerificationResult.Invalid();
+
+                        if (verification.IsValid)
+                        {
+                            await iamUnitOfWork.AppUserTotpSecretRepository.DeactivateUserSecretsAsync(user.Id).ConfigureAwait(false);
+
+                            var newSecret = AppUserTotpSecret.Create(
+                                user.Id,
+                                tempSecret.EncryptedSecret,
+                                user.Id);
+
+                            await iamUnitOfWork.AppUserTotpSecretRepository.CreateAsync(newSecret, cancellationToken).ConfigureAwait(false);
+                            await iamUnitOfWork.TempTotpSecretRepository.DeleteAsync(tempSecret.Id, cancellationToken).ConfigureAwait(false);
+
+                            var enableResult = await userManager.SetTwoFactorEnabledAsync(user, true).ConfigureAwait(false);
+
+                            if (!enableResult.Succeeded)
+                            {
+                                var errors = string.Join("; ", enableResult.Errors.Select(static error => error.Description));
+                                return AppResponses.Failure<VerifyOtpResponse>($"Could not enable two-factor authentication: {errors}");
+                            }
+
+                            ServiceLogDefinitions.LogOtpEnabled(logger, user.Id);
+                        }
                     }
-                }
-                else
-                {
-                    verification = await VerifyUserTotpAsync(user, request.Code, attempts, cancellationToken).ConfigureAwait(false);
-                    recordFailedAttempt = !verification.IsValid && !verification.IsUnavailable && attempts < 3;
-                    if (verification.IsUnavailable)
+                    else
                     {
-                        return AppResponses.Failure<VerifyOtpResponse>(verification.Message!);
+                        if (!firstFactor)
+                        {
+                            ServiceLogDefinitions.LogTwoFactorChallengeRejected(logger, user.Id);
+                            return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized("Sign in again before verifying your authenticator."));
+                        }
+
+                        verification = await VerifyUserTotpAsync(user, request.Code, attempts, cancellationToken).ConfigureAwait(false);
+                        recordFailedAttempt = !verification.IsValid && !verification.IsUnavailable && attempts < 3;
+
+                        if (verification.IsUnavailable)
+                        {
+                            return AppResponses.Failure<VerifyOtpResponse>(verification.Message!);
+                        }
                     }
-                }
 
-                if (!verification.IsValid)
-                {
-                    ServiceLogDefinitions.LogInvalidOtpCode(logger, request.UserId);
-                    return AppResponses.Failure<VerifyOtpResponse>("Invalid verification code. Please try again.");
-                }
+                    if (!verification.IsValid)
+                    {
+                        ServiceLogDefinitions.LogInvalidOtpCode(logger, request.UserId);
+                        return AppResponses.Failure<VerifyOtpResponse>("Invalid verification code. Please try again.");
+                    }
 
-                var requestedSessionId = Guid.CreateVersion7();
-                var sessionCreation = await sessionService.StageSessionAsync(
-                    user.Id,
-                    requestedSessionId,
-                    httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "unknown",
-                    httpContextAccessor.HttpContext?.Request.Headers["User-Agent"].ToString() ?? "unknown",
-                    request.DeviceFingerprint ?? "unknown",
-                    cancellationToken).ConfigureAwait(false);
-
-                if (!sessionCreation.IsSuccess || sessionCreation.Data == Guid.Empty)
-                {
-                    ServiceLogDefinitions.LogFailedToCreateUserSession(logger, user.Id);
-                    return AppResponses.Failure<VerifyOtpResponse>("Could not establish a user session.");
-                }
-
-                var activeSessionId = sessionCreation.Data;
-                var userClaims = await claimsService.GetUserClaimsAsync(user, activeSessionId).ConfigureAwait(false);
-                if (!userClaims.Any())
-                {
-                    return AppResponses.Failure<VerifyOtpResponse>("Could not retrieve user claims");
-                }
-
-                var tokenResponse = await jwtService.CreateTokenAsync(userClaims).ConfigureAwait(false);
-                var tokenExpiry = jwtService.GetTokenExpiry(tokenResponse);
-                var refreshToken = jwtService.CreateRefreshToken();
-                var refreshTokenEntity = LS.Domain.Features.IAM.Users.Entities.RefreshToken.Create(
-                    user.Id,
-                    refreshToken,
-                    DateTimeOffset.UtcNow.AddHours(_jwtSettings.RefreshTokenExpiryHours),
-                    user.Id,
-                    httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString());
-
-                user.RecordSuccessfulLogin();
-                if (!(await userManager.UpdateAsync(user).ConfigureAwait(false)).Succeeded)
-                    return AppResponses.Failure<VerifyOtpResponse>("Could not complete login.");
-                await iamUnitOfWork.TokenRepository.CreateAsync(refreshTokenEntity, cancellationToken).ConfigureAwait(false);
-            await iamUnitOfWork.TokenRepository.CleanupExpiredTokensAsync(user.Id, cancellationToken).ConfigureAwait(false);
-
-                var roles = await userManager.GetRolesAsync(user).ConfigureAwait(false);
-                var twoFactorEnabled = await userManager.GetTwoFactorEnabledAsync(user).ConfigureAwait(false);
-
-                var appUserResponse = new AppUserResponse(
-                    user.Id,
-                    user.UserName ?? string.Empty,
-                    user.FirstName,
-                    user.LastName,
-                    $"{user.FirstName} {user.LastName}".Trim(),
-                    user.PhoneNumber,
-                    user.NationalId,
-                    user.Email ?? string.Empty,
-                    user.Gender.ToDisplayString(),
-                    ProfilePictureUrlMapping.ToCurrentUserRoute(user.ProfilePictureUrl),
-                    user.IsActive,
-                    twoFactorEnabled,
-                    user.RequirePasswordChange,
-                    user.CreatedAt,
-                    user.LastLoginAt,
-                    [.. roles],
-                    user.TenantId,
-                    user.EmployeeId,
-                    user.MemberId
-                );
-
-                var claimsResponse = userClaims.Select(c => new UserClaimsResponse
-                {
-                    Type = c.Type,
-                    Value = c.Value,
-                    ValueType = c.ValueType,
-                    Issuer = c.Issuer,
-                    OriginalIssuer = c.OriginalIssuer,
-                    Properties = c.Properties.ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
-                }).ToList();
-
-                return AppResponses.Success("OTP verification successful",
-                    new VerifyOtpResponse(
-                        tokenResponse,
-                        refreshToken ?? string.Empty,
+                    var requestedSessionId = Guid.CreateVersion7();
+                    var sessionCreation = await sessionService.StageSessionAsync(
                         user.Id,
-                        activeSessionId.ToString(),
-                        true,
-                        tokenExpiry,
-                        appUserResponse,
-                        claimsResponse));
-            }, cancellationToken: cancellationToken, shouldCommit: response => response.IsSuccess).ConfigureAwait(false);
+                        requestedSessionId,
+                        httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "unknown",
+                        httpContextAccessor.HttpContext?.Request.Headers["User-Agent"].ToString() ?? "unknown",
+                        request.DeviceFingerprint ?? "unknown",
+                        cancellationToken)
+                        .ConfigureAwait(false);
+
+                    if (!sessionCreation.IsSuccess || sessionCreation.Data == Guid.Empty)
+                    {
+                        ServiceLogDefinitions.LogFailedToCreateUserSession(logger, user.Id);
+                        return AppResponses.Failure<VerifyOtpResponse>("Could not establish a user session.");
+                    }
+
+                    var activeSessionId = sessionCreation.Data;
+                    var userClaims = await claimsService.GetUserClaimsAsync(user, activeSessionId).ConfigureAwait(false);
+
+                    if (!userClaims.Any())
+                    {
+                        return AppResponses.Failure<VerifyOtpResponse>("Could not retrieve user claims");
+                    }
+
+                    var tokenResponse = await jwtService.CreateTokenAsync(userClaims).ConfigureAwait(false);
+                    var tokenExpiry = jwtService.GetTokenExpiry(tokenResponse);
+                    var refreshToken = jwtService.CreateRefreshToken();
+                    var refreshTokenEntity = LS.Domain.Features.IAM.Users.Entities.RefreshToken.Create(
+                        user.Id,
+                        refreshToken,
+                        DateTimeOffset.UtcNow.AddHours(_jwtSettings.RefreshTokenExpiryHours),
+                        user.Id,
+                        httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString());
+
+                    user.RecordSuccessfulLogin();
+
+                    if (!(await userManager.UpdateAsync(user).ConfigureAwait(false)).Succeeded)
+                    {
+                        return AppResponses.Failure<VerifyOtpResponse>("Could not complete login.");
+                    }
+
+                    await iamUnitOfWork.TokenRepository.CreateAsync(refreshTokenEntity, cancellationToken).ConfigureAwait(false);
+                    await iamUnitOfWork.TokenRepository.CleanupExpiredTokensAsync(user.Id, cancellationToken).ConfigureAwait(false);
+
+                    var roles = await userManager.GetRolesAsync(user).ConfigureAwait(false);
+                    var twoFactorEnabled = await userManager.GetTwoFactorEnabledAsync(user).ConfigureAwait(false);
+
+                    var appUserResponse = new AppUserResponse(
+                        user.Id,
+                        user.UserName ?? string.Empty,
+                        user.FirstName,
+                        user.LastName,
+                        $"{user.FirstName} {user.LastName}".Trim(),
+                        user.PhoneNumber,
+                        user.NationalId,
+                        user.Email ?? string.Empty,
+                        user.Gender.ToDisplayString(),
+                        ProfilePictureUrlMapping.ToCurrentUserRoute(user.ProfilePictureUrl),
+                        user.IsActive,
+                        twoFactorEnabled,
+                        user.RequirePasswordChange,
+                        user.CreatedAt,
+                        user.LastLoginAt,
+                        [.. roles],
+                        user.TenantId,
+                        user.EmployeeId,
+                        user.MemberId
+                    );
+
+                    var claimsResponse = userClaims.Select(c => new UserClaimsResponse
+                    {
+                        Type = c.Type,
+                        Value = c.Value,
+                        ValueType = c.ValueType,
+                        Issuer = c.Issuer,
+                        OriginalIssuer = c.OriginalIssuer,
+                        Properties = c.Properties.ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
+                    })
+                        .ToList();
+
+                    return AppResponses.Success(
+                    "OTP verification successful",
+                        new VerifyOtpResponse(
+                            tokenResponse,
+                            refreshToken ?? string.Empty,
+                            user.Id,
+                            activeSessionId.ToString(),
+                            true,
+                            tokenExpiry,
+                            appUserResponse,
+                            claimsResponse));
+                },
+                cancellationToken: cancellationToken,
+                shouldCommit: response => response.IsSuccess)
+                .ConfigureAwait(false);
 
             if (result.IsSuccess)
             {
                 await cache.RemoveAsync(attemptKey, cancellationToken).ConfigureAwait(false);
+
                 if (request.RememberDevice)
+                {
                     await signInManager.RememberTwoFactorClientAsync(user!).ConfigureAwait(false);
+                }
+
                 await signInManager.SignInAsync(user!, request.RememberMe).ConfigureAwait(false);
             }
             else if (recordFailedAttempt)
             {
-                await cache.SetStringAsync(attemptKey, (attempts + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) }, cancellationToken).ConfigureAwait(false);
+                await cache.SetStringAsync(
+                    attemptKey,
+                    (attempts + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) },
+                    cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             return result;
@@ -229,14 +271,32 @@ internal sealed class VerifyTotpCode(
         }
     }
 
+    /// <summary>Authenticator setup is finished from the user's own signed-in session, never anonymously.</summary>
+    private bool IsSignedInAs(AppUser user)
+    {
+        var caller = httpContextAccessor.HttpContext?.User;
+
+        return caller?.Identity?.IsAuthenticated == true
+            && !string.IsNullOrEmpty(caller.FindFirstValue("session_id"))
+            && caller.FindFirstValue(ClaimTypes.NameIdentifier) == user.Id
+            && caller.FindFirstValue("tenant_id") == user.TenantId.ToString();
+    }
+
     private async Task<TotpVerificationResult> VerifyUserTotpAsync(AppUser user, string code, int attempts, CancellationToken ct)
     {
         var userId = user.Id;
+
         if (attempts >= 3)
+        {
             return TotpVerificationResult.Invalid();
+        }
 
         var secretEntity = await iamUnitOfWork.AppUserTotpSecretRepository.GetActiveSecretByUserIdAsync(userId).ConfigureAwait(false);
-        if (secretEntity == null) return TotpVerificationResult.Invalid();
+
+        if (secretEntity == null)
+        {
+            return TotpVerificationResult.Invalid();
+        }
 
         var secretDecryption = TryDecryptTotpSecret(user, secretEntity.EncryptedSecret);
 
@@ -246,7 +306,9 @@ internal sealed class VerifyTotpCode(
         }
 
         if (!VerifyTotp(secretDecryption.Secret!, code))
+        {
             return TotpVerificationResult.Invalid();
+        }
 
         secretEntity.MarkAsUsed();
 

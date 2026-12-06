@@ -156,6 +156,15 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // Finishing authenticator setup runs in the signed-in session; a sign-in carries its challenge token instead.
+        if (string.IsNullOrEmpty(request.ChallengeToken))
+        {
+            return SendWithRefreshDataAsync<VerifyOtpResponse>(
+                HttpMethod.Post,
+                Format(_apiSettings.Endpoints.Iam.Users.VerifyTotp),
+                request);
+        }
+
         return apiClient.SendAsync<VerifyOtpResponse>(
             HttpMethod.Post,
             Format(_apiSettings.Endpoints.Iam.Users.VerifyTotp),

@@ -55,6 +55,7 @@ public static class IamModuleDI
         services.AddScoped<IamAccessActivator>();
         services.AddScoped<IamDelegation>();
         services.AddScoped<SsoCodeStore>();
+        services.AddScoped<SignInChallengeFactory>();
         services.AddScoped<LS.Application.Features.IAM.ExternalSignIn.Contracts.Interfaces.ISignInDirectoryPolicy, LS.Infrastructure.Features.IAM.ExternalSignIn.Services.SignInDirectoryPolicy>();
         services.AddScoped<IExternalIdentityConnection, ExternalIdentityConnection>();
         services.AddScoped<IMemberPortalAccessService, MemberPortalAccessService>();

@@ -11,6 +11,7 @@ using LS.Domain.Features.HR.Employees.Entities;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using LS.Infrastructure.Logging;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using LS.SharedKernel.Dtos.Common;
@@ -38,22 +39,23 @@ internal sealed class Login(
     IIamUnitOfWork iamUnitOfWork,
     IOptions<JwtSettings> jwtSettings,
     IOptions<MfaSettings> mfaSettings,
+    SignInChallengeFactory challengeFactory,
     ILogger<Login> logger) : IRequestHandler<LoginCommand, AppResponse<LoginResponse>>
 {
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
     private readonly MfaSettings _mfaSettings = mfaSettings.Value;
 
-        public async Task<AppResponse<LoginResponse>> Handle(LoginCommand command, CancellationToken cancellationToken)
+    public async Task<AppResponse<LoginResponse>> Handle(LoginCommand command, CancellationToken cancellationToken)
+    {
+        var loginRequest = command.LoginRequest;
+
+        AppUser? user = null;
+
+        try
         {
-            var loginRequest = command.LoginRequest;
-
-            AppUser? user = null;
-
-            try
-            {
-                user = await userManager.Users
-                    .FirstOrDefaultAsync(u => u.UserName == loginRequest.UserName, cancellationToken)
-                    .ConfigureAwait(false);
+            user = await userManager.Users
+                .FirstOrDefaultAsync(u => u.UserName == loginRequest.UserName, cancellationToken)
+                .ConfigureAwait(false);
 
             if (user == null)
             {
@@ -68,6 +70,7 @@ internal sealed class Login(
             }
 
             var emailConfirmed = await userManager.IsEmailConfirmedAsync(user).ConfigureAwait(false);
+
             if (!emailConfirmed)
             {
                 ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new AuthenticationException("Unconfirmed email"));
@@ -98,6 +101,7 @@ internal sealed class Login(
             }
 
             var twoFactorEnabled = await userManager.GetTwoFactorEnabledAsync(user).ConfigureAwait(false);
+
             if (!twoFactorEnabled)
             {
                 ServiceLogDefinitions.LogUsingTempSecret(logger, user.Id);
@@ -126,158 +130,150 @@ internal sealed class Login(
 
             var rememberedTwoFactorClient = twoFactorEnabled
                 && await signInManager.IsTwoFactorClientRememberedAsync(user).ConfigureAwait(false);
+
             var requiresTwoFactorChallenge = signInResult.RequiresTwoFactor || (twoFactorEnabled && !rememberedTwoFactorClient);
 
             if (requiresTwoFactorChallenge)
             {
-                var tempClaims = new List<Claim>
-                {
-                    new(ClaimTypes.NameIdentifier, user.Id),
-                    new(ClaimTypes.Name, user.UserName ?? string.Empty),
-                    new("temp_auth", "true")
-                };
-
-                var tempToken = await jwtService.CreateTempTokenAsync(tempClaims, TimeSpan.FromMinutes(10)).ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(tempToken))
-                {
-                    ServiceLogDefinitions.LogFailedToGenerateAccessToken(logger, user.Id);
-                    return AppResponses.Failure<LoginResponse>("Could not generate temporary authentication token");
-                }
-
                 var roles = await userManager.GetRolesAsync(user).ConfigureAwait(false);
-                var userInfoWith2FA = appUserResponse with { Roles = [.. roles] };
-
-
-                return AppResponses.Success("Two-factor authentication required", new LoginResponse(
-                    user.Id,
-                    user.FirstName ?? string.Empty,
-                    user.LastName ?? string.Empty,
-                    user.Email ?? string.Empty,
-                    true,
-                    false,
-                    false,
-                    tempToken,
-                    string.Empty,
-                    null,
-                    DateTimeOffset.UtcNow.AddMinutes(10),
-                    userInfoWith2FA,
-                    tempClaims.ToClaimResponses()));
+                return await challengeFactory.CreateAsync(user, appUserResponse with { Roles = [.. roles] }).ConfigureAwait(false);
             }
 
             var authenticatedUserId = user.Id;
             var authenticatedStamp = user.SecurityStamp;
-            var result = await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
-            {
-                user = await userManager.FindByIdAsync(authenticatedUserId).ConfigureAwait(false);
-                if (user is null || !user.IsActive || user.IsDeleted
-                    || !string.Equals(user.SecurityStamp, authenticatedStamp, StringComparison.Ordinal))
-                    return AppResponses.Failure<LoginResponse>(AppError.BusinessRule("Could not complete login. Please sign in again."));
-                var sessionId = Guid.CreateVersion7();
-                var sessionCreationResult = await serviceManager.SessionService.StageSessionAsync(
-                    user.Id,
-                    sessionId,
-                    httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "unknown",
-                    httpContextAccessor.HttpContext?.Request.Headers["User-Agent"].ToString() ?? "unknown",
-                    loginRequest.DeviceFingerprint ?? "unknown",
-                    cancellationToken).ConfigureAwait(false);
-
-                if (!sessionCreationResult.IsSuccess)
+            var result = await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(
+                async () =>
                 {
-                    ServiceLogDefinitions.LogFailedToCreateUserSession(logger, user.Id);
-                    return AppResponses.Failure<LoginResponse>("Could not establish a user session.");
-                }
+                    user = await userManager.FindByIdAsync(authenticatedUserId).ConfigureAwait(false);
 
-                var activeSessionId = sessionCreationResult.Data;
-                if (activeSessionId == Guid.Empty)
-                {
-                    ServiceLogDefinitions.LogFailedToCreateUserSession(logger, user.Id);
-                    return AppResponses.Failure<LoginResponse>("Could not establish a user session.");
-                }
+                    if (user is null || !user.IsActive || user.IsDeleted
+                        || !string.Equals(user.SecurityStamp, authenticatedStamp, StringComparison.Ordinal))
+                    {
+                        return AppResponses.Failure<LoginResponse>(AppError.BusinessRule("Could not complete login. Please sign in again."));
+                    }
 
-                var userClaims = await claimsService.GetUserClaimsAsync(user, activeSessionId).ConfigureAwait(false);
-                if (!userClaims.Any())
-                {
-                    ServiceLogDefinitions.LogFailedToGetUserClaims(logger, user.Id);
-                    return AppResponses.Failure<LoginResponse>("Could not retrieve user claims");
-                }
+                    var sessionId = Guid.CreateVersion7();
+                    var sessionCreationResult = await serviceManager.SessionService.StageSessionAsync(
+                        user.Id,
+                        sessionId,
+                        httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "unknown",
+                        httpContextAccessor.HttpContext?.Request.Headers["User-Agent"].ToString() ?? "unknown",
+                        loginRequest.DeviceFingerprint ?? "unknown",
+                        cancellationToken)
+                        .ConfigureAwait(false);
 
-                var tokenResponse = await jwtService.CreateTokenAsync(userClaims).ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(tokenResponse))
-                {
-                    ServiceLogDefinitions.LogFailedToGenerateAccessToken(logger, user.Id);
-                    return AppResponses.Failure<LoginResponse>("Could not generate authentication token");
-                }
+                    if (!sessionCreationResult.IsSuccess)
+                    {
+                        ServiceLogDefinitions.LogFailedToCreateUserSession(logger, user.Id);
+                        return AppResponses.Failure<LoginResponse>("Could not establish a user session.");
+                    }
 
-                var refreshToken = jwtService.CreateRefreshToken();
-                if (string.IsNullOrWhiteSpace(refreshToken))
-                {
-                    ServiceLogDefinitions.LogFailedToGenerateRefreshToken(logger, user.Id);
-                    return AppResponses.Failure<LoginResponse>("Could not generate refresh token");
-                }
+                    var activeSessionId = sessionCreationResult.Data;
 
-                var refreshTokenEntity = LS.Domain.Features.IAM.Users.Entities.RefreshToken.Create(
-                    user.Id,
-                    refreshToken,
-                    DateTimeOffset.UtcNow.AddHours(_jwtSettings.RefreshTokenExpiryHours),
-                    user.Id,
-                    httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString());
+                    if (activeSessionId == Guid.Empty)
+                    {
+                        ServiceLogDefinitions.LogFailedToCreateUserSession(logger, user.Id);
+                        return AppResponses.Failure<LoginResponse>("Could not establish a user session.");
+                    }
 
-                var jwtHandler = new JwtSecurityTokenHandler();
-                var jwt = jwtHandler.ReadJwtToken(tokenResponse);
-                var tokenExpiry = jwt.ValidTo;
+                    var userClaims = await claimsService.GetUserClaimsAsync(user, activeSessionId).ConfigureAwait(false);
 
-                if (!jwtService.IsTokenValid(tokenResponse))
-                {
-                    var tokenException = new SecurityTokenException("Token validation failed");
-                    ServiceLogDefinitions.LogInvalidTokenWithException(logger, tokenException);
-                    return AppResponses.Failure<LoginResponse>("Invalid authentication token");
-                }
+                    if (!userClaims.Any())
+                    {
+                        ServiceLogDefinitions.LogFailedToGetUserClaims(logger, user.Id);
+                        return AppResponses.Failure<LoginResponse>("Could not retrieve user claims");
+                    }
 
-                var rolesResponse = await userManager.GetRolesAsync(user).ConfigureAwait(false);
-                var userRoles = new Collection<string>(rolesResponse.ToList());
-                var mfaEnrollmentRequired = IsMfaEnrollmentRequired(twoFactorEnabled, rolesResponse);
-                // Reload the user via UserManager to ensure we operate on the EF-tracked instance
-                var trackedUser = await userManager.FindByIdAsync(user.Id).ConfigureAwait(false);
-                if (trackedUser == null)
-                {
-                    ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new InvalidOperationException("User disappeared from store before update"));
-                    return AppResponses.Failure<LoginResponse>("Could not complete login.");
-                }
+                    var tokenResponse = await jwtService.CreateTokenAsync(userClaims).ConfigureAwait(false);
 
-                trackedUser.RecordSuccessfulLogin();
-                var finalAppUserResponse = appUserResponse with { Roles = userRoles, LastLoginAt = trackedUser.LastLoginAt };
+                    if (string.IsNullOrWhiteSpace(tokenResponse))
+                    {
+                        ServiceLogDefinitions.LogFailedToGenerateAccessToken(logger, user.Id);
+                        return AppResponses.Failure<LoginResponse>("Could not generate authentication token");
+                    }
 
-                var userUpdateResult = await userManager.UpdateAsync(trackedUser).ConfigureAwait(false);
-                if (!userUpdateResult.Succeeded)
-                {
-                    var updateError = string.Join("; ", userUpdateResult.Errors.Select(e => e.Description));
-                    ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new InvalidOperationException(updateError));
-                    return AppResponses.Failure<LoginResponse>("Could not complete login.");
-                }
+                    var refreshToken = jwtService.CreateRefreshToken();
+
+                    if (string.IsNullOrWhiteSpace(refreshToken))
+                    {
+                        ServiceLogDefinitions.LogFailedToGenerateRefreshToken(logger, user.Id);
+                        return AppResponses.Failure<LoginResponse>("Could not generate refresh token");
+                    }
+
+                    var refreshTokenEntity = LS.Domain.Features.IAM.Users.Entities.RefreshToken.Create(
+                        user.Id,
+                        refreshToken,
+                        DateTimeOffset.UtcNow.AddHours(_jwtSettings.RefreshTokenExpiryHours),
+                        user.Id,
+                        httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString());
+
+                    var jwtHandler = new JwtSecurityTokenHandler();
+                    var jwt = jwtHandler.ReadJwtToken(tokenResponse);
+                    var tokenExpiry = jwt.ValidTo;
+
+                    if (!jwtService.IsTokenValid(tokenResponse))
+                    {
+                        var tokenException = new SecurityTokenException("Token validation failed");
+                        ServiceLogDefinitions.LogInvalidTokenWithException(logger, tokenException);
+                        return AppResponses.Failure<LoginResponse>("Invalid authentication token");
+                    }
+
+                    var rolesResponse = await userManager.GetRolesAsync(user).ConfigureAwait(false);
+                    var userRoles = new Collection<string>(rolesResponse.ToList());
+                    var mfaEnrollmentRequired = IsMfaEnrollmentRequired(twoFactorEnabled, rolesResponse);
+                    // Reload the user via UserManager to ensure we operate on the EF-tracked instance
+                    var trackedUser = await userManager.FindByIdAsync(user.Id).ConfigureAwait(false);
+
+                    if (trackedUser == null)
+                    {
+                        ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new InvalidOperationException("User disappeared from store before update"));
+                        return AppResponses.Failure<LoginResponse>("Could not complete login.");
+                    }
+
+                    trackedUser.RecordSuccessfulLogin();
+                    var finalAppUserResponse = appUserResponse with { Roles = userRoles, LastLoginAt = trackedUser.LastLoginAt };
+
+                    var userUpdateResult = await userManager.UpdateAsync(trackedUser).ConfigureAwait(false);
+
+                    if (!userUpdateResult.Succeeded)
+                    {
+                        var updateError = string.Join("; ", userUpdateResult.Errors.Select(e => e.Description));
+                        ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new InvalidOperationException(updateError));
+                        return AppResponses.Failure<LoginResponse>("Could not complete login.");
+                    }
 
 
-                await iamUnitOfWork.TokenRepository.CreateAsync(refreshTokenEntity, cancellationToken).ConfigureAwait(false);
-                await iamUnitOfWork.TokenRepository.CleanupExpiredTokensAsync(user.Id, cancellationToken).ConfigureAwait(false);
+                    await iamUnitOfWork.TokenRepository.CreateAsync(refreshTokenEntity, cancellationToken).ConfigureAwait(false);
+                    await iamUnitOfWork.TokenRepository.CleanupExpiredTokensAsync(user.Id, cancellationToken).ConfigureAwait(false);
 
 
-                return AppResponses.Success("Login successful", new LoginResponse(
-                    user.Id,
-                    user.FirstName ?? string.Empty,
-                    user.LastName ?? string.Empty,
-                    user.Email ?? string.Empty,
-                    false,
-                    false,
-                    true,
-                    tokenResponse,
-                    refreshToken,
-                    activeSessionId.ToString(),
-                    tokenExpiry,
-                    finalAppUserResponse,
-                    userClaims.ToClaimResponses(),
-                    mfaEnrollmentRequired));
-            }, cancellationToken: cancellationToken, shouldCommit: response => response.IsSuccess).ConfigureAwait(false);
+                    return AppResponses.Success(
+                    "Login successful",
+                    new LoginResponse(
+                        user.Id,
+                        user.FirstName ?? string.Empty,
+                        user.LastName ?? string.Empty,
+                        user.Email ?? string.Empty,
+                        false,
+                        false,
+                        true,
+                        tokenResponse,
+                        refreshToken,
+                        activeSessionId.ToString(),
+                        tokenExpiry,
+                        finalAppUserResponse,
+                        userClaims.ToClaimResponses(),
+                        mfaEnrollmentRequired));
+                },
+                cancellationToken: cancellationToken,
+                shouldCommit: response => response.IsSuccess)
+                .ConfigureAwait(false);
+
             if (result.IsSuccess)
+            {
                 await signInManager.SignInWithClaimsAsync(user!, loginRequest.RememberMe, [new Claim("amr", "pwd")]).ConfigureAwait(false);
+            }
+
             return result;
         }
         catch (InvalidOperationException ex) when (ex.Message != null && (ex.Message.Contains("already being tracked") || ex.Message.Contains("cannot be tracked")))

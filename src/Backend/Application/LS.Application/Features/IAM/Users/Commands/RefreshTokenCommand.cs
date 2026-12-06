@@ -4,8 +4,10 @@ using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.IAM.Users.Commands;
 
-public sealed record RefreshTokenCommand(RefreshTokenRequest Request) : IRequest<AppResponse<RefreshTokenResponse>>;
+// No cache invalidation: Rotates session credentials. Refresh, token and session stores manage their own lifecycle.
+public sealed record RefreshTokenCommand(RefreshTokenRequest Request) : IRequest<AppResponse<RefreshTokenResponse>>, INoCacheInvalidation;
 

@@ -28,6 +28,9 @@ internal sealed class Fido2CredentialConfiguration : IEntityTypeConfiguration<Fi
         builder.Property(x => x.CredType)
             .HasMaxLength(50);
 
+        builder.Property(x => x.RelyingPartyDomain)
+            .HasMaxLength(253);
+
         builder.HasOne(x => x.User)
             .WithMany(u => u.Fido2Credentials)
             .HasForeignKey(x => x.UserId)

@@ -4,6 +4,7 @@ using LS.Domain.Features.Banking.Shares.Entities;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Shares.Commands;
 
@@ -13,7 +14,7 @@ public record CreateShareProductCommand(
     string Description,
     decimal PricePerShare,
     int MinimumShares
-) : IRequest<AppResponse<Guid>>;
+) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal partial class CreateShareProductCommandHandler(
     IBankingUnitOfWork unitOfWork,

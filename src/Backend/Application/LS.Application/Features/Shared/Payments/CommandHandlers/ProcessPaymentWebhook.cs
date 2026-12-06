@@ -6,13 +6,14 @@ using LS.Domain.Features.Shared.Payments.Events;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Shared.Payments.Dtos;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Shared.Payments.CommandHandlers;
 
 public sealed record ProcessPaymentWebhookCommand(
     string Provider,
     string Payload,
-    string SignatureHeader) : IRequest<AppResponse<PaymentWebhookVerificationResponse>>;
+    string SignatureHeader) : IRequest<AppResponse<PaymentWebhookVerificationResponse>>, INoCacheInvalidation;
 
 internal sealed class ProcessPaymentWebhookCommandHandler(
     IPaymentWebhookVerifier paymentWebhookVerifier,

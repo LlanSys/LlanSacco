@@ -5,14 +5,17 @@ using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
 using LS.Domain.Features.IAM.Users.Entities;
+using LS.Domain.Shared.Contracts.Settings;
+using Microsoft.Extensions.Options;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
 
 namespace LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 
-public class PasskeyService(IFido2 fido2) : IPasskeyService
+public class PasskeyService(IFido2 fido2, IOptions<PasskeySettings> passkeySettings) : IPasskeyService
 {
     private readonly IFido2 _fido2 = fido2;
+    private readonly string? _relyingPartyDomain = PasskeyRelyingParty.Normalize(passkeySettings?.Value.ServerDomain);
 
     public Task<JsonElement> RequestNewCredentialAsync(AppUser user, System.Collections.Generic.IEnumerable<Fido2Credential> existingCredentials, CancellationToken cancellationToken = default)
     {
@@ -43,9 +46,9 @@ public class PasskeyService(IFido2 fido2) : IPasskeyService
     public async Task<Fido2Credential> MakeNewCredentialAsync(AppUser user, JsonElement attestationResponse, JsonElement originalOptions, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user, nameof(user));
-        var response = attestationResponse.Deserialize<AuthenticatorAttestationRawResponse>() 
+        var response = attestationResponse.Deserialize<AuthenticatorAttestationRawResponse>()
             ?? throw new ArgumentException("Invalid attestation response.");
-            
+
         var options = originalOptions.Deserialize<CredentialCreateOptions>()
             ?? throw new ArgumentException("Invalid original options.");
 
@@ -56,12 +59,15 @@ public class PasskeyService(IFido2 fido2) : IPasskeyService
             return await Task.FromResult(true).ConfigureAwait(false);
         };
 
-        var success = await _fido2.MakeNewCredentialAsync(new MakeNewCredentialParams
-        {
-            AttestationResponse = response,
-            OriginalOptions = options,
-            IsCredentialIdUniqueToUserCallback = callback
-        }, cancellationToken).ConfigureAwait(false);
+        var success = await _fido2.MakeNewCredentialAsync(
+            new MakeNewCredentialParams
+            {
+                AttestationResponse = response,
+                OriginalOptions = options,
+                IsCredentialIdUniqueToUserCallback = callback
+            },
+            cancellationToken)
+            .ConfigureAwait(false);
 
         var credential = new Fido2Credential
         {
@@ -73,6 +79,7 @@ public class PasskeyService(IFido2 fido2) : IPasskeyService
             CredType = "public-key",
             RegDate = DateTimeOffset.UtcNow,
             AaGuid = success.AaGuid,
+            RelyingPartyDomain = _relyingPartyDomain,
             CreatedBy = user.Id,
             CreatedAt = DateTimeOffset.UtcNow
         };
@@ -107,14 +114,17 @@ public class PasskeyService(IFido2 fido2) : IPasskeyService
             return await Task.FromResult(true).ConfigureAwait(false);
         };
 
-        var res = await _fido2.MakeAssertionAsync(new MakeAssertionParams
-        {
-            AssertionResponse = response,
-            OriginalOptions = options,
-            StoredPublicKey = storedPublicKey,
-            StoredSignatureCounter = storedSignCount,
-            IsUserHandleOwnerOfCredentialIdCallback = callback
-        }, cancellationToken).ConfigureAwait(false);
+        var res = await _fido2.MakeAssertionAsync(
+            new MakeAssertionParams
+            {
+                AssertionResponse = response,
+                OriginalOptions = options,
+                StoredPublicKey = storedPublicKey,
+                StoredSignatureCounter = storedSignCount,
+                IsUserHandleOwnerOfCredentialIdCallback = callback
+            },
+            cancellationToken)
+            .ConfigureAwait(false);
 
         return res.SignCount;
     }

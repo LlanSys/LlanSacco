@@ -1,11 +1,14 @@
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
 using LS.Application.Features.IAM.Users.Queries;
 using LS.Domain.Features.IAM.Users.Entities;
+using LS.Domain.Shared.Contracts.Settings;
+using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -15,7 +18,8 @@ namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.QueryHandlers;
 
 internal sealed class GetPasskeys(
     IUserContextService userContext,
-    UserManager<AppUser> userManager) : IRequestHandler<GetPasskeysQuery, AppResponse<IReadOnlyList<PasskeyResponse>>>
+    UserManager<AppUser> userManager,
+    IOptions<PasskeySettings> passkeySettings) : IRequestHandler<GetPasskeysQuery, AppResponse<IReadOnlyList<PasskeyResponse>>>
 {
     public async Task<AppResponse<IReadOnlyList<PasskeyResponse>>> Handle(GetPasskeysQuery request, CancellationToken cancellationToken)
     {
@@ -35,8 +39,15 @@ internal sealed class GetPasskeys(
             return AppResponses.NotFound<IReadOnlyList<PasskeyResponse>>("User not found.");
         }
 
+        var serverDomain = passkeySettings.Value.ServerDomain;
         var passkeys = user.Fido2Credentials
-            .Select(c => new PasskeyResponse(c.Id, "Passkey - " + c.RegDate.ToString("MMM dd, yyyy", System.Globalization.CultureInfo.CurrentCulture), c.RegDate))
+            .OrderBy(c => c.RegDate)
+            .Select(c => new PasskeyResponse(
+                c.Id,
+                "Passkey - " + c.RegDate.ToString("MMM dd, yyyy", System.Globalization.CultureInfo.CurrentCulture),
+                c.RegDate,
+                PasskeyRelyingParty.Normalize(c.RelyingPartyDomain),
+                PasskeyRelyingParty.IsUsableAt(c.RelyingPartyDomain, serverDomain)))
             .ToList();
 
         return AppResponses.Success<IReadOnlyList<PasskeyResponse>>(passkeys);

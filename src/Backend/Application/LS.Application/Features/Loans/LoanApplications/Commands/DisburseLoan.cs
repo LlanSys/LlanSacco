@@ -11,7 +11,7 @@ using MediatR;
 namespace LS.Application.Features.Loans.LoanApplications.Commands;
 
 public sealed record DisburseLoanCommand(Guid LoanApplicationId, Guid? BranchId = null,
-    Guid? CostCenterId = null, Guid? PaymentChannelGlAccountId = null) : IRequest<AppResponse<bool>>;
+    Guid? CostCenterId = null, Guid? PaymentChannelGlAccountId = null) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class DisburseLoanCommandHandler(
     ILoansUnitOfWork unitOfWork, IEnumerable<IAmortizationStrategy> strategies,

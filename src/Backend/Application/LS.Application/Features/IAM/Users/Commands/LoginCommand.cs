@@ -4,7 +4,9 @@ using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.IAM.Users.Commands;
 
-public sealed record LoginCommand(LoginRequest LoginRequest) : IRequest<AppResponse<LoginResponse>>;
+// No cache invalidation: Authenticates the user and records session/device state. Security and device reads use current data.
+public sealed record LoginCommand(LoginRequest LoginRequest) : IRequest<AppResponse<LoginResponse>>, INoCacheInvalidation;

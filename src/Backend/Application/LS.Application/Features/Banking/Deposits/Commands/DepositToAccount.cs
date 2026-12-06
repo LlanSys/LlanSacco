@@ -9,10 +9,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Deposits.Commands;
 
-public record DepositToAccountCommand(Guid AccountId, DepositTransactionRequest Request) : IRequest<AppResponse<DepositTransactionResponse>>;
+public record DepositToAccountCommand(Guid AccountId, DepositTransactionRequest Request) : IRequest<AppResponse<DepositTransactionResponse>>, INoCacheInvalidation;
 
 internal class DepositToAccountCommandHandler(
     IBankingUnitOfWork unitOfWork,

@@ -14,7 +14,7 @@ LlanSacco uses PostgreSQL as its only database provider within a modular monolit
    - `src/Backend/Persistence/LS.Persistence/Migrations/LoansPostgreSqlDB`
    - `src/Backend/Persistence/LS.Persistence/Features/Shared/DataContext/Migrations/SharedPostgreSqlDB`
    - `src/Backend/Persistence/LS.Persistence/Features/ControlPlane/DataContext/Migrations/ControlPlanePostgreSqlDB`
-   - `src/Backend/Persistence/LS.Persistence/Features/IAM/DataContext/Migrations/IamPostgreSqlDB`
+   - `src/Backend/Persistence/LS.Persistence/Migrations/IamPostgreSqlDB` (the IAM snapshot lives here; the oldest IAM migrations remain under `Features/IAM/DataContext/Migrations/IamPostgreSqlDB`, but new ones go beside the snapshot)
 
 ## How to generate a Migration
 

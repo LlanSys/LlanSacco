@@ -4,6 +4,7 @@ using LS.Domain.Features.Banking.Shares.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Shares.Commands;
 
@@ -17,7 +18,7 @@ public sealed record RecordOpeningShareHoldingCommand(
     int NumberOfShares,
     decimal BookValue,
     DateTimeOffset Cutoff,
-    string Reference) : IRequest<AppResponse<Guid>>;
+    string Reference) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class RecordOpeningShareHoldingCommandHandler(
     IBankingUnitOfWork unitOfWork,

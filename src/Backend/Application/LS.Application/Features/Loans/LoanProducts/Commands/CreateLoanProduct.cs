@@ -8,10 +8,11 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.LoanProducts.Commands;
 
-public class CreateLoanProductCommand : IRequest<AppResponse<Guid>>
+public class CreateLoanProductCommand : IRequest<AppResponse<Guid>>, INoCacheInvalidation
 {
     public required string ProductCode { get; set; }
     public required string ProductName { get; set; }

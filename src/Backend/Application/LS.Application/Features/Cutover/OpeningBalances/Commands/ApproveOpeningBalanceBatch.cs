@@ -4,6 +4,7 @@ using LS.Domain.Features.Cutover.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Cutover.OpeningBalances.Commands;
 
@@ -11,7 +12,7 @@ namespace LS.Application.Features.Cutover.OpeningBalances.Commands;
 /// The checker's approval of the exact dry-run result. It requires a clean dry run, an approver other than the
 /// preparer, rows unchanged since the dry run (content hash), and no other opened book for the tenant.
 /// </summary>
-public sealed record ApproveOpeningBalanceBatchCommand(Guid BatchId) : IRequest<AppResponse<bool>>;
+public sealed record ApproveOpeningBalanceBatchCommand(Guid BatchId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ApproveOpeningBalanceBatchCommandHandler(
     ICutoverUnitOfWork unitOfWork,

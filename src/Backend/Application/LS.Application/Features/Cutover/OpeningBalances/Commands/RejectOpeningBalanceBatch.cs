@@ -3,11 +3,12 @@ using LS.Domain.Features.Cutover.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Cutover.OpeningBalances.Commands;
 
 /// <summary>Rejects a batch before posting, with a reason. A corrected batch is staged as a new batch.</summary>
-public sealed record RejectOpeningBalanceBatchCommand(Guid BatchId, string Reason) : IRequest<AppResponse<bool>>;
+public sealed record RejectOpeningBalanceBatchCommand(Guid BatchId, string Reason) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class RejectOpeningBalanceBatchCommandHandler(
     ICutoverUnitOfWork unitOfWork,

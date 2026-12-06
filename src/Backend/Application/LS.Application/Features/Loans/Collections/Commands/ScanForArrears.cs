@@ -4,10 +4,11 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.Collections.Commands;
 
-public record ScanForArrearsCommand() : IRequest<AppResponse<bool>>;
+public record ScanForArrearsCommand() : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal partial class ScanForArrearsCommandHandler(
     ILogger<ScanForArrearsCommandHandler> logger

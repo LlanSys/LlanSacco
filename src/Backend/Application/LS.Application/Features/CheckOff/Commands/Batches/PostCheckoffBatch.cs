@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace LS.Application.Features.CheckOff.Commands.Batches;
 
-public record PostCheckoffBatchCommand(Guid BatchId) : IRequest<AppResponse<bool>>;
+public record PostCheckoffBatchCommand(Guid BatchId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class PostCheckoffBatchCommandHandler(
     ICheckOffUnitOfWork unitOfWork,

@@ -81,8 +81,10 @@ internal sealed class IamAuthEndpointSettings
     public string PasskeyLoginOptions { get; init; } = "api/v{version}/iam/auth/passkey/login/options";
 
     public string PasskeyLogin { get; init; } = "api/v{version}/iam/auth/passkey/login";
-    
+
     public string Passkeys { get; init; } = "api/v{version}/iam/auth/passkeys";
+
+    public string RemovePasskey { get; init; } = "api/v{version}/iam/auth/passkeys/{passkeyId}";
 }
 
 internal sealed class IamUserEndpointSettings

@@ -9,10 +9,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Deposits.Commands;
 
-public record CreateDepositProductCommand(CreateDepositProductRequest Request) : IRequest<AppResponse<DepositProductResponse>>;
+public record CreateDepositProductCommand(CreateDepositProductRequest Request) : IRequest<AppResponse<DepositProductResponse>>, INoCacheInvalidation;
 
 internal class CreateDepositProductCommandHandler(
     IBankingUnitOfWork unitOfWork,

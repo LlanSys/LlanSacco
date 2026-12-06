@@ -6,6 +6,7 @@ using LS.Domain.Shared.Contracts.Specifications;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.CheckOff.Commands.Batches;
 
@@ -13,7 +14,7 @@ public record UploadCheckoffBatchCommand(
     Guid EmployerId,
     string BatchReference,
     DateTime ProcessingPeriod,
-    List<CheckoffRowDto> Rows) : IRequest<AppResponse<Guid>>;
+    List<CheckoffRowDto> Rows) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class UploadCheckoffBatchCommandHandler(
     ICheckOffUnitOfWork unitOfWork,

@@ -27,7 +27,7 @@
             <div class="d-flex align-center gap-3">
                 @if (AuthSession.HasPermission("employees.create"))
                 {
-                    <MudButton Variant="Variant.Outlined"
+                    <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
                                StartIcon="@Icons.Material.Filled.Badge"
                                OnClick="@(() => OpenFormDialogAsync(null))">Create employee</MudButton>

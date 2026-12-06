@@ -14,7 +14,7 @@
 .session-lifecycle-dialog {
     display: grid;
     gap: 1.1rem;
-    width: min(26rem, calc(100vw - 2rem));
+    width: min(26rem, calc(100vw - 3rem));
     padding: 1.5rem;
     border: 1px solid var(--mud-palette-lines-default);
     border-radius: 0.85rem;

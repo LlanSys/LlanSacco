@@ -6,12 +6,14 @@ using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using LS.Infrastructure.Logging;
+using LS.Infrastructure.Features.IAM.Authorization;
 
 namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
 internal sealed class UpdateUserRoles(
     UserManager<AppUser> userManager,
     RoleManager<AppRole> roleManager,
+    IamDelegation delegation,
     ILogger<UpdateUserRoles> logger)
     : IRequestHandler<UpdateUserRolesCommand, AppResponse<UserRolesResponse>>
 {
@@ -20,6 +22,7 @@ internal sealed class UpdateUserRoles(
         try
         {
             var user = await userManager.FindByIdAsync(command.UserId).ConfigureAwait(false);
+
             if (user is null)
             {
                 return AppResponses.NotFound<UserRolesResponse>("User not found.");
@@ -41,12 +44,19 @@ internal sealed class UpdateUserRoles(
             }
 
             var existingRoles = await userManager.GetRolesAsync(user).ConfigureAwait(false);
+
+            if (!await delegation.CanChangeRolesAsync(existingRoles, requestedRoles, cancellationToken).ConfigureAwait(false))
+            {
+                return AppResponses.Failure<UserRolesResponse>(AppError.Forbidden(DelegationMessages.Roles));
+            }
+
             var rolesToRemove = existingRoles.Except(requestedRoles, StringComparer.OrdinalIgnoreCase).ToList();
             var rolesToAdd = requestedRoles.Except(existingRoles, StringComparer.OrdinalIgnoreCase).ToList();
 
             if (rolesToRemove.Count > 0)
             {
                 var removeResult = await userManager.RemoveFromRolesAsync(user, rolesToRemove).ConfigureAwait(false);
+
                 if (!removeResult.Succeeded)
                 {
                     return AppResponses.Failure<UserRolesResponse>(string.Join(", ", removeResult.Errors.Select(static error => error.Description)));
@@ -56,6 +66,7 @@ internal sealed class UpdateUserRoles(
             if (rolesToAdd.Count > 0)
             {
                 var addResult = await userManager.AddToRolesAsync(user, rolesToAdd).ConfigureAwait(false);
+
                 if (!addResult.Succeeded)
                 {
                     return AppResponses.Failure<UserRolesResponse>(string.Join(", ", addResult.Errors.Select(static error => error.Description)));

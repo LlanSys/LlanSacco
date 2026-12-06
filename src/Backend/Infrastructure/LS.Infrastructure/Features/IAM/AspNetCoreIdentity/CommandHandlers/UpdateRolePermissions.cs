@@ -11,12 +11,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using LS.Infrastructure.Logging;
+using LS.Infrastructure.Features.IAM.Authorization;
 
 namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
 internal sealed class UpdateRolePermissions(
     RoleManager<AppRole> roleManager,
     IamDBContext context,
+    IamDelegation delegation,
     ILogger<UpdateRolePermissions> logger)
     : IRequestHandler<UpdateRolePermissionsCommand, AppResponse<RolePermissionsResponse>>
 {
@@ -25,6 +27,7 @@ internal sealed class UpdateRolePermissions(
         try
         {
             var role = await roleManager.FindByIdAsync(command.RoleId).ConfigureAwait(false);
+
             if (role is null)
             {
                 return AppResponses.NotFound<RolePermissionsResponse>("Role not found.");
@@ -39,6 +42,7 @@ internal sealed class UpdateRolePermissions(
 
             // Platform permissions are granted to individual host-tenant staff, never through a role.
             var platformKeys = requestedKeys.Where(PlatformPermissions.IsDefined).ToList();
+
             if (platformKeys.Count > 0)
             {
                 return AppResponses.Failure<RolePermissionsResponse>($"Platform permission(s) cannot be assigned to roles: {string.Join(", ", platformKeys)}.");
@@ -65,9 +69,20 @@ internal sealed class UpdateRolePermissions(
                 .Where(static claim => claim.Type == "permission")
                 .ToList();
 
+            var changedKeys = requestedKeys
+                .Except(existingClaims.Select(static claim => claim.Value), StringComparer.OrdinalIgnoreCase)
+                .Concat(existingClaims.Select(static claim => claim.Value)
+                    .Except(requestedKeys, StringComparer.OrdinalIgnoreCase));
+
+            if (!delegation.CanDelegate(changedKeys))
+            {
+                return AppResponses.Failure<RolePermissionsResponse>(AppError.Forbidden(DelegationMessages.Permissions));
+            }
+
             foreach (var claim in existingClaims.Where(claim => !requestedKeys.Contains(claim.Value, StringComparer.OrdinalIgnoreCase)))
             {
                 var removeResult = await roleManager.RemoveClaimAsync(role, claim).ConfigureAwait(false);
+
                 if (!removeResult.Succeeded)
                 {
                     return AppResponses.Failure<RolePermissionsResponse>(string.Join(", ", removeResult.Errors.Select(static error => error.Description)));
@@ -81,6 +96,7 @@ internal sealed class UpdateRolePermissions(
             foreach (var key in requestedKeys.Where(key => !existingKeys.Contains(key)))
             {
                 var addResult = await roleManager.AddClaimAsync(role, new Claim("permission", key)).ConfigureAwait(false);
+
                 if (!addResult.Succeeded)
                 {
                     return AppResponses.Failure<RolePermissionsResponse>(string.Join(", ", addResult.Errors.Select(static error => error.Description)));

@@ -43,6 +43,20 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.DeletedBy)
             .HasMaxLength(100);
 
+        // Usernames and emails are unique within a workspace, not across the platform: one person can hold accounts
+        // in different SACCOs. TenantUserStore enforces the same rule under its admission lock.
+        builder.HasIndex(u => u.NormalizedUserName)
+            .IsUnique(false)
+            .HasDatabaseName("UserNameIndex");
+
+        builder.HasIndex(u => new { u.TenantId, u.NormalizedUserName })
+            .IsUnique()
+            .HasDatabaseName("UX_AppUsers_Tenant_UserName");
+
+        builder.HasIndex(u => new { u.TenantId, u.NormalizedEmail })
+            .IsUnique()
+            .HasDatabaseName("UX_AppUsers_Tenant_Email");
+
         builder.HasIndex(u => u.TenantId)
             .HasDatabaseName("IX_AppUsers_TenantId");
 

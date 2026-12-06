@@ -11,6 +11,8 @@ using LS.Infrastructure.Features.IAM.Users.Seeding;
 using LS.Infrastructure.Features.IAM.Users.Security;
 using LS.Persistence.Features.IAM.DataContext;
 using LS.Persistence.Features.IAM.Extensions;
+using LS.Persistence.Features.IAM.Users.Stores;
+using LS.Infrastructure.Features.IAM.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -33,6 +35,7 @@ public static class IamModuleDI
 
         services.AddIdentity<AppUser, AppRole>(DependencyInjection.ConfigureIdentityOptions)
             .AddEntityFrameworkStores<IamDBContext>()
+            .AddUserStore<TenantUserStore>()
             .AddDefaultTokenProviders()
             .AddTokenProvider<AccountActivationTokenProvider>(AccountActivationTokenProvider.ProviderName);
 
@@ -50,6 +53,7 @@ public static class IamModuleDI
         services.AddScoped<IClaimsService, ClaimsService>();
         services.AddScoped<IAppUserService, AppUserService>();
         services.AddScoped<IamAccessActivator>();
+        services.AddScoped<IamDelegation>();
         services.AddScoped<IMemberPortalAccessService, MemberPortalAccessService>();
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<ISmsComposer, SmsComposer>();

@@ -828,6 +828,17 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         }
         services.AddScoped<LS.Domain.Features.IAM.Contracts.IIamUnitOfWork, LS.Persistence.Features.IAM.IamUnitOfWork>();
         services.AddSingleton(Substitute.For<IPublisher>());
+        // The creating administrator may assign roles (CreationTest carries no permissions to delegate).
+        services.AddSingleton<Microsoft.AspNetCore.Http.IHttpContextAccessor>(new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+            {
+                User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                    [new System.Security.Claims.Claim("permission", "users.manage_roles")], "test"))
+            }
+        });
+
+        services.AddScoped<LS.Infrastructure.Features.IAM.Authorization.IamDelegation>();
 
         if (mode == "role-rejection")
         {
@@ -1444,6 +1455,7 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
                 new LS.Application.Features.Loans.Contracts.Implementations.LoanOwnershipQueries(Substitute.For<ILoansUnitOfWork>()),
                 payments,
                 tenant);
+
             var master = new MasterCheckoffBatchJob(uow, child, tenant);
 
             if (attempt == 0)
@@ -1687,6 +1699,7 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         var tenant = new Tenant();
         var options = new DbContextOptionsBuilder<AccountingPostgreSqlDBContext>(Options<AccountingPostgreSqlDBContext>())
             .ReplaceService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsSqlGenerator, LS.Persistence.Features.Shared.Migrations.Generators.IdempotentNpgsqlMigrationsSqlGenerator>().Options;
+
         await using var db = new AccountingPostgreSqlDBContext(options, tenant, new Actor());
         await db.Database.MigrateAsync();
 

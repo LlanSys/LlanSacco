@@ -12,6 +12,7 @@ using LS.Domain.Features.IAM.Users.Entities;
 using LS.Domain.Features.HR.Employees.Enums;
 using LS.Domain.Features.IAM.Users.Enums;
 using LS.Infrastructure.Logging;
+using LS.Infrastructure.Features.IAM.Authorization;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
@@ -28,12 +29,18 @@ internal sealed class CreateAppUser(
     IIamUnitOfWork iamUnitOfWork,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider,
+    IamDelegation delegation,
     ILogger<CreateAppUser> logger) : IRequestHandler<CreateAppUserCommand, AppResponse<AppUserResponse>>
 {
     public async Task<AppResponse<AppUserResponse>> Handle(CreateAppUserCommand command, CancellationToken ct)
     {
         var req = command.Request;
         AppUser? createdUser = null;
+
+        if (!await delegation.CanChangeRolesAsync([], req.Roles ?? [], ct).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<AppUserResponse>(AppError.Forbidden(DelegationMessages.Roles));
+        }
 
         try
         {
@@ -122,14 +129,14 @@ internal sealed class CreateAppUser(
                                 req.IdNumber ?? string.Empty,
                                 createdBy: actorProvider.ActorId)
                             : AppUser.Create(
-                            tenantProvider.TenantId,
-                            employeeId: null,
-                            req.Username,
-                            req.FirstName,
-                            req.LastName,
-                            req.Email,
-                            req.PhoneNumber ?? string.Empty,
-                            createdBy: actorProvider.ActorId);
+                                tenantProvider.TenantId,
+                                employeeId: null,
+                                req.Username,
+                                req.FirstName,
+                                req.LastName,
+                                req.Email,
+                                req.PhoneNumber ?? string.Empty,
+                                createdBy: actorProvider.ActorId);
 
                     appUser.SetIdentityProfile(
                         req.IdNumber ?? appUser.NationalId,

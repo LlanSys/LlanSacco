@@ -45,7 +45,7 @@ ST's workspace model is still worth porting for real multi-tenant operation: pla
 | Pipeline order | diverged | LS rate-limits **before** authentication, so limits cannot be per-user. LS shows the developer exception page in Development. | Match ST |
 | Post-auth chain | diverged | ST: AdministratorSetup. LS: PasswordChangeEnforcement. | Keep both |
 | Permissions: `PlatformPermissions` catalog | aligned (PR #23) | `controlplane.manage` retired; each control-plane endpoint uses a specific platform permission | Done |
-| Permissions: `PlatformAccess`, `AccountKind`, `IamDelegation`, `RoleAccessRules`, `AdministrationPageAccess`, `CurrentUserPermissions` | missing | | Port in wave 2 |
+| Permissions: `PlatformAccess`, `AccountKind`, `IamDelegation`, `RoleAccessRules`, `AdministrationPageAccess`, `CurrentUserPermissions` | partly ported | `IamDelegation` and `TenantUserStore` admission ported (sign-in foundations, step 3a), fitted to tenant-scoped roles; System Administrator is the protected role; seats are staff accounts (no `MemberId`) instead of `AccountKind`. Role templates and the module catalogue are not ported | Remaining pieces with their features |
 | Menu seed | diverged | Loans gating fixed in PR #23; the remaining differences are SACCO menu items | Keep SACCO items |
 | Navigation: `EffectiveNavigation`, `NavigationOverride`, module catalogue, `ModulePageBindings` | missing | | Port |
 | Invitations: `AccountInvitation`, `InviteAdminUser`, `TenantAdministratorInvitation` + worker, `SingleUseCredential` | missing | LS uses `PasswordResetLinkBuilder` and `AccountActivationTokenProvider` | Port, then reconcile with PR #19 activation links |

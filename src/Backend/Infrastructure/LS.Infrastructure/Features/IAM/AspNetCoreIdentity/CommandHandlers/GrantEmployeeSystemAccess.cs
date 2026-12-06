@@ -2,6 +2,8 @@ using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.HR.Employees.Contracts.Interfaces;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
+using LS.Domain.Shared.Contracts.Common;
+using LS.Infrastructure.Features.IAM.Authorization;
 using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using LS.Infrastructure.Logging;
 using LS.SharedKernel.Dtos.Common;
@@ -17,6 +19,8 @@ internal sealed class GrantEmployeeSystemAccess(
     IEmployeeAccountDirectory employees,
     IIamUnitOfWork iamUnitOfWork,
     IamAccessActivator accessActivator,
+    IamDelegation delegation,
+    ICurrentTenantProvider tenantProvider,
     ILogger<GrantEmployeeSystemAccess> logger)
     : IRequestHandler<GrantEmployeeSystemAccessCommand, AppResponse<bool>>
 {
@@ -30,6 +34,11 @@ internal sealed class GrantEmployeeSystemAccess(
             {
                 return AppResponses.Failure<bool>(AppError.DependencyUnavailable(
                     "IAM provisioning is not configured. Set EmailSettings:ClientBaseUrl so activation links can be sent."));
+            }
+
+            if (!await delegation.CanChangeRolesAsync([], command.Roles, ct).ConfigureAwait(false))
+            {
+                return AppResponses.Failure<bool>(AppError.Forbidden(DelegationMessages.Roles));
             }
 
             AppUser? user = null;
@@ -54,7 +63,7 @@ internal sealed class GrantEmployeeSystemAccess(
                         }
 
                         user = AppUser.CreateForEmployee(
-                            Guid.Empty,
+                            tenantProvider.TenantId,
                             employee.Id,
                             employee.Email,
                             employee.FirstName,

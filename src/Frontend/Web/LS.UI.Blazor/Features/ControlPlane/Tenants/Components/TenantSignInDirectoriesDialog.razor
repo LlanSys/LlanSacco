@@ -1,0 +1,177 @@
+@using LS.SharedKernel.Features.ControlPlane
+@using LS.SharedKernel.Features.IAM.ExternalSignIn
+@using LS.SharedKernel.Features.IAM.ExternalSignIn.Dtos
+@using LS.UI.Blazor.Components.Common
+@using LS.UI.Blazor.Features.IAM.ExternalSignIn.Contracts.Interfaces
+@inject ISignInBindingService Bindings
+@inject IAuthSession AuthSession
+@inject IDialogService Dialogs
+
+@* Platform staff view of a tenant's sign-in directories, with an audited release for disputes. Ported from StarterTemplate. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2"
+                 Class="mb-3">Microsoft directories and Google domains this tenant's staff can sign in from. Release one only to settle a dispute, such as a domain connected to the wrong tenant.</MudText>
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        @if (_message is not null)
+        {
+            <MudAlert Severity="@(_isError ? Severity.Error : Severity.Success)"
+                      Dense="true"
+                      Class="mb-3">@_message</MudAlert>
+        }
+        <MudTable Items="_bindings"
+                  Dense="true"
+                  Hover="true"
+                  Elevation="0"
+                  Breakpoint="Breakpoint.Sm">
+            <HeaderContent>
+                <MudTh>Provider</MudTh>
+                <MudTh>Directory</MudTh>
+                <MudTh>Connected</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Provider">@(context.Provider == ExternalSignInProviders.Google ? "Google" : "Microsoft")</MudTd>
+                <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
+                <MudTd DataLabel="Connected">@context.BoundAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm", System.Globalization.CultureInfo.CurrentCulture)</MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions CanView="false"
+                                     CanEdit="false"
+                                     CanDelete="@(CanRelease && !_busy)"
+                                     OnDelete="@(() => _selected = context)" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText Typo="Typo.body2"
+                         Class="pa-3">No directories connected.</MudText>
+            </NoRecordsContent>
+        </MudTable>
+        @if (_selected is not null)
+        {
+            <MudPaper Outlined="true"
+                      Elevation="0"
+                      Class="pa-3 mt-3">
+                <MudText Typo="Typo.subtitle2">Release @_selected.DirectoryLabel</MudText>
+                <MudTextField @bind-Value="_reason"
+                              Label="Reason"
+                              HelperText="Recorded with the release. 10 to 500 characters."
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Lines="2"
+                              MaxLength="500"
+                              Immediate="true"
+                              Disabled="_busy" />
+                <div class="d-flex justify-end gap-2 mt-2">
+                    <MudButton Size="Size.Small"
+                               OnClick="@(() => { _selected = null; _reason = string.Empty; })">Cancel</MudButton>
+                    <MudButton Size="Size.Small"
+                               Variant="Variant.Filled"
+                               Color="Color.Error"
+                               StartIcon="@Icons.Material.Filled.Delete"
+                               Disabled="@(_busy || _reason.Trim().Length < 10)"
+                               OnClick="ReleaseAsync">Release</MudButton>
+                </div>
+            </MudPaper>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Close())">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly List<SignInBindingResponse> _bindings = [];
+    private SignInBindingResponse? _selected;
+    private string _reason = string.Empty;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _isError;
+    private string? _message;
+
+    [CascadingParameter]
+    public IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public Guid TenantId { get; set; }
+
+    private bool CanRelease => AuthSession.HasPermission(PlatformPermissions.ReleaseSignInBinding);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var response = await Bindings.GetWorkspaceBindingsAsync(TenantId);
+        _bindings.Clear();
+
+        if (response.IsSuccess && response.Data is { } data)
+        {
+            _bindings.AddRange(data.Bindings);
+        }
+        else
+        {
+            SetMessage(UserMessageSanitizer.Normalize(response.Error?.Message ?? response.Message, "Could not load sign-in directories."), isError: true);
+        }
+
+        _loading = false;
+    }
+
+    private async Task ReleaseAsync()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        var binding = _selected;
+        var parameters = new DialogParameters
+        {
+            { nameof(ConfirmDialog.Message), $"Release {binding.DirectoryLabel} from this tenant? Its staff can no longer sign in from it here. Your reason is recorded." },
+            { nameof(ConfirmDialog.ConfirmText), "Remove" }
+        };
+
+        var dialog = await Dialogs.ShowAsync<ConfirmDialog>("Release Directory", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true });
+
+        if (await dialog.Result is not { Canceled: false })
+        {
+            return;
+        }
+
+        _busy = true;
+
+        try
+        {
+            var response = await Bindings.ReleaseAsync(TenantId, binding.Id, _reason.Trim());
+
+            if (response.IsSuccess)
+            {
+                SetMessage("Directory released.", isError: false);
+                _selected = null;
+                _reason = string.Empty;
+            }
+            else
+            {
+                SetMessage(UserMessageSanitizer.Normalize(response.Error?.Message ?? response.Message, "Could not release the directory."), isError: true);
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void SetMessage(string message, bool isError)
+    {
+        _message = message;
+        _isError = isError;
+    }
+}

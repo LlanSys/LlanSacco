@@ -137,10 +137,12 @@ LlanSacco's local web app has its own host name under `.localhost`: `llansacco.l
 
 Both are off by default. To try them, set these in the ignored `ops/local/.env` and refresh the stack (`scripts/refresh-local-stack.ps1`):
 
-- Microsoft: `APP_ENTRA_SSO_ENABLED=true`, `APP_ENTRA_SSO_TENANT_ID`, `APP_ENTRA_SSO_CLIENT_ID`, `APP_ENTRA_SSO_CLIENT_SECRET`. Register a **single-tenant** Entra app with the web redirect URI `http://localhost:8090/signin-oidc` (or your API port). To accept an invitation with Microsoft, add the optional ID-token claim `xms_edov`.
+- Microsoft: `APP_ENTRA_SSO_ENABLED=true`, `APP_ENTRA_SSO_CLIENT_ID`, `APP_ENTRA_SSO_CLIENT_SECRET`. Register a **multi-tenant** Entra app ("Accounts in any organizational directory") with the web redirect URIs `http://localhost:8090/signin-oidc` and `http://localhost:8090/api/v1/iam/auth/sso/bind/consent` (or your API port), and the optional ID-token claim `xms_edov`.
 - Google: `APP_GOOGLE_SSO_ENABLED=true`, `APP_GOOGLE_SSO_CLIENT_ID`, `APP_GOOGLE_SSO_CLIENT_SECRET`, with the redirect URI `http://localhost:8090/signin-google`.
 
 Give LlanSacco its own app registration and Google client. The API stays on `localhost`, because both providers accept plain-HTTP callbacks only there. The web app opens the sign-in on `ExternalSignIn:PublicApiOrigin` (`http://localhost:<API port>`) and comes back to `/iam/sso-callback` on `llansacco.localhost` or plain `localhost`.
+
+Sign-in only works from a directory bound to the workspace (Admin Center > Sign-In Directories). To bind your own test directory, temporarily set `APP_REQUIRE_SIGN_IN_DIRECTORY_BINDING=false`, create a link on that page, open it and sign in, then set it back.
 
 Existing users connect a provider from Security > Connected Sign-In after confirming their password. An invited administrator can accept the activation link with Microsoft or Google instead of setting a password, if the provider proves the invited email. Nothing links accounts by email.
 

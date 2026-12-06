@@ -267,7 +267,7 @@ public static class DependencyInjection
         services
             .AddOptions<EntraIdSettings>()
             .Bind(configuration.GetSection(EntraIdSettings.SectionName))
-            .Validate(IsValidEntraIdSettings, "EntraId requires TenantId, ClientId, and ClientSecret when enabled.")
+            .Validate(IsValidEntraIdSettings, "EntraId requires ClientId and ClientSecret when enabled.")
             .ValidateOnStart();
 
         var jwtSettings = new JwtSettings();
@@ -340,13 +340,19 @@ public static class DependencyInjection
             authenticationBuilder.AddOpenIdConnect(
                 "EntraId",
                 options =>
+                {
                     ConfigureExternalProvider(
                     options,
-                    entraIdSettings.Authority,
+                    EntraIdSettings.Authority,
                     entraIdSettings.ClientId,
                         entraIdSettings.ClientSecret,
                     entraIdSettings.CallbackPath,
-                    external.PublicApiOrigin));
+                    external.PublicApiOrigin);
+
+                    // Multi-tenant: each token's issuer must be its own directory's v2 issuer.
+                    options.TokenValidationParameters.IssuerValidator =
+                        LS.Infrastructure.Features.IAM.ExternalSignIn.Services.MicrosoftIssuer.Validate;
+                });
         }
 
         if (google.Enabled)
@@ -355,12 +361,12 @@ public static class DependencyInjection
                 "Google",
                 options =>
                     ConfigureExternalProvider(
-                    options,
-                    "https://accounts.google.com",
-                    google.ClientId,
-                    google.ClientSecret,
+                        options,
+                        "https://accounts.google.com",
+                        google.ClientId,
+                        google.ClientSecret,
                         google.CallbackPath,
-                    external.PublicApiOrigin));
+                        external.PublicApiOrigin));
         }
 
         var passkeySettings = configuration.GetSection(PasskeySettings.SectionName).Get<PasskeySettings>()
@@ -1014,7 +1020,7 @@ public static class DependencyInjection
         settings is not null &&
         PaymentProviderParser.Parse(settings.Provider) is not PaymentProviderKind.Invalid;
 
-    private static bool IsValidEntraIdSettings(EntraIdSettings settings)
+    internal static bool IsValidEntraIdSettings(EntraIdSettings settings)
     {
         if (settings is null)
         {
@@ -1022,8 +1028,7 @@ public static class DependencyInjection
         }
 
         return !settings.Enabled ||
-            (!string.IsNullOrWhiteSpace(settings.TenantId) &&
-             !string.IsNullOrWhiteSpace(settings.ClientId) &&
+            (!string.IsNullOrWhiteSpace(settings.ClientId) &&
              !string.IsNullOrWhiteSpace(settings.ClientSecret));
     }
 

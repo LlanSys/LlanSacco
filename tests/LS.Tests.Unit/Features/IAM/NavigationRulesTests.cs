@@ -17,14 +17,14 @@ public sealed class NavigationRulesTests
     [InlineData("/admin/employees", "employees.view", true)]
     [InlineData("/admin/employees", "departments.view", false)]
     [InlineData("/admin/departments", "departments.view", true)]
+    [InlineData("/admin/sign-in", "sign_in.view", true)]
+    [InlineData("/admin/sign-in", "users.view", false)]
+    [InlineData("/admin", "sign_in.view", true)]
     [InlineData("/admin", "employees.view", true)]
     [InlineData("/admin", "control_plane.view_tenants", false)]
     [InlineData("/Admin/Menus/?tab=1", "menus.view", true)]
     [InlineData("/loans/applications", "anything", true)]
-    public void Shipped_administration_pages_require_a_read_operation(string path, string permission, bool allowed)
-    {
-        Assert.Equal(allowed, AdministrationPageAccess.CanOpen(path, [permission]));
-    }
+    public void Shipped_administration_pages_require_a_read_operation(string path, string permission, bool allowed) => Assert.Equal(allowed, AdministrationPageAccess.CanOpen(path, [permission]));
 
     [Fact]
     public void A_child_is_hidden_when_any_ancestor_is_not_permitted()

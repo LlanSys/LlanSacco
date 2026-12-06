@@ -12,7 +12,8 @@ public static class AdministrationPageAccess
 {
     public static IReadOnlyList<string> PermissionKeys { get; } =
     [
-        "menus.view", "roles.view", "roles.manage_permissions", "users.view", "departments.view", "employees.view"
+        "menus.view", "roles.view", "roles.manage_permissions", "users.view", "departments.view", "employees.view",
+        "sign_in.view"
     ];
 
     public static bool CanOpen(string path, IEnumerable<string> permissions)
@@ -28,6 +29,7 @@ public static class AdministrationPageAccess
             "/ADMIN/IAM" => keys.Contains("roles.view") || keys.Contains("roles.manage_permissions") || keys.Contains("users.view"),
             "/ADMIN/DEPARTMENTS" => keys.Contains("departments.view"),
             "/ADMIN/EMPLOYEES" => keys.Contains("employees.view"),
+            "/ADMIN/SIGN-IN" => keys.Contains("sign_in.view"),
             _ => true
         };
     }

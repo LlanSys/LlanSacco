@@ -191,6 +191,7 @@ public static class DependencyInjection
         services.AddScoped<BackgroundExecutionContext>();
         services.AddScoped<LS.Application.Features.ControlPlane.Staff.Contracts.IPlatformStaffService, LS.Infrastructure.Features.ControlPlane.Staff.PlatformStaffService>();
         services.AddScoped<LS.Infrastructure.Features.IAM.Provisioning.TenantRoleProvisioner>();
+        services.AddScoped<LS.Domain.Features.ControlPlane.Tenants.Contracts.ITenantAccountLimits, LS.Infrastructure.Features.ControlPlane.Tenants.Services.TenantAccountLimits>();
         services.AddScoped<IBackgroundRequestSender, BackgroundRequestSender>();
         services.AddScoped<LS.Application.Features.CheckOff.Jobs.ChildCheckoffChunkJob>();
         services.AddScoped<ICurrentTenantProvider, CurrentTenantProvider>();

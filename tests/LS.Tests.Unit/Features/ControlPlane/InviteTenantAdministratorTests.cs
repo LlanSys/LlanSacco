@@ -34,6 +34,7 @@ namespace LS.Tests.Unit.Features.ControlPlane;
 public sealed class InviteTenantAdministratorTests : IAsyncDisposable
 {
     private static readonly Guid HostTenant = Guid.CreateVersion7();
+
     private readonly Tenant _tenant = new()
     {
         Identifier = "sacco2",
@@ -54,17 +55,20 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
         services.AddScoped<BackgroundExecutionContext>();
         services.AddScoped<ICurrentTenantProvider>(provider =>
             new ScopeTenantProvider(provider.GetRequiredService<BackgroundExecutionContext>(), HostTenant));
+
         services.AddScoped<ICurrentActorProvider>(_ => new FixedActorProvider("platform-operator"));
         services.AddScoped(provider => new IamDBContext(
             new DbContextOptionsBuilder<IamDBContext>().UseInMemoryDatabase(databaseName).Options,
             provider.GetRequiredService<ICurrentTenantProvider>(),
             provider.GetRequiredService<ICurrentActorProvider>()));
+
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddIdentityCore<AppUser>(DependencyInjection.ConfigureIdentityOptions)
             .AddRoles<AppRole>()
             .AddEntityFrameworkStores<IamDBContext>()
             .AddDefaultTokenProviders()
             .AddTokenProvider<AccountActivationTokenProvider>(AccountActivationTokenProvider.ProviderName);
+
         services.AddScoped<TenantRoleProvisioner>();
         services.AddScoped(_ => ControlPlane());
         services.AddScoped(_ => Iam());
@@ -77,6 +81,7 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
             Options.Create(new EmailSettings { ClientBaseUrl = "https://central.example.test" }),
             Options.Create(new PasswordRecoverySettings()),
             provider.GetRequiredService<IControlPlaneUnitOfWork>()));
+
         _provider = services.BuildServiceProvider();
     }
 
@@ -114,6 +119,30 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_deactivated_administrator_is_not_quietly_reactivated_by_a_new_invitation()
+    {
+        Assert.True((await InviteAsync()).IsSuccess);
+
+        await using (var scope = TenantScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var admin = (await users.FindByEmailAsync("admin@sacco2.example.test"))!;
+            admin.RevokeAccess("test", "Left the SACCO");
+            Assert.True((await users.UpdateAsync(admin)).Succeeded);
+        }
+
+        var again = await InviteAsync();
+
+        Assert.False(again.IsSuccess);
+        Assert.Contains("deactivated", again.Error?.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(_sent);
+
+        await using var check = TenantScope();
+        var stored = await check.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByEmailAsync("admin@sacco2.example.test");
+        Assert.False(stored!.IsActive);
+    }
+
+    [Fact]
     public async Task A_tenant_without_its_own_ui_address_cannot_invite()
     {
         _tenant.DedicatedFrontendOrigin = null;
@@ -143,6 +172,7 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
             scope.ServiceProvider.GetRequiredService<TenantRoleProvisioner>(),
             _provider.GetRequiredService<IServiceScopeFactory>(),
             scope.ServiceProvider.GetRequiredService<ICurrentActorProvider>());
+
         return await handler.Handle(
             new InviteTenantAdministratorCommand(_tenant.Id, "admin@sacco2.example.test", "Ada", "Admin"), CancellationToken.None);
     }
@@ -159,8 +189,10 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
         var tenants = Substitute.For<ITenantRepository>();
         tenants.FindByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<Tenant?>(call.Arg<Guid>() == _tenant.Id ? _tenant : null));
+
         tenants.FirstOrDefaultAsync(Arg.Any<Func<IQueryable<Tenant>, IQueryable<string>>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(call.Arg<Func<IQueryable<Tenant>, IQueryable<string>>>()(new[] { _tenant }.AsQueryable()).FirstOrDefault()));
+
         var unitOfWork = Substitute.For<IControlPlaneUnitOfWork>();
         unitOfWork.TenantRepository.Returns(tenants);
         return unitOfWork;
@@ -171,11 +203,13 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
         // The InMemory provider has no transactions; run each transactional callback once.
         var iam = Substitute.For<IIamUnitOfWork>();
         iam.ExecuteInTransactionWithRetryAsync(
-                Arg.Any<Func<Task<AppResponse<bool>>>>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>(), Arg.Any<Func<AppResponse<bool>, bool>?>())
+            Arg.Any<Func<Task<AppResponse<bool>>>>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>(), Arg.Any<Func<AppResponse<bool>, bool>?>())
             .Returns(call => call.Arg<Func<Task<AppResponse<bool>>>>()());
+
         iam.ExecuteInTransactionWithRetryAsync(
-                Arg.Any<Func<Task<bool>>>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>(), Arg.Any<Func<bool, bool>?>())
+            Arg.Any<Func<Task<bool>>>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>(), Arg.Any<Func<bool, bool>?>())
             .Returns(call => call.Arg<Func<Task<bool>>>()());
+
         return iam;
     }
 
@@ -189,6 +223,7 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
                 _sent.Add(request);
                 return AppResponses.Success(new SendEmailResponse("id", DateTimeOffset.UtcNow, request.To ?? string.Empty, request.Subject ?? string.Empty));
             });
+
         return email;
     }
 

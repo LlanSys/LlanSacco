@@ -1,5 +1,6 @@
 using LS.Application.Features.IAM.Users.Commands;
 using LS.Infrastructure.Logging;
+using LS.Infrastructure.Features.IAM.Authorization;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using MediatR;
@@ -16,15 +17,26 @@ internal sealed class UpdateRole(RoleManager<AppRole> roleManager, ILogger<Updat
         try
         {
             var role = await roleManager.FindByIdAsync(command.RoleId).ConfigureAwait(false);
+
             if (role is null)
             {
                 return AppResponses.NotFound<AdminRoleListResponse>("Role not found.");
             }
 
             var name = command.Request.Name.Trim();
+
             if (string.IsNullOrWhiteSpace(name))
             {
                 return AppResponses.Failure<AdminRoleListResponse>("Role name is required.");
+            }
+
+            // System Administrator's full access is tied to its name, so that role keeps it and no other role takes it.
+            var renaming = !string.Equals(role.Name, name, StringComparison.OrdinalIgnoreCase);
+
+            if (renaming && (IamDelegation.IsProtectedRole(role.Name) || IamDelegation.IsProtectedRole(name)))
+            {
+                return AppResponses.Failure<AdminRoleListResponse>(AppError.Forbidden(
+                    $"The {IamDelegation.ProtectedRole} role can't be renamed, and no other role can take its name."));
             }
 
             role.Name = name;

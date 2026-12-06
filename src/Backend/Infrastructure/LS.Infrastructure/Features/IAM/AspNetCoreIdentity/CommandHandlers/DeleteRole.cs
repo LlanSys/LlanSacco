@@ -7,6 +7,7 @@ using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using LS.Infrastructure.Features.IAM.Authorization;
 
 namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
@@ -18,9 +19,15 @@ internal sealed class DeleteRole(RoleManager<AppRole> roleManager, IamDBContext 
         try
         {
             var role = await roleManager.FindByIdAsync(command.RoleId).ConfigureAwait(false);
+
             if (role is null)
             {
                 return AppResponses.NotFound<bool>("Role not found.");
+            }
+
+            if (IamDelegation.IsProtectedRole(role.Name))
+            {
+                return AppResponses.Failure<bool>(AppError.Forbidden($"The {IamDelegation.ProtectedRole} role can't be deleted."));
             }
 
             var assignedUserCount = await context.UserRoles

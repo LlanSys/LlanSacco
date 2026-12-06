@@ -36,6 +36,7 @@ internal sealed class InviteTenantAdministratorCommandHandler(
         var actor = actorProvider.ActorId;
 
         var tenant = await controlPlane.TenantRepository.FindByIdAsync(request.TenantId, cancellationToken).ConfigureAwait(false);
+
         if (tenant is null)
         {
             return AppResponses.NotFound<bool>("Tenant not found.");
@@ -85,10 +86,19 @@ internal sealed class InviteTenantAdministratorCommandHandler(
                     return AppResponses.Failure<bool>(AppError.Conflict("This person already has active access to the tenant."));
                 }
 
+                // A deactivated account was switched off deliberately. Inviting must not quietly bring it back as the
+                // tenant's System Administrator; it has to be reactivated in the tenant first.
+                if (user is { DeactivatedAt: not null })
+                {
+                    return AppResponses.Failure<bool>(AppError.Conflict(
+                        "This person's account in the tenant was deactivated. Reactivate it in the tenant, or invite a different email address."));
+                }
+
                 if (user is null)
                 {
                     user = AppUser.Create(tenant.Id, null, email, request.FirstName.Trim(), request.LastName.Trim(), email, string.Empty, actor);
                     var createResult = await users.CreateAsync(user, IamAccessActivator.CreateUnusablePassword()).ConfigureAwait(false);
+
                     if (!createResult.Succeeded)
                     {
                         return AppResponses.Failure<bool>(AppError.BusinessRule(createResult.Errors.First().Description));
@@ -98,6 +108,7 @@ internal sealed class InviteTenantAdministratorCommandHandler(
                 }
 
                 var locked = await activator.LockPasswordForActivationAsync(user).ConfigureAwait(false);
+
                 if (!locked.Succeeded)
                 {
                     return AppResponses.Failure<bool>(AppError.BusinessRule(locked.Errors.First().Description));
@@ -106,6 +117,7 @@ internal sealed class InviteTenantAdministratorCommandHandler(
                 user.GrantAccess(actor, [adminRole]);
                 user.EmailConfirmed = true;
                 var updated = await users.UpdateAsync(user).ConfigureAwait(false);
+
                 if (!updated.Succeeded)
                 {
                     return AppResponses.Failure<bool>(AppError.BusinessRule(updated.Errors.First().Description));
@@ -114,6 +126,7 @@ internal sealed class InviteTenantAdministratorCommandHandler(
                 if (!await users.IsInRoleAsync(user, adminRole).ConfigureAwait(false))
                 {
                     var roleResult = await users.AddToRoleAsync(user, adminRole).ConfigureAwait(false);
+
                     if (!roleResult.Succeeded)
                     {
                         return AppResponses.Failure<bool>(AppError.BusinessRule(roleResult.Errors.First().Description));
@@ -135,6 +148,7 @@ internal sealed class InviteTenantAdministratorCommandHandler(
 
         var stamp = user!.ConcurrencyStamp;
         var sent = await activator.SendActivationEmailAsync(user, created, cancellationToken).ConfigureAwait(false);
+
         if (!sent.IsSuccess)
         {
             await activator.RollBackActivationAsync(user.Id, stamp, rolesAdded, actor).ConfigureAwait(false);

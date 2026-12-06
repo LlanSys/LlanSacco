@@ -4127,11 +4127,18 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         .HasDatabaseName("EmailIndex");
 
                     b.HasIndex("NormalizedUserName")
-                        .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("IX_AppUsers_TenantId");
+
+                    b.HasIndex("TenantId", "NormalizedEmail")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AppUsers_Tenant_Email");
+
+                    b.HasIndex("TenantId", "NormalizedUserName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AppUsers_Tenant_UserName");
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted")
                         .HasDatabaseName("IX_AppUsers_TenantId_IsActive_IsDeleted");

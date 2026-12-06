@@ -55,3 +55,15 @@ Ported from StarterTemplate #33. The router is not prerendered, so until the Bla
 ## Passkey autofill lifetime
 
 Ported from StarterTemplate #33. Sign-in starts a conditional (autofill) WebAuthn request. The browser ends it with `NotAllowedError` when the server's timeout elapses, when another tab or frame starts its own WebAuthn request, or when the user dismisses the picker. `webauthn.js` treats that as a normal end (debug log, not an error) and, the next time the page is visible and focused, calls `SignIn.RestartConditionalAssertionAsync`, which requests fresh options because each challenge is single-use. Starting a new conditional request always cancels the pending one first. A restart is skipped while sign-in is busy and after the page is disposed.
+
+## Errors shown to users
+
+Expected failures are handled where they happen: an API failure returns an `AppResponse` whose message is shown as a MudBlazor notification, and the page keeps working. Users never see exception text, types or stack traces.
+
+Anything that escapes a page is caught by `PageErrorBoundary`, which wraps every page in `MainLayout` (control-plane pages render inside it through `ControlPlaneLayout`) and keeps the menu, header and sign-in usable. `PageErrorMessages` picks the message by kind of failure:
+
+- Passing failures (timeouts, an unreachable service, a dropped browser connection) offer **Try Again**.
+- Failures that retrying cannot fix offer only **OK**, which leaves the page for the dashboard. Missing access says to ask the administrator.
+- Faults that need technical attention also show a reference such as `7F3K-92QD`. `LoggedErrorBoundary` logs the full exception with that reference, so an administrator can find it by searching the logs.
+
+Add a new kind of failure to `PageErrorMessages` (with a test in `PageErrorMessagesTests`) rather than showing raw exception messages.

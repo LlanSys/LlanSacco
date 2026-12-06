@@ -106,6 +106,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Use MudBlazor components where practical and keep UI compact, responsive, and consistent.
 - Use `wwwroot/css` for app CSS.
 - Avoid JavaScript unless Blazor cannot access the browser capability directly.
+- Errors that escape a page are caught by `PageErrorBoundary` in `MainLayout`; add new failure kinds to `PageErrorMessages` instead of showing exception text. See `docs/architecture/ui-to-backend-flow.md`.
 - Tables should support compact layout, horizontal overflow, pagination/search/filter patterns, and consistent actions.
 - Listing pages follow the Customer hierarchy: create actions occupy a separate top-right page action row, shown-count badges occupy the list heading's right edge, and search/filter controls occupy a full-width row below the heading.
 - New route guards must use native Blazor authorization: `@attribute [Authorize]`, `@layout` with a policy-protected layout, or `<AuthorizeView>`. Do not add new ad-hoc `HasPermission()` checks for route-level gating; leave existing `HasPermission()` calls for inline UI visibility unchanged.

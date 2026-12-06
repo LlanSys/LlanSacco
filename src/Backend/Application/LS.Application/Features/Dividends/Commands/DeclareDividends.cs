@@ -7,6 +7,7 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Dividends.Commands;
 
@@ -16,7 +17,7 @@ public record DeclareDividendsCommand(
     decimal DepositInterestRate,
     decimal ShareWhtRate,
     decimal DepositWhtRate,
-    string Notes) : IRequest<AppResponse<Guid>>;
+    string Notes) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal class DeclareDividendsCommandHandler(
     IDividendsUnitOfWork uow,

@@ -17,7 +17,7 @@ public record PurchaseSharesCommand(
     decimal Amount,
     string? Notes,
     string? ReferenceNumber = null
-) : IRequest<AppResponse<Guid>>;
+) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal partial class PurchaseSharesCommandHandler(
     IBankingUnitOfWork unitOfWork,

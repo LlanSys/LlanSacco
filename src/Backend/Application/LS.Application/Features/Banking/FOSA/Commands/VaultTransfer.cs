@@ -9,10 +9,11 @@ using MediatR;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.FOSA.Commands;
 
-public record VaultTransferCommand(Guid TellerTillId, Guid VaultId, DenominationBreakdown Breakdown, string Remarks, Guid? RequestId = null) : IRequest<AppResponse<bool>>;
+public record VaultTransferCommand(Guid TellerTillId, Guid VaultId, DenominationBreakdown Breakdown, string Remarks, Guid? RequestId = null) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class VaultTransferCommandHandler(IBankingUnitOfWork unitOfWork, ICurrentActorProvider actorProvider, ICurrentTenantProvider tenantProvider) : IRequestHandler<VaultTransferCommand, AppResponse<bool>>
 {

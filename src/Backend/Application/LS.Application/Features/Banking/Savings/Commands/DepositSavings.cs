@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Banking.Savings.Commands;
 
-public record DepositSavingsCommand(DepositSavingsRequest Request) : IRequest<AppResponse<SavingsAccountResponse>>;
+public record DepositSavingsCommand(DepositSavingsRequest Request) : IRequest<AppResponse<SavingsAccountResponse>>, INoCacheInvalidation;
 
 internal class DepositSavingsCommandHandler(
     IBankingUnitOfWork unitOfWork,

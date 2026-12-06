@@ -4,6 +4,7 @@ using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.LoanApplications.Commands;
 
@@ -24,7 +25,7 @@ public sealed record ImportOpeningLoanCommand(
     DateTimeOffset DisbursementDate,
     DateTimeOffset NextDueDate,
     decimal OpeningInterestArrears,
-    DateTimeOffset Cutoff) : IRequest<AppResponse<Guid>>;
+    DateTimeOffset Cutoff) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class ImportOpeningLoanCommandHandler(
     ILoansUnitOfWork unitOfWork,

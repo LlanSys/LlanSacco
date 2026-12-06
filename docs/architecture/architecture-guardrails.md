@@ -16,7 +16,7 @@ AGENTS.md is canonical. This document describes enforcement, not alternative con
 | LAY002 | Other public types occupy matching files; unrelated public types cannot use the operation exception | Phase 6 |
 | ERR001 | Failure initializers require a typed Error | Phase 4 |
 | CACHE001 | Queries explicitly declare caching/bypass policy through ICachableRequest | Phase 5 |
-| CACHE002 | Commands declare invalidation or an exact no-cached-dependents decision | Phase 5 |
+| CACHE002 | Commands implement exactly one of ICacheInvalidatorRequest or INoCacheInvalidation | Phase 5 |
 | EF001 | Configuration type names end in Configuration | Phase 6 |
 | EF002 | Configuration implementations are internal | Phase 7 |
 | EF003 | Configuration namespace follows feature EntityConfigurations convention | Phase 6 |
@@ -48,7 +48,7 @@ Run dotnet test tests/LS.Tests.Architecture/LS.Tests.Architecture.csproj --no-re
 
 Use ICachableRequest for cached queries with tenant/user/permission scope, full filters and paging, and expiration. Use IUncachedQuery, which implements ICachableRequest, for deliberate fresh or sensitive reads. Give each bypass a concrete reason. Marker presence is a structural check. The Phase 5 runtime tests exercise cache failures, invalidation ordering and scope.
 
-Commands affecting cached reads use ICacheInvalidatorRequest and real invalidation targets. A command with no cached dependents may instead have an exact Symbol and concrete Reason in cache-policy-decisions.json. Unused/duplicate decisions fail. Do not invent empty implementations merely to satisfy a marker test. Runtime behavior tests remain necessary: structural checks cannot establish cache correctness, validator discovery, transactional behavior, or absence of N+1 queries.
+Commands affecting cached reads use ICacheInvalidatorRequest and real invalidation targets. A command with no cached dependents implements the INoCacheInvalidation marker instead, with a short comment beside it when the reason is not obvious. CACHE002 fails a command with neither marker or with both. Do not mark a command INoCacheInvalidation merely to satisfy the rule; switch it to ICacheInvalidatorRequest as soon as it changes data behind a cached query. Runtime behavior tests remain necessary: structural checks cannot establish cache correctness, validator discovery, transactional behavior, or absence of N+1 queries.
 
 ## Commit Ownership And Exceptions
 

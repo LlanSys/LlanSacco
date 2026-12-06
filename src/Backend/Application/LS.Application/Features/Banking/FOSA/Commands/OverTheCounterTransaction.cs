@@ -7,6 +7,7 @@ using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.FOSA.Commands;
 
@@ -15,7 +16,7 @@ public record OverTheCounterTransactionCommand(
     Guid FosaAccountId, 
     OtcTransactionType TransactionType, 
     decimal Amount, 
-    string Reference) : IRequest<AppResponse<bool>>;
+    string Reference) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class OverTheCounterTransactionCommandHandler(IBankingUnitOfWork unitOfWork, ICurrentActorProvider actorProvider) : IRequestHandler<OverTheCounterTransactionCommand, AppResponse<bool>>
 {

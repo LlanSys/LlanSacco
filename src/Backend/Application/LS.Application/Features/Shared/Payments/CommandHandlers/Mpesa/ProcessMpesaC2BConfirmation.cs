@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Shared.Payments.CommandHandlers.Mpesa;
 
-public sealed record ProcessMpesaC2BConfirmationCommand(JsonElement Payload) : IRequest<AppResponse<string>>;
+public sealed record ProcessMpesaC2BConfirmationCommand(JsonElement Payload) : IRequest<AppResponse<string>>, INoCacheInvalidation;
 
 internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
     ISharedUnitOfWork sharedUnitOfWork,

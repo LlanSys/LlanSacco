@@ -8,10 +8,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public record ApproveMemberCommand(ApproveMemberRequest Request) : IRequest<AppResponse<bool>>;
+public record ApproveMemberCommand(ApproveMemberRequest Request) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class ApproveMemberCommandHandler(
     IMembershipUnitOfWork unitOfWork,

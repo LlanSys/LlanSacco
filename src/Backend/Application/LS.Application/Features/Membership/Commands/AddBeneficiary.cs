@@ -9,10 +9,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public record AddBeneficiaryCommand(Guid MemberId, AddBeneficiaryRequest Request) : IRequest<AppResponse<Guid>>;
+public record AddBeneficiaryCommand(Guid MemberId, AddBeneficiaryRequest Request) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal class AddBeneficiaryCommandHandler(
     IMembershipUnitOfWork unitOfWork,

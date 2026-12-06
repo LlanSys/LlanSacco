@@ -189,9 +189,15 @@ internal static class SourceArchitectureRules
                         Add("CACHE001", "Query must declare ICachableRequest with an explicit bypass/TTL/scope policy", 5);
                     }
 
-                    if (type.Name.EndsWith("Command", StringComparison.Ordinal) && !type.AllInterfaces.Any(i => i.Name == "ICacheInvalidatorRequest" && i.ContainingNamespace.ToDisplayString() == "LS.Application.Contracts.Interfaces.Common"))
+                    if (type.Name.EndsWith("Command", StringComparison.Ordinal))
                     {
-                        Add("CACHE002", "Command needs an explicit cache-impact decision; affected reads require ICacheInvalidatorRequest", 5);
+                        // Exactly one marker: INoCacheInvalidation (no cached reader depends on this command's data)
+                        // or ICacheInvalidatorRequest (it names the cached entries it dirties).
+                        bool Marker(string name) => type.AllInterfaces.Any(i => i.Name == name && i.ContainingNamespace.ToDisplayString() == "LS.Application.Contracts.Interfaces.Common");
+                        if (Marker("INoCacheInvalidation") == Marker("ICacheInvalidatorRequest"))
+                        {
+                            Add("CACHE002", "Command must implement exactly one of INoCacheInvalidation or ICacheInvalidatorRequest", 5);
+                        }
                     }
                 }
             }

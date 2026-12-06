@@ -8,10 +8,11 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.ControlPlane.Auditing.Commands;
 
-public record EndImpersonationCommand(Guid ImpersonationRecordId) : IRequest<AppResponse<bool>>;
+public record EndImpersonationCommand(Guid ImpersonationRecordId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class EndImpersonationCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,

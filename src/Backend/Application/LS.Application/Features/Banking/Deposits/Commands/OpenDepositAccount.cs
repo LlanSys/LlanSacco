@@ -8,10 +8,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Deposits.Commands;
 
-public record OpenDepositAccountCommand(OpenDepositAccountRequest Request) : IRequest<AppResponse<DepositAccountResponse>>;
+public record OpenDepositAccountCommand(OpenDepositAccountRequest Request) : IRequest<AppResponse<DepositAccountResponse>>, INoCacheInvalidation;
 
 internal class OpenDepositAccountCommandHandler(
     IBankingUnitOfWork unitOfWork,

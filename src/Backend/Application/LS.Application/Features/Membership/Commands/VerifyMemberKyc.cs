@@ -8,10 +8,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public record VerifyMemberKycCommand(Guid MemberId) : IRequest<AppResponse<bool>>;
+public record VerifyMemberKycCommand(Guid MemberId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class VerifyMemberKycCommandHandler(
     IMembershipUnitOfWork unitOfWork,

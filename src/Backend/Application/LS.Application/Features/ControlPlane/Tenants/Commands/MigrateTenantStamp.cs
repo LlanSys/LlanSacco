@@ -15,7 +15,7 @@ namespace LS.Application.Features.ControlPlane.Tenants.Commands;
 public record MigrateTenantStampCommand(
     Guid TenantId,
     Guid NewDeploymentStampId,
-    string NewDatabaseConnectionString) : IRequest<AppResponse<bool>>;
+    string NewDatabaseConnectionString) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed partial class MigrateTenantStampCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,

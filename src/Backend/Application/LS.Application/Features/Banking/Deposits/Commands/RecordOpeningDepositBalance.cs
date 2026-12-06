@@ -4,6 +4,7 @@ using LS.Domain.Features.Banking.Deposits.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Deposits.Commands;
 
@@ -19,7 +20,7 @@ public sealed record RecordOpeningDepositBalanceCommand(
     decimal AccruedInterest,
     DateTimeOffset MaturityDate,
     DateTimeOffset Cutoff,
-    string Reference) : IRequest<AppResponse<Guid>>;
+    string Reference) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class RecordOpeningDepositBalanceCommandHandler(
     IBankingUnitOfWork unitOfWork,

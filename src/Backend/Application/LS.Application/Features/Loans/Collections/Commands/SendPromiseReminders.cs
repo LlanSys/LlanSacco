@@ -4,10 +4,11 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.Collections.Commands;
 
-public record SendPromiseRemindersCommand() : IRequest<AppResponse<bool>>;
+public record SendPromiseRemindersCommand() : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal partial class SendPromiseRemindersCommandHandler(
     ILogger<SendPromiseRemindersCommandHandler> logger

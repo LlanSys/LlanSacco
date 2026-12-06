@@ -3,10 +3,11 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Savings.Commands;
 
-public sealed record ConfigureSavingsSecurityCommand(Guid ProductId, ConfigureSavingsSecurityRequest Request) : IRequest<AppResponse<bool>>;
+public sealed record ConfigureSavingsSecurityCommand(Guid ProductId, ConfigureSavingsSecurityRequest Request) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ConfigureSavingsSecurityCommandHandler(IBankingUnitOfWork unitOfWork,
     ICurrentActorProvider actor, TimeProvider clock) : IRequestHandler<ConfigureSavingsSecurityCommand, AppResponse<bool>>

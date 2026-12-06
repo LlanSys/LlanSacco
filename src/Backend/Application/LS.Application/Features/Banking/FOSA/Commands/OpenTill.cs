@@ -5,10 +5,11 @@ using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.FOSA.Commands;
 
-public record OpenTillCommand(Guid TellerTillId, Guid TellerUserId) : IRequest<AppResponse<bool>>;
+public record OpenTillCommand(Guid TellerTillId, Guid TellerUserId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class OpenTillCommandHandler(IBankingUnitOfWork unitOfWork) : IRequestHandler<OpenTillCommand, AppResponse<bool>>
 {

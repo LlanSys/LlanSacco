@@ -7,7 +7,7 @@ using MediatR;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
-public sealed record CancelGuaranteedLoanCommand(Guid LoanId, string Reason) : IRequest<AppResponse<bool>>;
+public sealed record CancelGuaranteedLoanCommand(Guid LoanId, string Reason) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class CancelGuaranteedLoanCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentActorProvider actor, IContextEventPublisher<ILoansUnitOfWork> publisher, TimeProvider clock)

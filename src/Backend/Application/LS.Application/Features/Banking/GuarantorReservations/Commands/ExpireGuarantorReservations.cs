@@ -4,10 +4,11 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Loans.Guarantors.Events;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.GuarantorReservations.Commands;
 
-public sealed record ExpireGuarantorReservationsCommand : IRequest<AppResponse<int>>;
+public sealed record ExpireGuarantorReservationsCommand : IRequest<AppResponse<int>>, INoCacheInvalidation;
 
 internal sealed class ExpireGuarantorReservationsCommandHandler(IBankingUnitOfWork unitOfWork,
     ICurrentTenantProvider tenant, ISender sender, TimeProvider clock)

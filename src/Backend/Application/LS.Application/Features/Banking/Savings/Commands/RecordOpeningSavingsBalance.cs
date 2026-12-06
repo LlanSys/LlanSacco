@@ -4,6 +4,7 @@ using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Savings.Commands;
 
@@ -16,7 +17,7 @@ public sealed record RecordOpeningSavingsBalanceCommand(
     Guid SavingsProductId,
     decimal Amount,
     DateTimeOffset Cutoff,
-    string Reference) : IRequest<AppResponse<Guid>>;
+    string Reference) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class RecordOpeningSavingsBalanceCommandHandler(
     IBankingUnitOfWork unitOfWork,

@@ -24,7 +24,8 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
             loginRequest,
             requiresAuthentication: false,
             unavailableMessage: "The identity service is unavailable. Please try again.",
-            timeoutMessage: "The identity service timed out. Please try again.").ConfigureAwait(false);
+            timeoutMessage: "The identity service timed out. Please try again.")
+            .ConfigureAwait(false);
 
         if (response.IsSuccess && response.Data is { IsAuthenticated: true, Requires2FA: false } login)
         {
@@ -46,7 +47,8 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
             request,
             requiresAuthentication: false,
             unavailableMessage: "The identity service is unavailable. Please try again.",
-            timeoutMessage: "The identity service timed out. Please try again.").ConfigureAwait(false);
+            timeoutMessage: "The identity service timed out. Please try again.")
+            .ConfigureAwait(false);
 
         if (response.IsSuccess && response.Data is { IsAuthenticated: true, Requires2FA: false } login)
         {
@@ -66,7 +68,8 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
             request,
             requiresAuthentication: false,
             unavailableMessage: "The identity service is unavailable. Please try again.",
-            timeoutMessage: "The identity service timed out. Please try again.").ConfigureAwait(false);
+            timeoutMessage: "The identity service timed out. Please try again.")
+            .ConfigureAwait(false);
 
         if (response.IsSuccess && response.Data is not null)
         {
@@ -212,7 +215,8 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
             request,
             requiresAuthentication: false,
             unavailableMessage: "The identity service is unavailable. Please try again.",
-            timeoutMessage: "The identity service timed out. Please try again.").ConfigureAwait(false);
+            timeoutMessage: "The identity service timed out. Please try again.")
+            .ConfigureAwait(false);
 
         if (response.IsSuccess && response.Data is { IsAuthenticated: true, Requires2FA: false } login)
         {
@@ -224,8 +228,13 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
 
     public Task<AppResponse<IReadOnlyList<PasskeyResponse>>> GetPasskeysAsync()
         => SendWithRefreshAsync<IReadOnlyList<PasskeyResponse>>(
-            HttpMethod.Get, 
+            HttpMethod.Get,
             Format(_apiSettings.Endpoints.Iam.Auth.Passkeys));
+
+    public Task<AppResponse<bool>> RemovePasskeyAsync(Guid passkeyId)
+        => SendWithRefreshAsync<bool>(
+            HttpMethod.Delete,
+            Format(_apiSettings.Endpoints.Iam.Auth.RemovePasskey, ("passkeyId", passkeyId.ToString())));
 
     public async Task<AppResponse<bool>> LogoutAsync()
     {
@@ -245,18 +254,21 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
     private async Task<AppResponse<T>> SendWithRefreshAsync<T>(HttpMethod method, string endpoint)
     {
         var response = await SendAuthenticatedAsync<T>(method, endpoint).ConfigureAwait(false);
+
         if (response.Error?.Type != ErrorType.Unauthorized)
         {
             return response;
         }
 
         var (accessToken, refreshToken, _) = await storage.GetAsync().ConfigureAwait(false);
+
         if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(refreshToken))
         {
             return response;
         }
 
         var refreshResponse = await RefreshTokenAsync(new RefreshTokenRequest(accessToken, refreshToken)).ConfigureAwait(false);
+
         if (!refreshResponse.IsSuccess)
         {
             await storage.ClearAsync().ConfigureAwait(false);
@@ -282,7 +294,8 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
             data,
             requiresAuthentication: true,
             unavailableMessage: "The identity service is unavailable. Please try again.",
-            timeoutMessage: "The identity service timed out. Please try again.").ConfigureAwait(false);
+            timeoutMessage: "The identity service timed out. Please try again.")
+            .ConfigureAwait(false);
 
         if (response.Error?.Type != ErrorType.Unauthorized)
         {
@@ -290,12 +303,14 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
         }
 
         var (accessToken, refreshToken, _) = await storage.GetAsync().ConfigureAwait(false);
+
         if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(refreshToken))
         {
             return response;
         }
 
         var refreshResponse = await RefreshTokenAsync(new RefreshTokenRequest(accessToken, refreshToken)).ConfigureAwait(false);
+
         if (!refreshResponse.IsSuccess)
         {
             await storage.ClearAsync().ConfigureAwait(false);
@@ -308,7 +323,8 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
             data,
             requiresAuthentication: true,
             unavailableMessage: "The identity service is unavailable. Please try again.",
-            timeoutMessage: "The identity service timed out. Please try again.").ConfigureAwait(false);
+            timeoutMessage: "The identity service timed out. Please try again.")
+            .ConfigureAwait(false);
     }
 
     private Task<AppResponse<T>> SendRecoveryAsync<T>(string endpoint, object request)
@@ -326,11 +342,11 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
     {
         using var content = contentFactory();
         var response = await apiClient.SendMultipartAsync<T>(
-                endpoint,
-                content,
-                requiresAuthentication: true,
-                unavailableMessage: "The identity service is unavailable. Please try again.",
-                timeoutMessage: "The identity service timed out. Please try again.")
+            endpoint,
+            content,
+            requiresAuthentication: true,
+            unavailableMessage: "The identity service is unavailable. Please try again.",
+            timeoutMessage: "The identity service timed out. Please try again.")
             .ConfigureAwait(false);
 
         if (response.Error?.Type != ErrorType.Unauthorized)
@@ -339,12 +355,14 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
         }
 
         var (accessToken, refreshToken, _) = await storage.GetAsync().ConfigureAwait(false);
+
         if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(refreshToken))
         {
             return response;
         }
 
         var refreshResponse = await RefreshTokenAsync(new RefreshTokenRequest(accessToken, refreshToken)).ConfigureAwait(false);
+
         if (!refreshResponse.IsSuccess)
         {
             await storage.ClearAsync().ConfigureAwait(false);
@@ -353,11 +371,11 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
 
         using var retryContent = contentFactory();
         return await apiClient.SendMultipartAsync<T>(
-                endpoint,
-                retryContent,
-                requiresAuthentication: true,
-                unavailableMessage: "The identity service is unavailable. Please try again.",
-                timeoutMessage: "The identity service timed out. Please try again.")
+            endpoint,
+            retryContent,
+            requiresAuthentication: true,
+            unavailableMessage: "The identity service is unavailable. Please try again.",
+            timeoutMessage: "The identity service timed out. Please try again.")
             .ConfigureAwait(false);
     }
 
@@ -366,7 +384,8 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
         var response = await apiClient.SendFileAsync(
             endpoint,
             unavailableMessage: "The profile picture service is unavailable. Please try again.",
-            timeoutMessage: "The profile picture request timed out. Please try again.").ConfigureAwait(false);
+            timeoutMessage: "The profile picture request timed out. Please try again.")
+            .ConfigureAwait(false);
 
         if (response.Error?.Type != ErrorType.Unauthorized)
         {
@@ -374,12 +393,14 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
         }
 
         var (accessToken, refreshToken, _) = await storage.GetAsync().ConfigureAwait(false);
+
         if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(refreshToken))
         {
             return response;
         }
 
         var refreshResponse = await RefreshTokenAsync(new RefreshTokenRequest(accessToken, refreshToken)).ConfigureAwait(false);
+
         if (!refreshResponse.IsSuccess)
         {
             await storage.ClearAsync().ConfigureAwait(false);
@@ -389,7 +410,8 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
         return await apiClient.SendFileAsync(
             endpoint,
             unavailableMessage: "The profile picture service is unavailable. Please try again.",
-            timeoutMessage: "The profile picture request timed out. Please try again.").ConfigureAwait(false);
+            timeoutMessage: "The profile picture request timed out. Please try again.")
+            .ConfigureAwait(false);
     }
 
     private string Format(string endpoint, params (string Key, string Value)[] parameters)

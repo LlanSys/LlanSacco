@@ -74,7 +74,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Use `CountAsync` only when the count is returned, logged, or used for a decision.
 - Avoid N+1 query patterns. Batch identifiers and map results in memory.
 - Cursor pagination must fetch `pageSize + 1` before trimming.
-- **LlanSacco uses PostgreSQL as its only database provider.** SQL Server support has been removed. Each bounded context has one migration chain generated with its `*PostgreSqlDBContext`. When adding EF Core migrations, always specify the context's existing PostgreSQL migration folder (the folder containing its `*PostgreSqlDBContextModelSnapshot.cs`), for example `dotnet ef migrations add <Name> --project src/Backend/Persistence/LS.Persistence/LS.Persistence.csproj --startup-project src/Backend/Api/LS.Api/LS.Api.csproj --context IamPostgreSqlDBContext --output-dir Features/IAM/DataContext/Migrations/IamPostgreSqlDB`. Do not rely on default output directories. See `docs/development/database-migrations.md`.
+- **LlanSacco uses PostgreSQL as its only database provider.** SQL Server support has been removed. Each bounded context has one migration chain generated with its `*PostgreSqlDBContext`. When adding EF Core migrations, always specify the context's existing PostgreSQL migration folder (the folder containing its `*PostgreSqlDBContextModelSnapshot.cs`), for example `dotnet ef migrations add <Name> --project src/Backend/Persistence/LS.Persistence/LS.Persistence.csproj --startup-project src/Backend/Api/LS.Api/LS.Api.csproj --context IamPostgreSqlDBContext --output-dir Migrations/IamPostgreSqlDB`. Do not rely on default output directories. See `docs/development/database-migrations.md`.
 - **Database Context Factories:** When creating `IDesignTimeDbContextFactory<T>` implementations, always specify a provider-specific fallback connection string using `DesignTimeConfigurationFactory.GetConnectionString(..., fallbackConnectionName: "DefaultPostgreSqlConnection")` to prevent parsing crashes from incompatible connection string parameters.
 - **Idempotent Migrations:** EF Core index creations are globally intercepted by the custom SQL generator `IdempotentNpgsqlMigrationsSqlGenerator` to inject `IF NOT EXISTS` logic. Do not write manual raw SQL for idempotency on index creation—the generator handles this automatically. Do not set `DatabaseSettings:Provider`; the API refuses to start if it is set to anything other than `PostgreSql`.
 - Every bounded-context DbContext with migrations is listed in `ops/migrations/contexts.txt`. Deployment workflows build and run one bundle per listed context through `scripts/migration-bundles.sh`; architecture guardrails fail when a PostgreSQL context is missing from the list or has pending model changes.
@@ -95,6 +95,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Admin MFA enforcement is intentional; non-admin MFA can be policy-driven.
 - Session lifecycle must expire cleanly, warn before timeout, and avoid stale UI state.
 - Blazor tokens use protected browser storage with a circuit-scoped in-memory fallback; do not mirror bearer or refresh tokens into Redis.
+- Passkeys come only from the `Passkeys` settings (no hard-coded domain or origins); with passkeys enabled, `ServerDomain` and `Origins` are required at start-up. Each passkey records its relying-party domain (`Passkeys:ServerDomain` at registration); users remove only their own, by audited soft delete.
 - Profile images are private assets. Use API-mediated access, not direct public blob URLs.
 - Local secrets belong in `dotnet user-secrets`; production secrets belong in Azure Key Vault/App Service configuration.
 - Never commit secrets, connection strings, app passwords, tokens, private keys, or local temp files.
@@ -178,4 +179,5 @@ Keep these files short and aligned with this file. Do not let them become indepe
 ## Local application isolation
 
 - Each application host must have its own UserSecretsId; clones must regenerate identities and allocate distinct host ports and Compose project/volume names.
+- LlanSacco's local web app runs on its own `llansacco.localhost` host (`APP_WEB_HOST`), so its passkeys and cookies stay separate from other local applications; the API stays on plain `localhost`. Local tenant UI addresses go under that host (`company.llansacco.localhost`). See docs/development/local-platform.md.
 - Run scripts/check-local-endpoints.ps1 before starting local infrastructure; supply new Compose files explicitly. See docs/development/local-platform.md.

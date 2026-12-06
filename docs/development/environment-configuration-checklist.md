@@ -60,7 +60,7 @@ When a Key Vault belongs to an isolated stamp, keep secret names simple and alig
 | Reporting | QuestPDF via reporting abstraction | `Reporting:QuestPdf:License` | Implemented baseline |
 | Payments | Payment gateway abstraction with NoOp, Stripe, and M-Pesa adapters | `Payments:Provider`, `Payments:Stripe:*`, `Payments:Mpesa:*` | Code-wired; provider credentials/callback smoke tests are environment-specific certification |
 | Entra ID SSO | Corporate OIDC auth scheme | `EntraId:Enabled`, `EntraId:TenantId`, `EntraId:ClientId`, `EntraId:ClientSecret` | OIDC scheme configurable; local AppUser linking and token issuance flow remains the dedicated IAM slice |
-| Passkeys/WebAuthn | Browser passkey authentication | TBD | Pending dedicated IAM slice |
+| Passkeys/WebAuthn | Browser passkey authentication | `Passkeys:Enabled`, `Passkeys:ServerDomain` (the web app's host name), `Passkeys:ServerName`, `Passkeys:Origins` (the web app's HTTPS origins) | Configured from settings only. With passkeys enabled (the default), outside Development the domain and origins must be set, or start-up fails. Each passkey records its domain; users remove their own from the Security page |
 | Password recovery | Email OTP or email reset link | `PasswordRecovery:Mode`, `PasswordRecovery:ResetPath`, `EmailSettings:ClientBaseUrl` | Implemented; exactly one mode is active per deployment |
 | Account activation | One-time set-password link, forced password change | `IamProvisioning:ActivationLinkLifetimeHours`, `IamProvisioning:SignInUrl`, `EmailSettings:ClientBaseUrl`, `PasswordRecovery:ResetPath` | Implemented |
 

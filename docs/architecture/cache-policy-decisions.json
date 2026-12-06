@@ -308,6 +308,10 @@
     "Reason": "Writes a passkey. Passkey lists use a fresh authenticated read."
   },
   {
+    "Symbol": "LS.Application.Features.IAM.Users.Commands.RemovePasskeyCommand",
+    "Reason": "Soft-deletes one of the caller's own passkeys. Passkey lists use a fresh authenticated read."
+  },
+  {
     "Symbol": "LS.Application.Features.IAM.Users.Commands.RequestPasskeyLoginOptionsCommand",
     "Reason": "Creates a short-lived authentication challenge. Challenge lifetime is owned by the passkey flow."
   },

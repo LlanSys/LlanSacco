@@ -14,6 +14,7 @@ using LS.Domain.Features.HR.Employees.Contracts.Repositories;
 using LS.Domain.Features.IAM.Users.Contracts.Repositories;
 using LS.Domain.Shared.Contracts.Repositories;
 using LS.Domain.Shared.Contracts.Settings;
+using LS.SharedKernel.Features.ControlPlane.Tenants;
 using LS.Infrastructure.Configuration;
 using LS.Infrastructure.Observability;
 using LS.Infrastructure.Contracts.Implementations.Common;
@@ -135,6 +136,9 @@ public static class DependencyInjection
         services.AddOptions<PasskeySettings>()
             .Bind(configuration.GetSection(PasskeySettings.SectionName))
             .ValidateDataAnnotations()
+            .Validate(
+                IsValidPasskeySettings,
+                "Passkeys:ServerDomain must be the web app's host name and Passkeys:Origins its HTTPS (or local HTTP) origins when passkeys are enabled.")
             .ValidateOnStart();
 
         var cacheSettings = configuration.GetSection(CacheSettings.SectionName).Get<CacheSettings>()
@@ -157,6 +161,7 @@ public static class DependencyInjection
         }
 
         AddServices(services, authProviderSettings, messagingSettings, backgroundJobSettings);
+
         if (configuration.GetValue<bool>("ControlPlane:Provisioning:Enabled"))
         {
             // Only the central control plane dispatches isolated stamps, so only it times out their attempts.
@@ -249,13 +254,6 @@ public static class DependencyInjection
         services.AddScoped<IEncryptionService, EncryptionService>();
         services.AddScoped<IOrgSettingsProvider, OrgSettingsProvider>();
 
-        services.AddFido2(options =>
-        {
-            options.RPID = "localhost";
-            options.RPName = "LlanSacco";
-            options.Origins = new HashSet<string> { "https://localhost:7049", "https://localhost:7129", "http://localhost:5157", "http://localhost:5106" };
-        });
-
         services.AddScoped<IPasskeyService, PasskeyService>();
 
         return services;
@@ -329,16 +327,15 @@ public static class DependencyInjection
         var passkeySettings = configuration.GetSection(PasskeySettings.SectionName).Get<PasskeySettings>()
             ?? new PasskeySettings();
 
-        if (passkeySettings.Enabled)
+        // Passkeys are bound to the relying-party domain (the web app's host name) and only accepted from the listed
+        // web origins. Both come from configuration: a hard-coded localhost domain would break every non-local host.
+        services.AddFido2(options =>
         {
-            services.AddFido2(options =>
-            {
-                options.RPID = passkeySettings.ServerDomain;
-                options.RPName = passkeySettings.ServerName;
-                options.Origins = new System.Collections.Generic.HashSet<string>(passkeySettings.Origins);
-                options.TimestampDriftTolerance = 300000;
-            });
-        }
+            options.RPID = passkeySettings.ServerDomain;
+            options.RPName = passkeySettings.ServerName;
+            options.Origins = new System.Collections.Generic.HashSet<string>(passkeySettings.Origins, StringComparer.OrdinalIgnoreCase);
+            options.TimestampDriftTolerance = 300000;
+        });
 
         services.Configure<DataProtectionTokenProviderOptions>(options =>
         {
@@ -629,6 +626,19 @@ public static class DependencyInjection
                               IsConfiguredConnectionString(settings.Azure?.ConnectionString) => CacheProvider.AzureManagedRedis,
             _ => CacheProvider.Invalid
         };
+    }
+
+    /// <summary>
+    /// Passkeys are bound to a relying-party domain and accepted only from listed web origins. With passkeys on, both
+    /// must be configured: there is no localhost fallback that would silently break every real host. Origins follow
+    /// the frontend-origin rule: HTTPS, or plain HTTP only on localhost and *.localhost hosts.
+    /// </summary>
+    internal static bool IsValidPasskeySettings(PasskeySettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return !settings.Enabled
+            || (!string.IsNullOrWhiteSpace(settings.ServerDomain) && settings.Origins.Length > 0
+                && settings.Origins.All(origin => FrontendOrigin.TryNormalize(origin, out _)));
     }
 
     private static void ValidateConnectionString(string? connectionString, string providerName)

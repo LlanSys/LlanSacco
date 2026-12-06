@@ -168,6 +168,13 @@
     "Reason": "Infrastructure owns the IAM adapter and its Identity, credential, session or delivery services. Application owns the request."
   },
   {
+    "Symbol": "LS.Application.Features.IAM.Users.Commands.RemovePasskeyCommand",
+    "RequestPath": "src/Backend/Application/LS.Application/Features/IAM/Users/Commands/RemovePasskeyCommand.cs",
+    "Handler": "LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers.RemovePasskey",
+    "HandlerPath": "src/Backend/Infrastructure/LS.Infrastructure/Features/IAM/AspNetCoreIdentity/CommandHandlers/RemovePasskey.cs",
+    "Reason": "Infrastructure owns the IAM adapter and its Identity, credential, session or delivery services. Application owns the request."
+  },
+  {
     "Symbol": "LS.Application.Features.ControlPlane.Tenants.Commands.RemoveTenantModuleCommand",
     "RequestPath": "src/Backend/Application/LS.Application/Features/ControlPlane/Tenants/Commands/RemoveTenantModuleCommand.cs",
     "Handler": "LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers.RemoveTenantModuleCommandHandler",

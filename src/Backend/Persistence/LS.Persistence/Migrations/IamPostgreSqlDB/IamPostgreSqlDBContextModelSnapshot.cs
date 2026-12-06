@@ -4486,6 +4486,10 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                     b.Property<DateTimeOffset>("RegDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("RelyingPartyDomain")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()

@@ -5,10 +5,11 @@ using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.FOSA.Commands;
 
-public record OpenFosaAccountCommand(Guid MemberId) : IRequest<AppResponse<Guid>>;
+public record OpenFosaAccountCommand(Guid MemberId) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal class OpenFosaAccountCommandHandler(IBankingUnitOfWork unitOfWork) : IRequestHandler<OpenFosaAccountCommand, AppResponse<Guid>>
 {

@@ -4,11 +4,12 @@ using LS.Domain.Features.Loans.Guarantors.Entities;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
 public sealed record RequestGuarantorRecoveryCommand(Guid LoanId, Guid RecoveryId, decimal Amount,
-    string EvidenceReference) : IRequest<AppResponse<Guid>>;
+    string EvidenceReference) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class RequestGuarantorRecoveryCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentActorProvider actor, TimeProvider clock) : IRequestHandler<RequestGuarantorRecoveryCommand, AppResponse<Guid>>

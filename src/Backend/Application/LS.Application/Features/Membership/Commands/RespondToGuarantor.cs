@@ -10,10 +10,11 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public record RespondToGuarantorCommand(RespondToGuarantorRequest Request) : IRequest<AppResponse<bool>>;
+public record RespondToGuarantorCommand(RespondToGuarantorRequest Request) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal partial class RespondToGuarantorCommandHandler(
     IMembershipUnitOfWork unitOfWork,

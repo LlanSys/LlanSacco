@@ -4,11 +4,12 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Accounting.Dtos;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Accounting.Commands;
 
 public sealed record UpsertLedgerAccountMappingCommand(UpsertLedgerAccountMappingRequest Request)
-    : IRequest<AppResponse<Guid>>;
+    : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class UpsertLedgerAccountMappingCommandHandler(
     IAccountingUnitOfWork unitOfWork,

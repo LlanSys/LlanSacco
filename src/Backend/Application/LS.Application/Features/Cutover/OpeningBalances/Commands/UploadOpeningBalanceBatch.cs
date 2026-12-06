@@ -5,11 +5,12 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Cutover.Dtos;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Cutover.OpeningBalances.Commands;
 
 /// <summary>Stages an opening-balance batch exactly as uploaded. Nothing is validated against other contexts yet.</summary>
-public sealed record UploadOpeningBalanceBatchCommand(UploadOpeningBalanceBatchRequest Request) : IRequest<AppResponse<Guid>>;
+public sealed record UploadOpeningBalanceBatchCommand(UploadOpeningBalanceBatchRequest Request) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class UploadOpeningBalanceBatchCommandHandler(
     ICutoverUnitOfWork unitOfWork,

@@ -4,9 +4,11 @@ using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.IAM.Users.Commands;
 
 
-public record SendEmailOtpCommand(SendEmailOtpRequest Request) : IRequest<AppResponse<SendEmailOtpResponse>>;
+// No cache invalidation: Creates an OTP challenge. The OTP flow manages expiry and attempt state directly.
+public record SendEmailOtpCommand(SendEmailOtpRequest Request) : IRequest<AppResponse<SendEmailOtpResponse>>, INoCacheInvalidation;
     

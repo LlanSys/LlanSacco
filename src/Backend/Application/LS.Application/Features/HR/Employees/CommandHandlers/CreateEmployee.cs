@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 
 namespace LS.Application.Features.HR.Employees.CommandHandlers;
 
-public sealed record CreateEmployeeCommand(CreateEmployeeRequest Request, string User) : IRequest<AppResponse<EmployeeResponse>>;
+public sealed record CreateEmployeeCommand(CreateEmployeeRequest Request, string User) : IRequest<AppResponse<EmployeeResponse>>, INoCacheInvalidation;
 
 internal sealed class CreateEmployeeCommandHandler(
     IHrUnitOfWork unitOfWork,

@@ -11,7 +11,8 @@ namespace LS.Application.Features.Loans.LoanApplications.Commands;
 /// Publishes a loan ledger event again from the Loans records, with its original identity and date, so Accounting can
 /// post it and resolve the dead-letter record. Ledger posting is idempotent by reference, so a reissue never posts twice.
 /// </summary>
-public sealed record ReissueLoanLedgerEventCommand(string EventType, Guid SourceEventId) : IRequest<AppResponse<bool>>;
+// No cache invalidation: Publishes an existing loan ledger event again through the Loans outbox. It changes no loan state that a cached read serves.
+public sealed record ReissueLoanLedgerEventCommand(string EventType, Guid SourceEventId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ReissueLoanLedgerEventCommandHandler(
     ILoansUnitOfWork unitOfWork,

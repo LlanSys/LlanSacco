@@ -7,10 +7,11 @@ using LS.SharedKernel.Features.Banking.Savings.Dtos;
 using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Savings.Commands;
 
-public record CreateSavingsProductCommand(CreateSavingsProductRequest Request) : IRequest<AppResponse<SavingsProductResponse>>;
+public record CreateSavingsProductCommand(CreateSavingsProductRequest Request) : IRequest<AppResponse<SavingsProductResponse>>, INoCacheInvalidation;
 
 internal class CreateSavingsProductCommandHandler(
     IBankingUnitOfWork unitOfWork,

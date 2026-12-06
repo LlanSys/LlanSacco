@@ -11,10 +11,11 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.ControlPlane.Auditing.Commands;
 
-public record StartImpersonationCommand(Guid TargetTenantId, string Reason, int DurationHours = 1) : IRequest<AppResponse<ImpersonationRecordResponse>>;
+public record StartImpersonationCommand(Guid TargetTenantId, string Reason, int DurationHours = 1) : IRequest<AppResponse<ImpersonationRecordResponse>>, INoCacheInvalidation;
 
 internal sealed class StartImpersonationCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,

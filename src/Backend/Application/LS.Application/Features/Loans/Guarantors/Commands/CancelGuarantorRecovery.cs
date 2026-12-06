@@ -2,10 +2,11 @@ using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
-public sealed record CancelGuarantorRecoveryCommand(Guid RecoveryId) : IRequest<AppResponse<bool>>;
+public sealed record CancelGuarantorRecoveryCommand(Guid RecoveryId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class CancelGuarantorRecoveryCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentActorProvider actor, TimeProvider clock) : IRequestHandler<CancelGuarantorRecoveryCommand, AppResponse<bool>>

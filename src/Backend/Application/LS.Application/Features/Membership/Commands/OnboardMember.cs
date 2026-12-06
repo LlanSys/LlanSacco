@@ -13,10 +13,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public record OnboardMemberCommand(OnboardMemberRequest Request) : IRequest<AppResponse<Guid>>;
+public record OnboardMemberCommand(OnboardMemberRequest Request) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal class OnboardMemberCommandHandler(
     IMembershipUnitOfWork unitOfWork,

@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace LS.Application.Features.HR.Employees.CommandHandlers;
 
 public sealed record UpdateEmployeeCommand(Guid Id, UpdateEmployeeRequest Request, string UserId)
-    : IRequest<AppResponse<EmployeeResponse>>;
+    : IRequest<AppResponse<EmployeeResponse>>, INoCacheInvalidation;
 
 internal sealed class UpdateEmployeeCommandHandler(IHrUnitOfWork unitOfWork, ILogger<UpdateEmployeeCommandHandler> logger)
     : IRequestHandler<UpdateEmployeeCommand, AppResponse<EmployeeResponse>>

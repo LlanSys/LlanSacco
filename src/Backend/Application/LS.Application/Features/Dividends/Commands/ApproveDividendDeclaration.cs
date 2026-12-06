@@ -6,10 +6,11 @@ using MediatR;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Dividends.Commands;
 
-public record ApproveDividendDeclarationCommand(Guid DeclarationId) : IRequest<AppResponse<bool>>;
+public record ApproveDividendDeclarationCommand(Guid DeclarationId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class ApproveDividendDeclarationCommandHandler(
     IDividendsUnitOfWork uow) : IRequestHandler<ApproveDividendDeclarationCommand, AppResponse<bool>>

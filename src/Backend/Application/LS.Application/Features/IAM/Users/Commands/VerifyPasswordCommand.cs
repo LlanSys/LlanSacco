@@ -4,8 +4,10 @@ using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.IAM.Users.Commands;
 
-public sealed record VerifyPasswordCommand(VerifyPasswordRequest Request) : IRequest<AppResponse<bool>>;
+// No cache invalidation: Checks credentials in the live IAM store. This verification bypasses query caching.
+public sealed record VerifyPasswordCommand(VerifyPasswordRequest Request) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 

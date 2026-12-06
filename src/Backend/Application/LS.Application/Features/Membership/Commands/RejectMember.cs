@@ -7,10 +7,11 @@ using LS.SharedKernel.Features.Membership.Dtos;
 using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Membership.Commands;
 
-public record RejectMemberCommand(RejectMemberRequest Request) : IRequest<AppResponse<bool>>;
+public record RejectMemberCommand(RejectMemberRequest Request) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal class RejectMemberCommandHandler(
     IMembershipUnitOfWork unitOfWork,

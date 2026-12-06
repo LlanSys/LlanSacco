@@ -8,10 +8,11 @@ using LS.SharedKernel.Features.Banking.Deposits.Dtos;
 using MediatR;
 using System;
 using System.Linq;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Deposits.Commands;
 
-public record WithdrawFromDepositCommand(Guid AccountId, DepositTransactionRequest Request) : IRequest<AppResponse<DepositTransactionResponse>>;
+public record WithdrawFromDepositCommand(Guid AccountId, DepositTransactionRequest Request) : IRequest<AppResponse<DepositTransactionResponse>>, INoCacheInvalidation;
 
 internal class WithdrawFromDepositCommandHandler(
     IBankingUnitOfWork unitOfWork,

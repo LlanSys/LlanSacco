@@ -9,7 +9,7 @@ using MediatR;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
-public sealed record ApproveGuarantorRecoveryCommand(Guid RecoveryId) : IRequest<AppResponse<bool>>;
+public sealed record ApproveGuarantorRecoveryCommand(Guid RecoveryId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ApproveGuarantorRecoveryCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentActorProvider actor, IContextEventPublisher<ILoansUnitOfWork> publisher, TimeProvider clock)

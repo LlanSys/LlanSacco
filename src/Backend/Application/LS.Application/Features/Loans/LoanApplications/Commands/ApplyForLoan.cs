@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Loans.LoanApplications.Commands;
 
-public class ApplyForLoanCommand : IRequest<AppResponse<Guid>>
+public class ApplyForLoanCommand : IRequest<AppResponse<Guid>>, INoCacheInvalidation
 {
     public Guid MemberId { get; set; }
     public Guid LoanProductId { get; set; }

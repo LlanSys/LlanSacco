@@ -7,10 +7,11 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Loans.LoanProducts.Commands;
 
-public class UpdateLoanProductCommand : IRequest<AppResponse<bool>>
+public class UpdateLoanProductCommand : IRequest<AppResponse<bool>>, INoCacheInvalidation
 {
     public Guid Id { get; set; }
     public required string ProductName { get; set; }

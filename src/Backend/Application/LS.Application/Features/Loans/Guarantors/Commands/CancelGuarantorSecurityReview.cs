@@ -6,7 +6,7 @@ using MediatR;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
-public sealed record CancelGuarantorSecurityReviewCommand(Guid ReviewId) : IRequest<AppResponse<bool>>;
+public sealed record CancelGuarantorSecurityReviewCommand(Guid ReviewId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class CancelGuarantorSecurityReviewCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentActorProvider actor, IContextEventPublisher<ILoansUnitOfWork> publisher, TimeProvider clock)

@@ -27,6 +27,7 @@ internal sealed class LoggingMiddleware(RequestDelegate next,ILogger<LoggingMidd
         "accessToken",
         "apiKey",
         "authorization",
+        "challengeToken",
         "code",
         "consumerKey",
         "consumerSecret",

@@ -2,9 +2,11 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Extensions;
 using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using LS.Infrastructure.Features.IAM.Users.Security;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -85,7 +87,7 @@ public sealed class SignInChallengeFactoryTests
         var now = DateTime.UtcNow;
         var expired = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             Settings.Issuer,
-            Settings.Audience,
+            JwtService.ChallengeAudience(Settings),
             ChallengeClaims(user),
             notBefore: now.AddMinutes(-10),
             expires: now.AddMinutes(-5),
@@ -117,6 +119,19 @@ public sealed class SignInChallengeFactoryTests
         ]);
 
         Assert.False(_factory.Validate(user, accessToken));
+    }
+
+    [Fact]
+    public async Task AChallengeIsNeverAcceptedAsAnAccessToken()
+    {
+        var token = await IssueAsync(NewUser());
+        var bearer = new JwtBearerOptions();
+        DependencyInjection.ConfigureJwtBearer(bearer, Settings);
+
+        Assert.Throws<SecurityTokenInvalidAudienceException>(() =>
+            new JwtSecurityTokenHandler().ValidateToken(token, bearer.TokenValidationParameters, out _));
+
+        Assert.Throws<SecurityTokenInvalidAudienceException>(() => _jwt.GetPrincipalFromToken(token, validateLifetime: true));
     }
 
     [Theory]

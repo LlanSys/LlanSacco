@@ -608,7 +608,7 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         // The challenge token round-trips through the substitute: it reads back the claims it was last issued with.
         List<System.Security.Claims.Claim>? challengeClaims = null;
         jwt.CreateTempTokenAsync(Arg.Do<List<System.Security.Claims.Claim>>(issued => challengeClaims = issued), Arg.Any<TimeSpan>()).Returns("temporary-mfa-token");
-        jwt.GetPrincipalFromToken("temporary-mfa-token", true).Returns(_ => challengeClaims is null
+        jwt.GetPrincipalFromTempToken("temporary-mfa-token").Returns(_ => challengeClaims is null
             ? null
             : new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(challengeClaims, "test")));
 
@@ -698,24 +698,24 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
                     user,
                     new LS.SharedKernel.Features.IAM.Users.Dtos.AppUserResponse(
                         user.Id,
-                    user.UserName!,
-                    user.FirstName,
-                    user.LastName,
-                    "Test User",
-                    user.PhoneNumber,
-                    user.NationalId,
-                    user.Email!,
+                        user.UserName!,
+                        user.FirstName,
+                        user.LastName,
+                        "Test User",
+                        user.PhoneNumber,
+                        user.NationalId,
+                        user.Email!,
                         "Unspecified",
-                    null,
-                    true,
-                    true,
-                    false,
-                    user.CreatedAt,
-                    null,
-                    [],
-                    user.TenantId,
-                    null,
-                    null));
+                        null,
+                        true,
+                        true,
+                        false,
+                        user.CreatedAt,
+                        null,
+                        [],
+                        user.TenantId,
+                        null,
+                        null));
 
             return challenge.Data!.Token;
         }

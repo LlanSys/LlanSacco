@@ -69,6 +69,7 @@ public sealed class TwoFactorChallengeVerificationTests : IAsyncDisposable
         services.AddSingleton(_sessions);
         services.AddSingleton(Substitute.For<IClaimsService>());
         services.AddSingleton(Substitute.For<IEncryptionService>());
+        services.AddSingleton(Substitute.For<MediatR.IPublisher>());
         _provider = services.BuildServiceProvider();
         _scope = _provider.CreateAsyncScope();
         _scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { RequestServices = _scope.ServiceProvider };
@@ -155,6 +156,55 @@ public sealed class TwoFactorChallengeVerificationTests : IAsyncDisposable
         Assert.Null(await Cache.GetStringAsync(CacheKeys.EmailOtpAttempts(user.Id)));
     }
 
+    [Theory]
+    [MemberData(nameof(RefusedChallenges))]
+    public async Task ALoginCodeIsSentOnlyWithThisUsersChallenge(string challenge)
+    {
+        var user = await AddUserAsync("send@example.test");
+        var token = await ChallengeAsync(user, challenge);
+
+        var refused = await SendHandler().Handle(
+            new SendEmailOtpCommand(new SendEmailOtpRequest { UserId = user.Id, Purpose = "Login", ChallengeToken = token }),
+            CancellationToken.None);
+
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(ErrorType.Unauthorized, refused.Error?.Type);
+        Assert.Null(await Cache.GetStringAsync(CacheKeys.EmailOtp(user.Id)));
+
+        var sent = await SendHandler().Handle(
+            new SendEmailOtpCommand(new SendEmailOtpRequest
+            {
+                UserId = user.Id,
+                Purpose = "Login",
+                ChallengeToken = (await Challenges.CreateAsync(user, UserInfo(user))).Data!.Token
+            }),
+            CancellationToken.None);
+
+        Assert.True(sent.IsSuccess, sent.Message);
+        Assert.NotNull(await Cache.GetStringAsync(CacheKeys.EmailOtp(user.Id)));
+    }
+
+    [Theory]
+    [InlineData("PasswordReset")]
+    [InlineData("EmailConfirmation")]
+    public async Task OtherCodesAreSentOnlyByTheServersOwnFlows(string purpose)
+    {
+        var user = await AddUserAsync($"{purpose}@example.test");
+
+        var refused = await SendHandler().Handle(
+            new SendEmailOtpCommand(new SendEmailOtpRequest { UserId = user.Id, Purpose = purpose }),
+            CancellationToken.None);
+
+        Assert.Equal(ErrorType.Forbidden, refused.Error?.Type);
+        Assert.Null(await Cache.GetStringAsync(CacheKeys.EmailOtp(user.Id)));
+
+        var sent = await SendHandler().Handle(
+            new SendEmailOtpCommand(new SendEmailOtpRequest { UserId = user.Id, Purpose = purpose }, FromServerFlow: true),
+            CancellationToken.None);
+
+        Assert.True(sent.IsSuccess, sent.Message);
+    }
+
     [Fact]
     public async Task EmailConfirmationCodesNeedNoSignInChallenge()
     {
@@ -177,6 +227,8 @@ public sealed class TwoFactorChallengeVerificationTests : IAsyncDisposable
     private IDistributedCache Cache => _scope.ServiceProvider.GetRequiredService<IDistributedCache>();
 
     private VerifyTotpCode TotpHandler() => ActivatorUtilities.CreateInstance<VerifyTotpCode>(_scope.ServiceProvider);
+
+    private SendEmailOtp SendHandler() => ActivatorUtilities.CreateInstance<SendEmailOtp>(_scope.ServiceProvider);
 
     private VerifyEmailOtp EmailHandler() => ActivatorUtilities.CreateInstance<VerifyEmailOtp>(_scope.ServiceProvider);
 

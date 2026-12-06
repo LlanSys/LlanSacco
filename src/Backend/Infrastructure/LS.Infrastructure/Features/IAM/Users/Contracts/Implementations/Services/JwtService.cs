@@ -48,7 +48,7 @@ internal sealed class JwtService(
 
         var token = new JwtSecurityToken(
             issuer: _jwtSettings.Issuer,
-            audience: _jwtSettings.Audience,
+            audience: ChallengeAudience(_jwtSettings),
             claims: userClaims,
             notBefore: now,
             expires: now.Add(expiry),
@@ -56,6 +56,44 @@ internal sealed class JwtService(
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    /// <summary>
+    /// The audience of sign-in challenge tokens. It differs from every access-token audience, so bearer authentication
+    /// and <see cref="GetPrincipalFromToken"/> reject a challenge, and a challenge check rejects an access token.
+    /// </summary>
+    internal static string ChallengeAudience(JwtSettings settings) => $"{settings.Audience}/sign-in-challenge";
+
+    public ClaimsPrincipal? GetPrincipalFromTempToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        var parameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = _jwtSettings.GetSymmetricSecurityKey(),
+            ValidateIssuer = true,
+            ValidIssuer = _jwtSettings.Issuer,
+            ValidateAudience = true,
+            ValidAudience = ChallengeAudience(_jwtSettings),
+            ValidateLifetime = true,
+            RequireExpirationTime = true,
+            ClockSkew = TimeSpan.FromMinutes(_jwtSettings.ClockSkew),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256]
+        };
+
+        try
+        {
+            return new JwtSecurityTokenHandler().ValidateToken(token, parameters, out _);
+        }
+        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+        {
+            ServiceLogDefinitions.LogSecurityTokenException(_logger, ex);
+            return null;
+        }
     }
 
     public string CreateRefreshToken()
@@ -86,6 +124,7 @@ internal sealed class JwtService(
             }
 
             var securityKey = _jwtSettings.GetSecurityKey();
+
             if (string.IsNullOrWhiteSpace(securityKey))
             {
                 ServiceLogDefinitions.LogJwtSecurityKeyNotConfigured(_logger);
@@ -153,7 +192,9 @@ internal sealed class JwtService(
         try
         {
             if (string.IsNullOrWhiteSpace(token))
+            {
                 throw new ArgumentException("Token is null");
+            }
 
             var tokenHandler = new JwtSecurityTokenHandler();
             var clockSkew = Convert.ToDouble(_jwtSettings.ClockSkew);

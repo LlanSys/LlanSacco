@@ -7,7 +7,6 @@ using LS.Infrastructure.Logging;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using Microsoft.Extensions.Logging;
-using Microsoft.IdentityModel.Tokens;
 
 namespace LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 
@@ -78,16 +77,7 @@ internal sealed class SignInChallengeFactory(IJwtService jwt, TimeProvider timeP
             return false;
         }
 
-        ClaimsPrincipal? principal;
-
-        try
-        {
-            principal = jwt.GetPrincipalFromToken(token, validateLifetime: true);
-        }
-        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
-        {
-            return false;
-        }
+        var principal = jwt.GetPrincipalFromTempToken(token);
 
         return principal?.Identity?.IsAuthenticated == true
             && principal.FindFirstValue(ClaimTypes.NameIdentifier) == user.Id

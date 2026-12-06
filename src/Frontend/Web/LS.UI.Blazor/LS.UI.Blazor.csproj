@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="LS.Tests.Integration" />
+    <InternalsVisibleTo Include="LS.Tests.Architecture" />
   </ItemGroup>
 
 </Project>

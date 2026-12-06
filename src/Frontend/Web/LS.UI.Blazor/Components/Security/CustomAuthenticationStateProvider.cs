@@ -10,24 +10,36 @@ namespace LS.UI.Blazor.Components.Security;
 /// <c>[Authorize]</c>, and <c>&lt;AuthorizeView&gt;</c> work against the existing
 /// session-backed identity without duplicating token handling.
 /// </summary>
-internal sealed class CustomAuthenticationStateProvider(IAuthSession authSession) : AuthenticationStateProvider
+internal sealed class CustomAuthenticationStateProvider : AuthenticationStateProvider, IDisposable
 {
     private static readonly AuthenticationState AnonymousState =
         new(new ClaimsPrincipal(new ClaimsIdentity()));
 
+    private readonly IAuthSession _authSession;
+
+    public CustomAuthenticationStateProvider(IAuthSession authSession)
+    {
+        _authSession = authSession;
+        // Without this, pages keep the identity from when the app opened: after signing in, the first protected page
+        // still sees an anonymous user and bounces through sign-in to the dashboard.
+        authSession.AuthenticationChanged += NotifyAuthenticationStateChanged;
+    }
+
+    public void Dispose() => _authSession.AuthenticationChanged -= NotifyAuthenticationStateChanged;
+
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
-        if (!authSession.IsInitialized)
+        if (!_authSession.IsInitialized)
         {
-            await authSession.InitializeAsync().ConfigureAwait(false);
+            await _authSession.InitializeAsync().ConfigureAwait(false);
         }
 
-        if (!authSession.IsAuthenticated || authSession.CurrentUser is null)
+        if (!_authSession.IsAuthenticated || _authSession.CurrentUser is null)
         {
             return AnonymousState;
         }
 
-        var user = authSession.CurrentUser;
+        var user = _authSession.CurrentUser;
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.AppUserId),
@@ -64,8 +76,5 @@ internal sealed class CustomAuthenticationStateProvider(IAuthSession authSession
     /// Call after sign-in, sign-out, or session refresh to push the updated
     /// identity into the Blazor authorization system.
     /// </summary>
-    public void NotifyAuthenticationStateChanged()
-    {
-        NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
-    }
+    public void NotifyAuthenticationStateChanged() => NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
 }

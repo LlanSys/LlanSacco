@@ -275,6 +275,18 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
         return AppResponses.Success("Signed out", true);
     }
 
+    /// <summary>Drops the saved tokens when the renewal was refused, but keeps them when the service merely failed.</summary>
+    private async Task<AppResponse<T>> EndUnlessServiceFailedAsync<T>(AppResponse<RefreshTokenResponse> refreshResponse)
+    {
+        if (refreshResponse.Error is { } error && error.IsServiceFailure())
+        {
+            return AppResponses.Failure<T>(error) with { Message = refreshResponse.Message };
+        }
+
+        await storage.ClearAsync().ConfigureAwait(false);
+        return AppResponses.Failure<T>(refreshResponse.Message ?? "Your session has expired. Please sign in again.");
+    }
+
     private async Task<AppResponse<T>> SendWithRefreshAsync<T>(HttpMethod method, string endpoint)
     {
         var response = await SendAuthenticatedAsync<T>(method, endpoint).ConfigureAwait(false);
@@ -295,8 +307,7 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
 
         if (!refreshResponse.IsSuccess)
         {
-            await storage.ClearAsync().ConfigureAwait(false);
-            return AppResponses.Failure<T>(refreshResponse.Message ?? "Your session has expired. Please sign in again.");
+            return await EndUnlessServiceFailedAsync<T>(refreshResponse).ConfigureAwait(false);
         }
 
         return await SendAuthenticatedAsync<T>(method, endpoint).ConfigureAwait(false);
@@ -337,8 +348,7 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
 
         if (!refreshResponse.IsSuccess)
         {
-            await storage.ClearAsync().ConfigureAwait(false);
-            return AppResponses.Failure<T>(refreshResponse.Message ?? "Your session has expired. Please sign in again.");
+            return await EndUnlessServiceFailedAsync<T>(refreshResponse).ConfigureAwait(false);
         }
 
         return await apiClient.SendAsync<T>(
@@ -389,8 +399,7 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
 
         if (!refreshResponse.IsSuccess)
         {
-            await storage.ClearAsync().ConfigureAwait(false);
-            return AppResponses.Failure<T>(refreshResponse.Message ?? "Your session has expired. Please sign in again.");
+            return await EndUnlessServiceFailedAsync<T>(refreshResponse).ConfigureAwait(false);
         }
 
         using var retryContent = contentFactory();
@@ -427,8 +436,7 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
 
         if (!refreshResponse.IsSuccess)
         {
-            await storage.ClearAsync().ConfigureAwait(false);
-            return AppResponses.Failure<FileContentResponse>(refreshResponse.Message ?? "Your session has expired. Please sign in again.");
+            return await EndUnlessServiceFailedAsync<FileContentResponse>(refreshResponse).ConfigureAwait(false);
         }
 
         return await apiClient.SendFileAsync(

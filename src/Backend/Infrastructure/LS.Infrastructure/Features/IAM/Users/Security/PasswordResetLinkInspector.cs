@@ -12,4 +12,11 @@ internal sealed class PasswordResetLinkInspector(UserManager<AppUser> userManage
         var user = await userManager.FindByEmailAsync(email).ConfigureAwait(false);
         return user is not null && await PasswordResetLink.IsUsableAsync(userManager, user, token).ConfigureAwait(false);
     }
+
+    public async Task<bool> IsActivationAsync(string email, string token, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = await userManager.FindByEmailAsync(email).ConfigureAwait(false);
+        return user is not null && await PasswordResetLink.IsActivationTokenAsync(userManager, user, token).ConfigureAwait(false);
+    }
 }

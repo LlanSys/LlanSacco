@@ -9,6 +9,7 @@
 @inject IOptions<BackendApiSettings> BackendApiSettings
 @inject LS.UI.Rcl.Features.IAM.Users.Contracts.Interfaces.IAuthService AuthService
 @inject IJSRuntime JSRuntime
+@inject LS.UI.Blazor.Features.IAM.Users.Implementations.FrontendTenantContext Frontend
 @implements IAsyncDisposable
 
 <PageTitle>Sign in | LlanSacco</PageTitle>
@@ -72,16 +73,13 @@
                 Sign in with passkey
             </button>
 
-            @{
-    var apiBaseUrl = BackendApiSettings.Value.BaseUrl.TrimEnd('/');
-    var returnUrl = Uri.EscapeDataString($"{Navigation.BaseUri}iam/sso-callback");
-    var ssoLoginUrl = $"{apiBaseUrl}/api/v1/iam/auth/sso/login?returnUrl={returnUrl}";
-}
-
-            <a class="btn btn-outline-secondary btn-lg w-100"
-               href="@ssoLoginUrl">
-                Sign in with Microsoft
-            </a>
+            @foreach (var provider in _providers)
+            {
+                <a class="btn btn-outline-secondary btn-lg w-100 mb-2"
+                   href="@ProviderSignInUrl(provider.Scheme)">
+                    Sign in with @provider.DisplayName
+                </a>
+            }
         </div>
     </EditForm>
 
@@ -106,6 +104,7 @@
     private DotNetObjectReference<SignIn>? _dotNetRef;
     private Guid _conditionalCorrelationId;
     private bool _disposed;
+    private IReadOnlyList<LS.SharedKernel.Features.IAM.Users.Dtos.SsoProviderResponse> _providers = [];
 
     protected override void OnInitialized()
     {
@@ -126,8 +125,39 @@
             return;
         }
 
+        await LoadProvidersAsync();
+
         // Start Conditional UI passkey flow
         await StartConditionalPasskeyAsync();
+    }
+
+    /// <summary>Shows Microsoft and Google only when the deployment enables them and the browser can reach the API.</summary>
+    private async Task LoadProvidersAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BackendApiSettings.Value.PublicBaseUrl) || Frontend.Workspace is null)
+        {
+            return;
+        }
+
+        var response = await AuthService.GetSsoProvidersAsync();
+        _providers = response.IsSuccess && response.Data is not null ? response.Data : [];
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// The browser opens the API's external sign-in on its public address with this workspace; the API returns to this
+    /// UI's own callback page, which must be on an approved address for the workspace.
+    /// </summary>
+    private string ProviderSignInUrl(string scheme)
+    {
+        var settings = BackendApiSettings.Value;
+        var path = $"{settings.PublicBaseUrl!.TrimEnd('/')}/api/v{settings.Version}/iam/auth/sso/login";
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(path, new Dictionary<string, string?>
+        {
+            ["tenantId"] = Frontend.Workspace!.TenantId.ToString(),
+            ["provider"] = scheme,
+            ["returnUrl"] = $"{Navigation.BaseUri}iam/sso-callback"
+        });
     }
 
     private async Task StartConditionalPasskeyAsync()

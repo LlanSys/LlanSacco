@@ -528,6 +528,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         services.AddHttpContextAccessor();
         services.AddDistributedMemoryCache();
         services.AddSingleton<ICurrentTenantProvider>(tenant);
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services.SsoCodeStore>();
         services.Configure<LS.Infrastructure.Configuration.EntraIdSettings>(_ => { });
         var encryption = Substitute.For<LS.Application.Contracts.Interfaces.Common.IEncryptionService>();
         var totpSecret = OtpNet.Base32Encoding.ToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(20));
@@ -640,6 +642,23 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             db.Add(LS.Domain.Features.IAM.Users.Entities.TempTotpSecret.Create(user.Id, "test-encrypted-secret", DateTimeOffset.UtcNow.AddHours(1), user.Id));
         }
 
+        // External sign-in: the provider callback has already issued a single-use exchange code; redeeming it creates
+        // the session and tokens.
+        var ssoCode = LS.Infrastructure.Features.IAM.Users.Security.SingleUseCredential.Create();
+
+        if (method == "sso")
+        {
+            db.Add(new LS.Domain.Features.IAM.Users.Entities.SsoAuthorizationCode
+            {
+                Hash = LS.Infrastructure.Features.IAM.Users.Security.SingleUseCredential.Hash(ssoCode),
+                TenantId = tenant.TenantId,
+                UserId = user.Id,
+                SecurityStampHash = LS.Infrastructure.Features.IAM.Users.Security.SingleUseCredential.Hash(user.SecurityStamp ?? string.Empty),
+                ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2),
+                CreatedBy = user.Id
+            });
+        }
+
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         object CreateHandler(string name) => ActivatorUtilities.CreateInstance(
@@ -672,16 +691,9 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
                     return (await totp.Handle(new(new() { UserId = user.Id, Code = totpCode, DeviceFingerprint = "new-device" }), cancellation.Token)).IsSuccess;
                 case "sso":
                     var sso = (IRequestHandler<
-                        LS.Application.Features.IAM.Users.Commands.ProcessSsoLoginCommand,
-                        AppResponse<string>>)CreateHandler("ProcessSsoLogin");
-                    var result = await sso.Handle(new(user.Email!, user.FirstName, user.LastName, "test-provider", "test-provider-key"), cancellation.Token);
-                    if (result.IsSuccess)
-                    {
-                        Assert.NotNull(await provider.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>()
-                            .GetAsync($"SSO_Exchange_{result.Data}"));
-                    }
-
-                    return result.IsSuccess;
+                        LS.Application.Features.IAM.Users.Commands.ExchangeSsoCodeCommand,
+                        AppResponse<LS.SharedKernel.Features.IAM.Users.Dtos.LoginResponse>>)CreateHandler("ExchangeSsoCode");
+                    return (await sso.Handle(new(ssoCode), cancellation.Token)).IsSuccess;
                 case "passkey":
                     var correlationId = Guid.CreateVersion7();
                     await Microsoft.Extensions.Caching.Distributed.DistributedCacheExtensions.SetStringAsync(
@@ -736,7 +748,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
 
         if (method == "sso")
         {
-            Assert.Equal(committed ? 1 : 0, await verify.UserLogins.CountAsync(login => login.UserId == user.Id));
+            // The code is spent whether or not the session committed: a failed sign-in starts again at the provider.
+            Assert.True((await verify.SsoAuthorizationCodes.IgnoreQueryFilters().SingleAsync()).IsDeleted);
         }
 
         if (method == "passkey")

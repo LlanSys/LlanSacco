@@ -12,6 +12,9 @@ public sealed class ApiAuthorizationTests
     private static readonly string[] ControllersAllowedWithoutPermissionRequirement =
     [
         "AuthController",
+        // Microsoft and Google sign-in, invitation acceptance and Connect: authentication flows like AuthController.
+        // Connect requires a signed-in session plus a password confirmation; the rest run before sign-in.
+        "ExternalSignInController",
         "TotpController"
     ];
 
@@ -54,8 +57,6 @@ public sealed class ApiAuthorizationTests
         "VerifyPasswordResetOtp",
         "VerifyPassword",
         "ChangePassword",
-        "SsoLogin",
-        "SsoCallback",
         "ExchangeSsoCode",
         "LoginWithPasskey",
         "RegisterPasskey",

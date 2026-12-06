@@ -54,6 +54,8 @@ public static class IamModuleDI
         services.AddScoped<IAppUserService, AppUserService>();
         services.AddScoped<IamAccessActivator>();
         services.AddScoped<IamDelegation>();
+        services.AddScoped<SsoCodeStore>();
+        services.AddScoped<IExternalIdentityConnection, ExternalIdentityConnection>();
         services.AddScoped<IMemberPortalAccessService, MemberPortalAccessService>();
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<ISmsComposer, SmsComposer>();

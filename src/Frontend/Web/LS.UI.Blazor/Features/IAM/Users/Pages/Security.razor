@@ -7,6 +7,7 @@
 @inject IDialogService DialogService
 @inject SweetAlertService Swal
 @inject IJSRuntime JSRuntime
+@inject LS.UI.Blazor.Features.IAM.Users.Implementations.FrontendTenantContext Frontend
 
 <PageTitle>Security | LlanSacco</PageTitle>
 
@@ -158,6 +159,8 @@
                               Class="mt-3">@_passkeyMessage</MudAlert>
                 }
             </article>
+
+            <LS.UI.Blazor.Features.IAM.Users.Components.ExternalProviderConnection TenantId="@(Frontend.Workspace?.TenantId ?? Guid.Empty)" />
 
             <article class="security-card">
                 <div class="card-heading">

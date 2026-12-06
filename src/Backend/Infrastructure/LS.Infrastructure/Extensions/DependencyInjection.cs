@@ -16,6 +16,7 @@ using LS.Domain.Shared.Contracts.Repositories;
 using LS.Domain.Shared.Contracts.Settings;
 using LS.SharedKernel.Features.ControlPlane.Tenants;
 using LS.Infrastructure.Configuration;
+using System.Security.Claims;
 using LS.Infrastructure.Observability;
 using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.Infrastructure.Contracts.Implementations.Settings;
@@ -315,14 +316,51 @@ public static class DependencyInjection
                 ConfigureJwtBearer(options, jwtSettings);
             });
 
+        var google = configuration.GetSection(GoogleSsoSettings.SectionName).Get<GoogleSsoSettings>() ?? new GoogleSsoSettings();
+        var external = configuration.GetSection(ExternalSignInSettings.SectionName).Get<ExternalSignInSettings>()
+            ?? new ExternalSignInSettings();
+
+        services.AddOptions<ExternalSignInSettings>().Bind(configuration.GetSection(ExternalSignInSettings.SectionName));
+        services.AddOptions<GoogleSsoSettings>().Bind(configuration.GetSection(GoogleSsoSettings.SectionName))
+            .Validate(
+                settings => !settings.Enabled || (!string.IsNullOrWhiteSpace(settings.ClientId)
+                    && !string.IsNullOrWhiteSpace(settings.ClientSecret)),
+                "Google sign-in requires its client ID and secret.")
+            .ValidateOnStart();
+
+        // External sign-in returns only to approved UI origins and registers its callback on the public API origin.
+        if ((entraIdSettings.Enabled || google.Enabled) && !IsValidExternalSignIn(external))
+        {
+            throw new InvalidOperationException(
+                "Enabled external sign-in requires ExternalSignIn:PublicApiOrigin and ExternalSignIn:ClientOrigins (HTTPS, or HTTP on localhost).");
+        }
+
         if (entraIdSettings.Enabled)
         {
             authenticationBuilder.AddOpenIdConnect(
                 "EntraId",
                 options =>
-                {
-                    ConfigureEntraId(options, entraIdSettings);
-                });
+                    ConfigureExternalProvider(
+                    options,
+                    entraIdSettings.Authority,
+                    entraIdSettings.ClientId,
+                        entraIdSettings.ClientSecret,
+                    entraIdSettings.CallbackPath,
+                    external.PublicApiOrigin));
+        }
+
+        if (google.Enabled)
+        {
+            authenticationBuilder.AddOpenIdConnect(
+                "Google",
+                options =>
+                    ConfigureExternalProvider(
+                    options,
+                    "https://accounts.google.com",
+                    google.ClientId,
+                    google.ClientSecret,
+                        google.CallbackPath,
+                    external.PublicApiOrigin));
         }
 
         var passkeySettings = configuration.GetSection(PasskeySettings.SectionName).Get<PasskeySettings>()
@@ -519,27 +557,63 @@ public static class DependencyInjection
         });
     }
 
-    private static void ConfigureEntraId(OpenIdConnectOptions options, EntraIdSettings settings)
+    internal static bool IsValidExternalSignIn(ExternalSignInSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        return FrontendOrigin.TryNormalize(settings.PublicApiOrigin, out _) && settings.ClientOrigins.Length > 0
+            && settings.ClientOrigins.All(origin => FrontendOrigin.TryNormalize(origin, out _));
+    }
 
-        if (!settings.Enabled)
-        {
-            return;
-        }
-
-        options.Authority = settings.Authority;
-        options.ClientId = settings.ClientId;
-        options.ClientSecret = settings.ClientSecret;
-        options.CallbackPath = settings.CallbackPath;
+    /// <summary>
+    /// One OpenID Connect handler per provider. The handler validates the provider's signed ID token; this records the
+    /// validated issuer as <c>ls_validated_issuer</c> and requires <c>sub</c>, which together key the external login.
+    /// Ported from StarterTemplate.
+    /// </summary>
+    private static void ConfigureExternalProvider(
+        OpenIdConnectOptions options,
+        string authority,
+        string clientId,
+        string clientSecret,
+        string callbackPath,
+        string publicApiOrigin)
+    {
+        options.Authority = authority;
+        options.ClientId = clientId;
+        options.ClientSecret = clientSecret;
+        options.CallbackPath = callbackPath;
         options.SignInScheme = IdentityConstants.ExternalScheme;
         options.ResponseType = "code";
+        options.UsePkce = true;
+        options.MapInboundClaims = false;
         options.SaveTokens = false;
-        options.GetClaimsFromUserInfoEndpoint = true;
         options.Scope.Clear();
         options.Scope.Add("openid");
         options.Scope.Add("profile");
         options.Scope.Add("email");
+        options.Events.OnRedirectToIdentityProvider = context =>
+        {
+            context.ProtocolMessage.RedirectUri = new Uri(new Uri(publicApiOrigin), callbackPath).AbsoluteUri;
+            return Task.CompletedTask;
+        };
+
+        options.Events.OnTokenValidated = context =>
+        {
+            if (context.Principal?.Identity is not ClaimsIdentity identity
+                || string.IsNullOrWhiteSpace(context.SecurityToken.Issuer)
+                || string.IsNullOrWhiteSpace(identity.FindFirst("sub")?.Value))
+            {
+                context.Fail("Required provider identity claims are missing.");
+                return Task.CompletedTask;
+            }
+
+            foreach (var existing in identity.FindAll(ExternalSignInClaims.ValidatedIssuer).ToArray())
+            {
+                identity.RemoveClaim(existing);
+            }
+
+            identity.AddClaim(new Claim(ExternalSignInClaims.ValidatedIssuer, context.SecurityToken.Issuer));
+            return Task.CompletedTask;
+        };
     }
 
     private static void RegisterRedisCache(IServiceCollection services, string connectionString)

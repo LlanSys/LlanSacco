@@ -10,6 +10,13 @@ internal sealed class BackendApiSettings
     [Url]
     public string BaseUrl { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The API address as the browser reaches it, for Microsoft and Google sign-in links and forms. <see cref="BaseUrl"/>
+    /// is the server-to-server address (in Docker, the API's container name), which a browser cannot open. Empty hides
+    /// external sign-in.
+    /// </summary>
+    public string? PublicBaseUrl { get; init; }
+
     [Required]
     public string Version { get; init; } = "1";
 
@@ -85,6 +92,12 @@ internal sealed class IamAuthEndpointSettings
     public string Passkeys { get; init; } = "api/v{version}/iam/auth/passkeys";
 
     public string RemovePasskey { get; init; } = "api/v{version}/iam/auth/passkeys/{passkeyId}";
+
+    public string SsoProviders { get; init; } = "api/v{version}/iam/auth/sso/providers";
+
+    public string ExchangeSsoCode { get; init; } = "api/v{version}/iam/auth/sso/exchange";
+
+    public string ConnectExternalIdentity { get; init; } = "api/v{version}/iam/auth/sso/connect";
 }
 
 internal sealed class IamUserEndpointSettings

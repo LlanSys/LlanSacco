@@ -22,6 +22,18 @@ services:
       Tenant__CentralFrontendOrigins__3: http://localhost:${APP_BLAZOR_HOST_PORT:-8091}
       Passkeys__ServerDomain: ${APP_WEB_HOST:-llansacco.localhost}
       Passkeys__Origins__0: http://${APP_WEB_HOST:-llansacco.localhost}:${APP_BLAZOR_HOST_PORT:-8091}
+      # Microsoft and Google sign-in (off by default). The callbacks are on the API's own localhost address, which
+      # both providers accept over plain HTTP: http://localhost:<API port>/signin-oidc and /signin-google.
+      ExternalSignIn__PublicApiOrigin: http://localhost:${APP_API_HOST_PORT:-8090}
+      ExternalSignIn__ClientOrigins__0: http://${APP_WEB_HOST:-llansacco.localhost}:${APP_BLAZOR_HOST_PORT:-8091}
+      ExternalSignIn__ClientOrigins__1: http://localhost:${APP_BLAZOR_HOST_PORT:-8091}
+      EntraId__Enabled: ${APP_ENTRA_SSO_ENABLED:-false}
+      EntraId__TenantId: ${APP_ENTRA_SSO_TENANT_ID:-}
+      EntraId__ClientId: ${APP_ENTRA_SSO_CLIENT_ID:-}
+      EntraId__ClientSecret: ${APP_ENTRA_SSO_CLIENT_SECRET:-}
+      GoogleSso__Enabled: ${APP_GOOGLE_SSO_ENABLED:-false}
+      GoogleSso__ClientId: ${APP_GOOGLE_SSO_CLIENT_ID:-}
+      GoogleSso__ClientSecret: ${APP_GOOGLE_SSO_CLIENT_SECRET:-}
       BackgroundJobs__Enabled: "true"
       Messaging__Enabled: "true"
       Messaging__Transport: RabbitMq
@@ -72,6 +84,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       BackendApi__BaseUrl: http://api:8080/
+      # The API as the browser reaches it, for Microsoft and Google sign-in links (BaseUrl is the container name).
+      BackendApi__PublicBaseUrl: http://localhost:${APP_API_HOST_PORT:-8090}/
       SessionLifecycle__SignInPath: /iam/sign-in
       DataProtection__ApplicationName: LlanSacco
       DataProtection__KeysPath: /var/llansacco/dataprotection

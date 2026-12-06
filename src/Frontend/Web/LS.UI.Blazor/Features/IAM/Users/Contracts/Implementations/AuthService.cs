@@ -43,7 +43,7 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
 
         var response = await apiClient.SendAsync<LoginResponse>(
             HttpMethod.Post,
-            Format("iam/auth/sso/exchange"),
+            Format(_apiSettings.Endpoints.Iam.Auth.ExchangeSsoCode),
             request,
             requiresAuthentication: false,
             unavailableMessage: "The identity service is unavailable. Please try again.",
@@ -230,6 +230,21 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
         => SendWithRefreshAsync<IReadOnlyList<PasskeyResponse>>(
             HttpMethod.Get,
             Format(_apiSettings.Endpoints.Iam.Auth.Passkeys));
+
+    public Task<AppResponse<IReadOnlyList<SsoProviderResponse>>> GetSsoProvidersAsync()
+        => apiClient.SendAsync<IReadOnlyList<SsoProviderResponse>>(
+            HttpMethod.Get,
+            Format(_apiSettings.Endpoints.Iam.Auth.SsoProviders),
+            requiresAuthentication: false);
+
+    public Task<AppResponse<string>> PrepareExternalConnectionAsync(ConnectExternalIdentityRequest request)
+        => apiClient.SendAsync<string>(
+            HttpMethod.Post,
+            Format(_apiSettings.Endpoints.Iam.Auth.ConnectExternalIdentity),
+            request,
+            requiresAuthentication: true,
+            unavailableMessage: "The identity service is unavailable. Please try again.",
+            timeoutMessage: "The identity service timed out. Please try again.");
 
     public Task<AppResponse<bool>> RemovePasskeyAsync(Guid passkeyId)
         => SendWithRefreshAsync<bool>(

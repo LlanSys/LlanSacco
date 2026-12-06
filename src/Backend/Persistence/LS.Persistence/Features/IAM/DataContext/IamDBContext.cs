@@ -45,11 +45,13 @@ public class IamDBContext : IdentityDbContext<AppUser, AppRole, string>, ITenant
         _actorProvider = actorProvider;
         _logger = logger;
     }
+
     public DbSet<AppUserProfile> AppUserProfiles { get; set; }
     public DbSet<AppUserTotpSecret> AppUserTotpSecrets { get; set; }
     public DbSet<AppUserSession> AppUserSessions { get; set; }
     public DbSet<AppUserDevice> AppUserDevices { get; set; }
     public DbSet<Fido2Credential> Fido2Credentials { get; set; }
+    public DbSet<SsoAuthorizationCode> SsoAuthorizationCodes { get; set; }
     public DbSet<TempTotpSecret> TempTotpSecrets { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<Permission> Permissions { get; set; }
@@ -95,6 +97,7 @@ public class IamDBContext : IdentityDbContext<AppUser, AppRole, string>, ITenant
         {
             var domainEvents = DBContextHelper.CollectDomainEvents(ChangeTracker);
             DBContextHelper.ClearDomainEventsFromAggregates(ChangeTracker);
+
             if (_tenantProvider is not null)
             {
                 DBContextHelper.EnforceTenantOwnership(ChangeTracker, CurrentTenantId);
@@ -115,8 +118,12 @@ public class IamDBContext : IdentityDbContext<AppUser, AppRole, string>, ITenant
             foreach (var entry in ex.Entries)
             {
                 var entityId = entry.Entity is BaseEntity b ? b.Id.ToString() : "(unknown)";
+
                 if (_logger is not null)
+                {
                     PersistenceLogDefinitions.LogConcurrencyConflict(_logger, entry.Entity.GetType().Name, entityId);
+                }
+
                 _ = await entry.GetDatabaseValuesAsync(cancellationToken).ConfigureAwait(false);
             }
             _collectedDomainEvents?.Clear();
@@ -125,15 +132,23 @@ public class IamDBContext : IdentityDbContext<AppUser, AppRole, string>, ITenant
         catch (DbUpdateException ex)
         {
             foreach (var entry in ex.Entries)
+            {
                 if (_logger is not null)
+                {
                     PersistenceLogDefinitions.LogDatabaseError(_logger, entry.Entity.GetType().Name, ex);
+                }
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }
         catch (Exception ex)
         {
             if (_logger is not null)
+            {
                 PersistenceLogDefinitions.LogDBContextSaveChangesError(_logger, nameof(IamDBContext), ex);
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }

@@ -15,32 +15,53 @@
 
 <section class="dashboard-page">
     <div class="mb-4">
-        <MudButton Href="/control-panel" Variant="Variant.Text" Color="Color.Primary" Class="px-0" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Control Panel</MudButton>
+        <MudButton Href="/control-panel"
+                   Variant="Variant.Text"
+                   Color="Color.Primary"
+                   Class="px-0"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">Back To Control Panel</MudButton>
     </div>
 
-    <MudPaper Class="poc-panel" Elevation="0">
+    <MudPaper Class="poc-panel"
+              Elevation="0">
         <div class="panel-heading">
             <h2 style="color: var(--bt-moss); font-weight: 700;">Tenant List</h2>
             <div class="d-flex align-center gap-3">
                 @if (AuthSession.HasPermission(PlatformPermissions.CreateTenants))
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Business" OnClick="@(() => OpenFormDialogAsync(null))">Create tenant</MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Business"
+                               OnClick="@(() => OpenFormDialogAsync(null))">Create tenant</MudButton>
                 }
             </div>
         </div>
 
         @if (_isLoading)
         {
-            <MudProgressLinear Color="Color.Success" Indeterminate="true" Class="my-2" />
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true"
+                               Class="my-2" />
         }
 
         @if (!string.IsNullOrWhiteSpace(_message))
         {
-            <MudAlert Severity="Severity.Error" Dense="true" Class="my-2">@_message</MudAlert>
+            <MudAlert Severity="Severity.Error"
+                      Dense="true"
+                      Class="my-2">@_message</MudAlert>
         }
 
         <div class="bt-table-scroll">
-            <MudTable @ref="_table" Items="_tenants" Dense="true" Hover="true" Elevation="0" FixedHeader="true" RowsPerPage="50" Height="calc(100vh - 25rem)" Style="min-width: 900px;" Breakpoint="Breakpoint.None">
+            <MudTable @ref="_table"
+                      Items="_tenants"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="50"
+                      Height="calc(100vh - 25rem)"
+                      Style="min-width: 900px;"
+                      Breakpoint="Breakpoint.None">
                 <HeaderContent>
                     <MudTh Style="width: 15rem;">Name</MudTh>
                     <MudTh>Hostname</MudTh>
@@ -53,13 +74,14 @@
                     <MudTd DataLabel="Hostname">@context.HostName</MudTd>
                     <MudTd DataLabel="Stamp">@context.DeploymentStampId</MudTd>
                     <MudTd DataLabel="Status">
-                        <MudChip T="string" Color="@(context.Status == "Active" ? Color.Success : Color.Error)">
+                        <MudChip T="string"
+                                 Color="@(context.Status == "Active" ? Color.Success : Color.Error)">
                             @context.Status
                         </MudChip>
                     </MudTd>
                     <MudTd DataLabel="Actions">
                         <TableRowActions OnEdit="@(() => OpenFormDialogAsync(context))"
-                                         CanEdit="@AuthSession.HasPermission(PlatformPermissions.EditTenants)" 
+                                         CanEdit="@AuthSession.HasPermission(PlatformPermissions.EditTenants)"
                                          CanView="true"
                                          OnView="@(() => Snackbar.Add($"Tenant: {context.DisplayName} ({context.Status})", Severity.Info))"
                                          CanDelete="false"
@@ -68,7 +90,8 @@
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>
-                    <MudAlert Severity="Severity.Info" Dense="true">No records found.</MudAlert>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">No records found.</MudAlert>
                 </NoRecordsContent>
                 <PagerContent>
                     <GlobalTablePager CurrentPage="(_table?.CurrentPage ?? 0) + 1"
@@ -164,6 +187,13 @@
         {
             await ConfirmVerifyKYCAsync(tenant);
         }
+        else if (action == "Sign-in directories")
+        {
+            await DialogService.ShowAsync<LS.UI.Blazor.Features.ControlPlane.Tenants.Components.TenantSignInDirectoriesDialog>(
+                $"Sign-In Directories - {tenant.DisplayName}",
+                new DialogParameters { { "TenantId", tenant.Id } },
+                new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        }
     }
 
     private IReadOnlyList<string> GetExtraActions(TenantResponse tenant)
@@ -194,6 +224,12 @@
         {
             actions.Add("Activate tenant");
         }
+
+        if (AuthSession.HasPermission(PlatformPermissions.ViewTenants))
+        {
+            actions.Add("Sign-in directories");
+        }
+
         return actions;
     }
 

@@ -799,6 +799,26 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a24b10-3c51-7d2e-9a40-6f2b8c1d0b01"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Microsoft directories and Google domains your staff can sign in from.",
+                            DisplayOrder = 65,
+                            Icon = "LockPerson",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "admin-sign-in",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10201"),
+                            Placement = "AdminCenter",
+                            RequiredModule = "iam",
+                            RequiredPermissionKey = "sign_in.view",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Sign-In Directories",
+                            Url = "/admin/sign-in"
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c20110"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",

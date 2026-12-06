@@ -1,6 +1,4 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using Asp.Versioning;
 using LS.Api.Common.Controllers;
 using LS.Application.Features.IAM.Users.Commands;
@@ -164,7 +162,7 @@ public sealed partial class ExternalSignInController(
 
         workspace.Initialize(tenantId, ICurrentActorProvider.SystemActor);
 
-        if (ProviderKey(external.Principal) is not { } providerKey)
+        if (ExternalIdentityKey.For(provider, external.Principal) is not { } providerKey)
         {
             return Redirect(QueryHelpers.AddQueryString(returnUrl, "error", "identity"));
         }
@@ -203,17 +201,6 @@ public sealed partial class ExternalSignInController(
         return Redirect(result.IsSuccess && result.Data is not null
             ? QueryHelpers.AddQueryString(returnUrl, "code", result.Data)
             : QueryHelpers.AddQueryString(returnUrl, "error", ReadState(InvitationEmailItem) is null ? "identity" : "invitation"));
-    }
-
-    /// <summary>The stable key of an external identity: the validated issuer and the provider's subject, hashed.</summary>
-    internal static string? ProviderKey(ClaimsPrincipal principal)
-    {
-        var issuer = principal.FindFirstValue(ExternalSignInClaims.ValidatedIssuer);
-        var subject = principal.FindFirstValue("sub");
-
-        return string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(subject)
-            ? null
-            : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{issuer}\n{subject}")));
     }
 
     private async Task<IActionResult> StartAsync(

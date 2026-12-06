@@ -59,9 +59,9 @@ When a Key Vault belongs to an isolated stamp, keep secret names simple and alig
 | SignalR | Authenticated notification hub | `/hubs/notifications` | Implemented baseline |
 | Reporting | QuestPDF via reporting abstraction | `Reporting:QuestPdf:License` | Implemented baseline |
 | Payments | Payment gateway abstraction with NoOp, Stripe, and M-Pesa adapters | `Payments:Provider`, `Payments:Stripe:*`, `Payments:Mpesa:*` | Code-wired; provider credentials/callback smoke tests are environment-specific certification |
-| Entra ID SSO | Microsoft sign-in (single directory) | `EntraId:Enabled`, `EntraId:TenantId`, `EntraId:ClientId`, `EntraId:ClientSecret`; optional ID-token claim `xms_edov` on the app registration (needed to accept an invitation with Microsoft) | Accounts are reached only by their linked identity: an invitation accepted with a proven email, or Connect from the Security page. Nothing links or creates accounts by email |
+| Entra ID SSO | Microsoft sign-in (one multi-tenant app registration) | `EntraId:Enabled`, `EntraId:ClientId`, `EntraId:ClientSecret`; optional ID-token claim `xms_edov` on the app registration (needed to accept an invitation with Microsoft) | Accounts are reached only by their linked identity: an invitation accepted with a proven email, or Connect from the Security page. Nothing links or creates accounts by email |
 | Google sign-in | Google OAuth client | `GoogleSso:Enabled`, `GoogleSso:ClientId`, `GoogleSso:ClientSecret` (callback `/signin-google`) | Same rules as Entra ID; `email_verified` must be true to accept an invitation |
-| Sign-in directory bindings | Which Microsoft directories and Google domains may sign in to a workspace | `ExternalSignIn:RequireDirectoryBinding` (default `false` until multi-tenant Microsoft); Entra redirect URI `{PublicApiOrigin}/api/v1/iam/auth/sso/bind/consent` | Invitation-only: a binding never creates accounts. See `docs/architecture/multi-tenant-external-sign-in.md` |
+| Sign-in directory bindings | Which Microsoft directories and Google domains may sign in to a workspace | `ExternalSignIn:RequireDirectoryBinding` (default `true`; set `false` only while workspaces bind their directories); Entra redirect URI `{PublicApiOrigin}/api/v1/iam/auth/sso/bind/consent` | Invitation-only: a binding never creates accounts. See `docs/architecture/multi-tenant-external-sign-in.md` |
 | External sign-in | Where Microsoft and Google sign-in runs | `ExternalSignIn:PublicApiOrigin` (the API as browsers and providers reach it), `ExternalSignIn:ClientOrigins` (shared UI origins); UI `BackendApi:PublicBaseUrl` | Required when either provider is enabled, or the API refuses to start. A tenant's own UI address is always accepted for that tenant |
 | Passkeys/WebAuthn | Browser passkey authentication | `Passkeys:Enabled`, `Passkeys:ServerDomain` (the web app's host name), `Passkeys:ServerName`, `Passkeys:Origins` (the web app's HTTPS origins) | Configured from settings only. With passkeys enabled (the default), outside Development the domain and origins must be set, or start-up fails. Each passkey records its domain; users remove their own from the Security page |
 | Password recovery | Email OTP or email reset link | `PasswordRecovery:Mode`, `PasswordRecovery:ResetPath`, `EmailSettings:ClientBaseUrl` | Implemented; exactly one mode is active per deployment |
@@ -134,7 +134,6 @@ Entra ID SSO is off by default. Enable it only after registering the application
 
 ```powershell
 dotnet user-secrets set "EntraId:Enabled" "true" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "EntraId:TenantId" "<tenant-id>" --project src\Backend\Api\LS.Api\LS.Api.csproj
 dotnet user-secrets set "EntraId:ClientId" "<app-client-id>" --project src\Backend\Api\LS.Api\LS.Api.csproj
 dotnet user-secrets set "EntraId:ClientSecret" "<app-client-secret>" --project src\Backend\Api\LS.Api\LS.Api.csproj
 ```
@@ -159,7 +158,7 @@ Provider-specific values to collect when enabling each integration:
 | Twilio SendGrid email | Testing production-style email delivery | `EmailSettings:Provider=SendGrid`, `EmailSettings:SendGrid:ApiKey`, `EmailSettings:FromAddress`, `EmailSettings:ClientBaseUrl` |
 | Stripe payments | Testing card/checkout flow | `Payments:Provider=Stripe` or per-request provider selection, `Payments:Stripe:SecretKey`, `Payments:Stripe:WebhookSigningSecret`, `Payments:Stripe:SuccessUrl`, `Payments:Stripe:CancelUrl` |
 | M-Pesa Daraja | Testing STK Push/query flow | `Payments:Provider=Mpesa` or per-request provider selection, `Payments:Mpesa:ConsumerKey`, `Payments:Mpesa:ConsumerSecret`, `Payments:Mpesa:ShortCode`, `Payments:Mpesa:PassKey`, endpoints, and public callback URL |
-| Entra ID SSO | Testing corporate OIDC login | `EntraId:Enabled=true`, `EntraId:TenantId`, `EntraId:ClientId`, `EntraId:ClientSecret` |
+| Entra ID SSO | Testing corporate OIDC login | `EntraId:Enabled=true`, `EntraId:ClientId`, `EntraId:ClientSecret` |
 | Azure Service Bus | Testing Azure messaging transport | `Messaging:Transport=AzureServiceBus`, `Messaging:AzureServiceBus:ConnectionString` |
 
 If Azure subscription access is unavailable, leave Entra ID and Azure Service Bus disabled. The JSON sections, settings POCOs, DI registration, and fail-fast validation remain ready for the future subscription upgrade.
@@ -230,7 +229,6 @@ Payments__Mpesa__CallbackUrl=https://your-api/api/v1/payments/mpesa/callback
 
 # Entra ID SSO
 EntraId__Enabled=false
-EntraId__TenantId=<tenant-id>
 EntraId__ClientId=<client-id>
 EntraId__ClientSecret=<key-vault-reference>
 

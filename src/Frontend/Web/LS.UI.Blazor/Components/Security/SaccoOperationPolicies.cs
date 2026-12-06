@@ -15,7 +15,8 @@ public static class SaccoOperationPolicies
             "opening-balances.view", "opening-balances.prepare", "opening-balances.approve",
             "hr.payroll.view", "hr.payroll.run", "hr.payroll.close", "hr.payroll.settings",
             "applications.create", "applications.view", "applications.approve", "applications.disburse",
-            "products.view", "products.manage", "banking-products.view", "banking-products.manage", "banking-accounts.view"
+            "products.view", "products.manage", "banking-products.view", "banking-products.manage", "banking-accounts.view",
+            "sign_in.view"
         ];
 
         foreach (var permission in permissions)

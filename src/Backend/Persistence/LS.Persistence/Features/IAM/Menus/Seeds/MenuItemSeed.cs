@@ -51,6 +51,7 @@ internal static class MenuItemSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c20104", AdminId, null, "admin-menus", "Menus", "Navigation catalog and menu visibility.", "/admin/menus", "MenuOpen", "AdminCenter", null, "Core", 40),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c20107", AdminId, null, "admin-org-settings", "Org Settings", "Tenant-specific configuration surface.", "/admin/org-settings", "Settings", "AdminCenter", null, "Core", 50),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c20111", AdminId, null, "admin-iam", "Identity & Access", "Manage users, roles, permissions, and trusted devices.", "/admin/iam", "Group", "AdminCenter", null, "IAM", 60),
+        Create("01a24b10-3c51-7d2e-9a40-6f2b8c1d0b01", AdminId, null, "admin-sign-in", "Sign-In Directories", "Microsoft directories and Google domains your staff can sign in from.", "/admin/sign-in", "LockPerson", "AdminCenter", "sign_in.view", "IAM", 65),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c20110", AdminId, null, "admin-access-catalog", "Access Catalog", "Source-of-truth permission and menu reference data.", "/admin/access-catalog", "LockPerson", "AdminCenter", null, "IAM", 70),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c10402", AdminId, null, "admin-payments", "Payments", "Test card and mobile-money payment flows.", "/features/payments", "CreditCard", "AdminCenter", "payments.view", "Showcase", 80),
 

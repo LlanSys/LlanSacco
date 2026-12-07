@@ -28,22 +28,52 @@ internal class DepositSavingsCommandHandler(
         var request = command.Request;
 
         var tenantId = tenantProvider.TenantId;
-        if (tenantId == Guid.Empty) return AppResponses.Failure<SavingsAccountResponse>(AppError.Forbidden("A tenant is required."));
-        if (request.Amount <= 0) return AppResponses.Failure<SavingsAccountResponse>("Deposit amount must be positive.");
+
+        if (tenantId == Guid.Empty)
+        {
+            return AppResponses.Failure<SavingsAccountResponse>(AppError.Forbidden("A tenant is required."));
+        }
+
+        if (request.Amount <= 0)
+        {
+            return AppResponses.Failure<SavingsAccountResponse>("Deposit amount must be positive.");
+        }
+
         if (!string.IsNullOrWhiteSpace(request.ExternalReferenceId))
         {
-            var prior = await unitOfWork.SavingsTransactionRepository.FirstOrDefaultAsync(t => t.TenantId == tenantId
-                && t.ExternalReferenceId == request.ExternalReferenceId && t.Type == SavingsTransactionType.Deposit, cancellationToken);
+            var prior = await unitOfWork.SavingsTransactionRepository.FirstOrDefaultAsync(
+                t => t.TenantId == tenantId
+                    && t.ExternalReferenceId == request.ExternalReferenceId && t.Type == SavingsTransactionType.Deposit,
+                cancellationToken);
+
             if (prior is not null)
             {
                 var priorAccount = await unitOfWork.SavingsAccountRepository.FirstOrDefaultAsync(a => a.TenantId == tenantId && a.Id == prior.SavingsAccountId, cancellationToken);
+
                 if (priorAccount is null || priorAccount.MemberId != request.MemberId || priorAccount.SavingsProductId != request.SavingsProductId || prior.Amount != request.Amount)
+                {
                     return AppResponses.Conflict<SavingsAccountResponse>("This payment reference is already associated with different deposit details.");
+                }
+
                 var priorProduct = await unitOfWork.SavingsProductRepository.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == priorAccount.SavingsProductId, cancellationToken);
-                if (priorProduct is null) return AppResponses.NotFound<SavingsAccountResponse>("Savings product not found.");
-                return AppResponses.Success("Deposit already processed.", new SavingsAccountResponse(priorAccount.Id, priorAccount.MemberId,
-                    priorAccount.SavingsProductId, priorProduct.Name, priorAccount.Balance, priorAccount.LockedFunds,
-                    priorAccount.GetAvailableBalance(priorProduct.MinimumBalance), priorAccount.IsActive, priorAccount.CreatedAt));
+
+                if (priorProduct is null)
+                {
+                    return AppResponses.NotFound<SavingsAccountResponse>("Savings product not found.");
+                }
+
+                return AppResponses.Success(
+                    "Deposit already processed.",
+                    new SavingsAccountResponse(
+                    priorAccount.Id,
+                    priorAccount.MemberId,
+                        priorAccount.SavingsProductId,
+                    priorProduct.Name,
+                    priorAccount.Balance,
+                    priorAccount.LockedFunds,
+                        priorAccount.GetAvailableBalance(priorProduct.MinimumBalance),
+                    priorAccount.IsActive,
+                    priorAccount.CreatedAt));
             }
         }
 
@@ -62,6 +92,7 @@ internal class DepositSavingsCommandHandler(
         var account = await unitOfWork.SavingsAccountRepository.FirstOrDefaultAsync(x => x.TenantId == tenantId && x.MemberId == request.MemberId && x.SavingsProductId == request.SavingsProductId, cancellationToken);
 
         bool isNewAccount = account == null;
+
         if (account == null)
         {
             // Open a new savings account automatically on first deposit
@@ -89,17 +120,24 @@ internal class DepositSavingsCommandHandler(
 
         // Update balance
         account.Balance += request.Amount;
-        if (!isNewAccount)
-            await unitOfWork.SavingsAccountRepository.UpdateAsync(account, cancellationToken);
 
-        // Publish event for Accounting
-        await publisher.PublishAsync(new SavingsDepositedIntegrationEvent(
-            request.MemberId,
-            account.Id,
-            product.Id,
-            request.Amount,
-            request.ExternalReferenceId ?? string.Empty
-        ) { TenantId = tenantId, TransactionId = transaction.Id, OccurredAt = transaction.CreatedAt }, cancellationToken);
+        if (!isNewAccount)
+        {
+            await unitOfWork.SavingsAccountRepository.UpdateAsync(account, cancellationToken);
+        }
+
+        await publisher.PublishAsync(
+            new SavingsDepositedIntegrationEvent(
+                request.MemberId,
+                account.Id,
+                product.Id,
+                request.Amount,
+                request.ExternalReferenceId ?? string.Empty
+                )
+            { TenantId = tenantId, TransactionId = transaction.Id, OccurredAt = transaction.CreatedAt },
+            cancellationToken);
+
+        await publisher.PublishAsync(SavingsJournals.Deposit(tenantId, product, transaction), cancellationToken);
 
         await unitOfWork.CompleteAsync(cancellationToken);
 

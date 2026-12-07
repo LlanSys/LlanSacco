@@ -88,10 +88,12 @@ internal class WithdrawSavingsCommandHandler(
                     var today = clock.GetUtcNow().Date;
                     var startOfMonth = new DateTimeOffset(today.Year, today.Month, 1, 0, 0, 0, TimeSpan.Zero);
 
-                    var recentWithdrawals = await unitOfWork.SavingsTransactionRepository.ListAsync(q => q
-                        .Where(x => x.SavingsAccountId == account.Id
-                                    && x.Type == SavingsTransactionType.Withdrawal
-                                    && x.CreatedAt >= startOfMonth), cancellationToken);
+                    var recentWithdrawals = await unitOfWork.SavingsTransactionRepository.ListAsync(
+                        q => q
+                            .Where(x => x.SavingsAccountId == account.Id
+                                        && x.Type == SavingsTransactionType.Withdrawal
+                                        && x.CreatedAt >= startOfMonth),
+                        cancellationToken);
 
                     if (product.DailyWithdrawalLimit.HasValue)
                     {
@@ -156,16 +158,20 @@ internal class WithdrawSavingsCommandHandler(
                     await unitOfWork.SavingsTransactionRepository.CreateAsync(feeTransaction, cancellationToken);
                 }
 
-                // Publish event for Accounting
-                await publisher.PublishAsync(new SavingsWithdrawnIntegrationEvent(
-                    request.MemberId,
-                    account.Id,
-                    product.Id,
-                    request.Amount,
-                    request.ExternalReferenceId ?? string.Empty,
-                    product.WithdrawalFee
-                )
-                { TenantId = tenantId, TransactionId = withdrawalTransaction.Id, OccurredAt = withdrawalTransaction.CreatedAt }, cancellationToken);
+                await publisher.PublishAsync(
+                    new SavingsWithdrawnIntegrationEvent(
+                        request.MemberId,
+                        account.Id,
+                        product.Id,
+                        request.Amount,
+                        request.ExternalReferenceId ?? string.Empty,
+                        product.WithdrawalFee
+                        )
+                    { TenantId = tenantId, TransactionId = withdrawalTransaction.Id, OccurredAt = withdrawalTransaction.CreatedAt },
+                    cancellationToken);
+
+                await publisher.PublishAsync(
+                    SavingsJournals.Withdrawal(tenantId, product, withdrawalTransaction, product.WithdrawalFee), cancellationToken);
 
                 // Let EF handle optimistic concurrency on SaveChangesAsync. If RowVersion changed, it will throw DbUpdateConcurrencyException
 

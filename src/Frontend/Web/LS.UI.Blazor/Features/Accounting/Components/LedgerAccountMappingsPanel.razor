@@ -55,7 +55,7 @@
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText>No product or channel ledger accounts are mapped. Loan disbursements and repayments cannot post until they are.</MudText>
+            <MudText>No product or channel ledger accounts are mapped. Loans cannot post until they are; savings use the standard accounts.</MudText>
         </NoRecordsContent>
         <PagerContent>
             <ListTablePager />
@@ -85,7 +85,7 @@
             </MudItem>
             <MudItem xs="12"
                      sm="6">
-                @if (_form.Subject != DefaultChannel)
+                @if (!IsTenantWide(_form.Subject))
                 {
                     <MudSelect T="Guid?"
                                Label="Product"
@@ -106,7 +106,7 @@
                            Label="Control account"
                            @bind-Value="_form.ControlAccountId"
                            Required="true"
-                           HelperText="Loans and channels: Asset. Savings and deposits: Liability. Shares: Equity.">
+                           HelperText="Loans and channels: Asset. Savings and deposits: Liability. Shares: Equity. Fee income: Revenue.">
                     @foreach (var account in Accounts)
                     {
                         <MudSelectItem T="Guid?"
@@ -154,7 +154,11 @@
     private const string ShareProduct = "SHARE_PRODUCT";
     private const string DepositProduct = "DEPOSIT_PRODUCT";
     private const string DefaultChannel = "DEFAULT_PAYMENT_CHANNEL";
-    private static readonly string[] Subjects = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, DefaultChannel];
+    private const string FeeIncome = "FEE_INCOME";
+    private static readonly string[] Subjects = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, DefaultChannel, FeeIncome];
+
+    private static bool IsTenantWide(string subject) => subject is DefaultChannel or FeeIncome;
+
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
 
     [Parameter] public IReadOnlyList<AccountResponse> Accounts { get; set; } = [];
@@ -168,7 +172,7 @@
     private EditorForm _form = new();
 
     private bool CanSave => _form.ControlAccountId.HasValue
-        && (_form.Subject == DefaultChannel || _form.SubjectId.HasValue);
+        && (IsTenantWide(_form.Subject) || _form.SubjectId.HasValue);
 
     protected override async Task OnInitializedAsync() => await Task.WhenAll(LoadAsync(), LoadProductsAsync());
 
@@ -222,6 +226,11 @@
             return "All channels without their own account";
         }
 
+        if (subject == FeeIncome)
+        {
+            return "All fees without their own account";
+        }
+
         return ProductsFor(subject).TryGetValue(subjectId, out var name) ? name : subjectId.ToString();
     }
 
@@ -232,6 +241,7 @@
         DepositProduct => "Deposit product",
         ShareProduct => "Share product",
         DefaultChannel => "Default payment channel",
+        FeeIncome => "Fee income",
         _ => subject
     };
 
@@ -246,7 +256,7 @@
             : new EditorForm
             {
                 Subject = mapping.Subject,
-                SubjectId = mapping.Subject == DefaultChannel ? null : mapping.SubjectId,
+                SubjectId = IsTenantWide(mapping.Subject) ? null : mapping.SubjectId,
                 ControlAccountId = mapping.ControlGlAccountId,
                 InterestAccountId = mapping.InterestGlAccountId,
                 Description = mapping.Description
@@ -260,7 +270,7 @@
         var response = await FinanceService.UpsertLedgerAccountMappingAsync(new UpsertLedgerAccountMappingRequest
         {
             Subject = _form.Subject,
-            SubjectId = _form.Subject == DefaultChannel ? null : _form.SubjectId,
+            SubjectId = IsTenantWide(_form.Subject) ? null : _form.SubjectId,
             ControlGlAccountId = _form.ControlAccountId!.Value,
             InterestGlAccountId = _form.Subject is LoanProduct or SavingsProduct or DepositProduct ? _form.InterestAccountId : null,
             Description = _form.Description

@@ -34,8 +34,10 @@ internal partial class RetryIntegrationEventCommandHandler(
         typeof(LoanDisbursedIntegrationEvent),
         typeof(LoanRepaymentIntegrationEvent),
         typeof(GuarantorRecoveryCompletedIntegrationEvent),
-        typeof(MemberTransactionPostedIntegrationEvent)
-    }.ToDictionary(t => t.Name, StringComparer.Ordinal);
+        typeof(MemberTransactionPostedIntegrationEvent),
+        typeof(JournalPostingRequestedIntegrationEvent)
+    }
+        .ToDictionary(t => t.Name, StringComparer.Ordinal);
 
     // Loan events saved before they carried the product identity must be rebuilt by Loans.
     private static readonly HashSet<string> ReissuedWithoutProduct = new(StringComparer.Ordinal)
@@ -47,6 +49,7 @@ internal partial class RetryIntegrationEventCommandHandler(
     public async Task<AppResponse<bool>> Handle(RetryIntegrationEventCommand request, CancellationToken cancellationToken)
     {
         var error = await unitOfWork.AccountingIntegrationErrorRepository.FindByIdAsync(request.ErrorId, cancellationToken).ConfigureAwait(false);
+
         if (error is null)
         {
             return AppResponses.NotFound<bool>("Integration error not found.");
@@ -55,6 +58,7 @@ internal partial class RetryIntegrationEventCommandHandler(
         // A Retrying record whose outcome never arrived (for example a rejected reissue) may be retried once stale.
         var staleRetry = error.Status == AccountingIntegrationStatuses.Retrying
             && (error.UpdatedAt ?? error.CreatedAt) < DateTimeOffset.UtcNow - RetryInFlightWindow;
+
         if (!AccountingIntegrationStatuses.CanRetry(error.Status) && !staleRetry)
         {
             return AppResponses.Conflict<bool>($"The integration event is {error.Status} and cannot be retried now.");
@@ -66,6 +70,7 @@ internal partial class RetryIntegrationEventCommandHandler(
         }
 
         IIntegrationEvent? message;
+
         try
         {
             message = JsonSerializer.Deserialize(error.EventPayload, type) as IIntegrationEvent;
@@ -94,7 +99,8 @@ internal partial class RetryIntegrationEventCommandHandler(
         {
             await publisher.PublishAsync(
                 new LedgerEventReissueRequestedIntegrationEvent(error.TenantId, error.EventType, sourceEventId, actorProvider.ActorId),
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)
+                .ConfigureAwait(false);
         }
         else
         {
@@ -117,6 +123,7 @@ internal partial class RetryIntegrationEventCommandHandler(
         LoanRepaymentIntegrationEvent e => e.EventId,
         GuarantorRecoveryCompletedIntegrationEvent e => e.EventId,
         MemberTransactionPostedIntegrationEvent e => e.MemberTransactionId,
+        JournalPostingRequestedIntegrationEvent e => e.SourceId,
         _ => Guid.Empty
     };
 

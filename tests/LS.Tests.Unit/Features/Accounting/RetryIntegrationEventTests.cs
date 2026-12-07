@@ -52,6 +52,7 @@ public class RetryIntegrationEventTests
             Arg.Is<LedgerEventReissueRequestedIntegrationEvent>(r => r.TenantId == _tenantId && r.SourceEventId == repaymentId
                 && r.EventType == nameof(LoanRepaymentIntegrationEvent) && r.RequestedBy == "finance-user"),
             Arg.Any<CancellationToken>());
+
         await _publisher.DidNotReceive().PublishAsync(Arg.Any<LoanRepaymentIntegrationEvent>(), Arg.Any<CancellationToken>());
     }
 
@@ -103,6 +104,24 @@ public class RetryIntegrationEventTests
             _publisher.PublishAsync(Arg.Any<GuarantorRecoveryCompletedIntegrationEvent>(), Arg.Any<CancellationToken>());
             _uow.CompleteAsync(Arg.Any<CancellationToken>());
         });
+    }
+
+    [Fact]
+    public async Task A_failed_journal_request_is_sent_again()
+    {
+        var sourceId = Guid.CreateVersion7();
+        var error = Error(new JournalPostingRequestedIntegrationEvent(
+            _tenantId,
+            sourceId,
+            "SAV-1",
+            "Savings deposit",
+            [new JournalPostingLine(LedgerAccountSubjects.SavingsProduct, sourceId, "2010", 0, 100, "Added")]));
+
+        Assert.True((await Handle(error)).IsSuccess);
+        Assert.Equal(sourceId, error.SourceEventId);
+        await _publisher.Received(1).PublishAsync(
+            Arg.Is<JournalPostingRequestedIntegrationEvent>(e => e.Reference == "SAV-1" && e.Lines.Single().Credit == 100),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

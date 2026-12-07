@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<ILoanOwnershipQueries, LoanOwnershipQueries>();
         services.AddScoped<IServiceManager, ServiceManager>();
         services.AddScoped<ILedgerService, LedgerService>();
+        services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<IKenyaTaxCalculatorService, KenyaTaxCalculatorService>();
         services.AddScoped<ICreditScoringService, TraditionalSaccoScoringEngine>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);

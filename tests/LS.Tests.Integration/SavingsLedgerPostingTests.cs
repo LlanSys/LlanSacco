@@ -4,12 +4,15 @@ using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Accounting.Services;
 using LS.Application.Features.Banking.Savings.Commands;
+using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Contracts.Implementations.Common;
+using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Features.ControlPlane.Tenants.Jobs;
 using LS.Infrastructure.Messaging.Consumers.Accounting;
 using LS.Persistence.Features.Accounting;
 using LS.Persistence.Features.Accounting.DataContext;
@@ -28,7 +31,7 @@ namespace LS.Tests.Integration;
 public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
 {
     // The tenant the standard chart of accounts is seeded for.
-    private static readonly Guid TenantId = new("0194f700-0000-7000-8000-000000000001");
+    private Guid _tenantId = new("0194f700-0000-7000-8000-000000000001");
 
     private readonly string _database = "savings_ledger_" + Guid.CreateVersion7().ToString("N");
     private readonly List<JournalPostingRequestedIntegrationEvent> _published = [];
@@ -123,6 +126,78 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Empty(_published);
     }
 
+    [Fact]
+    public async Task A_new_workspace_gets_its_own_chart_and_can_post_savings()
+    {
+        var firstWorkspace = _tenantId;
+        _tenantId = Guid.CreateVersion7();
+        var product = SavingsProduct.Create("Ordinary", "NEW", 0, 0, true, 25, null, null, false, ActorId);
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var banking = scope.ServiceProvider.GetRequiredService<BankingDBContext>();
+            banking.Add(product);
+            await banking.SaveChangesAsync();
+        }
+
+        await DepositAsync(product, 1000);
+        await DeliverAllAsync();
+        Assert.Single(await ErrorsAsync());
+
+        await SetUpAsync();
+        await SetUpAsync(); // later runs change nothing
+        await DeliverAllAsync();
+
+        Assert.Equal(AccountingIntegrationStatuses.Resolved, Assert.Single(await ErrorsAsync()).Status);
+        Assert.Equal(-1000m, await NetAsync("2010"));
+        Assert.Equal(1000m, await NetAsync("1010"));
+
+        await using var check = _services.CreateAsyncScope();
+        var db = check.ServiceProvider.GetRequiredService<AccountingDBContext>();
+        Assert.Equal(StandardChartOfAccounts.Accounts.Count, await db.Accounts.CountAsync());
+        Assert.Equal(4, await db.TransactionTypeGlMappings.CountAsync());
+        Assert.Equal("1010", (await db.LedgerAccountMappings.Include(mapping => mapping.ControlAccount).SingleAsync()).ControlAccount!.AccountCode);
+        Assert.Single(await db.Journals.ToListAsync()); // the deposit; a new workspace starts with no balances
+
+        // The first workspace's identical posting rules and accounts are untouched.
+        var newRules = await RulesAsync(_tenantId);
+        Assert.Equal(await RulesAsync(firstWorkspace), newRules);
+    }
+
+    [Fact]
+    public async Task A_workspace_with_accounts_is_left_alone()
+    {
+        await SetActiveAsync("2010", false);
+        await SetUpAsync();
+
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+        Assert.Equal(StandardChartOfAccounts.Accounts.Count, await db.Accounts.CountAsync());
+        Assert.False((await db.Accounts.SingleAsync(account => account.AccountCode == "2010")).IsActive);
+        Assert.Empty(await db.LedgerAccountMappings.ToListAsync());
+    }
+
+    private async Task SetUpAsync()
+    {
+        var job = new WorkspaceSetupJob(
+            _services.GetRequiredService<IServiceScopeFactory>(),
+            Substitute.For<Hangfire.IBackgroundJobClient>(),
+            Microsoft.Extensions.Options.Options.Create(new OrgSettings()));
+
+        await job.RunAsync(_tenantId, CancellationToken.None);
+    }
+
+    private async Task<List<string>> RulesAsync(Guid tenantId)
+    {
+        _tenantId = tenantId;
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().TransactionTypeGlMappings
+            .OrderBy(rule => rule.TransactionTypeCode)
+            .Select(rule => rule.TransactionTypeCode + rule.DebitSideSource + rule.CreditSideSource + rule.FeeSideSource
+                + rule.CreditAccount!.AccountCode + rule.FeeAccount!.AccountCode)
+            .ToListAsync();
+    }
+
     private async Task DepositAsync(SavingsProduct product, decimal amount)
     {
         await using var scope = _services.CreateAsyncScope();
@@ -187,7 +262,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var account = await db.Set<Account>().SingleAsync(a => a.AccountCode == accountCode);
         db.Add(new LedgerAccountMapping
         {
-            TenantId = TenantId,
+            TenantId = _tenantId,
             Subject = subject,
             SubjectId = subjectId,
             ControlGlAccountId = account.Id,
@@ -208,7 +283,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private ServiceProvider BuildServices()
     {
         var tenant = Substitute.For<ICurrentTenantProvider>();
-        tenant.TenantId.Returns(TenantId);
+        tenant.TenantId.Returns(_ => _tenantId);
         var actor = Substitute.For<ICurrentActorProvider>();
         actor.ActorId.Returns(ActorId);
 
@@ -222,6 +297,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<DepositSavingsCommand>());
         services.AddSingleton<IContextEventPublisher<IBankingUnitOfWork>>(new RecordingPublisher(_published));
         services.AddScoped<ILedgerService, LedgerService>();
+        services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<JournalPostingRequestedConsumer>();
 
         var implementations = typeof(BankingDBContext).Assembly.GetTypes();

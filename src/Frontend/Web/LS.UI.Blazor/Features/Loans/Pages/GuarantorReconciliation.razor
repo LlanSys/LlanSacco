@@ -16,47 +16,54 @@
     <MudButton OnClick="LoadAsync"
                Disabled="_busy" StartIcon="@Icons.Material.Filled.Refresh">Refresh</MudButton>
 </div>
-<MudPaper Class="pa-4"
-          Elevation="1">
+<MudPaper Class="poc-panel"
+          Elevation="0">
     <div class="d-flex justify-space-between align-center">
         <MudText Typo="Typo.h5">Guarantor hold reconciliation</MudText>
         <MudChip T="string">Showing @_rows.Count</MudChip>
     </div>
     <MudText Class="my-3">Compare account holds with retained reservations. Investigate every difference before enabling new guarantees on an affected account.</MudText>
-    <MudTable T="GuarantorReconciliationResponse"
-              Items="_rows"
-              Dense="true"
-              Hover="true"
-              Loading="_busy"
-              HorizontalScrollbar="true">
-        <HeaderContent>
-            <MudTh>Member</MudTh>
-            <MudTh>Product</MudTh>
-            <MudTh>Balance KES</MudTh>
-            <MudTh>Held KES</MudTh>
-            <MudTh>Reservations KES</MudTh>
-            <MudTh>Difference KES</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Member">@context.MemberName</MudTd>
-            <MudTd DataLabel="Product">@context.ProductName</MudTd>
-            <MudTd DataLabel="Balance KES">@context.Balance.ToString("N2")</MudTd>
-            <MudTd DataLabel="Held KES">@context.LockedFunds.ToString("N2")</MudTd>
-            <MudTd DataLabel="Reservations KES">@context.ExplainedReservations.ToString("N2")</MudTd>
-            <MudTd DataLabel="Difference KES">
-                <MudText Color="@(context.UnexplainedDifference == 0 ? Color.Success : Color.Error)">@context.UnexplainedDifference.ToString("N2")</MudText>
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText>No held accounts on this page.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-    <div class="d-flex justify-end gap-2 mt-3">
-        <MudButton OnClick="PreviousAsync"
-                   Disabled="@(_page == 1 || _busy)" StartIcon="@Icons.Material.Filled.NavigateBefore">Previous</MudButton>
-        <MudText Class="align-self-center">Page @_page</MudText>
-        <MudButton OnClick="NextAsync"
-                   Disabled="@(_rows.Count < 50 || _busy)" EndIcon="@Icons.Material.Filled.NavigateNext">Next</MudButton>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable T="GuarantorReconciliationResponse"
+                  Items="_rows"
+                  Loading="_busy"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Member</MudTh>
+                <MudTh>Product</MudTh>
+                <MudTh>Balance KES</MudTh>
+                <MudTh>Held KES</MudTh>
+                <MudTh>Reservations KES</MudTh>
+                <MudTh>Difference KES</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Member">@context.MemberName</MudTd>
+                <MudTd DataLabel="Product">@context.ProductName</MudTd>
+                <MudTd DataLabel="Balance KES">@context.Balance.ToString("N2")</MudTd>
+                <MudTd DataLabel="Held KES">@context.LockedFunds.ToString("N2")</MudTd>
+                <MudTd DataLabel="Reservations KES">@context.ExplainedReservations.ToString("N2")</MudTd>
+                <MudTd DataLabel="Difference KES">
+                    <MudText Color="@(context.UnexplainedDifference == 0 ? Color.Success : Color.Error)">@context.UnexplainedDifference.ToString("N2")</MudText>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText>No held accounts on this page.</MudText>
+            </NoRecordsContent>
+        </MudTable>
+    </div>
+    <div class="table-footer">
+        <span>Showing @_rows.Count records</span>
+        <div class="pagination-actions">
+            <MudButton OnClick="PreviousAsync"
+                       Disabled="@(_page == 1 || _busy)" StartIcon="@Icons.Material.Filled.NavigateBefore">Previous</MudButton>
+            <MudText Class="align-self-center">Page @_page</MudText>
+            <MudButton OnClick="NextAsync"
+                       Disabled="@(_rows.Count < 50 || _busy)" EndIcon="@Icons.Material.Filled.NavigateNext">Next</MudButton>
+        </div>
     </div>
 </MudPaper>
 

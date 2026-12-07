@@ -34,28 +34,37 @@
 
 @if (ReportData != null)
 {
-    <MudTable Items="ReportData.Rows" Hover="true" Breakpoint="Breakpoint.Sm" Loading="@IsLoading" Dense="true" Elevation="1">
-        <HeaderContent>
-            <MudTh>Account Code</MudTh>
-            <MudTh>Account Name</MudTh>
-            <MudTh Style="text-align:right">Debit</MudTh>
-            <MudTh Style="text-align:right">Credit</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Account Code">@context.AccountCode</MudTd>
-            <MudTd DataLabel="Account Name">@context.AccountName</MudTd>
-            <MudTd DataLabel="Debit" Style="text-align:right">@context.Debit.ToString("N2")</MudTd>
-            <MudTd DataLabel="Credit" Style="text-align:right">@context.Credit.ToString("N2")</MudTd>
-        </RowTemplate>
-        <FooterContent>
-            <MudTFootRow>
-                <MudTd></MudTd>
-                <MudTd><strong>Total</strong></MudTd>
-                <MudTd Style="text-align:right"><strong>@ReportData.TotalDebit.ToString("N2")</strong></MudTd>
-                <MudTd Style="text-align:right"><strong>@ReportData.TotalCredit.ToString("N2")</strong></MudTd>
-            </MudTFootRow>
-        </FooterContent>
-    </MudTable>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable Items="ReportData.Rows"
+                  Loading="@IsLoading"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  FixedFooter="true"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Account Code</MudTh>
+                <MudTh>Account Name</MudTh>
+                <MudTh Style="text-align:right">Debit</MudTh>
+                <MudTh Style="text-align:right">Credit</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Account Code">@context.AccountCode</MudTd>
+                <MudTd DataLabel="Account Name">@context.AccountName</MudTd>
+                <MudTd DataLabel="Debit" Style="text-align:right">@context.Debit.ToString("N2")</MudTd>
+                <MudTd DataLabel="Credit" Style="text-align:right">@context.Credit.ToString("N2")</MudTd>
+            </RowTemplate>
+            <FooterContent>
+                <MudTFootRow>
+                    <MudTd></MudTd>
+                    <MudTd><strong>Total</strong></MudTd>
+                    <MudTd Style="text-align:right"><strong>@ReportData.TotalDebit.ToString("N2")</strong></MudTd>
+                    <MudTd Style="text-align:right"><strong>@ReportData.TotalCredit.ToString("N2")</strong></MudTd>
+                </MudTFootRow>
+            </FooterContent>
+        </MudTable>
+    </div>
 }
 
 @code {

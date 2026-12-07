@@ -3,6 +3,7 @@
 @rendermode InteractiveServer
 @inject IOrgSettingsService OrgSettingsService
 @inject IDialogService DialogService
+@inject SweetAlertService Swal
 @inject ISnackbar Snackbar
 
 <PageTitle>Org Settings</PageTitle>
@@ -216,13 +217,13 @@
 
     private async Task ConfirmDeleteAsync(OrgSettingResponse setting)
     {
-        var result = await DialogService.ShowMessageBoxAsync(
+        var confirmed = await Swal.FireConfirmAsync(
             "Delete Confirmation",
             $"Are you sure you want to delete the setting '{setting.Key}'?",
-            yesText: "Delete",
-            cancelText: "Cancel");
-        
-        if (result == true)
+            confirmButtonText: "Delete",
+            isDestructive: true);
+
+        if (confirmed)
         {
             _isLoading = true;
             StateHasChanged();

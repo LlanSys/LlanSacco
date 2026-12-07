@@ -121,10 +121,7 @@
                        OnClick="SaveSecurityAsync"
                        Disabled="@(_savingSecurity || string.IsNullOrWhiteSpace(_securityEvidence))"
                        StartIcon="@Icons.Material.Filled.Save">Save policy</MudButton>
-            <MudButton OnClick="@(() => _securityProduct = null)"
-                       Disabled="_savingSecurity"
-                       Color="Color.Default"
-                       StartIcon="@Icons.Material.Filled.Close">Close</MudButton>
+            <CancelButton Text="Close" OnClick="@(() => _securityProduct = null)" Disabled="_savingSecurity" />
         </MudPaper>
     </AuthorizeView>
 }

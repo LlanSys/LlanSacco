@@ -136,40 +136,48 @@ else
                 </MudButton>
             </div>
 
-            <MudTable Items="@_beneficiaries"
-                      Hover="true"
-                      Breakpoint="Breakpoint.Sm"
-                      Elevation="0"
-                      Loading="@_isLoadingBeneficiaries">
-                <HeaderContent>
-                    <MudTh>Name</MudTh>
-                    <MudTh>Relationship</MudTh>
-                    <MudTh>Allocation %</MudTh>
-                    <MudTh>Next of Kin</MudTh>
-                    <MudTh>Actions</MudTh>
-                </HeaderContent>
-                <RowTemplate Context="beneficiary">
-                    <MudTd DataLabel="Name">@beneficiary.FullName</MudTd>
-                    <MudTd DataLabel="Relationship">@beneficiary.Relationship</MudTd>
-                    <MudTd DataLabel="Allocation %">@beneficiary.AllocationPercentage %</MudTd>
-                    <MudTd DataLabel="Next of Kin">
-                        @if (beneficiary.IsNextOfKin)
-                        {
-                            <MudIcon Icon="@Icons.Material.Filled.Check"
-                                     Color="Color.Success" />
-                        }
-                    </MudTd>
-                    <MudTd DataLabel="Actions">
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                       Color="Color.Error"
-                                       Size="Size.Small"
-                                       OnClick="@(() => RemoveBeneficiaryAsync(beneficiary.Id))" />
-                    </MudTd>
-                </RowTemplate>
-                <NoRecordsContent>
-                    <MudText>No beneficiaries assigned.</MudText>
-                </NoRecordsContent>
-            </MudTable>
+            <div class="bt-table-scroll bt-table-nowrap">
+                <MudTable Items="@_beneficiaries"
+                          Loading="@_isLoadingBeneficiaries"
+                          Hover="true"
+                          Dense="true"
+                          Elevation="0"
+                          FixedHeader="true"
+                          RowsPerPage="25"
+                          Breakpoint="Breakpoint.None">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Relationship</MudTh>
+                        <MudTh>Allocation %</MudTh>
+                        <MudTh>Next of Kin</MudTh>
+                        <MudTh>Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="beneficiary">
+                        <MudTd DataLabel="Name">@beneficiary.FullName</MudTd>
+                        <MudTd DataLabel="Relationship">@beneficiary.Relationship</MudTd>
+                        <MudTd DataLabel="Allocation %">@beneficiary.AllocationPercentage %</MudTd>
+                        <MudTd DataLabel="Next of Kin">
+                            @if (beneficiary.IsNextOfKin)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Check"
+                                         Color="Color.Success" />
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Actions">
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           OnClick="@(() => RemoveBeneficiaryAsync(beneficiary.Id))" />
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudText>No beneficiaries assigned.</MudText>
+                    </NoRecordsContent>
+                    <PagerContent>
+                        <ListTablePager />
+                    </PagerContent>
+                </MudTable>
+            </div>
         </MudTabPanel>
 
         <MudTabPanel Text="Guarantors">
@@ -188,23 +196,31 @@ else
                 Pending requests can be managed in the <a href="/membership/guarantors/requests">Guarantor Portal</a>.
             </MudAlert>
 
-            <MudTable Items="@(new List<string>())"
-                      Hover="true"
-                      Breakpoint="Breakpoint.Sm"
-                      Elevation="0">
-                <HeaderContent>
-                    <MudTh>Guarantor Member No.</MudTh>
-                    <MudTh>Name</MudTh>
-                    <MudTh>Amount Guaranteed</MudTh>
-                    <MudTh>Status</MudTh>
-                </HeaderContent>
-                <RowTemplate Context="guarantor">
-                    <MudTd>--</MudTd>
-                </RowTemplate>
-                <NoRecordsContent>
-                    <MudText>No guarantors assigned.</MudText>
-                </NoRecordsContent>
-            </MudTable>
+            <div class="bt-table-scroll bt-table-nowrap">
+                <MudTable Items="@(new List<string>())"
+                          Hover="true"
+                          Dense="true"
+                          Elevation="0"
+                          FixedHeader="true"
+                          RowsPerPage="25"
+                          Breakpoint="Breakpoint.None">
+                    <HeaderContent>
+                        <MudTh>Guarantor Member No.</MudTh>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Amount Guaranteed</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="guarantor">
+                        <MudTd>--</MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudText>No guarantors assigned.</MudText>
+                    </NoRecordsContent>
+                    <PagerContent>
+                        <ListTablePager />
+                    </PagerContent>
+                </MudTable>
+            </div>
         </MudTabPanel>
     </MudTabs>
 }

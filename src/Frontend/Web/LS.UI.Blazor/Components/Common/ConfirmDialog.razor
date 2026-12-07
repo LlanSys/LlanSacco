@@ -13,9 +13,7 @@
     <DialogActions>
         <div class="d-flex justify-center w-100 pa-2"
              style="gap: 1rem;">
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Default"
-                       OnClick="Cancel">Cancel</MudButton>
+            <CancelButton OnClick="Cancel" />
             <MudButton Variant="Variant.Filled"
                        Color="@(IsDestructive ? Color.Error : Color.Success)"
                        OnClick="Confirm">Yes, @ConfirmText!</MudButton>

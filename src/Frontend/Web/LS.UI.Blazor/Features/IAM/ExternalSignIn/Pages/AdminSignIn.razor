@@ -103,65 +103,79 @@
 
         <MudText Typo="Typo.subtitle1"
                  Class="mt-2 mb-2">Connected</MudText>
-        <MudTable Items="_bindings"
-                  Dense="true"
-                  Hover="true"
-                  Elevation="0"
-                  Loading="!_loaded"
-                  Breakpoint="Breakpoint.Sm">
-            <HeaderContent>
-                <MudTh>Provider</MudTh>
-                <MudTh>Directory</MudTh>
-                <MudTh>Connected</MudTh>
-                <MudTh>Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Provider">@ProviderName(context.Provider)</MudTd>
-                <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
-                <MudTd DataLabel="Connected">@Format(context.BoundAt)</MudTd>
-                <MudTd DataLabel="Actions">
-                    <TableRowActions CanView="false"
-                                     CanEdit="false"
-                                     CanDelete="@(CanManage && !_busy)"
-                                     OnDelete="@(() => RemoveAsync(context))" />
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MudText Typo="Typo.body2"
-                         Class="pa-3">No directories connected.</MudText>
-            </NoRecordsContent>
-        </MudTable>
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable Items="_bindings"
+                      Loading="!_loaded"
+                      Hover="true"
+                      Dense="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="25"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Provider</MudTh>
+                    <MudTh>Directory</MudTh>
+                    <MudTh>Connected</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Provider">@ProviderName(context.Provider)</MudTd>
+                    <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
+                    <MudTd DataLabel="Connected">@Format(context.BoundAt)</MudTd>
+                    <MudTd DataLabel="Actions">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="@(CanManage && !_busy)"
+                                         OnDelete="@(() => RemoveAsync(context))" />
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2"
+                             Class="pa-3">No directories connected.</MudText>
+                </NoRecordsContent>
+                <PagerContent>
+                    <ListTablePager />
+                </PagerContent>
+            </MudTable>
+        </div>
 
         <MudText Typo="Typo.subtitle1"
                  Class="mt-6 mb-2">Pending Links</MudText>
-        <MudTable Items="_pending"
-                  Dense="true"
-                  Hover="true"
-                  Elevation="0"
-                  Loading="!_loaded"
-                  Breakpoint="Breakpoint.Sm">
-            <HeaderContent>
-                <MudTh>Provider</MudTh>
-                <MudTh>Created</MudTh>
-                <MudTh>Expires</MudTh>
-                <MudTh>Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Provider">@ProviderName(context.Provider)</MudTd>
-                <MudTd DataLabel="Created">@Format(context.RequestedAt)</MudTd>
-                <MudTd DataLabel="Expires">@Format(context.ExpiresAt)</MudTd>
-                <MudTd DataLabel="Actions">
-                    <TableRowActions CanView="false"
-                                     CanEdit="false"
-                                     CanDelete="@(CanManage && !_busy)"
-                                     OnDelete="@(() => RevokeAsync(context))" />
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MudText Typo="Typo.body2"
-                         Class="pa-3">No pending links.</MudText>
-            </NoRecordsContent>
-        </MudTable>
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable Items="_pending"
+                      Loading="!_loaded"
+                      Hover="true"
+                      Dense="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="25"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Provider</MudTh>
+                    <MudTh>Created</MudTh>
+                    <MudTh>Expires</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Provider">@ProviderName(context.Provider)</MudTd>
+                    <MudTd DataLabel="Created">@Format(context.RequestedAt)</MudTd>
+                    <MudTd DataLabel="Expires">@Format(context.ExpiresAt)</MudTd>
+                    <MudTd DataLabel="Actions">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="@(CanManage && !_busy)"
+                                         OnDelete="@(() => RevokeAsync(context))" />
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2"
+                             Class="pa-3">No pending links.</MudText>
+                </NoRecordsContent>
+                <PagerContent>
+                    <ListTablePager />
+                </PagerContent>
+            </MudTable>
+        </div>
     </MudPaper>
 </section>
 

@@ -1,17 +1,22 @@
 @* The "Showing x-y of z records" footer and page buttons for a client-side MudTable, wired to the table itself. *@
-<GlobalTablePager CurrentPage="@((Table?.CurrentPage ?? 0) + 1)"
-                  TotalRecords="@(Table?.GetFilteredItemsCount() ?? 0)"
-                  PageSize="@(Table?.RowsPerPage ?? 10)"
+<GlobalTablePager CurrentPage="@((ActiveTable?.CurrentPage ?? 0) + 1)"
+                  TotalRecords="@(ActiveTable?.GetFilteredItemsCount() ?? 0)"
+                  PageSize="@(ActiveTable?.RowsPerPage ?? 10)"
                   IsLoading="IsLoading"
-                  OnFirstPage="@(() => Table?.NavigateTo(0))"
-                  OnPreviousPage="@(() => Table?.NavigateTo(Math.Max(Table.CurrentPage - 1, 0)))"
-                  OnNextPage="@(() => Table?.NavigateTo(Table.CurrentPage + 1))"
-                  OnLastPage="@(() => Table?.NavigateTo(Page.Last))" />
+                  OnFirstPage="@(() => ActiveTable?.NavigateTo(0))"
+                  OnPreviousPage="@(() => ActiveTable?.NavigateTo(Math.Max(ActiveTable.CurrentPage - 1, 0)))"
+                  OnNextPage="@(() => ActiveTable?.NavigateTo(ActiveTable.CurrentPage + 1))"
+                  OnLastPage="@(() => ActiveTable?.NavigateTo(Page.Last))" />
 
 @code {
-    /// <summary>The table this pager drives; pass the table's <c>@ref</c>.</summary>
+    [CascadingParameter]
+    private TableContext? Context { get; set; }
+
+    /// <summary>The table this pager drives; defaults to the table it sits in.</summary>
     [Parameter]
     public MudTableBase? Table { get; set; }
+
+    private MudTableBase? ActiveTable => Table ?? Context?.Table;
 
     [Parameter]
     public bool IsLoading { get; set; }

@@ -75,6 +75,9 @@ public static class DependencyInjection
         services.AddScoped<IServiceManager, ServiceManager>();
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, ChartOfAccountsSetup>();
+        // Setups run in this order: loan products need the chart of accounts first.
+        services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, LS.Application.Features.Loans.LoanProducts.LoanProductLedgerSetup>();
+        services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerAccountLinks, LedgerAccountLinks>();
         services.AddScoped<IKenyaTaxCalculatorService, KenyaTaxCalculatorService>();
         services.AddScoped<ICreditScoringService, TraditionalSaccoScoringEngine>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);

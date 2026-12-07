@@ -14,11 +14,11 @@ A rejection is written to `AccountingIntegrationErrors` (shown on `/accounting/d
 
 ### Journal requests
 
-New postings use a neutral contract instead of a consumer per business event, so Accounting stays free of SACCO rules. The source context builds the balanced lines and publishes `JournalPostingRequestedIntegrationEvent` in its own commit; `JournalPostingRequestedConsumer` posts them. Each line names a ledger subject: its mapped control account is used, or the standard account code the line carries when nothing is mapped. A missing or inactive account goes to the dead-letter queue. Savings entries are in `SavingsJournals`.
+New postings use a neutral contract instead of a consumer per business event, so Accounting stays free of SACCO rules. The source context builds the balanced lines and publishes `JournalPostingRequestedIntegrationEvent` in its own commit; `JournalPostingRequestedConsumer` posts them. Each line names a ledger subject: its mapped control account is used, or the standard account code the line carries when nothing is mapped. A missing or inactive account goes to the dead-letter queue. A line marked `UsesInterestAccount` takes the mapping's interest account instead. Entries are in `SavingsJournals` and `ShareJournals`.
 
 Every active workspace without accounts gets the standard chart (`StandardChartOfAccounts`), its posting rules and bank 1010 as the default payment channel from `ChartOfAccountsSetup`, within five minutes (`WorkspaceSetupJob`). It starts with no balances. `LoanProductLedgerSetup` then links each loan product to its principal account (1110 emergency, 1120 school, 1130 asset, otherwise 1100, by product name) and to interest income 4000. Links chosen by Finance are kept. Loan postings that failed before can be retried from the dead-letter queue.
 
-The entries follow common SACCO practice and have not been reviewed by an accountant. All savings money goes through the default payment channel until requests carry one (gap B).
+The entries follow common SACCO practice and have not been reviewed by an accountant. All savings and share money goes through the default payment channel until requests carry one (gap B).
 
 ## Inventory
 
@@ -30,9 +30,9 @@ The entries follow common SACCO practice and have not been reviewed by an accoun
 | BOSA member transaction (`PostBosaTransaction`) | Membership | `MemberTransactionPostedIntegrationEvent` | Yes | the transaction type name (e.g. `MEMBER_DEPOSIT`) | Posts only when the mapping is explicit/channel and the caller passes a channel; `PRODUCT_ACCOUNT` sides fail (gap A) |
 | Savings deposit (`DepositSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr payment channel (1010) / Cr member savings (2010 withdrawable, 2000 non-withdrawable) |
 | Savings withdrawal (`WithdrawSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr member savings (amount + fee) / Cr payment channel (amount) / Cr fee income (4100, fee) |
-| Savings interest (`CalculateSavingsInterestJob`) | Banking | `SavingsInterestAppliedIntegrationEvent` | **None** | — | Nothing posted (gap C) |
-| Share purchase (`PurchaseShares`) | Banking | `SharePurchasedIntegrationEvent` | **None** | `SHARE_PURCHASE` mapping exists but is unused | Nothing posted (gap C) |
-| Share transfer (`TransferShares`) | Banking | `ShareTransferredIntegrationEvent` | **None** | — | Nothing posted (gap C); an internal transfer may need no GL effect, to be decided |
+| Savings interest (`CalculateSavingsInterestJob`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr the product's interest account (5200) / Cr member savings; one journal per product for each batch of up to 200 accounts |
+| Share purchase (`PurchaseShares`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking; the `SHARE_PURCHASE` mapping is unused) | **Posts**: Dr payment channel (1010) / Cr share capital (3000) |
+| Share transfer (`TransferShares`) | Banking | `ShareTransferredIntegrationEvent` | Not needed | — | No GL effect: shares move between members and total share capital is unchanged |
 | Fixed/recurring deposit in and out, maturity (`DepositToAccount`, `WithdrawFromDeposit`, `ProcessDepositMaturitiesJob`) | Banking | **None** | — | — | Nothing posted (gap D) |
 | FOSA over-the-counter (`OverTheCounterTransaction`) | Banking | **None** | — | — | Nothing posted (gap D) |
 | Guarantor reserve/release/commit | Banking | reservation outcome (internal) | — | — | No GL effect expected: holds are not ledger movements |
@@ -45,7 +45,7 @@ The entries follow common SACCO practice and have not been reviewed by an accoun
 
 - **A — Product ledger account never resolves.** Every handler passes `null` as the product account to `ResolveAccountId`, and loan, savings and share products have no GL account field. Any mapping side set to `PRODUCT_ACCOUNT` therefore always fails. Fix: give products their control-account mapping, either a GL account on the product or a product-to-GL mapping table owned by Accounting. Carry the product identity on the event and resolve it in the consumer.
 - **B — Payment channel is optional and unvalidated.** `PaymentChannelGlAccountId` defaults to `null` on disbursement, repayment and BOSA requests, so `CHANNEL_ACCOUNT` sides fail. Fix: require a known channel (cash, bank, M-Pesa, checkoff clearing) at the API, validate it against active Asset accounts, and default it from tenant configuration where the SACCO approves one.
-- **C — Banking events have no Accounting consumer.** Savings deposits and withdrawals now post (see [journal requests](#journal-requests)). Savings interest and share purchase still post nothing. Fix: send a journal request for each, and decide the GL treatment of share transfers.
+- **C — Banking events have no Accounting consumer (resolved).** Savings deposits, withdrawals and interest, and share purchases, now post through [journal requests](#journal-requests).
 - **D — Banking commands publish no event.** Fixed/recurring deposits and FOSA teller transactions change balances without an outbox event. Fix: publish events from the same commit and add consumers.
 - **E — No clearing or reconciliation view.** Checkoff remittances and channels have no clearing account or ledger-to-subledger tie-out. This is a later Phase 2 item (opening balances and control reconciliation), listed here so it is not lost.
 
@@ -58,7 +58,7 @@ The entries follow common SACCO practice and have not been reviewed by an accoun
 ## Proposed order
 
 1. ~~Gap A and B for loans~~: done in #44; DLQ replay done (retry and reissue).
-2. Gap C: ~~savings deposits and withdrawals~~ done; next, interest and share purchase. Transactions made before this change are not posted and need a backfill.
+2. ~~Gap C~~: done (savings, interest and share purchases). Transactions made before this change are not posted and need a backfill.
 3. Gap D for fixed deposits and FOSA.
 4. A ledger-to-subledger control check: loans outstanding vs 1100-series, deposits vs 2000-series, shares vs 3000. This becomes the regression gate for every later posting change.
 

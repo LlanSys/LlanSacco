@@ -20,7 +20,8 @@
                           Label="Description"
                           Lines="3" />
             <MudNumericField @bind-Value="_model.InterestRate"
-                             Label="Interest Rate (%)"
+                             Label="Expected yearly interest rate (%)"
+                             HelperText="Used to estimate the cost through the year. Members are paid at the rate approved for the year."
                              Format="N2"
                              Min="0.0M"
                              Max="100.0M"

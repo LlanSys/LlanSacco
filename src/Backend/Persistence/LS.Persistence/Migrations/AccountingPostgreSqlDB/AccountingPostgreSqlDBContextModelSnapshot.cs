@@ -317,6 +317,19 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("0194f700-2000-7000-8000-000000002410"),
+                            AccountCode = "2410",
+                            AccountName = "Interest Payable to Members",
+                            AccountType = "Liability",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Savings interest earned by members and not yet paid",
+                            IsActive = true,
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("0194f700-2000-7000-8000-000000002500"),
                             AccountCode = "2500",
                             AccountName = "External Borrowings",

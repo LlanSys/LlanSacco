@@ -55,6 +55,9 @@ public class BankingDBContext : DbContext, ITenantFilteredDBContext, IDomainEven
     public DbSet<SavingsProduct> SavingsProducts { get; set; }
     public DbSet<SavingsAccount> SavingsAccounts { get; set; }
     public DbSet<SavingsTransaction> SavingsTransactions { get; set; }
+    public DbSet<SavingsInterestAccrual> SavingsInterestAccruals { get; set; }
+    public DbSet<SavingsInterestRun> SavingsInterestRuns { get; set; }
+    public DbSet<SavingsInterestAllocation> SavingsInterestAllocations { get; set; }
     public DbSet<GuarantorReservation> GuarantorReservations { get; set; }
     public DbSet<GuarantorReservationReceipt> GuarantorReservationReceipts { get; set; }
 
@@ -103,6 +106,7 @@ public class BankingDBContext : DbContext, ITenantFilteredDBContext, IDomainEven
         {
             var domainEvents = DBContextHelper.CollectDomainEvents(ChangeTracker);
             DBContextHelper.ClearDomainEventsFromAggregates(ChangeTracker);
+
             if (_tenantProvider is not null)
             {
                 DBContextHelper.EnforceTenantOwnership(ChangeTracker, CurrentTenantId);

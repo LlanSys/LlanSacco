@@ -100,6 +100,21 @@
     "Reason": "Product activation controls use while existing accounts keep their terms reference."
   },
   {
+    "Entity": "LS.Domain.Features.Banking.Savings.Entities.SavingsInterestAccrual",
+    "Mode": "FinancialHistory",
+    "Reason": "Each day's interest estimate supports its ledger posting and the year-end correction."
+  },
+  {
+    "Entity": "LS.Domain.Features.Banking.Savings.Entities.SavingsInterestAllocation",
+    "Mode": "FinancialHistory",
+    "Reason": "Each member's calculated interest and tax is the evidence for what was approved and paid."
+  },
+  {
+    "Entity": "LS.Domain.Features.Banking.Savings.Entities.SavingsInterestRun",
+    "Mode": "FinancialHistory",
+    "Reason": "A year's interest run is the approval and payment evidence; cancelled runs are kept."
+  },
+  {
     "Entity": "LS.Domain.Features.Banking.Savings.Entities.SavingsTransaction",
     "Mode": "FinancialHistory",
     "Reason": "Savings postings and their external references support ledger and check-off replay."

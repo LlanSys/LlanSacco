@@ -19,6 +19,9 @@ public interface IBankingUnitOfWork : ITransactionalUnitOfWork
     ISavingsProductRepository SavingsProductRepository { get; }
     ISavingsAccountRepository SavingsAccountRepository { get; }
     ISavingsTransactionRepository SavingsTransactionRepository { get; }
+    ISavingsInterestAccrualRepository SavingsInterestAccrualRepository { get; }
+    ISavingsInterestRunRepository SavingsInterestRunRepository { get; }
+    ISavingsInterestAllocationRepository SavingsInterestAllocationRepository { get; }
 
     IDepositProductRepository DepositProductRepository { get; }
     IDepositAccountRepository DepositAccountRepository { get; }

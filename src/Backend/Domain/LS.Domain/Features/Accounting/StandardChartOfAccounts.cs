@@ -6,6 +6,8 @@ namespace LS.Domain.Features.Accounting;
 public static class StandardChartOfAccounts
 {
     public const string Bank = "1010";
+    public const string StatutoryDeductionsPayable = "2300";
+    public const string InterestPayable = "2410";
     public const string ShareCapital = "3000";
     public const string FeeIncome = "4100";
     public const string LoanApplicationFees = "4110";
@@ -31,6 +33,7 @@ public static class StandardChartOfAccounts
         new("2200", "Unallocated Funds", AccountType.Liability, "Suspense account for unverified receipts"),
         new("2300", "Statutory Deductions Payable", AccountType.Liability, "PAYE, NSSF, SHIF liabilities"),
         new("2400", "Dividends Payable", AccountType.Liability, "Declared but unpaid dividends"),
+        new("2410", "Interest Payable to Members", AccountType.Liability, "Savings interest earned by members and not yet paid"),
         new("2500", "External Borrowings", AccountType.Liability, "Bank loans to the Sacco"),
         new("3000", "Share Capital", AccountType.Equity, "Core capital contribution per member"),
         new("3100", "Retained Earnings", AccountType.Equity, "Accumulated surpluses"),

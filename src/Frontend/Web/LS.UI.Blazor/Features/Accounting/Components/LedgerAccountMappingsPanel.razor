@@ -155,9 +155,11 @@
     private const string DepositProduct = "DEPOSIT_PRODUCT";
     private const string DefaultChannel = "DEFAULT_PAYMENT_CHANNEL";
     private const string FeeIncome = "FEE_INCOME";
-    private static readonly string[] Subjects = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, DefaultChannel, FeeIncome];
+    private const string InterestPayable = "INTEREST_PAYABLE";
+    private const string WithholdingTaxPayable = "WITHHOLDING_TAX_PAYABLE";
+    private static readonly string[] Subjects = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, DefaultChannel, FeeIncome, InterestPayable, WithholdingTaxPayable];
 
-    private static bool IsTenantWide(string subject) => subject is DefaultChannel or FeeIncome;
+    private static bool IsTenantWide(string subject) => subject is DefaultChannel or FeeIncome or InterestPayable or WithholdingTaxPayable;
 
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
 
@@ -231,6 +233,11 @@
             return "All fees without their own account";
         }
 
+        if (IsTenantWide(subject))
+        {
+            return "All products";
+        }
+
         return ProductsFor(subject).TryGetValue(subjectId, out var name) ? name : subjectId.ToString();
     }
 
@@ -242,6 +249,8 @@
         ShareProduct => "Share product",
         DefaultChannel => "Default payment channel",
         FeeIncome => "Fee income",
+        InterestPayable => "Interest payable to members",
+        WithholdingTaxPayable => "Withholding tax payable",
         _ => subject
     };
 

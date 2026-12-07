@@ -20,6 +20,17 @@ Every active workspace without accounts gets the standard chart (`StandardChartO
 
 The entries follow common SACCO practice and have not been reviewed by an accountant. All savings and share money goes through the default payment channel until requests carry one (gap B).
 
+### Yearly savings interest
+
+Members earn interest on the average of each day's closing balance, including money held as a loan guarantee. Days end at midnight in Kenya, and the year is January to December.
+
+1. `CalculateSavingsInterestJob` records each finished day's estimated cost per product at the product's expected rate. It catches up missed days.
+2. After the year ends, staff prepare the interest at `/banking/savings-interest` with the approved rate and the withholding tax rate. Amounts come from the transactions, so preparing is refused if any account's transactions do not add up to its balance.
+3. Someone other than the preparer approves it, recording the AGM reference.
+4. Payment adds the interest to each member's savings account and takes the tax as a separate transaction. An interrupted payment can be run again.
+
+Closed accounts earn nothing. Opening balances earn from the day they were loaded, not from the cutover date. Interest credited daily by the old job is deducted from that year's interest. The withholding tax rate must be confirmed by a tax adviser: sources disagree on 5% or 15% for member deposits. The unfinished Dividends feature also holds a deposit interest rate; it must not pay deposit interest as well.
+
 ## Inventory
 
 | Operation (command / job) | Context | Event published | Accounting consumer | Mapping code | Ledger result |
@@ -30,7 +41,8 @@ The entries follow common SACCO practice and have not been reviewed by an accoun
 | BOSA member transaction (`PostBosaTransaction`) | Membership | `MemberTransactionPostedIntegrationEvent` | Yes | the transaction type name (e.g. `MEMBER_DEPOSIT`) | Posts only when the mapping is explicit/channel and the caller passes a channel; `PRODUCT_ACCOUNT` sides fail (gap A) |
 | Savings deposit (`DepositSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr payment channel (1010) / Cr member savings (2010 withdrawable, 2000 non-withdrawable) |
 | Savings withdrawal (`WithdrawSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr member savings (amount + fee) / Cr payment channel (amount) / Cr fee income (4100, fee) |
-| Savings interest (`CalculateSavingsInterestJob`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr the product's interest account (5200) / Cr member savings; one journal per product for each batch of up to 200 accounts |
+| Savings interest (`CalculateSavingsInterestJob`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts** a daily estimate: Dr the product's interest account (5200) / Cr interest payable to members (2410). See [yearly savings interest](#yearly-savings-interest) |
+| Yearly interest approval and payment (`ApproveSavingsInterest`, `PaySavingsInterest`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: approval moves the year's cost to the approved amount (5200 against 2410, dated 31 December); payment is Dr 2410 / Cr member savings (net) / Cr withholding tax (2300) |
 | Share purchase (`PurchaseShares`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking; the `SHARE_PURCHASE` mapping is unused) | **Posts**: Dr payment channel (1010) / Cr share capital (3000) |
 | Share transfer (`TransferShares`) | Banking | `ShareTransferredIntegrationEvent` | Not needed | — | No GL effect: shares move between members and total share capital is unchanged |
 | Fixed/recurring deposit in and out, maturity (`DepositToAccount`, `WithdrawFromDeposit`, `ProcessDepositMaturitiesJob`) | Banking | **None** | — | — | Nothing posted (gap D) |

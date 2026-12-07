@@ -6,7 +6,10 @@ using LS.Domain.Shared.Contracts.Common;
 
 namespace LS.Application.Features.Accounting.Services;
 
-/// <summary>Gives a workspace with no accounts the standard chart and the posting rules that use it. It adds no balances.</summary>
+/// <summary>
+/// Gives a workspace with no accounts the standard chart and the posting rules that use it. It adds no balances. A workspace
+/// that already has accounts only receives the interest payable account, which was added to the standard chart later.
+/// </summary>
 public sealed class ChartOfAccountsSetup(
     IAccountingUnitOfWork unitOfWork,
     ICurrentTenantProvider tenantProvider,
@@ -18,6 +21,7 @@ public sealed class ChartOfAccountsSetup(
 
         if (await unitOfWork.AccountRepository.AnyAsync(account => account.TenantId == tenantId, cancellationToken).ConfigureAwait(false))
         {
+            await AddInterestPayableAsync(tenantId, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -77,5 +81,23 @@ public sealed class ChartOfAccountsSetup(
             FeeExplicitGlAccountId = accounts[feeAccount].Id,
             CreatedBy = actor
         };
+    }
+
+    private async Task AddInterestPayableAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        if (await unitOfWork.AccountRepository
+            .AnyAsync(a => a.TenantId == tenantId && a.AccountCode == StandardChartOfAccounts.InterestPayable, cancellationToken)
+            .ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var standard = StandardChartOfAccounts.Accounts.Single(a => a.Code == StandardChartOfAccounts.InterestPayable);
+        await unitOfWork.AccountRepository.CreateAsync(
+            Account.Create(tenantId, standard.Code, standard.Name, standard.Type, standard.Description, actorProvider.ActorId),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
     }
 }

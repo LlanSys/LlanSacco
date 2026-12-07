@@ -32,6 +32,7 @@
     <PackageReference Include="Otp.NET" />
     <PackageReference Include="Quartz" />
     <PackageReference Include="QuestPDF" />
+    <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Serilog.Enrichers.CorrelationId" />
     <PackageReference Include="Serilog.Enrichers.Environment" />

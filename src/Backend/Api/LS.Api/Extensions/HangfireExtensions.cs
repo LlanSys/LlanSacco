@@ -1,6 +1,7 @@
 using Hangfire.Dashboard;
 using Hangfire;
 using Hangfire.PostgreSql;
+using LS.Infrastructure.Features.ControlPlane.Tenants.Jobs;
 using LS.Infrastructure.Features.Banking.Savings.Jobs;
 using LS.Infrastructure.Features.Banking.GuarantorReservations.Jobs;
 using Microsoft.AspNetCore.Builder;
@@ -38,6 +39,7 @@ public static class HangfireExtensions
 
         services.AddTransient<TenantSavingsInterestJob>();
         services.AddTransient<TenantGuarantorReservationJob>();
+        services.AddTransient<WorkspaceSetupJob>();
         services.AddTransient<LS.Application.Features.Banking.Savings.Jobs.CalculateSavingsInterestJob>();
 
         return services;
@@ -48,6 +50,7 @@ public static class HangfireExtensions
         // The dashboard can trigger and delete jobs across every tenant and cannot use the API's bearer tokens, so it
         // is exposed only to local requests in Development. Deployed environments operate jobs through logs and the API.
         var environment = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
+
         if (environment.IsDevelopment())
         {
             app.UseHangfireDashboard(
@@ -61,6 +64,9 @@ public static class HangfireExtensions
         // Schedule Background Jobs
         RecurringJob.AddOrUpdate<TenantGuarantorReservationJob>(
             "expire-guarantor-reservations", job => job.ScheduleAsync(CancellationToken.None), "*/5 * * * *");
+
+        RecurringJob.AddOrUpdate<WorkspaceSetupJob>(
+            "set-up-workspaces", job => job.ScheduleAsync(CancellationToken.None), "*/5 * * * *");
 
         RecurringJob.AddOrUpdate<TenantSavingsInterestJob>(
             "calculate-savings-interest",

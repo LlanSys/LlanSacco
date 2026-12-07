@@ -1,3 +1,4 @@
+using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
 using System;
@@ -53,44 +54,12 @@ internal static class ChartOfAccountsSeed
 
     internal static IReadOnlyList<Account> Accounts =>
     [
-        CreateAccount(CashInHandId, "1000", "Cash in Hand", AccountType.Asset, "Physical cash at branches"),
-        CreateAccount(BankOperatingId, "1010", "Bank Account (Operating)", AccountType.Asset, "Main operating bank account"),
-        CreateAccount(MpesaId, "1020", "Mobile Money Account (M-Pesa)", AccountType.Asset, "M-Pesa Paybill / Till"),
-        CreateAccount(NormalLoansId, "1100", "Normal Loans to Members", AccountType.Asset, "Outstanding principal for normal loans"),
-        CreateAccount(EmergencyLoansId, "1110", "Emergency Loans to Members", AccountType.Asset, "Outstanding principal for emergency loans"),
-        CreateAccount(SchoolFeeLoansId, "1120", "School Fee Loans to Members", AccountType.Asset, "Outstanding principal for school fee loans"),
-        CreateAccount(AssetFinanceLoansId, "1130", "Asset Finance Loans to Members", AccountType.Asset, "Outstanding principal for asset finance"),
-        CreateAccount(InterestReceivableId, "1200", "Interest Receivable from Loans", AccountType.Asset, "Accrued interest not yet paid"),
-        CreateAccount(AccountsReceivableId, "1300", "Accounts Receivable", AccountType.Asset, "Other receivables"),
-        CreateAccount(PPEId, "1400", "Property, Plant & Equipment", AccountType.Asset, "Fixed assets"),
-        CreateAccount(IntangibleAssetsId, "1410", "Intangible Assets", AccountType.Asset, "Software licenses, etc."),
-
-        CreateAccount(MemberDepositsId, "2000", "Member Deposits (BOSA)", AccountType.Liability, "Non-withdrawable member deposits used as multiplier"),
-        CreateAccount(MemberSavingsId, "2010", "Member Savings (FOSA)", AccountType.Liability, "Withdrawable ordinary savings"),
-        CreateAccount(FixedDepositsId, "2020", "Fixed Deposits", AccountType.Liability, "Term deposits from members"),
-        CreateAccount(AccountsPayableId, "2100", "Accounts Payable", AccountType.Liability, "Trade creditors"),
-        CreateAccount(UnallocatedFundsId, "2200", "Unallocated Funds", AccountType.Liability, "Suspense account for unverified receipts"),
-        CreateAccount(StatutoryDeductionsPayableId, "2300", "Statutory Deductions Payable", AccountType.Liability, "PAYE, NSSF, SHIF liabilities"),
-        CreateAccount(DividendsPayableId, "2400", "Dividends Payable", AccountType.Liability, "Declared but unpaid dividends"),
-        CreateAccount(ExternalBorrowingsId, "2500", "External Borrowings", AccountType.Liability, "Bank loans to the Sacco"),
-
-        CreateAccount(ShareCapitalId, "3000", "Share Capital", AccountType.Equity, "Core capital contribution per member"),
-        CreateAccount(RetainedEarningsId, "3100", "Retained Earnings", AccountType.Equity, "Accumulated surpluses"),
-        CreateAccount(StatutoryReserveId, "3200", "Statutory Reserve Fund", AccountType.Equity, "SASRA required 20% of surplus reserve"),
-
-        CreateAccount(InterestIncomeLoansId, "4000", "Interest Income from Loans", AccountType.Revenue, "Main interest revenue"),
-        CreateAccount(InterestIncomeInvestmentsId, "4010", "Interest Income from Investments", AccountType.Revenue, "T-Bills, interbank lending"),
-        CreateAccount(FeeIncomeId, "4100", "Fee and Commission Income", AccountType.Revenue, "General fees"),
-        CreateAccount(LoanAppFeesId, "4110", "Loan Application Fees", AccountType.Revenue, "Processing fees for loans"),
-        CreateAccount(PenaltyIncomeId, "4200", "Penalty Income", AccountType.Revenue, "Late payment penalties"),
-        CreateAccount(OtherOperatingIncomeId, "4300", "Other Operating Income", AccountType.Revenue, "Miscellaneous income"),
-
-        CreateAccount(PersonnelExpensesId, "5000", "Personnel Expenses", AccountType.Expense, "Staff salaries, wages, benefits"),
-        CreateAccount(BoardAllowancesId, "5010", "Board & Committee Allowances", AccountType.Expense, "Governance costs"),
-        CreateAccount(AdminExpensesId, "5100", "Administrative Expenses", AccountType.Expense, "Rent, utilities, licenses, software"),
-        CreateAccount(FinancialExpensesId, "5200", "Financial Expenses", AccountType.Expense, "Bank charges, interest on borrowing"),
-        CreateAccount(ProvisionBadDebtsId, "5300", "Provision for Bad Debts", AccountType.Expense, "Expected credit loss allowance")
+        .. StandardChartOfAccounts.Accounts.Select(account =>
+            CreateAccount(AccountId(account.Code), account.Code, account.Name, account.Type, account.Description))
     ];
+
+    // Matches the fixed IDs above, for example 1010 is 0194f700-1000-7000-8000-000000001010.
+    private static Guid AccountId(string code) => Guid.Parse($"0194f700-{code[0]}000-7000-8000-00000000{code}");
 
     internal static IReadOnlyList<Journal> Journals =>
     [
@@ -153,6 +122,7 @@ internal static class ChartOfAccountsSeed
             CreatedBy = SystemUser,
             CreatedAt = SeedCreatedAt
         };
+
         mapping.Id = id;
         return mapping;
     }

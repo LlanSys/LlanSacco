@@ -10,53 +10,58 @@
 
 @* Accounting-owned control and interest accounts for each product and the default payment channel.
    Posting resolves PRODUCT_ACCOUNT and a missing CHANNEL_ACCOUNT from these rows. *@
-<MudTable Items="_mappings"
-          Hover="true"
-          Breakpoint="Breakpoint.Sm"
-          Loading="@_loading"
-          Dense="true"
-          HorizontalScrollbar="true"
-          Elevation="1"
-          Class="mt-6">
-    <ToolBarContent>
-        <MudText Typo="Typo.h6">Product and channel ledger accounts</MudText>
-        <MudSpacer />
-        <AuthorizeView Policy="gl-mappings.manage"
-                       Context="createPermission">
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add"
-                       OnClick="@(() => OpenEditor(null))">Map ledger accounts</MudButton>
-        </AuthorizeView>
-    </ToolBarContent>
-    <HeaderContent>
-        <MudTh>Subject</MudTh>
-        <MudTh>Product</MudTh>
-        <MudTh>Control account</MudTh>
-        <MudTh>Interest account</MudTh>
-        <MudTh>Updated</MudTh>
-        <MudTh>Actions</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="Subject">@SubjectLabel(context.Subject)</MudTd>
-        <MudTd DataLabel="Product">@ProductLabel(context.Subject, context.SubjectId)</MudTd>
-        <MudTd DataLabel="Control account">@context.ControlAccountCode @context.ControlAccountName</MudTd>
-        <MudTd DataLabel="Interest account">@(context.InterestAccountCode is null ? "—" : $"{context.InterestAccountCode} {context.InterestAccountName}")</MudTd>
-        <MudTd DataLabel="Updated">@context.UpdatedAt?.ToString("g")</MudTd>
-        <MudTd DataLabel="Actions">
-            <AuthorizeView Policy="gl-mappings.manage"
-                           Context="editPermission">
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Primary"
-                           OnClick="@(() => OpenEditor(context))"
-                           StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
-            </AuthorizeView>
-        </MudTd>
-    </RowTemplate>
-    <NoRecordsContent>
-        <MudText>No product or channel ledger accounts are mapped. Loan disbursements and repayments cannot post until they are.</MudText>
-    </NoRecordsContent>
-</MudTable>
+<div class="d-flex align-center flex-wrap gap-2 mt-6 mb-3">
+    <MudText Typo="Typo.h6">Product and channel ledger accounts</MudText>
+    <MudSpacer />
+    <AuthorizeView Policy="gl-mappings.manage"
+                   Context="createPermission">
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="@(() => OpenEditor(null))">Map ledger accounts</MudButton>
+    </AuthorizeView>
+</div>
+<div class="bt-table-scroll bt-table-nowrap">
+    <MudTable Items="_mappings"
+              Loading="@_loading"
+              Hover="true"
+              Dense="true"
+              Elevation="0"
+              FixedHeader="true"
+              RowsPerPage="25"
+              Breakpoint="Breakpoint.None">
+        <HeaderContent>
+            <MudTh>Subject</MudTh>
+            <MudTh>Product</MudTh>
+            <MudTh>Control account</MudTh>
+            <MudTh>Interest account</MudTh>
+            <MudTh>Updated</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Subject">@SubjectLabel(context.Subject)</MudTd>
+            <MudTd DataLabel="Product">@ProductLabel(context.Subject, context.SubjectId)</MudTd>
+            <MudTd DataLabel="Control account">@context.ControlAccountCode @context.ControlAccountName</MudTd>
+            <MudTd DataLabel="Interest account">@(context.InterestAccountCode is null ? "—" : $"{context.InterestAccountCode} {context.InterestAccountName}")</MudTd>
+            <MudTd DataLabel="Updated">@context.UpdatedAt?.ToString("g")</MudTd>
+            <MudTd DataLabel="Actions">
+                <AuthorizeView Policy="gl-mappings.manage"
+                               Context="editPermission">
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               OnClick="@(() => OpenEditor(context))"
+                               StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
+                </AuthorizeView>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No product or channel ledger accounts are mapped. Loan disbursements and repayments cannot post until they are.</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <ListTablePager />
+        </PagerContent>
+    </MudTable>
+</div>
 
 <MudDialog @bind-Visible="_editorOpen"
            Options="_dialogOptions">
@@ -135,7 +140,7 @@
         </MudGrid>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => _editorOpen = false)">Cancel</MudButton>
+        <CancelButton OnClick="@(() => _editorOpen = false)" />
         <MudButton Variant="Variant.Filled"
                    Color="Color.Success"
                    Disabled="@(_saving || !CanSave)"

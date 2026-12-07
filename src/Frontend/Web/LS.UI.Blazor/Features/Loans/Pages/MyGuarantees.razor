@@ -14,54 +14,61 @@
     <MudButton OnClick="LoadAsync"
                Disabled="_busy" StartIcon="@Icons.Material.Filled.Refresh">Refresh status</MudButton>
 </div>
-<MudPaper Class="pa-4"
-          Elevation="1">
+<MudPaper Class="poc-panel"
+          Elevation="0">
     <div class="d-flex justify-space-between align-center">
         <MudText Typo="Typo.h5">My loan guarantees</MudText>
         <MudChip T="string"
                  Size="Size.Small">Showing @_pledges.Count</MudChip>
     </div>
     <MudText Class="my-3">Consent is recorded first. Funds are reserved only after the account check succeeds.</MudText>
-    <MudTable T="MyGuarantorPledgeResponse"
-              Items="_pledges"
-              Dense="true"
-              Hover="true"
-              Loading="_busy"
-              HorizontalScrollbar="true">
-        <HeaderContent>
-            <MudTh>Loan</MudTh>
-            <MudTh>Borrower</MudTh>
-            <MudTh>Requested guarantee</MudTh>
-            <MudTh>Held funds</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Action</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Loan">@context.LoanNumber</MudTd>
-            <MudTd DataLabel="Borrower">@context.BorrowerName</MudTd>
-            <MudTd DataLabel="Requested guarantee">@context.NominatedAmount.ToString("N2") KES</MudTd>
-            <MudTd DataLabel="Held funds">@context.LockedAmount.ToString("N2") KES</MudTd>
-            <MudTd DataLabel="Status">@StatusLabel(context.Status)
-                @if (context.FailureReason is not null)
-                {
-                    <MudText Typo="Typo.caption">@UserMessageSanitizer.Normalize(context.FailureReason, "Contact the SACCO to review this guarantee.")</MudText>
-                }
-            </MudTd>
-            <MudTd>
-                <MudButton OnClick="@(() => Select(context))"
-                           Disabled="@(context.Status != "Nominated" || _busy)" Color="Color.Info" StartIcon="@Icons.Material.Filled.Visibility">Review guarantee</MudButton>
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText>No loan guarantees on this page.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-    <div class="d-flex justify-end gap-2 mt-3">
-        <MudButton Disabled="@(_page == 1 || _busy)"
-                   OnClick="PreviousAsync" StartIcon="@Icons.Material.Filled.NavigateBefore">Previous</MudButton>
-        <MudText Class="align-self-center">Page @_page</MudText>
-        <MudButton Disabled="@(!_hasMore || _busy)"
-                   OnClick="NextAsync" EndIcon="@Icons.Material.Filled.NavigateNext">Next</MudButton>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable T="MyGuarantorPledgeResponse"
+                  Items="_pledges"
+                  Loading="_busy"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Loan</MudTh>
+                <MudTh>Borrower</MudTh>
+                <MudTh>Requested guarantee</MudTh>
+                <MudTh>Held funds</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Action</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Loan">@context.LoanNumber</MudTd>
+                <MudTd DataLabel="Borrower">@context.BorrowerName</MudTd>
+                <MudTd DataLabel="Requested guarantee">@context.NominatedAmount.ToString("N2") KES</MudTd>
+                <MudTd DataLabel="Held funds">@context.LockedAmount.ToString("N2") KES</MudTd>
+                <MudTd DataLabel="Status">@StatusLabel(context.Status)
+                    @if (context.FailureReason is not null)
+                    {
+                        <MudText Typo="Typo.caption">@UserMessageSanitizer.Normalize(context.FailureReason, "Contact the SACCO to review this guarantee.")</MudText>
+                    }
+                </MudTd>
+                <MudTd>
+                    <MudButton OnClick="@(() => Select(context))"
+                               Disabled="@(context.Status != "Nominated" || _busy)" Color="Color.Info" StartIcon="@Icons.Material.Filled.Visibility">Review guarantee</MudButton>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText>No loan guarantees on this page.</MudText>
+            </NoRecordsContent>
+        </MudTable>
+    </div>
+    <div class="table-footer">
+        <span>Showing @_pledges.Count records</span>
+        <div class="pagination-actions">
+            <MudButton Disabled="@(_page == 1 || _busy)"
+                       OnClick="PreviousAsync" StartIcon="@Icons.Material.Filled.NavigateBefore">Previous</MudButton>
+            <MudText Class="align-self-center">Page @_page</MudText>
+            <MudButton Disabled="@(!_hasMore || _busy)"
+                       OnClick="NextAsync" EndIcon="@Icons.Material.Filled.NavigateNext">Next</MudButton>
+        </div>
     </div>
 </MudPaper>
 
@@ -98,8 +105,7 @@
                        Variant="Variant.Filled"
                        OnClick="AcceptAsync"
                        Disabled="@(_busy || !_termsAccepted || _accountId == Guid.Empty || _amount <= 0)" StartIcon="@Icons.Material.Filled.CheckCircle">Record my consent</MudButton>
-            <MudButton OnClick="@(() => _selected = null)"
-                       Disabled="_busy" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Close</MudButton>
+            <CancelButton Text="Close" OnClick="@(() => _selected = null)" Disabled="_busy" />
         </div>
     </MudPaper>
 }

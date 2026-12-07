@@ -22,53 +22,59 @@
     </AuthorizeView>
 </div>
 
-<MudTable Items="Mappings"
-          Hover="true"
-          Breakpoint="Breakpoint.Sm"
-          Loading="@IsLoading"
-          Dense="true"
-          HorizontalScrollbar="true"
-          Elevation="1">
-    <ToolBarContent>
-        <MudText Typo="Typo.h6">Transaction-type GL mappings</MudText>
-        <MudSpacer />
-        <MudChip T="string"
-                 Size="Size.Small">@(Mappings?.Count ?? 0) shown</MudChip>
-        <MudButton Variant="Variant.Text"
-                   Color="Color.Primary"
-                   OnClick="LoadAsync"
-                   StartIcon="@Icons.Material.Filled.Refresh">Refresh</MudButton>
-    </ToolBarContent>
-    <HeaderContent>
-        <MudTh>Transaction type</MudTh>
-        <MudTh>Debit</MudTh>
-        <MudTh>Credit</MudTh>
-        <MudTh>Fee</MudTh>
-        <MudTh>Description</MudTh>
-        <MudTh>Updated</MudTh>
-        <MudTh>Actions</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="Transaction type">@context.TransactionTypeCode</MudTd>
-        <MudTd DataLabel="Debit">@Side(context.DebitSideSource, context.DebitAccountCode, context.DebitAccountName)</MudTd>
-        <MudTd DataLabel="Credit">@Side(context.CreditSideSource, context.CreditAccountCode, context.CreditAccountName)</MudTd>
-        <MudTd DataLabel="Fee">@Side(context.FeeSideSource, context.FeeAccountCode, context.FeeAccountName)</MudTd>
-        <MudTd DataLabel="Description">@context.Description</MudTd>
-        <MudTd DataLabel="Updated">@((context.UpdatedAt ?? context.CreatedAt).ToString("g"))</MudTd>
-        <MudTd DataLabel="Actions">
-            <AuthorizeView Policy="gl-mappings.manage"
-                           Context="editPermission">
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Primary"
-                           OnClick="@(() => OpenEditor(context))"
-                           StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
-            </AuthorizeView>
-        </MudTd>
-    </RowTemplate>
-    <NoRecordsContent>
-        <MudText>No GL mappings are configured.</MudText>
-    </NoRecordsContent>
-</MudTable>
+<div class="d-flex align-center flex-wrap gap-2 mb-3">
+    <MudText Typo="Typo.h6">Transaction-type GL mappings</MudText>
+    <MudSpacer />
+    <MudChip T="string"
+             Size="Size.Small">@(Mappings?.Count ?? 0) shown</MudChip>
+    <MudButton Variant="Variant.Text"
+               Color="Color.Primary"
+               OnClick="LoadAsync"
+               StartIcon="@Icons.Material.Filled.Refresh">Refresh</MudButton>
+</div>
+<div class="bt-table-scroll bt-table-nowrap">
+    <MudTable Items="Mappings"
+              Loading="@IsLoading"
+              Hover="true"
+              Dense="true"
+              Elevation="0"
+              FixedHeader="true"
+              RowsPerPage="25"
+              Breakpoint="Breakpoint.None">
+        <HeaderContent>
+            <MudTh>Transaction type</MudTh>
+            <MudTh>Debit</MudTh>
+            <MudTh>Credit</MudTh>
+            <MudTh>Fee</MudTh>
+            <MudTh>Description</MudTh>
+            <MudTh>Updated</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Transaction type">@context.TransactionTypeCode</MudTd>
+            <MudTd DataLabel="Debit">@Side(context.DebitSideSource, context.DebitAccountCode, context.DebitAccountName)</MudTd>
+            <MudTd DataLabel="Credit">@Side(context.CreditSideSource, context.CreditAccountCode, context.CreditAccountName)</MudTd>
+            <MudTd DataLabel="Fee">@Side(context.FeeSideSource, context.FeeAccountCode, context.FeeAccountName)</MudTd>
+            <MudTd DataLabel="Description">@context.Description</MudTd>
+            <MudTd DataLabel="Updated">@((context.UpdatedAt ?? context.CreatedAt).ToString("g"))</MudTd>
+            <MudTd DataLabel="Actions">
+                <AuthorizeView Policy="gl-mappings.manage"
+                               Context="editPermission">
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               OnClick="@(() => OpenEditor(context))"
+                               StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
+                </AuthorizeView>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No GL mappings are configured.</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <ListTablePager />
+        </PagerContent>
+    </MudTable>
+</div>
 
 <LS.UI.Blazor.Features.Accounting.Components.LedgerAccountMappingsPanel Accounts="ActiveAccounts" />
 
@@ -169,9 +175,7 @@
         </MudGrid>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="CloseEditor"
-                   Color="Color.Default"
-                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <CancelButton OnClick="CloseEditor" />
         <AuthorizeView Policy="gl-mappings.manage"
                        Context="savePermission">
             <MudButton Color="Color.Success"

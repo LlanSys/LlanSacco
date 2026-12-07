@@ -90,32 +90,39 @@ else if (Batch != null)
 
         <MudItem xs="12"
                  md="8">
-            <MudTable Items="@Rows"
-                      Hover="true"
-                      Breakpoint="Breakpoint.Sm"
-                      Striped="true"
-                      Elevation="1">
-                <HeaderContent>
-                    <MudTh>Emp No.</MudTh>
-                    <MudTh>Name</MudTh>
-                    <MudTh>Savings</MudTh>
-                    <MudTh>Shares</MudTh>
-                    <MudTh>Loans</MudTh>
-                    <MudTh>Status</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="Emp No.">@context.EmployeePayrollNumber</MudTd>
-                    <MudTd DataLabel="Name">@context.MemberName</MudTd>
-                    <MudTd DataLabel="Savings">@context.AmountForSavings.ToString("N2")</MudTd>
-                    <MudTd DataLabel="Shares">@context.AmountForShares.ToString("N2")</MudTd>
-                    <MudTd DataLabel="Loans">@context.AmountForLoans.ToString("N2")</MudTd>
-                    <MudTd DataLabel="Status">
-                        <MudChip T="string"
-                                 Color="@GetRowStatusColor(context.Status)"
-                                 Size="Size.Small">@context.Status</MudChip>
-                    </MudTd>
-                </RowTemplate>
-            </MudTable>
+            <div class="bt-table-scroll bt-table-nowrap">
+                <MudTable Items="@Rows"
+                          Hover="true"
+                          Dense="true"
+                          Elevation="0"
+                          FixedHeader="true"
+                          RowsPerPage="25"
+                          Breakpoint="Breakpoint.None">
+                    <HeaderContent>
+                        <MudTh>Emp No.</MudTh>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Savings</MudTh>
+                        <MudTh>Shares</MudTh>
+                        <MudTh>Loans</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Emp No.">@context.EmployeePayrollNumber</MudTd>
+                        <MudTd DataLabel="Name">@context.MemberName</MudTd>
+                        <MudTd DataLabel="Savings">@context.AmountForSavings.ToString("N2")</MudTd>
+                        <MudTd DataLabel="Shares">@context.AmountForShares.ToString("N2")</MudTd>
+                        <MudTd DataLabel="Loans">@context.AmountForLoans.ToString("N2")</MudTd>
+                        <MudTd DataLabel="Status">
+                            <MudChip T="string"
+                                     Color="@GetRowStatusColor(context.Status)"
+                                     Size="Size.Small">@context.Status</MudChip>
+                        </MudTd>
+                    </RowTemplate>
+                    <PagerContent>
+                        <ListTablePager />
+                    </PagerContent>
+                </MudTable>
+            </div>
         </MudItem>
     </MudGrid>
 }

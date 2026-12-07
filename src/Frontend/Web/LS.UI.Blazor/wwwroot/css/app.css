@@ -641,22 +641,40 @@ a, .btn-link {
 }
 
 .bt-table-scroll {
+    background: #FFFFFF;
     border: 1px solid var(--bt-line);
     border-radius: 0.55rem;
-    max-height: calc(100vh - 20rem);
-    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    max-height: max(18rem, calc(100vh - 22rem));
+    overflow: hidden;
 }
 
-/* Height and scroll rules ported from StarterTemplate: the wrapper scrolls vertically, wide tables scroll
-   horizontally inside it, and the pager wraps instead of overflowing. */
+/* Only the rows scroll: the table body scrolls both ways under a fixed header, and the pager stays below it. */
 .bt-table-scroll .mud-table {
-    min-width: 0;
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
     max-width: 100%;
+    min-height: 0;
+    min-width: 0 !important;
 }
 
 .bt-table-scroll .mud-table-container {
+    flex: 0 1 auto;
     max-width: 100%;
-    overflow-x: auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.bt-table-scroll .mud-table-pagination,
+.bt-table-scroll .mud-table > .table-footer {
+    border-top: 1px solid var(--bt-header-line);
+    flex: 0 0 auto;
+}
+
+.bt-table-scroll .table-footer {
+    padding: 0.35rem 0.75rem;
 }
 
 .bt-table-scroll .mud-table-root {
@@ -983,7 +1001,6 @@ h1:focus {
 .auth-provider:hover:not(:disabled) { background: var(--bt-cream); border-color: var(--bt-accent); color: var(--bt-accent-dark); }
 .auth-provider:focus-visible { outline: 2px solid var(--bt-accent); outline-offset: 2px; }
 .auth-provider:disabled { opacity: .5; cursor: not-allowed; }
-.auth-provider-note { font-size: .85rem; color: var(--bt-muted); margin: 0; line-height: 1.5; }
 
 /* --- APP STARTUP / SESSION LOADING --- */
 .app-loading-page { display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 1.5rem; }
@@ -1037,6 +1054,13 @@ html.app-starting, html.app-starting * { cursor: progress !important; }
 /* Confirmation pop-ups get the same band: the title moves above the icon and spans the pop-up. */
 .swal2-popup:not(.swal2-toast) {
     overflow: hidden;
+}
+
+/* The pop-ups' Cancel matches the CancelButton component. */
+.swal2-popup .swal2-styled.swal2-cancel {
+    background-color: transparent !important;
+    border: 1px solid var(--mud-palette-primary);
+    color: var(--mud-palette-primary);
 }
 
 .swal2-popup:not(.swal2-toast) .swal2-title {

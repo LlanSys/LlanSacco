@@ -22,33 +22,36 @@
                       Dense="true"
                       Class="mb-3">@_message</MudAlert>
         }
-        <MudTable Items="_bindings"
-                  Dense="true"
-                  Hover="true"
-                  Elevation="0"
-                  Breakpoint="Breakpoint.Sm">
-            <HeaderContent>
-                <MudTh>Provider</MudTh>
-                <MudTh>Directory</MudTh>
-                <MudTh>Connected</MudTh>
-                <MudTh>Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Provider">@(context.Provider == ExternalSignInProviders.Google ? "Google" : "Microsoft")</MudTd>
-                <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
-                <MudTd DataLabel="Connected">@context.BoundAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm", System.Globalization.CultureInfo.CurrentCulture)</MudTd>
-                <MudTd DataLabel="Actions">
-                    <TableRowActions CanView="false"
-                                     CanEdit="false"
-                                     CanDelete="@(CanRelease && !_busy)"
-                                     OnDelete="@(() => _selected = context)" />
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MudText Typo="Typo.body2"
-                         Class="pa-3">No directories connected.</MudText>
-            </NoRecordsContent>
-        </MudTable>
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable Items="_bindings"
+                      Hover="true"
+                      Dense="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Provider</MudTh>
+                    <MudTh>Directory</MudTh>
+                    <MudTh>Connected</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Provider">@(context.Provider == ExternalSignInProviders.Google ? "Google" : "Microsoft")</MudTd>
+                    <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
+                    <MudTd DataLabel="Connected">@context.BoundAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm", System.Globalization.CultureInfo.CurrentCulture)</MudTd>
+                    <MudTd DataLabel="Actions">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="@(CanRelease && !_busy)"
+                                         OnDelete="@(() => _selected = context)" />
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2"
+                             Class="pa-3">No directories connected.</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </div>
         @if (_selected is not null)
         {
             <MudPaper Outlined="true"
@@ -65,8 +68,7 @@
                               Immediate="true"
                               Disabled="_busy" />
                 <div class="d-flex justify-end gap-2 mt-2">
-                    <MudButton Size="Size.Small"
-                               OnClick="@(() => { _selected = null; _reason = string.Empty; })">Cancel</MudButton>
+                    <CancelButton OnClick="@(() => { _selected = null; _reason = string.Empty; })" />
                     <MudButton Size="Size.Small"
                                Variant="Variant.Filled"
                                Color="Color.Error"
@@ -78,7 +80,7 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Close())">Close</MudButton>
+        <CancelButton Text="Close" OnClick="@(() => MudDialog.Close())" />
     </DialogActions>
 </MudDialog>
 

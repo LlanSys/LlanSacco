@@ -29,7 +29,7 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <CancelButton OnClick="Cancel" />
         <MudButton Variant="Variant.Filled" Color="Color.Success" Disabled="@(_isLoading || _selectedRoles.Count == 0)" OnClick="Confirm" StartIcon="@Icons.Material.Filled.VerifiedUser">Grant access</MudButton>
     </DialogActions>
 </MudDialog>

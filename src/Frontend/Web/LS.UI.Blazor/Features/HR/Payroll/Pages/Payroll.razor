@@ -49,8 +49,7 @@
         else
         {
             <MudPaper Elevation="0"
-                      Outlined="true"
-                      Class="mt-4 pa-4">
+                      Class="poc-panel mt-4">
                 <div class="d-flex justify-space-between align-center mb-4">
                     <MudText Typo="Typo.h6"
                              Style="font-size: 1rem; font-weight: 600;">Payroll Periods</MudText>
@@ -72,46 +71,54 @@
                     </div>
                 </div>
 
-                <MudTable Items="@_periods"
-                          Dense="true"
-                          Hover="true"
-                          Elevation="0">
-                    <HeaderContent>
-                        <MudTh>Period</MudTh>
-                        <MudTh>Status</MudTh>
-                        <MudTh>Processed At</MudTh>
-                        <MudTh>Processed By</MudTh>
-                        <MudTh>Actions</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="Period">@($"{context.Month:D2}/{context.Year}")</MudTd>
-                        <MudTd DataLabel="Status">
-                            <MudChip T="string"
-                                     Color="@(context.Status == "Closed" ? Color.Success : Color.Warning)">
-                                @context.Status
-                            </MudChip>
-                        </MudTd>
-                        <MudTd DataLabel="Processed At">@(context.ProcessedAt?.ToString("g") ?? "-")</MudTd>
-                        <MudTd DataLabel="Processed By">@(context.ProcessedBy ?? "-")</MudTd>
-                        <MudTd DataLabel="Actions">
-                            <MudButton Variant="Variant.Text"
-                                       Color="Color.Info"
-                                       Href="@($"/hr/payroll/{context.Id}")" StartIcon="@Icons.Material.Filled.Visibility">View Payslips</MudButton>
-                            @if (context.Status == "Open")
-                            {
-                                <AuthorizeView Policy="hr.payroll.close"
-                                               Context="authorization">
-                                    <MudButton Variant="Variant.Text"
-                                               Color="Color.Error"
-                                               OnClick="@(() => ClosePeriodAsync(context))" StartIcon="@Icons.Material.Filled.Block">Close Period</MudButton>
-                                </AuthorizeView>
-                            }
-                        </MudTd>
-                    </RowTemplate>
-                    <NoRecordsContent>
-                        <MudText Typo="Typo.body2">No payroll periods found.</MudText>
-                    </NoRecordsContent>
-                </MudTable>
+                <div class="bt-table-scroll bt-table-nowrap">
+                    <MudTable Items="@_periods"
+                              Hover="true"
+                              Dense="true"
+                              Elevation="0"
+                              FixedHeader="true"
+                              RowsPerPage="25"
+                              Breakpoint="Breakpoint.None">
+                        <HeaderContent>
+                            <MudTh>Period</MudTh>
+                            <MudTh>Status</MudTh>
+                            <MudTh>Processed At</MudTh>
+                            <MudTh>Processed By</MudTh>
+                            <MudTh>Actions</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="Period">@($"{context.Month:D2}/{context.Year}")</MudTd>
+                            <MudTd DataLabel="Status">
+                                <MudChip T="string"
+                                         Color="@(context.Status == "Closed" ? Color.Success : Color.Warning)">
+                                    @context.Status
+                                </MudChip>
+                            </MudTd>
+                            <MudTd DataLabel="Processed At">@(context.ProcessedAt?.ToString("g") ?? "-")</MudTd>
+                            <MudTd DataLabel="Processed By">@(context.ProcessedBy ?? "-")</MudTd>
+                            <MudTd DataLabel="Actions">
+                                <MudButton Variant="Variant.Text"
+                                           Color="Color.Info"
+                                           Href="@($"/hr/payroll/{context.Id}")" StartIcon="@Icons.Material.Filled.Visibility">View Payslips</MudButton>
+                                @if (context.Status == "Open")
+                                {
+                                    <AuthorizeView Policy="hr.payroll.close"
+                                                   Context="authorization">
+                                        <MudButton Variant="Variant.Text"
+                                                   Color="Color.Error"
+                                                   OnClick="@(() => ClosePeriodAsync(context))" StartIcon="@Icons.Material.Filled.Block">Close Period</MudButton>
+                                    </AuthorizeView>
+                                }
+                            </MudTd>
+                        </RowTemplate>
+                        <NoRecordsContent>
+                            <MudText Typo="Typo.body2">No payroll periods found.</MudText>
+                        </NoRecordsContent>
+                        <PagerContent>
+                            <ListTablePager />
+                        </PagerContent>
+                    </MudTable>
+                </div>
             </MudPaper>
         }
     </section>

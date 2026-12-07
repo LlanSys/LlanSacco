@@ -37,10 +37,7 @@
         </EditForm>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Outlined"
-                   Color="Color.Default"
-                   OnClick="Cancel"
-                   StartIcon="@Icons.Material.Filled.Close">Cancel</MudButton>
+        <CancelButton OnClick="Cancel" />
         <MudButton Variant="Variant.Filled"
                    Color="Color.Success"
                    Disabled="_isSaving"

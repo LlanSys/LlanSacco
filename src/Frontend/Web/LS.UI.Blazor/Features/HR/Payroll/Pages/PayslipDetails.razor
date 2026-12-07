@@ -33,42 +33,49 @@
         else
         {
             <MudPaper Elevation="0"
-                      Outlined="true"
-                      Class="mt-4 pa-4">
-                <MudTable Items="@_payslips"
-                          Dense="true"
-                          Hover="true"
-                          Elevation="0">
-                    <HeaderContent>
-                        <MudTh>Employee Name</MudTh>
-                        <MudTh Style="text-align: right;">Basic Salary</MudTh>
-                        <MudTh Style="text-align: right;">Allowances</MudTh>
-                        <MudTh Style="text-align: right;">Gross Pay</MudTh>
-                        <MudTh Style="text-align: right;">Deductions</MudTh>
-                        <MudTh Style="text-align: right;">Net Pay</MudTh>
-                        <MudTh>Actions</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="Employee Name">@context.EmployeeName</MudTd>
-                        <MudTd DataLabel="Basic Salary"
-                               Style="text-align: right;">@context.BasicSalary.ToString("N2")</MudTd>
-                        <MudTd DataLabel="Allowances"
-                               Style="text-align: right;">@context.TotalAllowances.ToString("N2")</MudTd>
-                        <MudTd DataLabel="Gross Pay"
-                               Style="text-align: right;">@context.GrossPay.ToString("N2")</MudTd>
-                        <MudTd DataLabel="Deductions"
-                               Style="text-align: right;">@context.TotalDeductions.ToString("N2")</MudTd>
-                        <MudTd DataLabel="Net Pay"
-                               Style="text-align: right; font-weight: 600;">@context.NetPay.ToString("N2")</MudTd>
-                        <MudTd DataLabel="Actions">
-                            <MudButton Variant="Variant.Text"
-                                       Color="Color.Info" StartIcon="@Icons.Material.Filled.Download">Download PDF</MudButton>
-                        </MudTd>
-                    </RowTemplate>
-                    <NoRecordsContent>
-                        <MudText Typo="Typo.body2">No payslips found for this period.</MudText>
-                    </NoRecordsContent>
-                </MudTable>
+                      Class="poc-panel mt-4">
+                <div class="bt-table-scroll bt-table-nowrap">
+                    <MudTable Items="@_payslips"
+                              Hover="true"
+                              Dense="true"
+                              Elevation="0"
+                              FixedHeader="true"
+                              RowsPerPage="25"
+                              Breakpoint="Breakpoint.None">
+                        <HeaderContent>
+                            <MudTh>Employee Name</MudTh>
+                            <MudTh Style="text-align: right;">Basic Salary</MudTh>
+                            <MudTh Style="text-align: right;">Allowances</MudTh>
+                            <MudTh Style="text-align: right;">Gross Pay</MudTh>
+                            <MudTh Style="text-align: right;">Deductions</MudTh>
+                            <MudTh Style="text-align: right;">Net Pay</MudTh>
+                            <MudTh>Actions</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="Employee Name">@context.EmployeeName</MudTd>
+                            <MudTd DataLabel="Basic Salary"
+                                   Style="text-align: right;">@context.BasicSalary.ToString("N2")</MudTd>
+                            <MudTd DataLabel="Allowances"
+                                   Style="text-align: right;">@context.TotalAllowances.ToString("N2")</MudTd>
+                            <MudTd DataLabel="Gross Pay"
+                                   Style="text-align: right;">@context.GrossPay.ToString("N2")</MudTd>
+                            <MudTd DataLabel="Deductions"
+                                   Style="text-align: right;">@context.TotalDeductions.ToString("N2")</MudTd>
+                            <MudTd DataLabel="Net Pay"
+                                   Style="text-align: right; font-weight: 600;">@context.NetPay.ToString("N2")</MudTd>
+                            <MudTd DataLabel="Actions">
+                                <MudButton Variant="Variant.Text"
+                                           Color="Color.Info" StartIcon="@Icons.Material.Filled.Download">Download PDF</MudButton>
+                            </MudTd>
+                        </RowTemplate>
+                        <NoRecordsContent>
+                            <MudText Typo="Typo.body2">No payslips found for this period.</MudText>
+                        </NoRecordsContent>
+                        <PagerContent>
+                            <ListTablePager />
+                        </PagerContent>
+                    </MudTable>
+                </div>
             </MudPaper>
         }
     </section>

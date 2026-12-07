@@ -18,35 +18,46 @@
 }
 else
 {
-    <MudTable Items="@_accounts" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Dense="true" Class="mb-4">
-        <HeaderContent>
-            <MudTh>Product</MudTh>
-            <MudTh>Shares</MudTh>
-            <MudTh>Total Value</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Opened At</MudTh>
-            <MudTh>Actions</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Product">@context.ProductName</MudTd>
-            <MudTd DataLabel="Shares">@context.TotalShares</MudTd>
-            <MudTd DataLabel="Total Value">@context.TotalValue.ToString("N2")</MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.IsActive)
-                {
-                    <MudChip Variant="Variant.Outlined" T="string" Color="Color.Success" Size="Size.Small">Active</MudChip>
-                }
-                else
-                {
-                    <MudChip Variant="Variant.Outlined" T="string" Color="Color.Error" Size="Size.Small">Inactive</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Opened At">@context.OpenedAt.ToString("g")</MudTd>
-            <MudTd DataLabel="Actions">
-                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => OpenTransferDialog(context))" StartIcon="@Icons.Material.Filled.SwapHoriz">Transfer</MudButton>
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable Items="@_accounts"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Product</MudTh>
+                <MudTh>Shares</MudTh>
+                <MudTh>Total Value</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Opened At</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Product">@context.ProductName</MudTd>
+                <MudTd DataLabel="Shares">@context.TotalShares</MudTd>
+                <MudTd DataLabel="Total Value">@context.TotalValue.ToString("N2")</MudTd>
+                <MudTd DataLabel="Status">
+                    @if (context.IsActive)
+                    {
+                        <MudChip Variant="Variant.Outlined" T="string" Color="Color.Success" Size="Size.Small">Active</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip Variant="Variant.Outlined" T="string" Color="Color.Error" Size="Size.Small">Inactive</MudChip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Opened At">@context.OpenedAt.ToString("g")</MudTd>
+                <MudTd DataLabel="Actions">
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => OpenTransferDialog(context))" StartIcon="@Icons.Material.Filled.SwapHoriz">Transfer</MudButton>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <ListTablePager />
+            </PagerContent>
+        </MudTable>
+    </div>
 }
 
 @code {

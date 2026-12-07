@@ -1,0 +1,257 @@
+using System.Text.Json;
+using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
+using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Accounting.Services;
+using LS.Application.Features.Banking.Savings.Commands;
+using LS.Domain.Features.Accounting.Contracts;
+using LS.Domain.Features.Accounting.Entities;
+using LS.Domain.Features.Banking.Contracts;
+using LS.Domain.Features.Banking.Savings.Entities;
+using LS.Domain.Shared.Contracts.Common;
+using LS.Infrastructure.Contracts.Implementations.Common;
+using LS.Infrastructure.Messaging.Consumers.Accounting;
+using LS.Persistence.Features.Accounting;
+using LS.Persistence.Features.Accounting.DataContext;
+using LS.Persistence.Features.Banking.DataContext;
+using LS.SharedKernel.Features.Banking.Savings.Dtos;
+using LS.Tests.Integration.TestFixtures;
+using MassTransit;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+
+namespace LS.Tests.Integration;
+
+/// <summary>Runs real savings commands, delivers what they publish to Accounting, and reads the resulting ledger.</summary>
+public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
+{
+    // The tenant the standard chart of accounts is seeded for.
+    private static readonly Guid TenantId = new("0194f700-0000-7000-8000-000000000001");
+
+    private readonly string _database = "savings_ledger_" + Guid.CreateVersion7().ToString("N");
+    private readonly List<JournalPostingRequestedIntegrationEvent> _published = [];
+    private readonly SavingsProduct _savings = SavingsProduct.Create("Ordinary", "ORD", 0, 0, true, 25, null, null, false, ActorId);
+    private readonly SavingsProduct _deposits = SavingsProduct.Create("Deposits", "DEP", 0, 0, false, 0, null, null, true, ActorId);
+    private readonly Guid _member = Guid.CreateVersion7();
+    private ServiceProvider _services = null!;
+
+    private const string ActorId = "00000000-0000-0000-0000-000000000001";
+
+    public async Task InitializeAsync()
+    {
+        _services = BuildServices();
+        await using var scope = _services.CreateAsyncScope();
+        var banking = scope.ServiceProvider.GetRequiredService<BankingDBContext>();
+        await banking.Database.EnsureCreatedAsync();
+        banking.AddRange(_savings, _deposits);
+        await banking.SaveChangesAsync();
+        await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Database.EnsureCreatedAsync();
+    }
+
+    public async Task DisposeAsync() => await _services.DisposeAsync();
+
+    [Fact]
+    public async Task Deposits_and_withdrawals_keep_the_ledger_equal_to_member_balances()
+    {
+        await DepositAsync(_savings, 1000);
+        await DepositAsync(_deposits, 500);
+        await WithdrawAsync(_savings, 300);
+        await DeliverAllAsync();
+        await DeliverAllAsync(); // a redelivery posts nothing more
+
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(3, (await SavingsJournalsAsync()).Count);
+
+        await using var scope = _services.CreateAsyncScope();
+        var balances = await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsAccounts
+            .ToDictionaryAsync(account => account.SavingsProductId, account => account.Balance);
+
+        Assert.Equal(675m, balances[_savings.Id]);
+        Assert.Equal(-balances[_savings.Id], await NetAsync("2010"));
+        Assert.Equal(-balances[_deposits.Id], await NetAsync("2000"));
+        Assert.Equal(1200m, await NetAsync("1010"));
+        Assert.Equal(-25m, await NetAsync("4100"));
+    }
+
+    [Fact]
+    public async Task Mapped_accounts_replace_the_standard_ones()
+    {
+        await MapAsync(LedgerAccountSubjects.SavingsProduct, _savings.Id, "2020");
+        await MapAsync(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, "1020");
+        await MapAsync(LedgerAccountSubjects.FeeIncome, Guid.Empty, "4300");
+        await DepositAsync(_savings, 1000);
+        await WithdrawAsync(_savings, 300);
+        await DeliverAllAsync();
+
+        Assert.Equal(-675m, await NetAsync("2020"));
+        Assert.Equal(700m, await NetAsync("1020"));
+        Assert.Equal(-25m, await NetAsync("4300"));
+        Assert.Equal(0m, await NetAsync("2010"));
+    }
+
+    [Fact]
+    public async Task An_unusable_account_is_reported_once_and_posts_after_it_is_fixed()
+    {
+        await SetActiveAsync("2010", false);
+        await DepositAsync(_savings, 1000);
+        await DeliverAllAsync();
+        await DeliverAllAsync();
+
+        Assert.Equal(AccountingIntegrationStatuses.Failed, Assert.Single(await ErrorsAsync()).Status);
+        Assert.Empty(await SavingsJournalsAsync());
+
+        await SetActiveAsync("2010", true);
+        await DeliverAllAsync();
+
+        Assert.Equal(AccountingIntegrationStatuses.Resolved, Assert.Single(await ErrorsAsync()).Status);
+        Assert.Equal(-1000m, await NetAsync("2010"));
+    }
+
+    [Fact]
+    public async Task A_rejected_withdrawal_asks_for_no_journal()
+    {
+        await DepositAsync(_savings, 100);
+        _published.Clear();
+
+        await using var scope = _services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<ISender>()
+            .Send(new WithdrawSavingsCommand(new WithdrawSavingsRequest(_member, _savings.Id, 100, null, null)));
+
+        Assert.False(result.IsSuccess);
+        Assert.Empty(_published);
+    }
+
+    private async Task DepositAsync(SavingsProduct product, decimal amount)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<ISender>()
+            .Send(new DepositSavingsCommand(new DepositSavingsRequest(_member, product.Id, amount, null, null)));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+    }
+
+    private async Task WithdrawAsync(SavingsProduct product, decimal amount)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<ISender>()
+            .Send(new WithdrawSavingsCommand(new WithdrawSavingsRequest(_member, product.Id, amount, null, null)));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+    }
+
+    private async Task DeliverAllAsync()
+    {
+        foreach (var message in _published)
+        {
+            await using var scope = _services.CreateAsyncScope();
+            var context = Substitute.For<ConsumeContext<JournalPostingRequestedIntegrationEvent>>();
+            // The message crosses the broker and the dead-letter queue as JSON.
+            context.Message.Returns(JsonSerializer.Deserialize<JournalPostingRequestedIntegrationEvent>(JsonSerializer.Serialize(message))!);
+            context.MessageId.Returns(Guid.CreateVersion7());
+            await scope.ServiceProvider.GetRequiredService<JournalPostingRequestedConsumer>().Consume(context);
+        }
+    }
+
+    private async Task<decimal> NetAsync(string accountCode)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+        var accountId = (await db.Set<Account>().SingleAsync(account => account.AccountCode == accountCode)).Id;
+
+        return (await SavingsJournalsAsync()).SelectMany(journal => journal.Lines)
+            .Where(line => line.AccountId == accountId)
+            .Sum(line => line.Debit - line.Credit);
+    }
+
+    private async Task<List<Journal>> SavingsJournalsAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Set<Journal>()
+            .Include(journal => journal.Lines)
+            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-"))
+            .ToListAsync();
+    }
+
+    private async Task<List<AccountingIntegrationError>> ErrorsAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Set<AccountingIntegrationError>().ToListAsync();
+    }
+
+    private async Task MapAsync(string subject, Guid subjectId, string accountCode)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+        var account = await db.Set<Account>().SingleAsync(a => a.AccountCode == accountCode);
+        db.Add(new LedgerAccountMapping
+        {
+            TenantId = TenantId,
+            Subject = subject,
+            SubjectId = subjectId,
+            ControlGlAccountId = account.Id,
+            CreatedBy = ActorId
+        });
+
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SetActiveAsync(string accountCode, bool active)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+        (await db.Set<Account>().SingleAsync(a => a.AccountCode == accountCode)).IsActive = active;
+        await db.SaveChangesAsync();
+    }
+
+    private ServiceProvider BuildServices()
+    {
+        var tenant = Substitute.For<ICurrentTenantProvider>();
+        tenant.TenantId.Returns(TenantId);
+        var actor = Substitute.For<ICurrentActorProvider>();
+        actor.ActorId.Returns(ActorId);
+
+        var services = new ServiceCollection().AddLogging();
+        services.AddSingleton(tenant);
+        services.AddSingleton(actor);
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<BackgroundExecutionContext>();
+        services.AddScoped(_ => new BankingDBContext(Options<BankingDBContext>("_banking"), tenant, actor));
+        services.AddScoped(_ => new AccountingDBContext(Options<AccountingDBContext>("_accounting"), tenant, actor));
+        services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<DepositSavingsCommand>());
+        services.AddSingleton<IContextEventPublisher<IBankingUnitOfWork>>(new RecordingPublisher(_published));
+        services.AddScoped<ILedgerService, LedgerService>();
+        services.AddScoped<JournalPostingRequestedConsumer>();
+
+        var implementations = typeof(BankingDBContext).Assembly.GetTypes();
+
+        foreach (var contract in new[] { typeof(IBankingUnitOfWork), typeof(IAccountingUnitOfWork) }
+            .SelectMany(unit => unit.GetProperties().Select(property => property.PropertyType).Append(unit)))
+        {
+            var implementation = implementations.Single(t => t.IsClass && !t.IsAbstract && contract.IsAssignableFrom(t));
+            services.AddScoped(contract, sp => ActivatorUtilities.CreateInstance(sp, implementation));
+        }
+
+        return services.BuildServiceProvider();
+    }
+
+    private DbContextOptions<TContext> Options<TContext>(string suffix) where TContext : DbContext
+    {
+        var connection = new Npgsql.NpgsqlConnectionStringBuilder(fixture.GetConnectionString()) { Database = _database + suffix };
+        return new DbContextOptionsBuilder<TContext>().UseNpgsql(connection.ConnectionString).Options;
+    }
+
+    private sealed class RecordingPublisher(List<JournalPostingRequestedIntegrationEvent> published) : IContextEventPublisher<IBankingUnitOfWork>
+    {
+        public Task PublishAsync<TMessage>(TMessage message, CancellationToken cancellationToken = default) where TMessage : class
+        {
+            if (message is JournalPostingRequestedIntegrationEvent journal)
+            {
+                published.Add(journal);
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+}

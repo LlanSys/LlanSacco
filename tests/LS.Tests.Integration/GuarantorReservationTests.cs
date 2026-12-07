@@ -1619,6 +1619,6 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         Assert.True(account.Balance - account.LockedFunds >= 0);
         Assert.Equal(120000, account.Balance);
         Assert.Equal(50000, account.LockedFunds);
-        Assert.Equal(3, await db.Set<OutboxMessage>().CountAsync());
+        Assert.Equal(4, await db.Set<OutboxMessage>().CountAsync()); // two reservation outcomes, the withdrawal and its journal request
     }
 }

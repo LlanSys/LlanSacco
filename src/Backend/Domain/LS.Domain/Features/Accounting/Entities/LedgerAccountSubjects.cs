@@ -10,12 +10,13 @@ public static class LedgerAccountSubjects
     public const string ShareProduct = "SHARE_PRODUCT";
     public const string DepositProduct = "DEPOSIT_PRODUCT";
     public const string DefaultPaymentChannel = "DEFAULT_PAYMENT_CHANNEL";
+    public const string FeeIncome = "FEE_INCOME";
 
-    public static IReadOnlyList<string> All { get; } = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, DefaultPaymentChannel];
+    public static IReadOnlyList<string> All { get; } = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, DefaultPaymentChannel, FeeIncome];
 
     public static bool IsSupported(string? subject) => subject is not null && All.Contains(subject, StringComparer.Ordinal);
 
-    public static bool IsTenantWide(string subject) => string.Equals(subject, DefaultPaymentChannel, StringComparison.Ordinal);
+    public static bool IsTenantWide(string subject) => subject is DefaultPaymentChannel or FeeIncome;
 
     public static AccountType ControlAccountType(string subject) => subject switch
     {
@@ -24,6 +25,7 @@ public static class LedgerAccountSubjects
         DepositProduct => AccountType.Liability,
         ShareProduct => AccountType.Equity,
         DefaultPaymentChannel => AccountType.Asset,
+        FeeIncome => AccountType.Revenue,
         _ => throw new ArgumentOutOfRangeException(nameof(subject), subject, "Unsupported ledger account subject.")
     };
 

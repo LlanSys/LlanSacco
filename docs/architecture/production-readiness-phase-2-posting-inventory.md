@@ -16,7 +16,7 @@ A rejection is written to `AccountingIntegrationErrors` (shown on `/accounting/d
 
 New postings use a neutral contract instead of a consumer per business event, so Accounting stays free of SACCO rules. The source context builds the balanced lines and publishes `JournalPostingRequestedIntegrationEvent` in its own commit; `JournalPostingRequestedConsumer` posts them. Each line names a ledger subject: its mapped control account is used, or the standard account code the line carries when nothing is mapped. A missing or inactive account goes to the dead-letter queue. Savings entries are in `SavingsJournals`.
 
-Every active workspace without accounts gets the standard chart (`StandardChartOfAccounts`), its posting rules and bank 1010 as the default payment channel from `ChartOfAccountsSetup`, within five minutes (`WorkspaceSetupJob`). It starts with no balances. Loans still need each loan product mapped.
+Every active workspace without accounts gets the standard chart (`StandardChartOfAccounts`), its posting rules and bank 1010 as the default payment channel from `ChartOfAccountsSetup`, within five minutes (`WorkspaceSetupJob`). It starts with no balances. `LoanProductLedgerSetup` then links each loan product to its principal account (1110 emergency, 1120 school, 1130 asset, otherwise 1100, by product name) and to interest income 4000. Links chosen by Finance are kept. Loan postings that failed before can be retried from the dead-letter queue.
 
 The entries follow common SACCO practice and have not been reviewed by an accountant. All savings money goes through the default payment channel until requests carry one (gap B).
 

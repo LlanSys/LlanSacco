@@ -1,0 +1,195 @@
+using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
+using LS.Application.Features.Accounting.Services;
+using LS.Application.Features.Loans.IntegrationEvents;
+using LS.Application.Features.Loans.LoanProducts;
+using LS.Domain.Features.Accounting.Contracts;
+using LS.Domain.Features.Accounting.Entities;
+using LS.Domain.Features.Loans.Contracts;
+using LS.Domain.Features.Loans.Entities;
+using LS.Domain.Features.Loans.Enums;
+using LS.Domain.Shared.Contracts.Common;
+using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Contracts.Implementations.Common;
+using LS.Infrastructure.Features.ControlPlane.Tenants.Jobs;
+using LS.Infrastructure.Messaging.Consumers.Accounting;
+using LS.Persistence.Features.Accounting.DataContext;
+using LS.Persistence.Features.Loans.DataContext;
+using LS.Tests.Integration.TestFixtures;
+using MassTransit;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+
+namespace LS.Tests.Integration;
+
+/// <summary>A new workspace's loans post without anyone configuring the ledger.</summary>
+public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
+{
+    private const string ActorId = "00000000-0000-0000-0000-000000000001";
+
+    private readonly Guid _tenantId = Guid.CreateVersion7();
+    private readonly string _database = "loan_ledger_" + Guid.CreateVersion7().ToString("N");
+    private ServiceProvider _services = null!;
+
+    public async Task InitializeAsync()
+    {
+        _services = BuildServices();
+        await using var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<LoansDBContext>().Database.EnsureCreatedAsync();
+        await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Database.EnsureCreatedAsync();
+    }
+
+    public async Task DisposeAsync() => await _services.DisposeAsync();
+
+    [Fact]
+    public async Task Disbursement_and_repayment_post_to_the_linked_accounts()
+    {
+        var product = await AddProductAsync("Emergency Loan");
+        await SetUpAsync();
+        await SetUpAsync(); // later runs change nothing
+
+        var loan = Guid.CreateVersion7();
+        await ConsumeAsync<LoanDisbursedIntegrationEventHandler, LoanDisbursedIntegrationEvent>(
+            new LoanDisbursedIntegrationEvent(_tenantId, loan, Guid.CreateVersion7(), 6000, 0, "LN-1", ActorId, LoanProductId: product)
+            { EventId = loan });
+
+        await ConsumeAsync<LoanRepaymentIntegrationEventHandler, LoanRepaymentIntegrationEvent>(
+            new LoanRepaymentIntegrationEvent(_tenantId, loan, Guid.CreateVersion7(), 1100, 1000, 100, 0, 0, "RCP-1", ActorId, LoanProductId: product)
+            { EventId = Guid.CreateVersion7() });
+
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+        Assert.Empty(await db.AccountingIntegrationErrors.ToListAsync());
+        Assert.Equal(5000m, await NetAsync(db, "1110")); // still owed
+        Assert.Equal(-4900m, await NetAsync(db, "1010")); // lent 6000, received 1100
+        Assert.Equal(-100m, await NetAsync(db, "4000")); // interest earned
+        Assert.Single(await db.LedgerAccountMappings.Where(mapping => mapping.SubjectId == product).ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_link_chosen_by_finance_is_kept()
+    {
+        await SetUpAsync();
+        var product = await AddProductAsync("Development Loan");
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+            var chosen = await db.Accounts.SingleAsync(account => account.AccountCode == "1130");
+            db.Add(new LedgerAccountMapping
+            {
+                TenantId = _tenantId,
+                Subject = LedgerAccountSubjects.LoanProduct,
+                SubjectId = product,
+                ControlGlAccountId = chosen.Id,
+                CreatedBy = ActorId
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        await SetUpAsync();
+
+        await using var check = _services.CreateAsyncScope();
+        var link = await check.ServiceProvider.GetRequiredService<AccountingDBContext>().LedgerAccountMappings
+            .Include(mapping => mapping.ControlAccount)
+            .SingleAsync(mapping => mapping.SubjectId == product);
+
+        Assert.Equal("1130", link.ControlAccount!.AccountCode);
+    }
+
+    [Theory]
+    [InlineData("Development Loan", "1100")]
+    [InlineData("EMERGENCY", "1110")]
+    [InlineData("School Fees", "1120")]
+    [InlineData("Asset Finance", "1130")]
+    public async Task Each_kind_of_loan_uses_its_own_account(string name, string expected)
+    {
+        var product = await AddProductAsync(name);
+        await SetUpAsync();
+
+        await using var scope = _services.CreateAsyncScope();
+        var link = await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().LedgerAccountMappings
+            .Include(mapping => mapping.ControlAccount)
+            .SingleAsync(mapping => mapping.SubjectId == product);
+
+        Assert.Equal(expected, link.ControlAccount!.AccountCode);
+    }
+
+    private static async Task<decimal> NetAsync(AccountingDBContext db, string code)
+    {
+        var id = (await db.Accounts.SingleAsync(account => account.AccountCode == code)).Id;
+        return await db.JournalLines.Where(line => line.AccountId == id).SumAsync(line => line.Debit - line.Credit);
+    }
+
+    private async Task<Guid> AddProductAsync(string name)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LoansDBContext>();
+        var product = LoanProduct.Create(_tenantId, "L1", name, null, 12, InterestMethod.ReducingBalance, 12, 100000, ActorId);
+        db.Add(product);
+        await db.SaveChangesAsync();
+        return product.Id;
+    }
+
+    private async Task SetUpAsync()
+    {
+        var job = new WorkspaceSetupJob(
+            _services.GetRequiredService<IServiceScopeFactory>(),
+            Substitute.For<Hangfire.IBackgroundJobClient>(),
+            Microsoft.Extensions.Options.Options.Create(new OrgSettings()));
+
+        await job.RunAsync(_tenantId, CancellationToken.None);
+    }
+
+    private async Task ConsumeAsync<THandler, TEvent>(TEvent message)
+        where THandler : class, IConsumer<TEvent>
+        where TEvent : class
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var context = Substitute.For<ConsumeContext<TEvent>>();
+        context.Message.Returns(message);
+        context.MessageId.Returns(Guid.CreateVersion7());
+        await scope.ServiceProvider.GetRequiredService<THandler>().Consume(context);
+    }
+
+    private ServiceProvider BuildServices()
+    {
+        var tenant = Substitute.For<ICurrentTenantProvider>();
+        tenant.TenantId.Returns(_tenantId);
+        var actor = Substitute.For<ICurrentActorProvider>();
+        actor.ActorId.Returns(ActorId);
+
+        var services = new ServiceCollection().AddLogging();
+        services.AddSingleton(tenant);
+        services.AddSingleton(actor);
+        services.AddScoped<BackgroundExecutionContext>();
+        services.AddScoped(_ => new LoansDBContext(Options<LoansDBContext>("_loans"), tenant, actor));
+        services.AddScoped(_ => new AccountingDBContext(Options<AccountingDBContext>("_accounting"), tenant, actor));
+        services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<LoanProductLedgerSetup>());
+        services.AddScoped<ILedgerService, LedgerService>();
+        services.AddScoped<ILedgerAccountLinks, LedgerAccountLinks>();
+        services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
+        services.AddScoped<IWorkspaceSetup, LoanProductLedgerSetup>();
+        services.AddScoped<LoanDisbursedIntegrationEventHandler>();
+        services.AddScoped<LoanRepaymentIntegrationEventHandler>();
+
+        var implementations = typeof(LoansDBContext).Assembly.GetTypes();
+
+        foreach (var contract in new[] { typeof(ILoansUnitOfWork), typeof(IAccountingUnitOfWork) }
+            .SelectMany(unit => unit.GetProperties().Select(property => property.PropertyType).Append(unit)))
+        {
+            var implementation = implementations.Single(t => t.IsClass && !t.IsAbstract && contract.IsAssignableFrom(t));
+            services.AddScoped(contract, sp => ActivatorUtilities.CreateInstance(sp, implementation));
+        }
+
+        return services.BuildServiceProvider();
+    }
+
+    private DbContextOptions<TContext> Options<TContext>(string suffix) where TContext : DbContext
+    {
+        var connection = new Npgsql.NpgsqlConnectionStringBuilder(fixture.GetConnectionString()) { Database = _database + suffix };
+        return new DbContextOptionsBuilder<TContext>().UseNpgsql(connection.ConnectionString).Options;
+    }
+}

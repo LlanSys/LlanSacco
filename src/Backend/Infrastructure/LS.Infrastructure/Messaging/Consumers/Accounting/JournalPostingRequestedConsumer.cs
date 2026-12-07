@@ -46,18 +46,20 @@ public sealed class JournalPostingRequestedConsumer(
             .FirstOrDefaultAsync(m => m.Subject == line.Subject && m.SubjectId == line.SubjectId, cancellationToken)
             .ConfigureAwait(false);
 
-        var account = mapping is null
+        var mappedAccountId = line.UsesInterestAccount ? mapping?.InterestGlAccountId : mapping?.ControlGlAccountId;
+
+        var account = mappedAccountId is null
             ? await _unitOfWork.AccountRepository
                 .FirstOrDefaultAsync(a => a.AccountCode == line.StandardAccountCode, cancellationToken)
                 .ConfigureAwait(false)
             : await _unitOfWork.AccountRepository
-                .FirstOrDefaultAsync(a => a.Id == mapping.ControlGlAccountId, cancellationToken)
+                .FirstOrDefaultAsync(a => a.Id == mappedAccountId, cancellationToken)
                 .ConfigureAwait(false);
 
         if (account is null)
         {
             throw new LedgerMappingException(
-                $"No ledger account is mapped for {line.Subject}, and the chart of accounts has no account {line.StandardAccountCode}.");
+                $"No ledger account is mapped for {line.Subject}{(line.UsesInterestAccount ? " interest" : string.Empty)}, and the chart of accounts has no account {line.StandardAccountCode}.");
         }
 
         return account.IsActive

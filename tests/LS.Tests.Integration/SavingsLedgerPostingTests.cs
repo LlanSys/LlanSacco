@@ -4,11 +4,14 @@ using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Accounting.Services;
 using LS.Application.Features.Banking.Savings.Commands;
+using LS.Application.Features.Banking.Savings.Jobs;
+using LS.Application.Features.Banking.Shares.Commands;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings.Entities;
+using LS.Domain.Features.Banking.Shares.Entities;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.Infrastructure.Configuration;
@@ -27,7 +30,7 @@ using NSubstitute;
 
 namespace LS.Tests.Integration;
 
-/// <summary>Runs real savings commands, delivers what they publish to Accounting, and reads the resulting ledger.</summary>
+/// <summary>Runs real savings and share commands, delivers what they publish to Accounting, and reads the resulting ledger.</summary>
 public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
 {
     // The tenant the standard chart of accounts is seeded for.
@@ -37,6 +40,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private readonly List<JournalPostingRequestedIntegrationEvent> _published = [];
     private readonly SavingsProduct _savings = SavingsProduct.Create("Ordinary", "ORD", 0, 0, true, 25, null, null, false, ActorId);
     private readonly SavingsProduct _deposits = SavingsProduct.Create("Deposits", "DEP", 0, 0, false, 0, null, null, true, ActorId);
+    private readonly ShareProduct _shares = ShareProduct.Create("Shares", "SHR", 100, 1, ActorId);
     private readonly Guid _member = Guid.CreateVersion7();
     private ServiceProvider _services = null!;
 
@@ -48,7 +52,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await using var scope = _services.CreateAsyncScope();
         var banking = scope.ServiceProvider.GetRequiredService<BankingDBContext>();
         await banking.Database.EnsureCreatedAsync();
-        banking.AddRange(_savings, _deposits);
+        banking.AddRange(_savings, _deposits, _shares);
         await banking.SaveChangesAsync();
         await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Database.EnsureCreatedAsync();
     }
@@ -65,7 +69,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await DeliverAllAsync(); // a redelivery posts nothing more
 
         Assert.Empty(await ErrorsAsync());
-        Assert.Equal(3, (await SavingsJournalsAsync()).Count);
+        Assert.Equal(3, (await MemberMoneyJournalsAsync()).Count);
 
         await using var scope = _services.CreateAsyncScope();
         var balances = await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsAccounts
@@ -95,6 +99,88 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     }
 
     [Fact]
+    public async Task Interest_posts_one_expense_per_product_and_matches_member_balances()
+    {
+        await SetInterestRateAsync(36.5m);
+        await DepositAsync(_savings, 1000);
+        await DepositAsync(_savings, 2000, Guid.CreateVersion7());
+        await DepositAsync(_deposits, 500);
+        await RunInterestAsync();
+        await RunInterestAsync(); // the day is already credited
+        await DeliverAllAsync();
+        await DeliverAllAsync();
+
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(2, (await MemberMoneyJournalsAsync()).Count(journal => journal.ReferenceNumber.StartsWith("SAV-INT-", StringComparison.Ordinal)));
+        Assert.Equal(3.50m, await NetAsync("5200"));
+        Assert.Equal(-3003m, await NetAsync("2010"));
+        Assert.Equal(-500.50m, await NetAsync("2000"));
+        Assert.Equal(3500m, await NetAsync("1010")); // interest moves no cash
+
+        await using var scope = _services.CreateAsyncScope();
+        var accounts = await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsAccounts.ToListAsync();
+        Assert.Equal(3503.50m, accounts.Sum(account => account.Balance));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Interest_uses_the_mapped_interest_account_when_there_is_one(bool hasInterestAccount)
+    {
+        await MapAsync(LedgerAccountSubjects.SavingsProduct, _savings.Id, "2020", hasInterestAccount ? "5100" : null);
+        await SetInterestRateAsync(36.5m);
+        await DepositAsync(_savings, 1000);
+        await RunInterestAsync();
+        await DeliverAllAsync();
+
+        Assert.Equal(-1001m, await NetAsync("2020"));
+        Assert.Equal(hasInterestAccount ? 1m : 0m, await NetAsync("5100"));
+        Assert.Equal(hasInterestAccount ? 0m : 1m, await NetAsync("5200"));
+    }
+
+    [Fact]
+    public async Task Share_purchases_raise_share_capital_and_repeats_and_transfers_post_nothing()
+    {
+        var buyer = Guid.CreateVersion7();
+        await PurchaseSharesAsync(500, "SHARES-1");
+        await PurchaseSharesAsync(500, "SHARES-1"); // the same payment sent twice
+        await PurchaseSharesAsync(200, "SHARES-2");
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var result = await scope.ServiceProvider.GetRequiredService<ISender>()
+                .Send(new TransferSharesCommand(_member, buyer, _shares.Id, 3, null));
+
+            Assert.True(result.IsSuccess, result.Error?.Message);
+        }
+
+        await DeliverAllAsync();
+        await DeliverAllAsync();
+
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(2, (await MemberMoneyJournalsAsync()).Count);
+        Assert.Equal(700m, await NetAsync("1010"));
+        Assert.Equal(-700m, await NetAsync("3000"));
+
+        await using var check = _services.CreateAsyncScope();
+        var holdings = await check.ServiceProvider.GetRequiredService<BankingDBContext>().Set<ShareAccount>().ToListAsync();
+        Assert.Equal(700m, holdings.Sum(holding => holding.TotalValue));
+    }
+
+    [Fact]
+    public async Task A_mapped_share_product_and_channel_replace_the_standard_accounts()
+    {
+        await MapAsync(LedgerAccountSubjects.ShareProduct, _shares.Id, "3200");
+        await MapAsync(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, "1020");
+        await PurchaseSharesAsync(500, null);
+        await DeliverAllAsync();
+
+        Assert.Equal(-500m, await NetAsync("3200"));
+        Assert.Equal(500m, await NetAsync("1020"));
+        Assert.Equal(0m, await NetAsync("3000"));
+    }
+
+    [Fact]
     public async Task An_unusable_account_is_reported_once_and_posts_after_it_is_fixed()
     {
         await SetActiveAsync("2010", false);
@@ -103,7 +189,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await DeliverAllAsync();
 
         Assert.Equal(AccountingIntegrationStatuses.Failed, Assert.Single(await ErrorsAsync()).Status);
-        Assert.Empty(await SavingsJournalsAsync());
+        Assert.Empty(await MemberMoneyJournalsAsync());
 
         await SetActiveAsync("2010", true);
         await DeliverAllAsync();
@@ -198,11 +284,39 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
             .ToListAsync();
     }
 
-    private async Task DepositAsync(SavingsProduct product, decimal amount)
+    private async Task SetInterestRateAsync(decimal rate)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BankingDBContext>();
+
+        foreach (var product in await db.Set<SavingsProduct>().ToListAsync())
+        {
+            product.InterestRate = rate;
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    private async Task RunInterestAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        await ActivatorUtilities.CreateInstance<CalculateSavingsInterestJob>(scope.ServiceProvider).ExecuteAsync(CancellationToken.None);
+    }
+
+    private async Task PurchaseSharesAsync(decimal amount, string? reference)
     {
         await using var scope = _services.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<ISender>()
-            .Send(new DepositSavingsCommand(new DepositSavingsRequest(_member, product.Id, amount, null, null)));
+            .Send(new PurchaseSharesCommand(_member, _shares.Id, amount, null, reference));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+    }
+
+    private async Task DepositAsync(SavingsProduct product, decimal amount, Guid? member = null)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<ISender>()
+            .Send(new DepositSavingsCommand(new DepositSavingsRequest(member ?? _member, product.Id, amount, null, null)));
 
         Assert.True(result.IsSuccess, result.Error?.Message);
     }
@@ -235,17 +349,17 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
         var accountId = (await db.Set<Account>().SingleAsync(account => account.AccountCode == accountCode)).Id;
 
-        return (await SavingsJournalsAsync()).SelectMany(journal => journal.Lines)
+        return (await MemberMoneyJournalsAsync()).SelectMany(journal => journal.Lines)
             .Where(line => line.AccountId == accountId)
             .Sum(line => line.Debit - line.Credit);
     }
 
-    private async Task<List<Journal>> SavingsJournalsAsync()
+    private async Task<List<Journal>> MemberMoneyJournalsAsync()
     {
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Set<Journal>()
             .Include(journal => journal.Lines)
-            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-"))
+            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-") || journal.ReferenceNumber.StartsWith("SHR-"))
             .ToListAsync();
     }
 
@@ -255,17 +369,19 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Set<AccountingIntegrationError>().ToListAsync();
     }
 
-    private async Task MapAsync(string subject, Guid subjectId, string accountCode)
+    private async Task MapAsync(string subject, Guid subjectId, string accountCode, string? interestAccountCode = null)
     {
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
         var account = await db.Set<Account>().SingleAsync(a => a.AccountCode == accountCode);
+        var interest = await db.Set<Account>().SingleOrDefaultAsync(a => a.AccountCode == interestAccountCode);
         db.Add(new LedgerAccountMapping
         {
             TenantId = _tenantId,
             Subject = subject,
             SubjectId = subjectId,
             ControlGlAccountId = account.Id,
+            InterestGlAccountId = interest?.Id,
             CreatedBy = ActorId
         });
 

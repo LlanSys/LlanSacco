@@ -3,6 +3,7 @@
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
+@inject IEnumerable<LS.UI.Blazor.Features.Accounting.Components.LedgerRepairPanel> RepairPanels
 @attribute [Authorize(Policy = "accounting-integrations.view")]
 
 <PageTitle>Integration Errors (DLQ)</PageTitle>
@@ -102,7 +103,10 @@
     </div>
 </MudPaper>
 
-<LS.UI.Blazor.Features.Accounting.Components.PastTransactionsPanel />
+@foreach (var panel in RepairPanels)
+{
+    <DynamicComponent Type="panel.Component" />
+}
 
 @code {
     private bool IsLoading { get; set; }

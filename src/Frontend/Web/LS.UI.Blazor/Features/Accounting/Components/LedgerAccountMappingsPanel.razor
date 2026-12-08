@@ -1,17 +1,11 @@
 @using LS.SharedKernel.Features.Accounting.Dtos
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
-@using LS.UI.Blazor.Features.Banking.Contracts.Interfaces
-@using LS.UI.Blazor.Features.Loans.Contracts.Interfaces
 @inject IFinanceService FinanceService
-@inject ILoanService LoanService
-@inject ISavingsService SavingsService
-@inject ISharesService SharesService
 @inject ISnackbar Snackbar
 
-@* Accounting-owned control and interest accounts for each product and the default payment channel.
-   Journals post to these accounts. *@
+@* The accounts journals post to. The features running here supply the subjects. *@
 <div class="d-flex align-center flex-wrap gap-2 mt-6 mb-3">
-    <MudText Typo="Typo.h6">Product and channel ledger accounts</MudText>
+    <MudText Typo="Typo.h6">Ledger accounts in use</MudText>
     <MudSpacer />
     <AuthorizeView Policy="gl-mappings.manage"
                    Context="createPermission">
@@ -22,7 +16,8 @@
     </AuthorizeView>
 </div>
 <div class="bt-table-scroll bt-table-nowrap">
-    <MudTable Items="_mappings"
+    <MudTable @ref="_table"
+              Items="_mappings"
               Loading="@_loading"
               Hover="true"
               Dense="true"
@@ -32,7 +27,7 @@
               Breakpoint="Breakpoint.None">
         <HeaderContent>
             <MudTh>Subject</MudTh>
-            <MudTh>Product</MudTh>
+            <MudTh>Applies to</MudTh>
             <MudTh>Control account</MudTh>
             <MudTh>Interest account</MudTh>
             <MudTh>Updated</MudTh>
@@ -40,7 +35,7 @@
         </HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="Subject">@SubjectLabel(context.Subject)</MudTd>
-            <MudTd DataLabel="Product">@ProductLabel(context.Subject, context.SubjectId)</MudTd>
+            <MudTd DataLabel="Applies to">@ItemLabel(context.Subject, context.SubjectId)</MudTd>
             <MudTd DataLabel="Control account">@context.ControlAccountCode @context.ControlAccountName</MudTd>
             <MudTd DataLabel="Interest account">@(context.InterestAccountCode is null ? "—" : $"{context.InterestAccountCode} {context.InterestAccountName}")</MudTd>
             <MudTd DataLabel="Updated">@context.UpdatedAt?.ToString("g")</MudTd>
@@ -55,10 +50,11 @@
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText>No product or channel ledger accounts are mapped. Loan products are linked automatically within five minutes; savings use the standard accounts.</MudText>
+            <MudText>No ledger accounts have been chosen. The standard ones are used.</MudText>
         </NoRecordsContent>
         <PagerContent>
-            <ListTablePager />
+            <ListTablePager Table="_table"
+                            IsLoading="@_loading" />
         </PagerContent>
     </MudTable>
 </div>
@@ -74,28 +70,29 @@
                      sm="6">
                 <MudSelect T="string"
                            Label="Subject"
-                           @bind-Value="_form.Subject"
+                           Value="_form.Subject"
+                           ValueChanged="ChangeSubject"
                            Disabled="@(!_isNew)"
                            Required="true">
-                    @foreach (var subject in Subjects)
+                    @foreach (var subject in _subjects)
                     {
-                        <MudSelectItem Value="@subject">@SubjectLabel(subject)</MudSelectItem>
+                        <MudSelectItem Value="@subject.Code">@subject.Name</MudSelectItem>
                     }
                 </MudSelect>
             </MudItem>
             <MudItem xs="12"
                      sm="6">
-                @if (!IsTenantWide(_form.Subject))
+                @if (Selected is { AppliesTo: null } selected)
                 {
                     <MudSelect T="Guid?"
-                               Label="Product"
+                               Label="Applies to"
                                @bind-Value="_form.SubjectId"
                                Disabled="@(!_isNew)"
                                Required="true">
-                        @foreach (var product in ProductsFor(_form.Subject))
+                        @foreach (var item in selected.Items)
                         {
                             <MudSelectItem T="Guid?"
-                                           Value="@product.Key">@product.Value</MudSelectItem>
+                                           Value="@item.Id">@item.Name</MudSelectItem>
                         }
                     </MudSelect>
                 }
@@ -105,9 +102,8 @@
                 <MudSelect T="Guid?"
                            Label="Control account"
                            @bind-Value="_form.ControlAccountId"
-                           Required="true"
-                           HelperText="Loans, channels, cash and shortages: Asset. Savings, deposits, payables and overages: Liability. Shares: Equity. Fees and penalties: Revenue.">
-                    @foreach (var account in Accounts)
+                           Required="true">
+                    @foreach (var account in AccountsOf(Selected?.ControlAccountType, _form.ControlAccountId))
                     {
                         <MudSelectItem T="Guid?"
                                        Value="@account.Id">@AccountLabel(account)</MudSelectItem>
@@ -116,14 +112,13 @@
             </MudItem>
             <MudItem xs="12"
                      sm="6">
-                @if (_form.Subject is LoanProduct or SavingsProduct or DepositProduct)
+                @if (Selected?.InterestAccountType is not null)
                 {
                     <MudSelect T="Guid?"
                                Label="Interest account"
                                @bind-Value="_form.InterestAccountId"
-                               Clearable="true"
-                               HelperText="Loans: Revenue (interest income). Savings and deposits: Expense (interest paid).">
-                        @foreach (var account in Accounts)
+                               Clearable="true">
+                        @foreach (var account in AccountsOf(Selected.InterestAccountType, _form.InterestAccountId))
                         {
                             <MudSelectItem T="Guid?"
                                            Value="@account.Id">@AccountLabel(account)</MudSelectItem>
@@ -149,44 +144,23 @@
 </MudDialog>
 
 @code {
-    private const string LoanProduct = "LOAN_PRODUCT";
-    private const string SavingsProduct = "SAVINGS_PRODUCT";
-    private const string ShareProduct = "SHARE_PRODUCT";
-    private const string DepositProduct = "DEPOSIT_PRODUCT";
-    private const string DefaultChannel = "DEFAULT_PAYMENT_CHANNEL";
-    private const string FeeIncome = "FEE_INCOME";
-    private const string InterestPayable = "INTEREST_PAYABLE";
-    private const string WithholdingTaxPayable = "WITHHOLDING_TAX_PAYABLE";
-    private const string PenaltyIncome = "PENALTY_INCOME";
-    private const string CashInHand = "CASH_IN_HAND";
-    private const string CurrentAccounts = "CURRENT_ACCOUNTS";
-    private const string CashShortages = "CASH_SHORTAGES";
-    private const string CashOverages = "CASH_OVERAGES";
-    private static readonly string[] TenantWideSubjects =
-    [
-        DefaultChannel, FeeIncome, InterestPayable, WithholdingTaxPayable, PenaltyIncome, CashInHand, CurrentAccounts, CashShortages,
-        CashOverages
-    ];
-    private static readonly string[] Subjects = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, .. TenantWideSubjects];
-
-    private static bool IsTenantWide(string subject) => TenantWideSubjects.Contains(subject);
-
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
 
     [Parameter] public IReadOnlyList<AccountResponse> Accounts { get; set; } = [];
 
     private IReadOnlyList<LedgerAccountMappingResponse> _mappings = [];
-    private readonly Dictionary<string, Dictionary<Guid, string>> _products = new()
-    {
-        [LoanProduct] = [], [SavingsProduct] = [], [DepositProduct] = [], [ShareProduct] = []
-    };
+    private IReadOnlyList<LedgerSubjectResponse> _subjects = [];
+    private MudTable<LedgerAccountMappingResponse>? _table;
     private bool _loading, _editorOpen, _isNew, _saving;
     private EditorForm _form = new();
 
-    private bool CanSave => _form.ControlAccountId.HasValue
-        && (IsTenantWide(_form.Subject) || _form.SubjectId.HasValue);
+    private LedgerSubjectResponse? Selected => Find(_form.Subject);
 
-    protected override async Task OnInitializedAsync() => await Task.WhenAll(LoadAsync(), LoadProductsAsync());
+    private bool CanSave => _form.ControlAccountId.HasValue
+        && Selected is { } selected
+        && (selected.AppliesTo is not null || _form.SubjectId.HasValue);
+
+    protected override async Task OnInitializedAsync() => await Task.WhenAll(LoadAsync(), LoadSubjectsAsync());
 
     private async Task LoadAsync()
     {
@@ -204,80 +178,40 @@
         _loading = false;
     }
 
-    // Product names are a convenience; a viewer without product permissions still sees and edits by identity.
-    private async Task LoadProductsAsync()
+    private async Task LoadSubjectsAsync()
     {
-        var loans = await LoanService.GetLoanProductsAsync();
-        if (loans.IsSuccess && loans.Data is not null)
+        var response = await FinanceService.GetLedgerSubjectsAsync();
+        if (response.IsSuccess && response.Data is not null)
         {
-            _products[LoanProduct] = loans.Data.ToDictionary(p => p.Id, p => $"{p.ProductCode} - {p.ProductName}");
+            _subjects = response.Data;
         }
-
-        var savings = await SavingsService.GetSavingsProductsAsync(includeInactive: true);
-        if (savings.IsSuccess && savings.Data is not null)
+        else
         {
-            _products[SavingsProduct] = savings.Data.ToDictionary(p => p.Id, p => $"{p.Code} - {p.Name}");
-        }
-
-        // Deposit products have no UI listing yet (the deposits API is not routed); map them through the API.
-
-        var shares = await SharesService.GetShareProductsAsync(includeInactive: true);
-        if (shares.IsSuccess && shares.Data is not null)
-        {
-            _products[ShareProduct] = shares.Data.ToDictionary(p => p.Id, p => $"{p.Code} - {p.Name}");
+            Snackbar.Add(response.Error?.Message ?? "The list of subjects could not be loaded.", Severity.Error);
         }
     }
 
-    private IReadOnlyDictionary<Guid, string> ProductsFor(string subject)
-        => _products.TryGetValue(subject, out var products) ? products : new Dictionary<Guid, string>();
+    private LedgerSubjectResponse? Find(string? code) => _subjects.FirstOrDefault(subject => subject.Code == code);
 
-    private string ProductLabel(string subject, Guid subjectId)
+    private string SubjectLabel(string code) => Find(code)?.Name ?? code;
+
+    private string ItemLabel(string code, Guid id)
     {
-        if (subject == DefaultChannel)
-        {
-            return "All channels without their own account";
-        }
-
-        if (subject == FeeIncome)
-        {
-            return "All fees without their own account";
-        }
-
-        if (subject is CashInHand or CashShortages or CashOverages)
-        {
-            return "All tills and vaults";
-        }
-
-        if (subject == CurrentAccounts)
-        {
-            return "All FOSA accounts";
-        }
-
-        if (IsTenantWide(subject))
-        {
-            return "All products";
-        }
-
-        return ProductsFor(subject).TryGetValue(subjectId, out var name) ? name : subjectId.ToString();
+        var subject = Find(code);
+        return subject?.AppliesTo ?? subject?.Items.FirstOrDefault(item => item.Id == id)?.Name ?? id.ToString();
     }
 
-    private static string SubjectLabel(string subject) => subject switch
+    // Only accounts of the right type can be saved. The one already chosen stays listed whatever its type.
+    private IEnumerable<AccountResponse> AccountsOf(string? type, Guid? chosen) =>
+        Accounts.Where(account => account.AccountType == type || account.Id == chosen);
+
+    private void ChangeSubject(string code)
     {
-        LoanProduct => "Loan product",
-        SavingsProduct => "Savings product",
-        DepositProduct => "Deposit product",
-        ShareProduct => "Share product",
-        DefaultChannel => "Default payment channel",
-        FeeIncome => "Fee income",
-        InterestPayable => "Interest payable to members",
-        WithholdingTaxPayable => "Withholding tax payable",
-        PenaltyIncome => "Penalty income",
-        CashInHand => "Cash in hand",
-        CurrentAccounts => "FOSA accounts",
-        CashShortages => "Till shortages",
-        CashOverages => "Till overages",
-        _ => subject
-    };
+        _form.Subject = code;
+        _form.SubjectId = null;
+        _form.ControlAccountId = null;
+        _form.InterestAccountId = null;
+    }
 
     private static string AccountLabel(AccountResponse account) =>
         $"{account.AccountCode} - {account.AccountName} ({account.AccountType})";
@@ -286,11 +220,11 @@
     {
         _isNew = mapping is null;
         _form = mapping is null
-            ? new EditorForm()
+            ? new EditorForm { Subject = _subjects.FirstOrDefault()?.Code ?? string.Empty }
             : new EditorForm
             {
                 Subject = mapping.Subject,
-                SubjectId = IsTenantWide(mapping.Subject) ? null : mapping.SubjectId,
+                SubjectId = mapping.SubjectId == Guid.Empty ? null : mapping.SubjectId,
                 ControlAccountId = mapping.ControlGlAccountId,
                 InterestAccountId = mapping.InterestGlAccountId,
                 Description = mapping.Description
@@ -304,9 +238,9 @@
         var response = await FinanceService.UpsertLedgerAccountMappingAsync(new UpsertLedgerAccountMappingRequest
         {
             Subject = _form.Subject,
-            SubjectId = IsTenantWide(_form.Subject) ? null : _form.SubjectId,
+            SubjectId = Selected?.AppliesTo is null ? _form.SubjectId : null,
             ControlGlAccountId = _form.ControlAccountId!.Value,
-            InterestGlAccountId = _form.Subject is LoanProduct or SavingsProduct or DepositProduct ? _form.InterestAccountId : null,
+            InterestGlAccountId = Selected?.InterestAccountType is null ? null : _form.InterestAccountId,
             Description = _form.Description
         });
         _saving = false;
@@ -324,7 +258,7 @@
 
     private sealed class EditorForm
     {
-        public string Subject { get; set; } = LoanProduct;
+        public string Subject { get; set; } = string.Empty;
         public Guid? SubjectId { get; set; }
         public Guid? ControlAccountId { get; set; }
         public Guid? InterestAccountId { get; set; }

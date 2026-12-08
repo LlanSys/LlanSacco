@@ -9,7 +9,7 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>Accounting | LlanSacco</PageTitle>
+<PageTitle>Accounting</PageTitle>
 
 <RequireAuthenticated>
     <section class="dashboard-page">
@@ -34,7 +34,7 @@
                 <MudAlert Severity="@(differences == 0 ? Severity.Success : Severity.Warning)"
                           Dense="true"
                           Class="mb-4">
-                    @(differences switch {  0 => "The ledger agrees with members' balances.",  1 => "One ledger account does not agree with members' balances or cash.",  _ => $"{differences} ledger accounts do not agree with members' balances or cash."})
+                    @(differences switch {  0 => "The ledger agrees with your records.",  1 => "One ledger account does not agree with your records.",  _ => $"{differences} ledger accounts do not agree with your records."})
                     <MudLink Href="/accounting/balance-check">View balance check</MudLink>
                 </MudAlert>
             }

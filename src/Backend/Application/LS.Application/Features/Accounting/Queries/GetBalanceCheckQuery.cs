@@ -1,5 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
+using LS.Application.Features.Accounting.Services;
 using LS.Application.Utilities;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
@@ -19,6 +20,7 @@ public sealed record GetBalanceCheckQuery : IRequest<AppResponse<BalanceCheckRes
 internal sealed class GetBalanceCheckQueryHandler(
     IAccountingUnitOfWork unitOfWork,
     IEnumerable<ISubledgerBalances> sources,
+    LedgerSubjectCatalog catalog,
     TimeProvider clock) : IRequestHandler<GetBalanceCheckQuery, AppResponse<BalanceCheckResponse>>
 {
     public async Task<AppResponse<BalanceCheckResponse>> Handle(GetBalanceCheckQuery request, CancellationToken cancellationToken)
@@ -61,7 +63,7 @@ internal sealed class GetBalanceCheckQueryHandler(
         BalanceCheckRowResponse Row(string code, SubledgerBalance[] parts)
         {
             var account = byCode.GetValueOrDefault(code);
-            var type = account?.AccountType ?? LedgerAccountSubjects.ControlAccountType(parts[0].Subject);
+            var type = account?.AccountType ?? catalog.Get(parts[0].Subject).ControlType;
             var net = account is null ? 0 : ledger.GetValueOrDefault(account.Id);
 
             return new BalanceCheckRowResponse(

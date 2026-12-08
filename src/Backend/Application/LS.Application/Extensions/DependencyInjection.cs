@@ -83,6 +83,11 @@ public static class DependencyInjection
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.Banking.Ledger.BankingSubledgerBalances>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.Loans.LoanProducts.LoanSubledgerBalances>();
         services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerEventReissuer, LS.Application.Features.Loans.LoanLedgerEvents>();
+        services.AddSingleton<LedgerSubjectCatalog>();
+        services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSubjects, LS.Application.Features.Loans.LoanProducts.LoanLedgerSubjects>();
+        services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSubjectItems, LS.Application.Features.Loans.LoanProducts.LoanLedgerSubjectItems>();
+        services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSubjects, LS.Application.Features.Banking.Ledger.BankingLedgerSubjects>();
+        services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSubjectItems, LS.Application.Features.Banking.Ledger.BankingLedgerSubjectItems>();
         services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.IStartingAccounts, LS.Application.Features.Banking.Ledger.BankingStartingAccounts>();
         services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.IStartingAccounts, LS.Application.Features.Loans.LoanProducts.LoanStartingAccounts>();
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, ChartOfAccountsSetup>();

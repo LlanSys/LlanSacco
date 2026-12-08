@@ -27,7 +27,7 @@ internal static class ShareJournals
                     0,
                     "Payment for shares received"),
                 new JournalPostingLine(
-                    LedgerAccountSubjects.ShareProduct,
+                    BankingLedgerSubjects.ShareProduct,
                     product.Id,
                     BankingStartingAccounts.ShareCapital,
                     0,

@@ -118,6 +118,7 @@ builder.Services.AddScoped<ILookupService, LookupService>();
 builder.Services.AddScoped<IPaymentCheckoutService, PaymentCheckoutService>();
 builder.Services.AddScoped<LS.UI.Blazor.Features.Shared.OrgSettings.Contracts.IOrgSettingsService, LS.UI.Blazor.Features.Shared.OrgSettings.Implementations.OrgSettingsService>();
 builder.Services.AddScoped<IFinanceService, FinanceService>();
+builder.Services.AddSingleton(new LS.UI.Blazor.Features.Accounting.Components.LedgerRepairPanel(typeof(LS.UI.Blazor.Features.Banking.Components.PastTransactionsPanel)));
 builder.Services.AddScoped<IMembershipService, MembershipService>();
 builder.Services.AddScoped<ILoanService, LoanService>();
 builder.Services.AddScoped<ICheckOffService, CheckOffService>();

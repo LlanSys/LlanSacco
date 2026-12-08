@@ -20,5 +20,6 @@ internal interface IFinanceService
     Task<AppResponse<System.Collections.Generic.IEnumerable<AccountingIntegrationErrorResponse>>> GetIntegrationErrorsAsync(string? status = null);
     Task<AppResponse<bool>> RetryIntegrationEventAsync(Guid errorId);
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<LedgerAccountMappingResponse>>> GetLedgerAccountMappingsAsync();
+    Task<AppResponse<System.Collections.Generic.IReadOnlyList<LedgerSubjectResponse>>> GetLedgerSubjectsAsync();
     Task<AppResponse<Guid>> UpsertLedgerAccountMappingAsync(UpsertLedgerAccountMappingRequest request);
 }

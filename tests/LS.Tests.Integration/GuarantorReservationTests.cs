@@ -1,3 +1,5 @@
+using LS.Application.Features.Loans.LoanProducts;
+using LS.Application.Features.Banking.Ledger;
 using FluentValidation;
 using System.Text.Json;
 using LS.Application.Features.Loans.Guarantors.Commands;
@@ -692,9 +694,9 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
             await db.Database.EnsureCreatedAsync();
             db.AddRange(principal, deposits, cash);
             db.AddRange(
-                Link(LedgerAccountSubjects.LoanProduct, loan.LoanProductId, principal),
-                Link(LedgerAccountSubjects.SavingsProduct, first.Product, deposits),
-                Link(LedgerAccountSubjects.SavingsProduct, second.Product, deposits));
+                Link(LoanLedgerSubjects.LoanProduct, loan.LoanProductId, principal),
+                Link(BankingLedgerSubjects.SavingsProduct, first.Product, deposits),
+                Link(BankingLedgerSubjects.SavingsProduct, second.Product, deposits));
 
             await db.SaveChangesAsync();
         }
@@ -1072,7 +1074,7 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
                 db.Add(new LedgerAccountMapping
                 {
                     TenantId = _tenant.TenantId,
-                    Subject = LedgerAccountSubjects.LoanProduct,
+                    Subject = LoanLedgerSubjects.LoanProduct,
                     SubjectId = productId,
                     ControlGlAccountId = loanControl.Id,
                     InterestGlAccountId = interestIncome.Id,
@@ -1168,7 +1170,7 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
             verify.Add(new LedgerAccountMapping
             {
                 TenantId = _tenant.TenantId,
-                Subject = LedgerAccountSubjects.LoanProduct,
+                Subject = LoanLedgerSubjects.LoanProduct,
                 SubjectId = productId,
                 ControlGlAccountId = loanControl.Id,
                 CreatedBy = ActorId

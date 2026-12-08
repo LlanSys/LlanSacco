@@ -71,7 +71,7 @@ internal static class DepositJournals
             change > 0 ? "Deposit interest earned by members" : "Deposit interest given up on early withdrawal",
             [
                 new JournalPostingLine(
-                    LedgerAccountSubjects.DepositProduct,
+                    BankingLedgerSubjects.DepositProduct,
                     productId,
                     StandardChartOfAccounts.FinancialExpenses,
                     earned,
@@ -117,8 +117,8 @@ internal static class DepositJournals
         new(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, StandardChartOfAccounts.Bank, debit, credit, description);
 
     private static JournalPostingLine Principal(Guid productId, decimal debit, decimal credit, string description) =>
-        new(LedgerAccountSubjects.DepositProduct, productId, BankingStartingAccounts.FixedDeposits, debit, credit, description);
+        new(BankingLedgerSubjects.DepositProduct, productId, BankingStartingAccounts.FixedDeposits, debit, credit, description);
 
     private static JournalPostingLine InterestPayable(decimal debit, decimal credit, string description) =>
-        new(LedgerAccountSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, debit, credit, description);
+        new(BankingLedgerSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, debit, credit, description);
 }

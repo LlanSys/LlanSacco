@@ -8,6 +8,7 @@ namespace LS.Application.Features.Accounting.Services;
 
 public sealed class LedgerAccountLinks(
     IAccountingUnitOfWork unitOfWork,
+    LedgerSubjectCatalog catalog,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider) : ILedgerAccountLinks
 {
@@ -38,8 +39,9 @@ public sealed class LedgerAccountLinks(
 
         foreach (var link in missing)
         {
-            var control = Find(link.ControlAccountCode, LedgerAccountSubjects.ControlAccountType(link.Subject));
-            var interest = Find(link.InterestAccountCode, LedgerAccountSubjects.InterestAccountType(link.Subject));
+            var subject = catalog.Get(link.Subject);
+            var control = Find(link.ControlAccountCode, subject.ControlType);
+            var interest = Find(link.InterestAccountCode, subject.InterestType);
 
             if (control is null || (link.InterestAccountCode is not null && interest is null))
             {

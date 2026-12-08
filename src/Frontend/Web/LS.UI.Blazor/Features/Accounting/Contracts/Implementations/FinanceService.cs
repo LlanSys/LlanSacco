@@ -139,6 +139,13 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
             "api/v1.0/finance/ledger-account-mappings");
     }
 
+    public Task<AppResponse<System.Collections.Generic.IReadOnlyList<LedgerSubjectResponse>>> GetLedgerSubjectsAsync()
+    {
+        return apiClient.SendAsync<System.Collections.Generic.IReadOnlyList<LedgerSubjectResponse>>(
+            HttpMethod.Get,
+            "api/v1.0/finance/ledger-subjects");
+    }
+
     public Task<AppResponse<Guid>> UpsertLedgerAccountMappingAsync(UpsertLedgerAccountMappingRequest request)
     {
         return apiClient.SendAsync<Guid>(

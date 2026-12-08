@@ -27,7 +27,7 @@ internal static class FosaJournals
             [
                 CashInHand(deposited, withdrawn, "Teller cash"),
                 new JournalPostingLine(
-                    LedgerAccountSubjects.CurrentAccounts,
+                    BankingLedgerSubjects.CurrentAccounts,
                     Guid.Empty,
                     BankingStartingAccounts.MemberSavings,
                     withdrawn,

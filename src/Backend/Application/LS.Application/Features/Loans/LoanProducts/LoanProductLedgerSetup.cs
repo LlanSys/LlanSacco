@@ -1,6 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
-using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Shared.Contracts.Common;
 
@@ -25,7 +24,7 @@ public sealed class LoanProductLedgerSetup(
         await ledgerAccountLinks.AddMissingAsync(
             [
                 .. products.Select(product => new LedgerAccountLink(
-                    LedgerAccountSubjects.LoanProduct,
+                    LoanLedgerSubjects.LoanProduct,
                     product.Id,
                     PrincipalAccount(product.ProductName),
                     LoanStartingAccounts.InterestIncome,

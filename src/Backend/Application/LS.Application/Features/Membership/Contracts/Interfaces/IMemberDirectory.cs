@@ -7,4 +7,13 @@ public interface IMemberDirectory
     Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken);
 
     Task<bool> ExistsInTenantAsync(Guid memberId, Guid tenantId, CancellationToken cancellationToken);
+
+    /// <summary>Whether the SACCO may take the member's money: approved, and not closed. Suspended members can still pay in.</summary>
+    Task<bool> CanPayInAsync(Guid memberId, Guid tenantId, CancellationToken cancellationToken);
+
+    /// <summary>Those of the given members for whom <see cref="CanPayInAsync"/> is true.</summary>
+    Task<IReadOnlySet<Guid>> GetMembersWhoCanPayInAsync(
+        IReadOnlyCollection<Guid> memberIds,
+        Guid tenantId,
+        CancellationToken cancellationToken);
 }

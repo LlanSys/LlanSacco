@@ -1,5 +1,6 @@
 using FluentValidation;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Savings.Enums;
@@ -20,7 +21,7 @@ public record DepositSavingsCommand(DepositSavingsRequest Request) : IRequest<Ap
 internal class DepositSavingsCommandHandler(
     IBankingUnitOfWork unitOfWork,
     ICurrentActorProvider actorProvider,
-    IContextEventPublisher<IBankingUnitOfWork> publisher, ICurrentTenantProvider tenantProvider)
+    IContextEventPublisher<IBankingUnitOfWork> publisher, ICurrentTenantProvider tenantProvider, IMemberDirectory members)
     : IRequestHandler<DepositSavingsCommand, AppResponse<SavingsAccountResponse>>
 {
     public async Task<AppResponse<SavingsAccountResponse>> Handle(DepositSavingsCommand command, CancellationToken cancellationToken)
@@ -65,16 +66,21 @@ internal class DepositSavingsCommandHandler(
                 return AppResponses.Success(
                     "Deposit already processed.",
                     new SavingsAccountResponse(
-                    priorAccount.Id,
-                    priorAccount.MemberId,
+                        priorAccount.Id,
+                        priorAccount.MemberId,
                         priorAccount.SavingsProductId,
-                    priorProduct.Name,
-                    priorAccount.Balance,
-                    priorAccount.LockedFunds,
+                        priorProduct.Name,
+                        priorAccount.Balance,
+                        priorAccount.LockedFunds,
                         priorAccount.GetAvailableBalance(priorProduct.MinimumBalance),
-                    priorAccount.IsActive,
-                    priorAccount.CreatedAt));
+                        priorAccount.IsActive,
+                        priorAccount.CreatedAt));
             }
+        }
+
+        if (!await members.CanPayInAsync(request.MemberId, tenantId, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<SavingsAccountResponse>(BankingErrors.MemberCannotPayIn);
         }
 
         var product = await unitOfWork.SavingsProductRepository.FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Id == request.SavingsProductId, cancellationToken);

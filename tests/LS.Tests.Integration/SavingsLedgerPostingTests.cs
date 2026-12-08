@@ -12,6 +12,7 @@ using LS.Application.Features.Banking.Ledger.Queries;
 using LS.Application.Features.Banking.Savings.Commands;
 using LS.Application.Features.Banking.Settings.Commands;
 using LS.Application.Features.Loans.Contracts.Interfaces;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.SharedKernel.Dtos.Common;
 using LS.Application.Features.Banking.Savings.Jobs;
 using LS.Application.Features.Banking.Shares.Commands;
@@ -62,6 +63,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private ServiceProvider _services = null!;
     private string _actor = ActorId;
     private bool _hasLoan;
+    private bool _canPayIn = true;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
 
     private const string ActorId = "00000000-0000-0000-0000-000000000001";
@@ -169,6 +171,27 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var saved = await DepositAsync(account);
         Assert.Equal(5000m, saved.Balance);
         Assert.Equal(new DateTimeOffset(2030, 7, 31, 9, 0, 0, TimeSpan.Zero), saved.MaturityDate);
+    }
+
+    [Fact]
+    public async Task A_member_who_is_not_approved_cannot_pay_in_or_open_accounts_but_can_withdraw()
+    {
+        await DepositAsync(_savings, 1000);
+        var product = new DepositProduct { Name = "Recurring", Code = "REC", Type = DepositType.Recurring, CreatedBy = ActorId };
+        var deposit = await OpenFixedDepositAsync(product, _now.AddYears(1));
+        var shares = _shares.Id;
+        _canPayIn = false;
+        _published.Clear();
+
+        Assert.Contains("approved", (await SendAsync(new DepositSavingsCommand(new(_member, _savings.Id, 100, null, null)))).Error!.Message);
+        Assert.Contains("approved", (await SendAsync(new PurchaseSharesCommand(_member, shares, 500, null))).Error!.Message);
+        Assert.Contains("approved", (await SendAsync(new TransferSharesCommand(_member, Guid.CreateVersion7(), shares, 1, null))).Error!.Message);
+        Assert.Contains("approved", (await SendAsync(new OpenFosaAccountCommand(_member))).Error!.Message);
+        Assert.Contains("approved", (await SendAsync(new OpenDepositAccountCommand(new(_member, product.Id)))).Error!.Message);
+        Assert.Contains("approved", (await SendAsync(new DepositToAccountCommand(deposit, new(100, null)))).Error!.Message);
+        Assert.Empty(_published);
+
+        await WithdrawAsync(_savings, 100);
     }
 
     [Fact]
@@ -891,6 +914,9 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var loans = Substitute.For<ILoanOwnershipQueries>();
         loans.HasOpenLoanAsync(default, default, default).ReturnsForAnyArgs(_ => _hasLoan);
         services.AddSingleton(loans);
+        var members = Substitute.For<IMemberDirectory>();
+        members.CanPayInAsync(default, default, default).ReturnsForAnyArgs(_ => _canPayIn);
+        services.AddSingleton(members);
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<JournalPostingRequestedConsumer>();
 

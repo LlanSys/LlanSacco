@@ -167,13 +167,13 @@
         <MudText Typo="Typo.h6">Prepare interest</MudText>
     </TitleContent>
     <DialogContent>
-        <MudSelect T="Guid"
+        <MudSelect T="Guid?"
                    @bind-Value="_productId"
                    Label="Savings product"
                    Required="true">
             @foreach (var product in _products)
             {
-                <MudSelectItem T="Guid"
+                <MudSelectItem T="Guid?"
                                Value="@product.Id">@product.Name</MudSelectItem>
             }
         </MudSelect>
@@ -192,7 +192,7 @@
         <CancelButton OnClick="@(() => _prepareOpen = false)" />
         <MudButton Variant="Variant.Filled"
                    Color="Color.Success"
-                   Disabled="@(_busy || _productId == Guid.Empty || _rate <= 0)"
+                   Disabled="@(_busy || _productId is null || _rate <= 0)"
                    OnClick="PrepareAsync">Prepare</MudButton>
     </DialogActions>
 </MudDialog>
@@ -235,7 +235,7 @@
     private bool _busy;
     private bool _prepareOpen;
     private bool _approveOpen;
-    private Guid _productId;
+    private Guid? _productId;
     private int _year;
     private decimal _rate;
     private decimal _taxRate;
@@ -279,7 +279,7 @@
         }
 
         _products = products.Data.ToList();
-        _productId = Guid.Empty;
+        _productId = null;
         var today = Clock.GetUtcNow();
         _year = today.Month <= settings.Data.FinancialYearEndMonth ? today.Year - 1 : today.Year;
         _rate = 0;
@@ -289,7 +289,7 @@
 
     private async Task PrepareAsync()
     {
-        if (await RunAsync(() => SavingsService.PrepareInterestAsync(new(_productId, _year, _rate)), "Interest prepared for approval."))
+        if (await RunAsync(() => SavingsService.PrepareInterestAsync(new(_productId!.Value, _year, _rate)), "Interest prepared for approval."))
         {
             _prepareOpen = false;
         }

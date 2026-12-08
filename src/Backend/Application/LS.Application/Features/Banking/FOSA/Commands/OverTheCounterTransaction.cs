@@ -8,6 +8,7 @@ using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 
 namespace LS.Application.Features.Banking.FOSA.Commands;
 
@@ -22,7 +23,8 @@ internal class OverTheCounterTransactionCommandHandler(
     IBankingUnitOfWork unitOfWork,
     ICurrentActorProvider actorProvider,
     ICurrentTenantProvider tenantProvider,
-    IContextEventPublisher<IBankingUnitOfWork> publisher) : IRequestHandler<OverTheCounterTransactionCommand, AppResponse<bool>>
+    IContextEventPublisher<IBankingUnitOfWork> publisher,
+    IMemberDirectory members) : IRequestHandler<OverTheCounterTransactionCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(OverTheCounterTransactionCommand request, CancellationToken cancellationToken)
     {
@@ -93,6 +95,11 @@ internal class OverTheCounterTransactionCommandHandler(
                 }
                 else if (request.TransactionType == OtcTransactionType.CashDeposit)
                 {
+                    if (!await members.CanPayInAsync(account.MemberId, tenantId, cancellationToken).ConfigureAwait(false))
+                    {
+                        return AppResponses.Failure<bool>(BankingErrors.MemberCannotPayIn);
+                    }
+
                     account.Balance += request.Amount;
                     till.CurrentBalance += request.Amount;
 

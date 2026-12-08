@@ -47,6 +47,10 @@ Closing a till sets its balance to the cash counted. A shortage is held as recov
 
 Tills and vaults are managed at `/banking/tellers`. Cash comes from the bank into a vault, then from the vault to an open till. A vault's opening cash is recorded once and posts nothing, because the opening balances already include it. A teller may have one open till, and only that teller can use it to serve members (the FOSA tab on a member's page).
 
+### Who can pay in
+
+Savings, shares, fixed deposits and counter cash are accepted only from approved members (`IMemberDirectory.CanPayInAsync`). Suspended and inactive members can still pay in; pending, rejected and closed ones cannot. Payroll deductions for savings or shares are stopped when the batch is checked. Withdrawals, loan repayments and opening balances are not affected.
+
 ### Past transactions
 
 The panel on `/accounting/dlq` finds savings, share, fixed deposit and teller transactions with no journal, and posts them with their original dates. It leaves out opening balances and anything from the last hour. Staff choose the first day, which must be after the opening journal and anything entered by hand, or that money is counted twice. Posting again adds nothing.

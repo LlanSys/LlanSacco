@@ -7,14 +7,15 @@
     <DialogContent>
         <MudForm @ref="_form"
                  @bind-IsValid="@_success">
-            <MudSelect T="Guid"
+            <MudSelect T="Guid?"
                        Label="Select Savings Account"
                        @bind-Value="_selectedProductId"
                        Required="true"
                        RequiredError="You must select an account">
-                @foreach (var account in Accounts)
+                @foreach (var product in _products)
                 {
-                    <MudSelectItem Value="@account.SavingsProductId">@account.ProductName - Bal: @account.Balance.ToString("N2")</MudSelectItem>
+                    <MudSelectItem T="Guid?"
+                                   Value="@product.Id">@product.Name - Bal: @BalanceIn(product).ToString("N2")</MudSelectItem>
                 }
             </MudSelect>
             <MudNumericField @bind-Value="_amount"
@@ -60,21 +61,38 @@
     private bool _success;
     private bool _isSubmitting;
 
-    private Guid _selectedProductId;
+    private List<SavingsProductResponse> _products = [];
+    private Guid? _selectedProductId;
     private decimal _amount;
     private string _notes = string.Empty;
+
+    // Depositing into a product the member does not have yet opens the account.
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await SavingsService.GetSavingsProductsAsync();
+
+        if (!result.IsSuccess || result.Data is null)
+        {
+            Snackbar.Add("The savings products could not be loaded.", Severity.Error);
+            return;
+        }
+
+        _products = result.Data.Where(p => !Accounts.Exists(a => a.SavingsProductId == p.Id && !a.IsActive)).ToList();
+    }
+
+    private decimal BalanceIn(SavingsProductResponse product) => Accounts.Find(a => a.SavingsProductId == product.Id)?.Balance ?? 0;
 
     private void Cancel() => MudDialog.Cancel();
 
     private async Task Submit()
     {
         await _form.Validate();
-        if (!_form.IsValid) return;
+        if (!_form.IsValid || _selectedProductId is not { } productId) return;
 
         _isSubmitting = true;
         try
         {
-            var request = new DepositSavingsRequest(MemberId, _selectedProductId, _amount, _notes, null);
+            var request = new DepositSavingsRequest(MemberId, productId, _amount, _notes, null);
             var result = await SavingsService.DepositSavingsAsync(request);
 
             if (result.IsSuccess)

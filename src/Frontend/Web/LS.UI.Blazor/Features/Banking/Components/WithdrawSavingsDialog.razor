@@ -7,14 +7,15 @@
     <DialogContent>
         <MudForm @ref="_form"
                  @bind-IsValid="@_success">
-            <MudSelect T="Guid"
+            <MudSelect T="Guid?"
                        Label="Select Savings Account"
                        @bind-Value="_selectedProductId"
                        Required="true"
                        RequiredError="You must select an account">
-                @foreach (var account in Accounts)
+                @foreach (var account in Accounts.Where(a => a.IsActive))
                 {
-                    <MudSelectItem Value="@account.SavingsProductId">@account.ProductName - Bal: @account.Balance.ToString("N2")</MudSelectItem>
+                    <MudSelectItem T="Guid?"
+                                   Value="@account.SavingsProductId">@account.ProductName - Bal: @account.Balance.ToString("N2")</MudSelectItem>
                 }
             </MudSelect>
             <MudNumericField @bind-Value="_amount"
@@ -60,7 +61,7 @@
     private bool _success;
     private bool _isSubmitting;
 
-    private Guid _selectedProductId;
+    private Guid? _selectedProductId;
     private decimal _amount;
     private string _notes = string.Empty;
 
@@ -69,12 +70,12 @@
     private async Task Submit()
     {
         await _form.Validate();
-        if (!_form.IsValid) return;
+        if (!_form.IsValid || _selectedProductId is not { } productId) return;
 
         _isSubmitting = true;
         try
         {
-            var request = new WithdrawSavingsRequest(MemberId, _selectedProductId, _amount, _notes, null);
+            var request = new WithdrawSavingsRequest(MemberId, productId, _amount, _notes, null);
             var result = await SavingsService.WithdrawSavingsAsync(request);
 
             if (result.IsSuccess)

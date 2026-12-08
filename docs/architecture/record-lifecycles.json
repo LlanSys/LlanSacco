@@ -50,11 +50,6 @@
     "Reason": "Each record is the evidence of who locked or reopened a financial year, when and why."
   },
   {
-    "Entity": "LS.Domain.Features.Accounting.Entities.TransactionTypeGlMapping",
-    "Mode": "BusinessLifecycle",
-    "Reason": "No longer used: contexts build their own journals. Kept until its table is dropped."
-  },
-  {
     "Entity": "LS.Domain.Features.Banking.Deposits.Entities.DepositAccount",
     "Mode": "BusinessLifecycle",
     "Reason": "An inactive account remains the parent of its deposits and withdrawals."

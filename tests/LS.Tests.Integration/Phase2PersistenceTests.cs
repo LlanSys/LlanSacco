@@ -1770,8 +1770,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         }
         await using var verify = CreateContext();
-        var uniqueCount = await verify.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_indexes WHERE schemaname = 'accounting' AND indexname IN ('IX_Accounts_TenantId_AccountCode', 'IX_Journals_TenantId_ReferenceNumber', 'IX_TransactionTypeGlMappings_TenantId_TransactionTypeCode') AND indexdef LIKE 'CREATE UNIQUE INDEX%'").SingleAsync();
-        Assert.Equal(existingDuplicates ? 0 : 3, uniqueCount);
+        var uniqueCount = await verify.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_indexes WHERE schemaname = 'accounting' AND indexname IN ('IX_Accounts_TenantId_AccountCode', 'IX_Journals_TenantId_ReferenceNumber') AND indexdef LIKE 'CREATE UNIQUE INDEX%'").SingleAsync();
+        Assert.Equal(existingDuplicates ? 0 : 2, uniqueCount);
     }
 
     [Fact]

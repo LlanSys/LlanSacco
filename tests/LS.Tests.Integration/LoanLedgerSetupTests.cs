@@ -3,6 +3,7 @@ using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.Accounting.Services;
 using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Banking.Ledger;
 using LS.Application.Features.Loans;
 using LS.Application.Features.Loans.LoanProducts;
 using LS.Domain.Features.Accounting.Contracts;
@@ -225,6 +226,8 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         services.AddScoped<ILedgerAccountLinks, LedgerAccountLinks>();
         services.AddScoped<ISubledgerBalances, LoanSubledgerBalances>();
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IStartingAccounts, BankingStartingAccounts>();
+        services.AddSingleton<IStartingAccounts, LoanStartingAccounts>();
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<IWorkspaceSetup, LoanProductLedgerSetup>();
         services.AddScoped<JournalPostingRequestedConsumer>();

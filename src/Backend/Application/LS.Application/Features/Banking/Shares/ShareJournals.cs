@@ -1,4 +1,5 @@
 using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Banking.Ledger;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Shares.Entities;
@@ -28,7 +29,7 @@ internal static class ShareJournals
                 new JournalPostingLine(
                     LedgerAccountSubjects.ShareProduct,
                     product.Id,
-                    StandardChartOfAccounts.ShareCapital,
+                    BankingStartingAccounts.ShareCapital,
                     0,
                     purchase.TotalAmount,
                     "Added to share capital")

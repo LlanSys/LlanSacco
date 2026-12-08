@@ -44,7 +44,6 @@ public class AccountingDBContext : DbContext, ITenantFilteredDBContext, IDomainE
     public DbSet<Account> Accounts { get; set; }
     public DbSet<Journal> Journals { get; set; }
     public DbSet<JournalLine> JournalLines { get; set; }
-    public DbSet<TransactionTypeGlMapping> TransactionTypeGlMappings { get; set; }
     public DbSet<LedgerAccountMapping> LedgerAccountMappings { get; set; }
     public DbSet<LedgerLock> LedgerLocks { get; set; }
     public DbSet<AccountingIntegrationError> AccountingIntegrationErrors { get; set; }

@@ -64,7 +64,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
         return products.Select(p => new SubledgerBalance(
             LedgerAccountSubjects.ShareProduct,
             p.Id,
-            StandardChartOfAccounts.ShareCapital,
+            BankingStartingAccounts.ShareCapital,
             p.Name,
             held.GetValueOrDefault(p.Id)));
     }
@@ -86,7 +86,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
         return products.Select(p => new SubledgerBalance(
             LedgerAccountSubjects.DepositProduct,
             p.Id,
-            StandardChartOfAccounts.FixedDeposits,
+            BankingStartingAccounts.FixedDeposits,
             p.Name,
             held.GetValueOrDefault(p.Id)));
     }
@@ -102,7 +102,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
             new SubledgerBalance(
                 LedgerAccountSubjects.CurrentAccounts,
                 Guid.Empty,
-                StandardChartOfAccounts.MemberSavings,
+                BankingStartingAccounts.MemberSavings,
                 "FOSA accounts",
                 held.Sum())
         ];
@@ -145,7 +145,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
         return [Owed("Savings interest", estimated + unpaid.Sum()), Owed("Fixed deposit interest", fixedDeposits.Sum())];
 
         static SubledgerBalance Owed(string name, decimal amount) =>
-            new(LedgerAccountSubjects.InterestPayable, Guid.Empty, StandardChartOfAccounts.InterestPayable, name, amount);
+            new(LedgerAccountSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, name, amount);
     }
 
     // A SACCO that has set up no tills or vaults keeps its cash outside the app, so there is nothing to compare.

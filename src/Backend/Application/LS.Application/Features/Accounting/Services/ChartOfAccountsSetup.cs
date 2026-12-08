@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
@@ -7,26 +8,29 @@ using LS.Domain.Shared.Contracts.Common;
 namespace LS.Application.Features.Accounting.Services;
 
 /// <summary>
-/// Gives a workspace with no accounts the standard chart and a default payment channel. It adds no balances. A workspace
-/// that already has accounts only receives the interest payable account, which was added to the standard chart later.
+/// Gives a workspace with no accounts the standard chart, the accounts each feature needs and a default payment channel. It
+/// adds no balances. A workspace that already has accounts only receives those that were added later.
 /// </summary>
 public sealed class ChartOfAccountsSetup(
     IAccountingUnitOfWork unitOfWork,
+    IEnumerable<IStartingAccounts> features,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider) : IWorkspaceSetup
 {
+    private readonly StandardAccount[] _chart = [.. StandardChartOfAccounts.Accounts, .. features.SelectMany(feature => feature.Accounts)];
+
     public async Task EnsureAsync(CancellationToken cancellationToken)
     {
         var tenantId = tenantProvider.TenantId;
 
         if (await unitOfWork.AccountRepository.AnyAsync(account => account.TenantId == tenantId, cancellationToken).ConfigureAwait(false))
         {
-            await AddInterestPayableAsync(tenantId, cancellationToken).ConfigureAwait(false);
+            await AddLaterAccountsAsync(tenantId, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         var actor = actorProvider.ActorId;
-        var accounts = StandardChartOfAccounts.Accounts.ToDictionary(
+        var accounts = _chart.ToDictionary(
             account => account.Code,
             account => Account.Create(tenantId, account.Code, account.Name, account.Type, account.Description, actor),
             StringComparer.Ordinal);
@@ -53,21 +57,30 @@ public sealed class ChartOfAccountsSetup(
         await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task AddInterestPayableAsync(Guid tenantId, CancellationToken cancellationToken)
+    private async Task AddLaterAccountsAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        if (await unitOfWork.AccountRepository
-            .AnyAsync(a => a.TenantId == tenantId && a.AccountCode == StandardChartOfAccounts.InterestPayable, cancellationToken)
-            .ConfigureAwait(false))
+        var added = false;
+
+        foreach (var standard in _chart.Where(account => account.IsAddedLater))
         {
-            return;
+            if (await unitOfWork.AccountRepository
+                .AnyAsync(a => a.TenantId == tenantId && a.AccountCode == standard.Code, cancellationToken)
+                .ConfigureAwait(false))
+            {
+                continue;
+            }
+
+            await unitOfWork.AccountRepository.CreateAsync(
+                Account.Create(tenantId, standard.Code, standard.Name, standard.Type, standard.Description, actorProvider.ActorId),
+                cancellationToken)
+                .ConfigureAwait(false);
+
+            added = true;
         }
 
-        var standard = StandardChartOfAccounts.Accounts.Single(a => a.Code == StandardChartOfAccounts.InterestPayable);
-        await unitOfWork.AccountRepository.CreateAsync(
-            Account.Create(tenantId, standard.Code, standard.Name, standard.Type, standard.Description, actorProvider.ActorId),
-            cancellationToken)
-            .ConfigureAwait(false);
-
-        await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        if (added)
+        {
+            await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 }

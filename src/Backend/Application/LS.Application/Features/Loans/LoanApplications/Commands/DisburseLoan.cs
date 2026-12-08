@@ -1,5 +1,4 @@
 using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.Loans.IntegrationEvents;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
@@ -69,16 +68,16 @@ internal sealed class DisburseLoanCommandHandler(
                     new GuarantorReservationInstruction(
                         loan.TenantId,
                         loan.DisbursementOperationId.Value,
-                            loan.Id,
+                        loan.Id,
                         "Commit",
                         confirmed.Select(x => new GuarantorReservationItem(
                             x.Id,
                             x.GuarantorMemberId,
-                                x.SavingsAccountId!.Value,
+                            x.SavingsAccountId!.Value,
                             x.AcceptedAmount,
                             "KES",
                             x.ReservationPolicyVersion,
-                                x.ReservationExpiresAt!.Value))
+                            x.ReservationExpiresAt!.Value))
                             .ToArray(),
                         actor.ActorId,
                         loan.PrincipalAmount),
@@ -110,21 +109,6 @@ internal sealed class DisburseLoanCommandHandler(
         }
 
         await unitOfWork.LoanApplicationRepository.UpdateAsync(loan, ct).ConfigureAwait(false);
-        await publisher.PublishAsync(
-            new LoanDisbursedIntegrationEvent(
-                loan.TenantId,
-                loan.Id,
-                loan.MemberId,
-                loan.PrincipalAmount,
-                0,
-                loan.ApplicationNumber,
-                actor,
-                loan.DisbursementBranchId,
-                loan.DisbursementCostCenterId,
-                loan.DisbursementPaymentChannelGlAccountId,
-                loan.LoanProductId)
-            { EventId = loan.Id, OccurredAt = now },
-            ct)
-            .ConfigureAwait(false);
+        await publisher.PublishAsync(LoanJournals.Disbursement(loan), ct).ConfigureAwait(false);
     }
 }

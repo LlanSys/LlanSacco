@@ -24,7 +24,7 @@ public sealed class SaccoOperationAuthorizationTests
     [InlineData("AccountingDlq", typeof(FinanceController), nameof(FinanceController.GetIntegrationErrors), "accounting-integrations.view", "accounting-integrations.retry")]
     [InlineData("BalanceCheck", typeof(FinanceController), nameof(FinanceController.GetBalanceCheck), "transactions.view", "transactions.create")]
     [InlineData("FinancialYears", typeof(FinanceController), nameof(FinanceController.GetFinancialYears), "transactions.view", "financial-years.close")]
-    [InlineData("GlMappings", typeof(FinanceController), nameof(FinanceController.GetGlMappings), "gl-mappings.view", "gl-mappings.manage")]
+    [InlineData("GlMappings", typeof(FinanceController), nameof(FinanceController.GetLedgerAccountMappings), "gl-mappings.view", "gl-mappings.manage")]
     [InlineData("LoanGuarantees", typeof(LoanApplicationsController), nameof(LoanApplicationsController.GetGuarantorSummary), "applications.view", "applications.approve")]
     [InlineData("LoanApplications", typeof(LoanApplicationsController), nameof(LoanApplicationsController.GetApplications), "applications.view", "applications.approve")]
     public async Task Signed_in_route_and_api_require_the_same_read_grant(

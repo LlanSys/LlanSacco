@@ -1,7 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
-using LS.Application.Features.Loans.IntegrationEvents;
-using LS.Application.Features.Membership.IntegrationEvents;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Shared.Contracts.Common;
@@ -23,28 +22,11 @@ internal partial class RetryIntegrationEventCommandHandler(
     IAccountingUnitOfWork unitOfWork,
     IContextEventPublisher<IAccountingUnitOfWork> publisher,
     ICurrentActorProvider actorProvider,
+    IEnumerable<ILedgerEventReissuer> reissuers,
     ILogger<RetryIntegrationEventCommandHandler> logger)
     : IRequestHandler<RetryIntegrationEventCommand, AppResponse<bool>>
 {
     private static readonly TimeSpan RetryInFlightWindow = TimeSpan.FromMinutes(2);
-
-    // Ledger events the Accounting consumers handle, by the name recorded in the dead-letter queue.
-    private static readonly IReadOnlyDictionary<string, Type> LedgerEventTypes = new[]
-    {
-        typeof(LoanDisbursedIntegrationEvent),
-        typeof(LoanRepaymentIntegrationEvent),
-        typeof(GuarantorRecoveryCompletedIntegrationEvent),
-        typeof(MemberTransactionPostedIntegrationEvent),
-        typeof(JournalPostingRequestedIntegrationEvent)
-    }
-        .ToDictionary(t => t.Name, StringComparer.Ordinal);
-
-    // Loan events saved before they carried the product identity must be rebuilt by Loans.
-    private static readonly HashSet<string> ReissuedWithoutProduct = new(StringComparer.Ordinal)
-    {
-        nameof(LoanDisbursedIntegrationEvent),
-        nameof(LoanRepaymentIntegrationEvent)
-    };
 
     public async Task<AppResponse<bool>> Handle(RetryIntegrationEventCommand request, CancellationToken cancellationToken)
     {
@@ -64,30 +46,30 @@ internal partial class RetryIntegrationEventCommandHandler(
             return AppResponses.Conflict<bool>($"The integration event is {error.Status} and cannot be retried now.");
         }
 
-        if (!LedgerEventTypes.TryGetValue(error.EventType, out var type))
+        JournalPostingRequestedIntegrationEvent? journal = null;
+
+        if (error.EventType == nameof(JournalPostingRequestedIntegrationEvent))
+        {
+            try
+            {
+                journal = JsonSerializer.Deserialize<JournalPostingRequestedIntegrationEvent>(error.EventPayload);
+            }
+            catch (JsonException)
+            {
+                // Reported below.
+            }
+
+            if (journal is null)
+            {
+                return AppResponses.Failure<bool>("The saved integration event could not be read.");
+            }
+
+            error.SourceEventId ??= journal.SourceId;
+        }
+        else if (error.SourceEventId is null || !reissuers.Any(reissuer => reissuer.CanReissue(error.EventType)))
         {
             return AppResponses.Failure<bool>("The integration event type is unsupported.");
         }
-
-        IIntegrationEvent? message;
-
-        try
-        {
-            message = JsonSerializer.Deserialize(error.EventPayload, type) as IIntegrationEvent;
-        }
-        catch (JsonException)
-        {
-            message = null;
-        }
-
-        if (message is null)
-        {
-            return AppResponses.Failure<bool>("The saved integration event could not be read.");
-        }
-
-        var sourceEventId = SourceEventIdOf(message);
-        error.SourceEventId ??= sourceEventId;
-        var reissue = ReissuedWithoutProduct.Contains(error.EventType) && !HasLoanProduct(message);
 
         // The status change and the outgoing message commit together, so a retry is never lost or sent twice.
         error.Status = AccountingIntegrationStatuses.Retrying;
@@ -95,18 +77,19 @@ internal partial class RetryIntegrationEventCommandHandler(
         error.UpdatedBy = actorProvider.ActorId;
         await unitOfWork.AccountingIntegrationErrorRepository.UpdateAsync(error, cancellationToken).ConfigureAwait(false);
 
-        if (reissue)
+        if (journal is not null)
         {
-            await publisher.PublishAsync(
-                new LedgerEventReissueRequestedIntegrationEvent(error.TenantId, error.EventType, sourceEventId, actorProvider.ActorId),
-                cancellationToken)
-                .ConfigureAwait(false);
+            await publisher.PublishAsync(journal, cancellationToken).ConfigureAwait(false);
         }
         else
         {
-            await publisher.PublishAsync((dynamic)message, cancellationToken);
+            await publisher.PublishAsync(
+                new LedgerEventReissueRequestedIntegrationEvent(error.TenantId, error.EventType, error.SourceEventId!.Value, actorProvider.ActorId),
+                cancellationToken)
+                .ConfigureAwait(false);
         }
 
+        var reissue = journal is null;
         await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
         LogRetried(logger, error.Id, reissue);
@@ -116,23 +99,6 @@ internal partial class RetryIntegrationEventCommandHandler(
                 : "Retry sent. Refresh to see the posting outcome.",
             true);
     }
-
-    private static Guid SourceEventIdOf(IIntegrationEvent message) => message switch
-    {
-        LoanDisbursedIntegrationEvent e => e.EventId,
-        LoanRepaymentIntegrationEvent e => e.EventId,
-        GuarantorRecoveryCompletedIntegrationEvent e => e.EventId,
-        MemberTransactionPostedIntegrationEvent e => e.MemberTransactionId,
-        JournalPostingRequestedIntegrationEvent e => e.SourceId,
-        _ => Guid.Empty
-    };
-
-    private static bool HasLoanProduct(IIntegrationEvent message) => message switch
-    {
-        LoanDisbursedIntegrationEvent e => e.LoanProductId is { } id && id != Guid.Empty,
-        LoanRepaymentIntegrationEvent e => e.LoanProductId is { } id && id != Guid.Empty,
-        _ => true
-    };
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Retried integration error {ErrorId} (reissue requested: {Reissue})")]
     private static partial void LogRetried(ILogger logger, Guid errorId, bool reissue);

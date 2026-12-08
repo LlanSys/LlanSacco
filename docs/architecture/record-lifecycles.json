@@ -52,7 +52,7 @@
   {
     "Entity": "LS.Domain.Features.Accounting.Entities.TransactionTypeGlMapping",
     "Mode": "BusinessLifecycle",
-    "Reason": "Posting resolves a stable mapping by transaction code and updates its configuration in place."
+    "Reason": "No longer used: contexts build their own journals. Kept until its table is dropped."
   },
   {
     "Entity": "LS.Domain.Features.Banking.Deposits.Entities.DepositAccount",

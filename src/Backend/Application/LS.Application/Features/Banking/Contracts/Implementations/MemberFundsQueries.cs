@@ -1,5 +1,7 @@
+using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Banking.Contracts.Dtos;
 using LS.Application.Features.Banking.Contracts.Interfaces;
+using LS.Application.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Contracts;
 using LS.SharedKernel.Features.Loans.Dtos;
 
@@ -48,6 +50,30 @@ internal sealed class MemberFundsQueries(IBankingUnitOfWork unitOfWork) : IMembe
                     x.LockedFunds,
                     x.IsActive)),
             cancellationToken);
+
+    public async Task<List<JournalPostingLine>> ListGuarantorRecoveryLinesAsync(Guid recoveryId, CancellationToken cancellationToken)
+    {
+        var taken = await unitOfWork.SavingsTransactionRepository.ListAsync(
+            q => q.Where(x => x.GuarantorOperationId == recoveryId).Select(x => new { x.SavingsAccountId, x.Amount }),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        var accountIds = taken.Select(x => x.SavingsAccountId).Distinct().ToArray();
+        var accounts = await unitOfWork.SavingsAccountRepository.ListAsync(
+            q => q.Where(x => accountIds.Contains(x.Id)).Select(x => new { x.Id, x.Product }),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        var products = accounts.ToDictionary(x => x.Id, x => x.Product);
+
+        return taken.GroupBy(x => products[x.SavingsAccountId].Id)
+            .Select(group => SavingsJournals.MemberSavings(
+                products[group.First().SavingsAccountId],
+                debit: group.Sum(x => x.Amount),
+                credit: 0,
+                "Reduce guarantor deposit liability"))
+            .ToList();
+    }
 
     public Task<List<GuarantorSavingsAccountResponse>> ListPledgeableAccountsAsync(Guid memberId, CancellationToken cancellationToken) =>
         unitOfWork.SavingsAccountRepository.ListAsync(

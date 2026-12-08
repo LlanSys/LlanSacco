@@ -4,19 +4,15 @@
 
 ## How posting works today
 
-A source context (Loans, Banking, Membership) commits its change and publishes an integration event through its outbox. An Accounting consumer derived from `AccountingEventHandlerBase<TEvent>` (`LS.Infrastructure/Messaging/Consumers/Accounting`) does three things:
+The context that moved the money (Loans or Banking) commits its change and publishes a [journal request](#journal-requests) through its outbox. Accounting posts it and knows nothing about loans or savings.
 
-1. Loads the `TransactionTypeGlMapping` for the event's transaction type code.
-2. Resolves each side (debit, credit, fee) from `EXPLICIT_GL`, `CHANNEL_ACCOUNT` or `PRODUCT_ACCOUNT` through `ResolveAccountId`.
-3. Posts one journal through `ILedgerService`.
-
-A rejection is written to `AccountingIntegrationErrors` (shown on `/accounting/dlq`) and is not retried.
+A rejection is written to `AccountingIntegrationErrors` (shown on `/accounting/dlq`) until someone retries it.
 
 ### Journal requests
 
-New postings use a neutral contract instead of a consumer per business event, so Accounting stays free of SACCO rules. The source context builds the balanced lines and publishes `JournalPostingRequestedIntegrationEvent` in its own commit; `JournalPostingRequestedConsumer` posts them. Each line names a ledger subject: its mapped control account is used, or the standard account code the line carries when nothing is mapped. A missing or inactive account goes to the dead-letter queue. A line marked `UsesInterestAccount` takes the mapping's interest account instead. Entries are in `SavingsJournals`, `ShareJournals`, `DepositJournals` and `FosaJournals`.
+Every automatic posting uses one neutral contract. The source context builds the balanced lines and publishes `JournalPostingRequestedIntegrationEvent` in its own commit; `JournalPostingRequestedConsumer` posts them. Each line names a ledger subject: its mapped control account is used, or the standard account code the line carries when nothing is mapped. Loan lines carry none, so an unlinked loan product is never posted to a guessed account. A missing or inactive account goes to the dead-letter queue. A line marked `UsesInterestAccount` takes the mapping's interest account instead. Entries are in `LoanJournals`, `SavingsJournals`, `ShareJournals`, `DepositJournals` and `FosaJournals`.
 
-Every active workspace without accounts gets the standard chart (`StandardChartOfAccounts`), its posting rules and bank 1010 as the default payment channel from `ChartOfAccountsSetup`, within five minutes (`WorkspaceSetupJob`). It starts with no balances. `LoanProductLedgerSetup` then links each loan product to its principal account (1110 emergency, 1120 school, 1130 asset, otherwise 1100, by product name) and to interest income 4000. Links chosen by Finance are kept. Loan postings that failed before can be retried from the dead-letter queue.
+Every active workspace without accounts gets the standard chart (`StandardChartOfAccounts`) and bank 1010 as the default payment channel from `ChartOfAccountsSetup`, within five minutes (`WorkspaceSetupJob`). It starts with no balances. `LoanProductLedgerSetup` then links each loan product to its principal account (1110 emergency, 1120 school, 1130 asset, otherwise 1100, by product name) and to interest income 4000. Links chosen by Finance are kept. Loan postings that failed before can be retried from the dead-letter queue.
 
 The entries follow common SACCO practice and have not been reviewed by an accountant. All savings and share money goes through the default payment channel until requests carry one (gap B).
 
@@ -75,15 +71,14 @@ The trial balance, income statement and balance sheet take calendar dates (`Date
 
 | Operation (command / job) | Context | Event published | Accounting consumer | Mapping code | Ledger result |
 | --- | --- | --- | --- | --- | --- |
-| Loan disbursement (`DisburseLoan`) | Loans | `LoanDisbursedIntegrationEvent` | Yes | `LOAN_DISBURSEMENT` (Dr `PRODUCT_ACCOUNT` / Cr `CHANNEL_ACCOUNT`) | **Fails**: "The product ledger account is missing" (gap A); channel is also null unless the caller passes one (gap B) |
-| Loan repayment (`ProcessRepayment`) | Loans | `LoanRepaymentIntegrationEvent` | Yes | `LOAN_REPAYMENT` (Dr `CHANNEL_ACCOUNT` / Cr `PRODUCT_ACCOUNT`) | **Fails**: "The payment channel ledger account is missing" (gap B); would then hit gap A |
-| Guarantor recovery (`ApplyGuarantorReservationOutcome`) | Loans ← Banking | `GuarantorRecoveryCompletedIntegrationEvent` | Yes | `GUARANTOR_RECOVERY` (explicit Dr 2000 / Cr 1100) | **Posts**: proven 24 and 29 November |
-| BOSA member transaction (`PostBosaTransaction`) | Membership | `MemberTransactionPostedIntegrationEvent` | Yes | the transaction type name (e.g. `MEMBER_DEPOSIT`) | Posts only when the mapping is explicit/channel and the caller passes a channel; `PRODUCT_ACCOUNT` sides fail (gap A) |
+| Loan disbursement (`DisburseLoan`) | Loans | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Loans) | **Posts**: Dr the loan product's account / Cr payment channel (1010) |
+| Loan repayment (`ProcessRepayment`) | Loans | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Loans) | **Posts**: Dr payment channel (1010) / Cr the loan product's account (principal), its interest account, and penalty income (4200) |
+| Guarantor recovery (`ApplyGuarantorReservationOutcome`) | Loans ← Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Loans) | **Posts**: Dr each guarantor's savings product account / Cr the loan product's account. No cash moves |
 | Savings deposit (`DepositSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr payment channel (1010) / Cr member savings (2010 withdrawable, 2000 non-withdrawable) |
 | Savings withdrawal (`WithdrawSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr member savings (amount + fee) / Cr payment channel (amount) / Cr fee income (4100, fee) |
 | Savings interest (`CalculateSavingsInterestJob`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts** a daily estimate: Dr the product's interest account (5200) / Cr interest payable to members (2410). See [yearly savings interest](#yearly-savings-interest) |
 | Yearly interest approval and payment (`ApproveSavingsInterest`, `PaySavingsInterest`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: approval moves the year's cost to the approved amount (5200 against 2410, dated the last day of the financial year); payment is Dr 2410 / Cr member savings (net) / Cr withholding tax (2300) |
-| Share purchase (`PurchaseShares`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking; the `SHARE_PURCHASE` mapping is unused) | **Posts**: Dr payment channel (1010) / Cr share capital (3000) |
+| Share purchase (`PurchaseShares`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr payment channel (1010) / Cr share capital (3000) |
 | Share transfer (`TransferShares`) | Banking | `ShareTransferredIntegrationEvent` | Not needed | — | No GL effect: shares move between members and total share capital is unchanged |
 | Fixed/recurring deposit in and out (`DepositToAccount`, `WithdrawFromDeposit`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: payment channel (1010) against fixed deposits (2020); a flat early-withdrawal penalty goes to 4200, and forfeited interest reverses its cost |
 | Deposit interest and maturity (`CalculateDepositInterestJob`, `ProcessDepositMaturitiesJob`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts** daily: Dr the product's interest account (5200) / Cr interest payable (2410). At maturity: Dr 2410 / Cr 2020 (net) / Cr withholding tax (2300). See [fixed deposits](#fixed-deposits-and-teller-cash) |
@@ -99,15 +94,15 @@ The trial balance, income statement and balance sheet take calendar dates (`Date
 
 ## Gaps
 
-- **A — Product ledger account never resolves.** Every handler passes `null` as the product account to `ResolveAccountId`, and loan, savings and share products have no GL account field. Any mapping side set to `PRODUCT_ACCOUNT` therefore always fails. Fix: give products their control-account mapping, either a GL account on the product or a product-to-GL mapping table owned by Accounting. Carry the product identity on the event and resolve it in the consumer.
-- **B — Payment channel is optional and unvalidated.** `PaymentChannelGlAccountId` defaults to `null` on disbursement, repayment and BOSA requests, so `CHANNEL_ACCOUNT` sides fail. Fix: require a known channel (cash, bank, M-Pesa, checkoff clearing) at the API, validate it against active Asset accounts, and default it from tenant configuration where the SACCO approves one.
+- **A — Product ledger account never resolves (resolved).** Products are linked to ledger accounts in `LedgerAccountMapping`, and journal lines name the product.
+- **B — Payment channel is optional and unvalidated.** `PaymentChannelGlAccountId` defaults to `null` on disbursement and repayment requests, so they use the default payment channel. Fix: require a known channel (cash, bank, M-Pesa, checkoff clearing) at the API, validate it against active Asset accounts, and default it from tenant configuration where the SACCO approves one.
 - **C — Banking events have no Accounting consumer (resolved).** Savings deposits, withdrawals and interest, and share purchases, now post through [journal requests](#journal-requests).
 - **D — Banking commands publish no event (resolved).** Fixed/recurring deposits and FOSA teller transactions now post through [journal requests](#journal-requests).
 - **E — No clearing view.** Checkoff remittances and channels have no clearing account. Member balances are covered by the [balance check](#balance-check).
 
 **Replay (resolved).** Dead-letter records keep the source event identity (`SourceEventId`, backfilled from saved payloads).
 - **Retry.** A retry moves a record to `Retrying` in the same commit that places the message in the new Accounting outbox. The consumer's outcome then resolves the record, or returns it to `Failed` with the new reason. A repeat failure updates its record instead of adding a duplicate.
-- **Reissue.** Loan events saved before they carried a product are reissued by Loans from its own records, with the original identity and date. Ledger posting is idempotent by reference, so a replay never posts twice.
+- **Reissue.** Loan events saved before Loans published journal requests are rebuilt by Loans from its own records, with the original identity and date (`ILedgerEventReissuer`). Ledger posting is idempotent by reference, so a replay never posts twice.
 - **Local result.** All five failed loan postings (four disbursements and one repayment) were replayed on 29 November and resolved.
 - **Remaining gap.** The ledger still differs from loan principal by the two 24 November rehearsal loans. They were placed in the database without an in-app disbursement, which is opening-balance work.
 

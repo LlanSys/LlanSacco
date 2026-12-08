@@ -142,7 +142,7 @@ internal static class SavingsJournals
     private static JournalPostingLine Channel(decimal debit, decimal credit, string description) =>
         new(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, BankAccount, debit, credit, description);
 
-    private static JournalPostingLine MemberSavings(SavingsProduct product, decimal debit, decimal credit, string description) =>
+    public static JournalPostingLine MemberSavings(SavingsProduct product, decimal debit, decimal credit, string description) =>
         new(
             LedgerAccountSubjects.SavingsProduct,
             product.Id,

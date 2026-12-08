@@ -132,21 +132,6 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
         );
     }
 
-    public Task<AppResponse<System.Collections.Generic.IReadOnlyList<GlMappingResponse>>> GetGlMappingsAsync()
-    {
-        return apiClient.SendAsync<System.Collections.Generic.IReadOnlyList<GlMappingResponse>>(
-            HttpMethod.Get,
-            "api/v1.0/finance/gl-mappings");
-    }
-
-    public Task<AppResponse<Guid>> UpsertGlMappingAsync(string transactionTypeCode, UpsertGlMappingRequest request)
-    {
-        return apiClient.SendAsync<Guid>(
-            HttpMethod.Put,
-            $"api/v1.0/finance/gl-mappings/{Uri.EscapeDataString(transactionTypeCode)}",
-            request);
-    }
-
     public Task<AppResponse<System.Collections.Generic.IReadOnlyList<LedgerAccountMappingResponse>>> GetLedgerAccountMappingsAsync()
     {
         return apiClient.SendAsync<System.Collections.Generic.IReadOnlyList<LedgerAccountMappingResponse>>(

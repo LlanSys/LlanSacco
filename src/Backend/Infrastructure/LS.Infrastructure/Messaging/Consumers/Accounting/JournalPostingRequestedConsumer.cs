@@ -1,6 +1,7 @@
 using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Domain.Features.Accounting.Contracts;
+using LS.Domain.Features.Accounting.Entities;
 using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.SharedKernel.Features.Accounting.Dtos;
 using Microsoft.Extensions.Logging;
@@ -33,7 +34,9 @@ public sealed class JournalPostingRequestedConsumer(
                 AccountId = await ResolveAccountAsync(line, cancellationToken).ConfigureAwait(false),
                 Debit = line.Debit,
                 Credit = line.Credit,
-                Description = line.Description
+                Description = line.Description,
+                BranchId = line.BranchId,
+                CostCenterId = line.CostCenterId
             });
         }
 
@@ -42,28 +45,44 @@ public sealed class JournalPostingRequestedConsumer(
 
     private async Task<Guid> ResolveAccountAsync(JournalPostingLine line, CancellationToken cancellationToken)
     {
-        var mapping = await _unitOfWork.LedgerAccountMappingRepository
-            .FirstOrDefaultAsync(m => m.Subject == line.Subject && m.SubjectId == line.SubjectId, cancellationToken)
-            .ConfigureAwait(false);
+        var accountId = line.AccountId;
 
-        var mappedAccountId = line.UsesInterestAccount ? mapping?.InterestGlAccountId : mapping?.ControlGlAccountId;
+        if (accountId is null)
+        {
+            var mapping = await _unitOfWork.LedgerAccountMappingRepository
+                .FirstOrDefaultAsync(m => m.Subject == line.Subject && m.SubjectId == line.SubjectId, cancellationToken)
+                .ConfigureAwait(false);
 
-        var account = mappedAccountId is null
-            ? await _unitOfWork.AccountRepository
-                .FirstOrDefaultAsync(a => a.AccountCode == line.StandardAccountCode, cancellationToken)
-                .ConfigureAwait(false)
+            accountId = line.UsesInterestAccount ? mapping?.InterestGlAccountId : mapping?.ControlGlAccountId;
+        }
+
+        var account = accountId is null
+            ? await FindStandardAccountAsync(line.StandardAccountCode, cancellationToken).ConfigureAwait(false)
             : await _unitOfWork.AccountRepository
-                .FirstOrDefaultAsync(a => a.Id == mappedAccountId, cancellationToken)
+                .FirstOrDefaultAsync(a => a.Id == accountId, cancellationToken)
                 .ConfigureAwait(false);
 
         if (account is null)
         {
+            var missing = line.AccountId is not null
+                ? "The chosen ledger account was not found"
+                : $"No ledger account is mapped for {line.Subject}{(line.UsesInterestAccount ? " interest" : string.Empty)}";
+
             throw new LedgerMappingException(
-                $"No ledger account is mapped for {line.Subject}{(line.UsesInterestAccount ? " interest" : string.Empty)}, and the chart of accounts has no account {line.StandardAccountCode}.");
+                accountId is null && line.StandardAccountCode is { } code
+                    ? $"{missing}, and the chart of accounts has no account {code}."
+                    : $"{missing}.");
         }
 
         return account.IsActive
             ? account.Id
             : throw new LedgerMappingException($"Ledger account {account.AccountCode} is inactive.");
     }
+
+    private async Task<Account?> FindStandardAccountAsync(string? code, CancellationToken cancellationToken) =>
+        code is null
+            ? null
+            : await _unitOfWork.AccountRepository
+                .FirstOrDefaultAsync(a => a.AccountCode == code, cancellationToken)
+                .ConfigureAwait(false);
 }

@@ -79,7 +79,7 @@ Approver for every reference item: LlanSacco product owner, acting as the fictio
 ## OP-05 Accounting and close
 
 - Basis: accrual accounting, IFRS-style presentation. The chart of accounts and product mappings are the reference mappings in the acceptance pack fixtures.
-- `GUARANTOR_RECOVERY` mapping: debit member non-withdrawable deposits (liability), credit loan principal (asset).
+- Guarantor recovery: debit the guarantors' savings product accounts (liability), credit the loan product's account (asset).
 - Opening balances: imported at month-end cutoff 23:59 Africa/Nairobi from the reference book, with a dry run first.
 - Corrections: linked reversals only, maker-checker.
 - Close: monthly, by the 10th business day, with the checklist in section 5 of the operating profile. Suspense items older than 30 days are escalated to the Finance manager.

@@ -1,5 +1,5 @@
 using LS.Application.Features.Accounting.IntegrationEvents;
-using LS.Application.Features.Loans.IntegrationEvents;
+using LS.Application.Features.Loans;
 using LS.Application.Features.Loans.LoanApplications.Commands;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Contracts.Implementations.Common;
@@ -16,16 +16,13 @@ public sealed partial class LedgerEventReissueRequestedConsumer(
     ILogger<LedgerEventReissueRequestedConsumer> logger)
     : IConsumer<LedgerEventReissueRequestedIntegrationEvent>
 {
-    private static readonly HashSet<string> LoanEventTypes = new(StringComparer.Ordinal)
-    {
-        nameof(LoanDisbursedIntegrationEvent),
-        nameof(LoanRepaymentIntegrationEvent)
-    };
+    private static readonly LoanLedgerEvents LoanEvents = new();
 
     public async Task Consume(ConsumeContext<LedgerEventReissueRequestedIntegrationEvent> context)
     {
         var request = context.Message;
-        if (!LoanEventTypes.Contains(request.EventType))
+
+        if (!LoanEvents.CanReissue(request.EventType))
         {
             return; // Another context owns this event type.
         }

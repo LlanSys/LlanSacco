@@ -7,7 +7,7 @@ using LS.Domain.Shared.Contracts.Common;
 namespace LS.Application.Features.Accounting.Services;
 
 /// <summary>
-/// Gives a workspace with no accounts the standard chart and the posting rules that use it. It adds no balances. A workspace
+/// Gives a workspace with no accounts the standard chart and a default payment channel. It adds no balances. A workspace
 /// that already has accounts only receives the interest payable account, which was added to the standard chart later.
 /// </summary>
 public sealed class ChartOfAccountsSetup(
@@ -36,24 +36,6 @@ public sealed class ChartOfAccountsSetup(
             await unitOfWork.AccountRepository.CreateAsync(account, cancellationToken).ConfigureAwait(false);
         }
 
-        // The same rules the first workspace was seeded with.
-        TransactionTypeGlMapping[] mappings =
-        [
-            Mapping("LOAN_DISBURSEMENT", GlMappingSources.ProductAccount, GlMappingSources.ChannelAccount, StandardChartOfAccounts.LoanApplicationFees),
-            Mapping("LOAN_REPAYMENT", GlMappingSources.ChannelAccount, GlMappingSources.ProductAccount, StandardChartOfAccounts.PenaltyIncome),
-            Mapping("SHARE_PURCHASE", GlMappingSources.ChannelAccount, GlMappingSources.ExplicitGl, StandardChartOfAccounts.FeeIncome, StandardChartOfAccounts.ShareCapital),
-            Mapping("MEMBER_DEPOSIT", GlMappingSources.ChannelAccount, GlMappingSources.ProductAccount, StandardChartOfAccounts.FeeIncome)
-        ];
-
-        var existing = await unitOfWork.TransactionTypeGlMappingRepository
-            .ListAsync(q => q.Where(mapping => mapping.TenantId == tenantId).Select(mapping => mapping.TransactionTypeCode), cancellationToken)
-            .ConfigureAwait(false);
-
-        foreach (var mapping in mappings.Where(mapping => !existing.Contains(mapping.TransactionTypeCode)))
-        {
-            await unitOfWork.TransactionTypeGlMappingRepository.CreateAsync(mapping, cancellationToken).ConfigureAwait(false);
-        }
-
         // Everything commits together, so a failure leaves no partial chart and the next run starts again.
         await unitOfWork.LedgerAccountMappingRepository.CreateAsync(
             new LedgerAccountMapping
@@ -69,18 +51,6 @@ public sealed class ChartOfAccountsSetup(
             .ConfigureAwait(false);
 
         await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-
-        TransactionTypeGlMapping Mapping(string code, string debitSource, string creditSource, string feeAccount, string? creditAccount = null) => new()
-        {
-            TenantId = tenantId,
-            TransactionTypeCode = code,
-            DebitSideSource = debitSource,
-            CreditSideSource = creditSource,
-            CreditExplicitGlAccountId = creditAccount is null ? null : accounts[creditAccount].Id,
-            FeeSideSource = GlMappingSources.ExplicitGl,
-            FeeExplicitGlAccountId = accounts[feeAccount].Id,
-            CreatedBy = actor
-        };
     }
 
     private async Task AddInterestPayableAsync(Guid tenantId, CancellationToken cancellationToken)

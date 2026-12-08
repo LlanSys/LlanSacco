@@ -1,5 +1,7 @@
 using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.Loans.IntegrationEvents;
+using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Banking.Contracts.Interfaces;
+using LS.Application.Features.Loans;
 using LS.Application.Features.Loans.LoanApplications.Commands;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
@@ -21,13 +23,14 @@ public class ReissueLoanLedgerEventTests
         var loan = Loan(LoanStatus.Disbursed);
         _uow.LoanApplicationRepository.FindByIdAsync(loan.Id, Arg.Any<CancellationToken>()).Returns(loan);
 
-        var result = await Handle(nameof(LoanDisbursedIntegrationEvent), loan.Id);
+        var result = await Handle(LoanLedgerEvents.Disbursed, loan.Id);
 
         Assert.True(result.IsSuccess);
         await _publisher.Received(1).PublishAsync(
-            Arg.Is<LoanDisbursedIntegrationEvent>(e => e.EventId == loan.Id && e.OccurredAt == loan.DisbursementDate
-                && e.LoanProductId == _productId && e.Amount == loan.PrincipalAmount && e.TenantId == _tenantId),
+            Arg.Is<JournalPostingRequestedIntegrationEvent>(e => e.SourceId == loan.Id && e.Reference == "LN-9" && e.OccurredAt == loan.DisbursementDate
+                && e.Lines[0].SubjectId == _productId && e.Lines[0].Debit == loan.PrincipalAmount && e.TenantId == _tenantId),
             Arg.Any<CancellationToken>());
+
         await _uow.Received(1).CompleteAsync(Arg.Any<CancellationToken>());
     }
 
@@ -40,8 +43,8 @@ public class ReissueLoanLedgerEventTests
         var loan = Loan(status);
         _uow.LoanApplicationRepository.FindByIdAsync(loan.Id, Arg.Any<CancellationToken>()).Returns(loan);
 
-        Assert.False((await Handle(nameof(LoanDisbursedIntegrationEvent), loan.Id)).IsSuccess);
-        await _publisher.DidNotReceiveWithAnyArgs().PublishAsync<LoanDisbursedIntegrationEvent>(default!, default);
+        Assert.False((await Handle(LoanLedgerEvents.Disbursed, loan.Id)).IsSuccess);
+        await _publisher.DidNotReceiveWithAnyArgs().PublishAsync<JournalPostingRequestedIntegrationEvent>(default!, default);
         await _uow.DidNotReceive().CompleteAsync(Arg.Any<CancellationToken>());
     }
 
@@ -51,26 +54,34 @@ public class ReissueLoanLedgerEventTests
         var loan = Loan(LoanStatus.Disbursed);
         var repayment = new LoanRepayment
         {
-            Id = Guid.CreateVersion7(), TenantId = _tenantId, LoanApplicationId = loan.Id, ReceiptNumber = "RCP-9",
-            TotalAmount = 1500, PrincipalComponent = 1000, InterestComponent = 500, PenaltyComponent = 0,
-            PaymentDate = DateTimeOffset.UtcNow.AddDays(-2), CreatedBy = "teller"
+            Id = Guid.CreateVersion7(),
+            TenantId = _tenantId,
+            LoanApplicationId = loan.Id,
+            ReceiptNumber = "RCP-9",
+            TotalAmount = 1500,
+            PrincipalComponent = 1000,
+            InterestComponent = 500,
+            PenaltyComponent = 0,
+            PaymentDate = DateTimeOffset.UtcNow.AddDays(-2),
+            CreatedBy = "teller"
         };
+
         _uow.LoanRepaymentRepository.FindByIdAsync(repayment.Id, Arg.Any<CancellationToken>()).Returns(repayment);
         _uow.LoanApplicationRepository.FindByIdAsync(loan.Id, Arg.Any<CancellationToken>()).Returns(loan);
 
-        Assert.True((await Handle(nameof(LoanRepaymentIntegrationEvent), repayment.Id)).IsSuccess);
+        Assert.True((await Handle(LoanLedgerEvents.Repaid, repayment.Id)).IsSuccess);
         await _publisher.Received(1).PublishAsync(
-            Arg.Is<LoanRepaymentIntegrationEvent>(e => e.EventId == repayment.Id && e.OccurredAt == repayment.PaymentDate
-                && e.Amount == 1500 && e.PrincipalComponent == 1000 && e.InterestComponent == 500
-                && e.ReceiptNumber == "RCP-9" && e.LoanProductId == _productId),
+            Arg.Is<JournalPostingRequestedIntegrationEvent>(e => e.SourceId == repayment.Id && e.OccurredAt == repayment.PaymentDate && e.Reference == "RCP-9"
+                && e.Lines.Count == 3 && e.Lines[0].Debit == 1500 && e.Lines[1].Credit == 1000
+                && e.Lines[2].Credit == 500 && e.Lines[2].UsesInterestAccount && e.Lines[2].SubjectId == _productId),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Unknown_source_or_event_type_publishes_nothing()
     {
-        Assert.False((await Handle(nameof(LoanRepaymentIntegrationEvent), Guid.CreateVersion7())).IsSuccess);
-        Assert.False((await Handle("GuarantorRecoveryCompletedIntegrationEvent", Guid.CreateVersion7())).IsSuccess);
+        Assert.False((await Handle(LoanLedgerEvents.Repaid, Guid.CreateVersion7())).IsSuccess);
+        Assert.False((await Handle("SomethingElseIntegrationEvent", Guid.CreateVersion7())).IsSuccess);
         await _uow.DidNotReceive().CompleteAsync(Arg.Any<CancellationToken>());
     }
 
@@ -88,6 +99,6 @@ public class ReissueLoanLedgerEventTests
     };
 
     private Task<LS.SharedKernel.Dtos.Common.AppResponse<bool>> Handle(string eventType, Guid sourceEventId) =>
-        new ReissueLoanLedgerEventCommandHandler(_uow, _publisher)
+        new ReissueLoanLedgerEventCommandHandler(_uow, _publisher, Substitute.For<IMemberFundsQueries>())
             .Handle(new ReissueLoanLedgerEventCommand(eventType, sourceEventId), CancellationToken.None);
 }

@@ -2,7 +2,8 @@ using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.Accounting.Services;
-using LS.Application.Features.Loans.IntegrationEvents;
+using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Loans;
 using LS.Application.Features.Loans.LoanProducts;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
@@ -51,21 +52,17 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         await SetUpAsync();
         await SetUpAsync(); // later runs change nothing
 
-        var loan = Guid.CreateVersion7();
-        await ConsumeAsync<LoanDisbursedIntegrationEventHandler, LoanDisbursedIntegrationEvent>(
-            new LoanDisbursedIntegrationEvent(_tenantId, loan, Guid.CreateVersion7(), 6000, 0, "LN-1", ActorId, LoanProductId: product)
-            { EventId = loan });
-
-        await ConsumeAsync<LoanRepaymentIntegrationEventHandler, LoanRepaymentIntegrationEvent>(
-            new LoanRepaymentIntegrationEvent(_tenantId, loan, Guid.CreateVersion7(), 1100, 1000, 100, 0, 0, "RCP-1", ActorId, LoanProductId: product)
-            { EventId = Guid.CreateVersion7() });
+        var loan = await AddLoanAsync(product, 6000, LoanStatus.Disbursed);
+        await PostAsync(LoanJournals.Disbursement(loan));
+        await PostAsync(LoanJournals.Repayment(loan, LoanRepayment.Create(_tenantId, loan.Id, "RCP-1", 1150, 1000, 100, 50, ActorId)));
 
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
         Assert.Empty(await db.AccountingIntegrationErrors.ToListAsync());
         Assert.Equal(5000m, await NetAsync(db, "1110")); // still owed
-        Assert.Equal(-4900m, await NetAsync(db, "1010")); // lent 6000, received 1100
+        Assert.Equal(-4850m, await NetAsync(db, "1010")); // lent 6000, received 1150
         Assert.Equal(-100m, await NetAsync(db, "4000")); // interest earned
+        Assert.Equal(-50m, await NetAsync(db, "4200")); // penalty
         Assert.Single(await db.LedgerAccountMappings.Where(mapping => mapping.SubjectId == product).ToListAsync());
     }
 
@@ -79,9 +76,7 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
 
         Assert.Equal((6000m, 0m), await CheckAsync());
 
-        await ConsumeAsync<LoanDisbursedIntegrationEventHandler, LoanDisbursedIntegrationEvent>(
-            new LoanDisbursedIntegrationEvent(_tenantId, loan, Guid.CreateVersion7(), 6000, 0, "LN-1", ActorId, LoanProductId: product)
-            { EventId = loan });
+        await PostAsync(LoanJournals.Disbursement(loan));
 
         Assert.Equal((6000m, 6000m), await CheckAsync());
 
@@ -127,6 +122,24 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         Assert.Equal("1130", link.ControlAccount!.AccountCode);
     }
 
+    [Fact]
+    public async Task A_chosen_payment_account_and_branch_are_used()
+    {
+        var product = await AddProductAsync("Emergency Loan");
+        await SetUpAsync();
+        var loan = await AddLoanAsync(product, 6000, LoanStatus.Disbursed);
+        loan.DisbursementBranchId = Guid.CreateVersion7();
+
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+        loan.DisbursementPaymentChannelGlAccountId = (await db.Accounts.SingleAsync(account => account.AccountCode == "1020")).Id;
+        await PostAsync(LoanJournals.Disbursement(loan));
+
+        Assert.Equal(-6000m, await NetAsync(db, "1020"));
+        Assert.Equal(0m, await NetAsync(db, "1010"));
+        Assert.All(await db.JournalLines.Where(line => line.TenantId == _tenantId).ToListAsync(), line => Assert.Equal(loan.DisbursementBranchId, line.BranchId));
+    }
+
     [Theory]
     [InlineData("Development Loan", "1100")]
     [InlineData("EMERGENCY", "1110")]
@@ -161,7 +174,7 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         return product.Id;
     }
 
-    private async Task<Guid> AddLoanAsync(Guid product, decimal amount, LoanStatus status)
+    private async Task<LoanApplication> AddLoanAsync(Guid product, decimal amount, LoanStatus status)
     {
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LoansDBContext>();
@@ -169,9 +182,10 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
             _tenantId, $"LN-{amount}", Guid.CreateVersion7(), product, amount, 12, 12, InterestMethod.ReducingBalance, ActorId);
 
         loan.Status = status;
+        loan.DisbursementDate = status == LoanStatus.Disbursed ? DateTimeOffset.UtcNow : null;
         db.Add(loan);
         await db.SaveChangesAsync();
-        return loan.Id;
+        return loan;
     }
 
     private async Task SetUpAsync()
@@ -184,15 +198,13 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         await job.RunAsync(_tenantId, CancellationToken.None);
     }
 
-    private async Task ConsumeAsync<THandler, TEvent>(TEvent message)
-        where THandler : class, IConsumer<TEvent>
-        where TEvent : class
+    private async Task PostAsync(JournalPostingRequestedIntegrationEvent journal)
     {
         await using var scope = _services.CreateAsyncScope();
-        var context = Substitute.For<ConsumeContext<TEvent>>();
-        context.Message.Returns(message);
+        var context = Substitute.For<ConsumeContext<JournalPostingRequestedIntegrationEvent>>();
+        context.Message.Returns(journal);
         context.MessageId.Returns(Guid.CreateVersion7());
-        await scope.ServiceProvider.GetRequiredService<THandler>().Consume(context);
+        await scope.ServiceProvider.GetRequiredService<JournalPostingRequestedConsumer>().Consume(context);
     }
 
     private ServiceProvider BuildServices()
@@ -215,8 +227,7 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<IWorkspaceSetup, LoanProductLedgerSetup>();
-        services.AddScoped<LoanDisbursedIntegrationEventHandler>();
-        services.AddScoped<LoanRepaymentIntegrationEventHandler>();
+        services.AddScoped<JournalPostingRequestedConsumer>();
 
         var implementations = typeof(LoansDBContext).Assembly.GetTypes();
 

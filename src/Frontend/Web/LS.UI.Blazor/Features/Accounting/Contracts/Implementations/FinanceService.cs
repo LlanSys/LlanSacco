@@ -27,6 +27,9 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
         );
     }
 
+    public Task<AppResponse<BalanceCheckResponse>> GetBalanceCheckAsync() =>
+        apiClient.SendAsync<BalanceCheckResponse>(HttpMethod.Get, "api/v1.0/finance/balance-check");
+
     public Task<AppResponse<IncomeStatementResponse>> GetIncomeStatementAsync(DateTimeOffset? startDate, DateTimeOffset? endDate)
     {
         var url = "api/v1.0/finance/income-statement";

@@ -41,6 +41,18 @@ public class FinanceController(ISender sender) : BaseController
     }
 
     /// <summary>
+    /// Compares the ledger with the records behind it, such as members' balances.
+    /// </summary>
+    [HttpGet("balance-check")]
+    [RequirePermission("transactions.view")]
+    [ProducesResponseType(typeof(AppResponse<BalanceCheckResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetBalanceCheck()
+    {
+        var result = await sender.Send(new GetBalanceCheckQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
     /// Gets the dashboard statistics for the accounting module.
     /// </summary>
     [HttpGet("dashboard-stats")]

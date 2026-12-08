@@ -19,6 +19,10 @@ internal static class SavingsJournals
     private const string FeeIncome = "4100";
     private const string FinancialExpenses = "5200";
 
+    /// <summary>The standard account holding what members have saved in the product.</summary>
+    public static string MemberAccountCode(SavingsProduct product) =>
+        product.AllowsWithdrawals ? WithdrawableSavings : NonWithdrawableDeposits;
+
     public static JournalPostingRequestedIntegrationEvent Deposit(Guid tenantId, SavingsProduct product, SavingsTransaction deposit) =>
         Journal(
             tenantId,
@@ -142,7 +146,7 @@ internal static class SavingsJournals
         new(
             LedgerAccountSubjects.SavingsProduct,
             product.Id,
-            product.AllowsWithdrawals ? WithdrawableSavings : NonWithdrawableDeposits,
+            MemberAccountCode(product),
             debit,
             credit,
             description);

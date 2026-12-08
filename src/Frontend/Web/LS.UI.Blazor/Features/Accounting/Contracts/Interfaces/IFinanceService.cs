@@ -10,6 +10,7 @@ internal interface IFinanceService
     Task<AppResponse<TrialBalanceResponse>> GetTrialBalanceAsync(DateTimeOffset? asOfDate);
     Task<AppResponse<IncomeStatementResponse>> GetIncomeStatementAsync(DateTimeOffset? startDate, DateTimeOffset? endDate);
     Task<AppResponse<BalanceSheetResponse>> GetBalanceSheetAsync(DateTimeOffset? asOfDate);
+    Task<AppResponse<BalanceCheckResponse>> GetBalanceCheckAsync();
     Task<AppResponse<AccountingDashboardStatsResponse>> GetDashboardStatsAsync();
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<AccountResponse>>> GetAccountsAsync();
     Task<AppResponse<Guid>> PostJournalAsync(CreateJournalRequest request);

@@ -55,6 +55,12 @@ Savings, shares, fixed deposits and counter cash are accepted only from approved
 
 The panel on `/accounting/dlq` finds savings, share, fixed deposit and teller transactions with no journal, and posts them with their original dates. It leaves out opening balances and anything from the last hour. Staff choose the first day, which must be after the opening journal and anything entered by hand, or that money is counted twice. Posting again adds nothing.
 
+### Balance check
+
+`/accounting/balance-check` compares each ledger account with the records behind it as they are now: savings, shares, fixed deposits, FOSA accounts, loan principal, interest owed to members, and cash in tills and vaults. The Accounting dashboard shows the result. Each context reports its totals through `ISubledgerBalances`, so a new kind of member balance must be added there. Accounting finds the account the same way it does for a journal line.
+
+Cash is compared only once a till or vault exists. Loan interest and penalties are left out because they reach the ledger only when paid. Nothing is corrected automatically.
+
 ## Inventory
 
 | Operation (command / job) | Context | Event published | Accounting consumer | Mapping code | Ledger result |
@@ -87,7 +93,7 @@ The panel on `/accounting/dlq` finds savings, share, fixed deposit and teller tr
 - **B — Payment channel is optional and unvalidated.** `PaymentChannelGlAccountId` defaults to `null` on disbursement, repayment and BOSA requests, so `CHANNEL_ACCOUNT` sides fail. Fix: require a known channel (cash, bank, M-Pesa, checkoff clearing) at the API, validate it against active Asset accounts, and default it from tenant configuration where the SACCO approves one.
 - **C — Banking events have no Accounting consumer (resolved).** Savings deposits, withdrawals and interest, and share purchases, now post through [journal requests](#journal-requests).
 - **D — Banking commands publish no event (resolved).** Fixed/recurring deposits and FOSA teller transactions now post through [journal requests](#journal-requests).
-- **E — No clearing or reconciliation view.** Checkoff remittances and channels have no clearing account or ledger-to-subledger tie-out. This is a later Phase 2 item (opening balances and control reconciliation), listed here so it is not lost.
+- **E — No clearing view.** Checkoff remittances and channels have no clearing account. Member balances are covered by the [balance check](#balance-check).
 
 **Replay (resolved).** Dead-letter records keep the source event identity (`SourceEventId`, backfilled from saved payloads).
 - **Retry.** A retry moves a record to `Retrying` in the same commit that places the message in the new Accounting outbox. The consumer's outcome then resolves the record, or returns it to `Failed` with the new reason. A repeat failure updates its record instead of adding a duplicate.
@@ -100,6 +106,6 @@ The panel on `/accounting/dlq` finds savings, share, fixed deposit and teller tr
 1. ~~Gap A and B for loans~~: done in #44; DLQ replay done (retry and reissue).
 2. ~~Gap C~~: done (savings, interest and share purchases). Earlier transactions: see [past transactions](#past-transactions).
 3. ~~Gap D for fixed deposits and FOSA~~: done. Earlier transactions: see [past transactions](#past-transactions).
-4. A ledger-to-subledger control check: loans outstanding vs 1100-series, deposits vs 2000-series, shares vs 3000. This becomes the regression gate for every later posting change.
+4. ~~A ledger-to-subledger control check~~: done, see [balance check](#balance-check). The posting tests assert it.
 
 The account mappings in each step need Finance agreement before production (see the delivery plan). The Jamii reference chart of accounts (codes 1000–5300) is the development baseline.

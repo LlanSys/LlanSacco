@@ -1,5 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
+using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.Accounting.Services;
 using LS.Application.Features.Loans.IntegrationEvents;
 using LS.Application.Features.Loans.LoanProducts;
@@ -17,6 +18,7 @@ using LS.Persistence.Features.Accounting.DataContext;
 using LS.Persistence.Features.Loans.DataContext;
 using LS.Tests.Integration.TestFixtures;
 using MassTransit;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -65,6 +67,32 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         Assert.Equal(-4900m, await NetAsync(db, "1010")); // lent 6000, received 1100
         Assert.Equal(-100m, await NetAsync(db, "4000")); // interest earned
         Assert.Single(await db.LedgerAccountMappings.Where(mapping => mapping.SubjectId == product).ToListAsync());
+    }
+
+    [Fact]
+    public async Task The_balance_check_compares_loans_paid_out_with_the_ledger()
+    {
+        var product = await AddProductAsync("Emergency Loan");
+        await SetUpAsync();
+        var loan = await AddLoanAsync(product, 6000, LoanStatus.Disbursed);
+        await AddLoanAsync(product, 9000, LoanStatus.Submitted); // not paid out, so nothing is owed
+
+        Assert.Equal((6000m, 0m), await CheckAsync());
+
+        await ConsumeAsync<LoanDisbursedIntegrationEventHandler, LoanDisbursedIntegrationEvent>(
+            new LoanDisbursedIntegrationEvent(_tenantId, loan, Guid.CreateVersion7(), 6000, 0, "LN-1", ActorId, LoanProductId: product)
+            { EventId = loan });
+
+        Assert.Equal((6000m, 6000m), await CheckAsync());
+
+        async Task<(decimal Records, decimal Ledger)> CheckAsync()
+        {
+            await using var scope = _services.CreateAsyncScope();
+            var check = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new GetBalanceCheckQuery());
+            var row = Assert.Single(check.Data!.Rows);
+            Assert.Equal("1110", row.AccountCode);
+            return (row.RecordsBalance, row.LedgerBalance);
+        }
     }
 
     [Fact]
@@ -133,6 +161,19 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         return product.Id;
     }
 
+    private async Task<Guid> AddLoanAsync(Guid product, decimal amount, LoanStatus status)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LoansDBContext>();
+        var loan = LoanApplication.Create(
+            _tenantId, $"LN-{amount}", Guid.CreateVersion7(), product, amount, 12, 12, InterestMethod.ReducingBalance, ActorId);
+
+        loan.Status = status;
+        db.Add(loan);
+        await db.SaveChangesAsync();
+        return loan.Id;
+    }
+
     private async Task SetUpAsync()
     {
         var job = new WorkspaceSetupJob(
@@ -170,6 +211,8 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<LoanProductLedgerSetup>());
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<ILedgerAccountLinks, LedgerAccountLinks>();
+        services.AddScoped<ISubledgerBalances, LoanSubledgerBalances>();
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<IWorkspaceSetup, LoanProductLedgerSetup>();
         services.AddScoped<LoanDisbursedIntegrationEventHandler>();

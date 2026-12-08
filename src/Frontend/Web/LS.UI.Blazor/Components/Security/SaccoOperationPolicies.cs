@@ -10,6 +10,7 @@ public static class SaccoOperationPolicies
         [
             "accounting-integrations.view", "accounting-integrations.retry",
             "gl-mappings.view", "gl-mappings.manage",
+            "transactions.view", "transactions.create",
             "members.approve",
             "checkoff.view", "checkoff.prepare", "checkoff.post",
             "opening-balances.view", "opening-balances.prepare", "opening-balances.approve",

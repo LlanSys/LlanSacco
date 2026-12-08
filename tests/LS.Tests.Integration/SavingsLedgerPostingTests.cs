@@ -2,6 +2,7 @@ using System.Text.Json;
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.Accounting.Services;
 using LS.Application.Features.Banking.Deposits.Commands;
 using LS.Application.Features.Banking.Deposits.Jobs;
@@ -60,6 +61,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private readonly SavingsProduct _deposits = SavingsProduct.Create("Deposits", "DEP", 0, 0, false, 0, null, null, true, ActorId);
     private readonly ShareProduct _shares = ShareProduct.Create("Shares", "SHR", 100, 1, ActorId);
     private readonly Guid _member = Guid.CreateVersion7();
+    private Dictionary<string, decimal> _seeded = [];
     private ServiceProvider _services = null!;
     private string _actor = ActorId;
     private bool _hasLoan;
@@ -77,6 +79,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         banking.AddRange(_savings, _deposits, _shares);
         await banking.SaveChangesAsync();
         await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Database.EnsureCreatedAsync();
+        _seeded = await DifferencesAsync();
     }
 
     public async Task DisposeAsync() => await _services.DisposeAsync();
@@ -102,6 +105,21 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(-balances[_deposits.Id], await NetAsync("2000"));
         Assert.Equal(1200m, await NetAsync("1010"));
         Assert.Equal(-25m, await NetAsync("4100"));
+        await AssertLedgerAgreesAsync();
+    }
+
+    [Fact]
+    public async Task The_balance_check_shows_what_has_not_reached_the_ledger()
+    {
+        await MapAsync(LedgerAccountSubjects.SavingsProduct, _savings.Id, "2100");
+        await DepositAsync(_savings, 1000);
+        await PurchaseSharesAsync(300, "SH-1");
+        var missing = await DifferencesAsync();
+        Assert.Equal(_seeded.GetValueOrDefault("2100") - 1000m, missing["2100"]);
+        Assert.Equal(_seeded.GetValueOrDefault("3000") - 300m, missing.GetValueOrDefault("3000"));
+
+        await DeliverAllAsync();
+        await AssertLedgerAgreesAsync();
     }
 
     [Fact]
@@ -138,6 +156,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(19.73m, await NetAsync("5200")); // six days on 10,000
         Assert.Equal(-19.73m, await NetAsync("2410"));
         Assert.Equal(-15000m, await NetAsync("2020"));
+        await AssertLedgerAgreesAsync();
 
         // The daily job never ran again before maturity: ten days in all, the last four on 15,000.
         await RunDepositJobsAsync(opened.AddDays(20));
@@ -155,6 +174,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await MoveDepositAsync(account, -15033.53m);
         await DeliverAllAsync();
         Assert.Equal(0m, await NetAsync("2020"));
+        await AssertLedgerAgreesAsync();
     }
 
     [Fact]
@@ -388,6 +408,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(interestLeft, await NetAsync("5200"));
         Assert.Equal(-interestLeft, await NetAsync("2410"));
         Assert.Equal(-(await DepositAsync(account)).Balance, await NetAsync("2020"));
+        await AssertLedgerAgreesAsync();
         Assert.Equal(9500m, await NetAsync("1010"));
     }
 
@@ -420,6 +441,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var held = (await scope.ServiceProvider.GetRequiredService<BankingDBContext>().TellerTills.SingleAsync()).CurrentBalance;
         Assert.Equal(counted, held);
         Assert.Equal(held, await NetAsync("1000"));
+        await AssertLedgerAgreesAsync();
     }
 
     [Fact]
@@ -440,6 +462,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(10m, await NetAsync("5200")); // 1 + 3 + 3 + 3, although every shilling is held as a guarantee
         Assert.Equal(-10m, await NetAsync("2410"));
         Assert.Equal(-3000m, await NetAsync("2010")); // members are not paid daily
+        await AssertLedgerAgreesAsync();
     }
 
     [Fact]
@@ -479,6 +502,8 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
             0,
             SavingsInterestMath.CountUnreconciled(
                 await scope.ServiceProvider.GetRequiredService<IBankingUnitOfWork>().SavingsTransactionRepository.ListMovementsAsync(_savings.Id, default)));
+
+        await AssertLedgerAgreesAsync();
     }
 
     [Fact]
@@ -497,6 +522,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(20m, await NetAsync("5200"));
         Assert.Equal(0m, await NetAsync("2410"));
         Assert.Equal(-100020m, await NetAsync("2010"));
+        await AssertLedgerAgreesAsync();
         var adjustment = Assert.Single(await MemberMoneyJournalsAsync(), j => j.ReferenceNumber.StartsWith("SAV-INA-", StringComparison.Ordinal));
         Assert.Equal(new DateOnly(2025, 12, 31), SavingsInterestMath.KenyaDate(adjustment.TransactionDate));
     }
@@ -680,6 +706,26 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(StandardChartOfAccounts.Accounts.Count, await db.Accounts.CountAsync());
         Assert.False((await db.Accounts.SingleAsync(account => account.AccountCode == "2010")).IsActive);
         Assert.Empty(await db.LedgerAccountMappings.ToListAsync());
+    }
+
+    /// <summary>Nothing the test did left the ledger different from members' balances.</summary>
+    private async Task AssertLedgerAgreesAsync()
+    {
+        var differences = await DifferencesAsync();
+        Assert.All(
+            differences.Keys.Union(_seeded.Keys),
+            code => Assert.Equal((code, _seeded.GetValueOrDefault(code)), (code, differences.GetValueOrDefault(code))));
+    }
+
+    private async Task<Dictionary<string, decimal>> DifferencesAsync()
+    {
+        var now = _now;
+        _now = DateTimeOffset.UtcNow.AddYears(5); // past every date the tests use
+        var check = await SendAsync(new GetBalanceCheckQuery());
+        _now = now;
+
+        Assert.True(check.IsSuccess, check.Error?.Message);
+        return check.Data!.Rows.Where(row => row.Difference != 0).ToDictionary(row => row.AccountCode, row => row.Difference);
     }
 
     private async Task SetUpAsync()
@@ -911,6 +957,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddScoped<PastTransactions>();
+        services.AddScoped<ISubledgerBalances, BankingSubledgerBalances>();
         var loans = Substitute.For<ILoanOwnershipQueries>();
         loans.HasOpenLoanAsync(default, default, default).ReturnsForAnyArgs(_ => _hasLoan);
         services.AddSingleton(loans);

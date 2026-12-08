@@ -28,34 +28,54 @@
                 </div>
             </div>
 
+            @if (_balanceCheck is not null)
+            {
+                var differences = _balanceCheck.Rows.Count(row => row.Difference != 0);
+                <MudAlert Severity="@(differences == 0 ? Severity.Success : Severity.Warning)"
+                          Dense="true"
+                          Class="mb-4">
+                    @(differences switch {  0 => "The ledger agrees with members' balances.",  1 => "One ledger account does not agree with members' balances or cash.",  _ => $"{differences} ledger accounts do not agree with members' balances or cash."})
+                    <MudLink Href="/accounting/balance-check">View balance check</MudLink>
+                </MudAlert>
+            }
+
             @if (Stats != null)
             {
                 <MudGrid>
-                    <MudItem xs="12" sm="6" md="3">
+                    <MudItem xs="12"
+                             sm="6"
+                             md="3">
                         <DashboardTile Icon="@Icons.Material.Filled.AccountBalance"
                                        Value="@Stats.TotalAssets.ToKes()"
                                        Label="Total Assets"
                                        Theme="primary" />
                     </MudItem>
-                    <MudItem xs="12" sm="6" md="3">
+                    <MudItem xs="12"
+                             sm="6"
+                             md="3">
                         <DashboardTile Icon="@Icons.Material.Filled.CreditCard"
                                        Value="@Stats.TotalLiabilities.ToKes()"
                                        Label="Total Liabilities"
                                        Theme="error" />
                     </MudItem>
-                    <MudItem xs="12" sm="6" md="3">
+                    <MudItem xs="12"
+                             sm="6"
+                             md="3">
                         <DashboardTile Icon="@Icons.Material.Filled.TrendingUp"
                                        Value="@Stats.NetIncomeYtd.ToKes()"
                                        Label="Net Income (YTD)"
                                        Theme="success" />
                     </MudItem>
-                    <MudItem xs="12" sm="6" md="3">
+                    <MudItem xs="12"
+                             sm="6"
+                             md="3">
                         <DashboardTile Icon="@Icons.Material.Filled.ReceiptLong"
                                        Value="@Stats.PendingTransactions.ToString("N0")"
                                        Label="Pending Transactions"
                                        Theme="warning" />
                     </MudItem>
-                    <MudItem xs="12" md="12">
+                    <MudItem xs="12"
+                             md="12">
                         <MonthlyChartCard Title="Income And Expenses By Month"
                                           SeriesName="Income"
                                           Points="Stats.IncomeByMonth"
@@ -95,6 +115,7 @@
 @code {
     private readonly List<MenuResponse> _modules = [];
     private bool _isReady;
+    private BalanceCheckResponse? _balanceCheck;
     private AccountingDashboardStatsResponse? Stats { get; set; }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -107,9 +128,21 @@
         await AuthSession.InitializeAsync();
         if (AuthSession.IsAuthenticated)
         {
-            await Task.WhenAll(LoadModulesAsync(), LoadStatsAsync());
+            await Task.WhenAll(LoadModulesAsync(), LoadStatsAsync(), LoadBalanceCheckAsync());
             _isReady = true;
             StateHasChanged();
+        }
+    }
+
+    private async Task LoadBalanceCheckAsync()
+    {
+        try
+        {
+            _balanceCheck = (await FinanceService.GetBalanceCheckAsync()).Data;
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("The balance check could not be loaded.", Severity.Error);
         }
     }
 

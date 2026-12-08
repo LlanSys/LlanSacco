@@ -24,8 +24,7 @@ public static class SavingsInterestMath
     public static DateOnly KenyaDate(DateTimeOffset moment) => KenyaTime.DateOf(moment);
 
     /// <summary>The first moment after <paramref name="date"/> ends in Kenya, in UTC.</summary>
-    public static DateTimeOffset EndOfDay(DateOnly date) =>
-        new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), KenyaTime.Offset).ToUniversalTime();
+    public static DateTimeOffset EndOfDay(DateOnly date) => KenyaTime.StartOf(date.AddDays(1));
 
     public static decimal Daily(decimal closingBalance, decimal rate, int daysInYear) => Round(closingBalance * rate / 100m / daysInYear);
 

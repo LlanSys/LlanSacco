@@ -157,6 +157,35 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     }
 
     [Fact]
+    public async Task Reports_cover_whole_days_in_Kenya()
+    {
+        var day = new DateOnly(2025, 12, 31);
+        var midnight = new DateTimeOffset(2025, 12, 30, 21, 0, 0, TimeSpan.Zero); // the day's start in Kenya
+        Assert.True(await PostManuallyAsync("BEFORE", midnight.AddMicroseconds(-1)));
+        var earlier = await ReportedCashAsync(day.AddDays(-1));
+
+        Assert.True(await PostManuallyAsync("FIRST", midnight));
+        Assert.True(await PostManuallyAsync("LAST", midnight.AddDays(1).AddMicroseconds(-1)));
+        Assert.True(await PostManuallyAsync("AFTER", midnight.AddDays(1)));
+
+        Assert.Equal(earlier, await ReportedCashAsync(day.AddDays(-1)));
+        Assert.Equal((earlier.Trial + 20, earlier.Sheet + 20), await ReportedCashAsync(day));
+        Assert.Equal(20, (await SendAsync(new GetIncomeStatementQuery(day, day))).Data!.NetSurplus);
+
+        _now = midnight; // already 31 December in Kenya
+        Assert.Equal(await ReportedCashAsync(day), await ReportedCashAsync(null));
+    }
+
+    private async Task<(decimal Trial, decimal Sheet)> ReportedCashAsync(DateOnly? asOf)
+    {
+        var trial = (await SendAsync(new GetTrialBalanceQuery(asOf))).Data!;
+        var sheet = (await SendAsync(new GetBalanceSheetQuery(asOf))).Data!;
+        return (
+            trial.Rows.Where(row => row.AccountCode == "1010").Sum(row => row.Debit - row.Credit),
+            sheet.Assets.Where(row => row.AccountCode == "1010").Sum(row => row.Balance));
+    }
+
+    [Fact]
     public async Task A_year_with_unfinished_work_cannot_be_locked()
     {
         await SetInterestRateAsync(36.5m);
@@ -804,7 +833,9 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
 
     private Task<AppResponse<bool>> LockAsync(int year) => SendAsync(new LockFinancialYearCommand(new(year, null)));
 
-    private async Task<bool> PostManuallyAsync(string reference, DateOnly date)
+    private Task<bool> PostManuallyAsync(string reference, DateOnly date) => PostManuallyAsync(reference, At(date));
+
+    private async Task<bool> PostManuallyAsync(string reference, DateTimeOffset moment)
     {
         Guid[] accounts;
 
@@ -821,7 +852,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         {
             ReferenceNumber = reference,
             Description = "Manual entry",
-            TransactionDate = At(date),
+            TransactionDate = moment,
             Entries = [new() { AccountId = accounts[0], Debit = 10 }, new() { AccountId = accounts[1], Credit = 10 }]
         }))).IsSuccess;
     }

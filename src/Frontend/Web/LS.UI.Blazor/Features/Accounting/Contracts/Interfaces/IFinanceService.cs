@@ -7,9 +7,9 @@ namespace LS.UI.Blazor.Features.Accounting.Contracts.Interfaces;
 
 internal interface IFinanceService
 {
-    Task<AppResponse<TrialBalanceResponse>> GetTrialBalanceAsync(DateTimeOffset? asOfDate);
-    Task<AppResponse<IncomeStatementResponse>> GetIncomeStatementAsync(DateTimeOffset? startDate, DateTimeOffset? endDate);
-    Task<AppResponse<BalanceSheetResponse>> GetBalanceSheetAsync(DateTimeOffset? asOfDate);
+    Task<AppResponse<TrialBalanceResponse>> GetTrialBalanceAsync(DateOnly? asOfDate);
+    Task<AppResponse<IncomeStatementResponse>> GetIncomeStatementAsync(DateOnly? startDate, DateOnly? endDate);
+    Task<AppResponse<BalanceSheetResponse>> GetBalanceSheetAsync(DateOnly? asOfDate);
     Task<AppResponse<BalanceCheckResponse>> GetBalanceCheckAsync();
     Task<AppResponse<FinancialYearsResponse>> GetFinancialYearsAsync();
     Task<AppResponse<bool>> LockFinancialYearAsync(FinancialYearLockRequest request);

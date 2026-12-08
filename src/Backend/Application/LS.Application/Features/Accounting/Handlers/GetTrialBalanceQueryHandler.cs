@@ -3,6 +3,7 @@ using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Contracts.Repositories;
 using LS.Domain.Features.Accounting.Entities;
 using LS.SharedKernel.Features.Accounting.Dtos;
+using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -12,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Accounting.Handlers;
 
-internal class GetTrialBalanceQueryHandler(IAccountingUnitOfWork unitOfWork, ILogger<GetTrialBalanceQueryHandler> logger) : IRequestHandler<GetTrialBalanceQuery, AppResponse<TrialBalanceResponse>>
+internal class GetTrialBalanceQueryHandler(IAccountingUnitOfWork unitOfWork, TimeProvider clock, ILogger<GetTrialBalanceQueryHandler> logger) : IRequestHandler<GetTrialBalanceQuery, AppResponse<TrialBalanceResponse>>
 {
     private readonly IAccountingUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILogger<GetTrialBalanceQueryHandler> _logger = logger;
@@ -20,7 +21,8 @@ internal class GetTrialBalanceQueryHandler(IAccountingUnitOfWork unitOfWork, ILo
     public async Task<AppResponse<TrialBalanceResponse>> Handle(GetTrialBalanceQuery request, CancellationToken cancellationToken)
     {
         var accounts = await _unitOfWork.AccountRepository.ListAsync(q => q, cancellationToken);
-        var balances = await _unitOfWork.AccountRepository.GetAccountBalancesAsync(request.AsOfDate, cancellationToken);
+        var asOf = request.AsOfDate ?? KenyaTime.DateOf(clock.GetUtcNow());
+        var balances = await _unitOfWork.AccountRepository.GetAccountBalancesAsync(KenyaTime.EndOf(asOf), cancellationToken);
 
         var TrialBalanceResponse = new TrialBalanceResponse
         {
@@ -36,9 +38,9 @@ internal class GetTrialBalanceQueryHandler(IAccountingUnitOfWork unitOfWork, ILo
                     Credit = accountBalance < 0 ? System.Math.Abs(accountBalance) : 0
                 };
             })
-            .Where(r => r.Debit != 0 || r.Credit != 0)
-            .OrderBy(r => r.AccountCode)
-            .ToList()
+                .Where(r => r.Debit != 0 || r.Credit != 0)
+                .OrderBy(r => r.AccountCode)
+                .ToList()
         };
 
         return AppResponses.Success(TrialBalanceResponse with

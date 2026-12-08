@@ -3,27 +3,49 @@
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
+@inject TimeProvider Clock
 @attribute [Authorize]
 
 <PageTitle>Income Statement</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-4">Income Statement</MudText>
+<MudText Typo="Typo.h5"
+         Class="mb-4">Income Statement</MudText>
 
-<MudButton Variant="Variant.Text" Href="/accounting" Class="px-0 mb-3" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
 
-<MudPaper Class="pa-4 mb-4" Elevation="1">
+<MudPaper Class="pa-4 mb-4"
+          Elevation="1">
     <MudGrid>
-        <MudItem xs="12" md="3">
-            <MudDatePicker Margin="Margin.Dense" Variant="Variant.Outlined" Label="Start Date" @bind-Date="StartDate" />
+        <MudItem xs="12"
+                 md="3">
+            <MudDatePicker Margin="Margin.Dense"
+                           Variant="Variant.Outlined"
+                           Label="Start Date"
+                           @bind-Date="StartDate" />
         </MudItem>
-        <MudItem xs="12" md="3">
-            <MudDatePicker Margin="Margin.Dense" Variant="Variant.Outlined" Label="End Date" @bind-Date="EndDate" />
+        <MudItem xs="12"
+                 md="3">
+            <MudDatePicker Margin="Margin.Dense"
+                           Variant="Variant.Outlined"
+                           Label="End Date"
+                           @bind-Date="EndDate" />
         </MudItem>
-        <MudItem xs="12" md="4" Class="d-flex align-end">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadReport" Disabled="IsLoading" StartIcon="@Icons.Material.Filled.Assessment">
+        <MudItem xs="12"
+                 md="4"
+                 Class="d-flex align-end">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       OnClick="LoadReport"
+                       Disabled="IsLoading"
+                       StartIcon="@Icons.Material.Filled.Assessment">
                 @if (IsLoading)
                 {
-                    <MudProgressCircular Class="ms-n1" Indeterminate="true"/>
+                    <MudProgressCircular Class="ms-n1"
+                                         Indeterminate="true" />
                     <MudText Class="ms-2">Loading</MudText>
                 }
                 else
@@ -37,7 +59,12 @@
 
 @if (ReportData != null)
 {
-    <MudTable Items="ReportData.Incomes.Concat(ReportData.Expenses)" Hover="true" Breakpoint="Breakpoint.Sm" Loading="@IsLoading" Dense="true" Elevation="1">
+    <MudTable Items="ReportData.Incomes.Concat(ReportData.Expenses)"
+              Hover="true"
+              Breakpoint="Breakpoint.Sm"
+              Loading="@IsLoading"
+              Dense="true"
+              Elevation="1">
         <HeaderContent>
             <MudTh>Account Code</MudTh>
             <MudTh>Account Name</MudTh>
@@ -50,25 +77,42 @@
             <MudTd DataLabel="Type">
                 @(ReportData.Incomes.Contains(context) ? "Revenue" : "Expense")
             </MudTd>
-            <MudTd DataLabel="Balance" Style="text-align:right">@context.Balance.ToString("N2")</MudTd>
+            <MudTd DataLabel="Balance"
+                   Style="text-align:right">@context.Balance.ToString("N2")</MudTd>
         </RowTemplate>
         <FooterContent>
             <MudTFootRow>
-                <MudTd></MudTd>
-                <MudTd></MudTd>
-                <MudTd><strong>Total Revenue</strong></MudTd>
-                <MudTd Style="text-align:right"><strong>@ReportData.TotalIncome.ToString("N2")</strong></MudTd>
+                <MudTd>
+                </MudTd>
+                <MudTd>
+                </MudTd>
+                <MudTd>
+                    <strong>Total Revenue</strong>
+                </MudTd>
+                <MudTd Style="text-align:right">
+                    <strong>@ReportData.TotalIncome.ToString("N2")</strong>
+                </MudTd>
             </MudTFootRow>
             <MudTFootRow>
-                <MudTd></MudTd>
-                <MudTd></MudTd>
-                <MudTd><strong>Total Expense</strong></MudTd>
-                <MudTd Style="text-align:right"><strong>@ReportData.TotalExpense.ToString("N2")</strong></MudTd>
+                <MudTd>
+                </MudTd>
+                <MudTd>
+                </MudTd>
+                <MudTd>
+                    <strong>Total Expense</strong>
+                </MudTd>
+                <MudTd Style="text-align:right">
+                    <strong>@ReportData.TotalExpense.ToString("N2")</strong>
+                </MudTd>
             </MudTFootRow>
             <MudTFootRow>
-                <MudTd></MudTd>
-                <MudTd></MudTd>
-                <MudTd><strong>Net Surplus</strong></MudTd>
+                <MudTd>
+                </MudTd>
+                <MudTd>
+                </MudTd>
+                <MudTd>
+                    <strong>Net Surplus</strong>
+                </MudTd>
                 <MudTd Style="text-align:right">
                     <strong style="color: @(ReportData.NetSurplus >= 0 ? "green" : "red")">
                         @ReportData.NetSurplus.ToString("N2")
@@ -80,13 +124,16 @@
 }
 
 @code {
-    private DateTime? StartDate { get; set; } = new DateTime(DateTime.Today.Year, 1, 1);
-    private DateTime? EndDate { get; set; } = DateTime.Today;
+    private DateTime? StartDate { get; set; }
+    private DateTime? EndDate { get; set; }
     private bool IsLoading { get; set; }
     private IncomeStatementResponse? ReportData;
 
     protected override async Task OnInitializedAsync()
     {
+        var today = Clock.GetUtcNow().ToOffset(TimeSpan.FromHours(3)).Date;
+        StartDate = new DateTime(today.Year, 1, 1);
+        EndDate = today;
         await LoadReport();
     }
 
@@ -95,10 +142,9 @@
         IsLoading = true;
         try
         {
-            var startOffset = StartDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(StartDate.Value, DateTimeKind.Utc)) : (DateTimeOffset?)null;
-            var endOffset = EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(EndDate.Value, DateTimeKind.Utc)) : (DateTimeOffset?)null;
-                
-            var response = await FinanceService.GetIncomeStatementAsync(startOffset, endOffset);
+            var start = StartDate is { } first ? DateOnly.FromDateTime(first) : (DateOnly?)null;
+            var end = EndDate is { } last ? DateOnly.FromDateTime(last) : (DateOnly?)null;
+            var response = await FinanceService.GetIncomeStatementAsync(start, end);
             if (response.IsSuccess && response.Data != null)
             {
                 ReportData = response.Data;

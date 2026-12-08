@@ -3,24 +3,42 @@
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
+@inject TimeProvider Clock
 @attribute [Authorize]
 
 <PageTitle>Trial Balance</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-4">Trial Balance</MudText>
+<MudText Typo="Typo.h5"
+         Class="mb-4">Trial Balance</MudText>
 
-<MudButton Variant="Variant.Text" Href="/accounting" Class="px-0 mb-3" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
 
-<MudPaper Class="pa-4 mb-4" Elevation="1">
+<MudPaper Class="pa-4 mb-4"
+          Elevation="1">
     <MudGrid>
-        <MudItem xs="12" md="4">
-            <MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" Label="As Of Date" @bind-Date="AsOfDate" />
+        <MudItem xs="12"
+                 md="4">
+            <MudDatePicker Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Label="As Of Date"
+                           @bind-Date="AsOfDate" />
         </MudItem>
-        <MudItem xs="12" md="4" Class="d-flex align-end">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadReport" Disabled="IsLoading" StartIcon="@Icons.Material.Filled.Assessment">
+        <MudItem xs="12"
+                 md="4"
+                 Class="d-flex align-end">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       OnClick="LoadReport"
+                       Disabled="IsLoading"
+                       StartIcon="@Icons.Material.Filled.Assessment">
                 @if (IsLoading)
                 {
-                    <MudProgressCircular Class="ms-n1" Indeterminate="true"/>
+                    <MudProgressCircular Class="ms-n1"
+                                         Indeterminate="true" />
                     <MudText Class="ms-2">Loading</MudText>
                 }
                 else
@@ -52,15 +70,24 @@
             <RowTemplate>
                 <MudTd DataLabel="Account Code">@context.AccountCode</MudTd>
                 <MudTd DataLabel="Account Name">@context.AccountName</MudTd>
-                <MudTd DataLabel="Debit" Style="text-align:right">@context.Debit.ToString("N2")</MudTd>
-                <MudTd DataLabel="Credit" Style="text-align:right">@context.Credit.ToString("N2")</MudTd>
+                <MudTd DataLabel="Debit"
+                       Style="text-align:right">@context.Debit.ToString("N2")</MudTd>
+                <MudTd DataLabel="Credit"
+                       Style="text-align:right">@context.Credit.ToString("N2")</MudTd>
             </RowTemplate>
             <FooterContent>
                 <MudTFootRow>
-                    <MudTd></MudTd>
-                    <MudTd><strong>Total</strong></MudTd>
-                    <MudTd Style="text-align:right"><strong>@ReportData.TotalDebit.ToString("N2")</strong></MudTd>
-                    <MudTd Style="text-align:right"><strong>@ReportData.TotalCredit.ToString("N2")</strong></MudTd>
+                    <MudTd>
+                    </MudTd>
+                    <MudTd>
+                        <strong>Total</strong>
+                    </MudTd>
+                    <MudTd Style="text-align:right">
+                        <strong>@ReportData.TotalDebit.ToString("N2")</strong>
+                    </MudTd>
+                    <MudTd Style="text-align:right">
+                        <strong>@ReportData.TotalCredit.ToString("N2")</strong>
+                    </MudTd>
                 </MudTFootRow>
             </FooterContent>
         </MudTable>
@@ -68,12 +95,13 @@
 }
 
 @code {
-    private DateTime? AsOfDate { get; set; } = DateTime.Today;
+    private DateTime? AsOfDate { get; set; }
     private bool IsLoading { get; set; }
     private TrialBalanceResponse? ReportData;
 
     protected override async Task OnInitializedAsync()
     {
+        AsOfDate = Clock.GetUtcNow().ToOffset(TimeSpan.FromHours(3)).Date;
         await LoadReport();
     }
 
@@ -82,11 +110,8 @@
         IsLoading = true;
         try
         {
-            var offset = AsOfDate.HasValue 
-                ? new DateTimeOffset(DateTime.SpecifyKind(AsOfDate.Value, DateTimeKind.Utc)) 
-                : DateTimeOffset.UtcNow;
-                
-            var response = await FinanceService.GetTrialBalanceAsync(offset);
+            var asOf = AsOfDate is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
+            var response = await FinanceService.GetTrialBalanceAsync(asOf);
             if (response.IsSuccess && response.Data != null)
             {
                 ReportData = response.Data;

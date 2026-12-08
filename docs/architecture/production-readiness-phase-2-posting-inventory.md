@@ -69,6 +69,8 @@ A year cannot be locked while postings have failed or its savings interest is wa
 
 No closing entry moves the year's surplus to retained earnings: the balance sheet works it out from all income and expenses to date.
 
+The trial balance, income statement and balance sheet take calendar dates (`DateOnly`) and cover whole days in Kenya, as the lock does.
+
 ## Inventory
 
 | Operation (command / job) | Context | Event published | Accounting consumer | Mapping code | Ledger result |

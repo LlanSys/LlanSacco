@@ -9,7 +9,7 @@ internal class WithdrawFromDepositCommandValidator : AbstractValidator<WithdrawF
     public WithdrawFromDepositCommandValidator()
     {
         RuleFor(x => x.AccountId).NotEmpty();
-        RuleFor(x => x.Request.Amount).GreaterThan(0);
+        RuleFor(x => x.Request.Amount).GreaterThan(0).PrecisionScale(18, 2, ignoreTrailingZeros: true);
         RuleFor(x => x.Request.Reference).MaximumLength(100);
     }
 }

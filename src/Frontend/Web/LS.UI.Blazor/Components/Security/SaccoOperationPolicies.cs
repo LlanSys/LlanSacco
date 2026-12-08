@@ -16,6 +16,7 @@ public static class SaccoOperationPolicies
             "hr.payroll.view", "hr.payroll.run", "hr.payroll.close", "hr.payroll.settings",
             "applications.create", "applications.view", "applications.approve", "applications.disburse",
             "products.view", "products.manage", "banking-products.view", "banking-products.manage", "banking-accounts.view",
+            "banking-accounts.open", "banking-transactions.post", "teller-tills.manage", "vault-transfers.create",
             "dividends.view", "dividends.manage", "dividends.approve",
             "sign_in.view"
         ];

@@ -28,7 +28,7 @@ public static class SavingsInterestMath
     public static DateTimeOffset EndOfDay(DateOnly date) =>
         new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), KenyaOffset).ToUniversalTime();
 
-    public static decimal Daily(decimal closingBalance, decimal rate, int year) => Round(closingBalance * rate / 100m / DaysInYear(year));
+    public static decimal Daily(decimal closingBalance, decimal rate, int daysInYear) => Round(closingBalance * rate / 100m / daysInYear);
 
     /// <summary>Accounts whose transactions do not add up to their balance, so their daily balances cannot be trusted.</summary>
     public static int CountUnreconciled(IEnumerable<SavingsAccountMovement> movements) =>
@@ -37,11 +37,11 @@ public static class SavingsInterestMath
 
     public static IReadOnlyList<SavingsInterestDue> ForYear(
         IEnumerable<SavingsAccountMovement> movements,
-        int year,
+        FinancialYear year,
         decimal rate,
         decimal withholdingTaxRate)
     {
-        var days = DaysInYear(year);
+        var days = year.Days;
         var due = new List<SavingsInterestDue>();
 
         foreach (var account in movements.GroupBy(movement => movement.AccountId))
@@ -58,13 +58,13 @@ public static class SavingsInterestMath
 
                 var date = KenyaDate(occurredAt);
 
-                if (date.Year > year)
+                if (date > year.End)
                 {
                     continue;
                 }
 
                 // Interest already credited for this year is part of the year's interest, not of the balance that earns it.
-                if (date.Year == year && movement.Type == SavingsTransactionType.Interest
+                if (date >= year.Start && movement.Type == SavingsTransactionType.Interest
                     && movement.Reference?.StartsWith(DailyCreditPrefix, StringComparison.Ordinal) == true)
                 {
                     alreadyCredited += movement.Amount ?? 0;
@@ -72,7 +72,7 @@ public static class SavingsInterestMath
                 }
 
                 // A transaction counts in the closing balance of its own day and of every later day in the year.
-                var daysHeld = date.Year < year ? days : days - date.DayOfYear + 1;
+                var daysHeld = date < year.Start ? days : year.End.DayNumber - date.DayNumber + 1;
                 balanceDays += Signed(movement) * daysHeld;
             }
 
@@ -91,8 +91,6 @@ public static class SavingsInterestMath
 
         return due;
     }
-
-    private static int DaysInYear(int year) => DateTime.IsLeapYear(year) ? 366 : 365;
 
     private static decimal Signed(SavingsAccountMovement movement)
     {

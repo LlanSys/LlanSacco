@@ -1,4 +1,4 @@
-using LS.Application.Features.Banking.Deposits.Handlers;
+using LS.Application.Contracts.Interfaces.Common;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Deposits.Entities;
 using LS.Domain.Features.Banking.Deposits.Enums;
@@ -6,10 +6,6 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Banking.Deposits.Dtos;
 using MediatR;
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Deposits.Commands;
 
@@ -17,14 +13,32 @@ public record DepositToAccountCommand(Guid AccountId, DepositTransactionRequest 
 
 internal class DepositToAccountCommandHandler(
     IBankingUnitOfWork unitOfWork,
-    ICurrentActorProvider actorProvider) 
+    ICurrentActorProvider actorProvider,
+    ICurrentTenantProvider tenantProvider,
+    IContextEventPublisher<IBankingUnitOfWork> publisher,
+    TimeProvider clock)
     : IRequestHandler<DepositToAccountCommand, AppResponse<DepositTransactionResponse>>
 {
-    public async Task<AppResponse<DepositTransactionResponse>> Handle(DepositToAccountCommand command, CancellationToken cancellationToken)
+    public Task<AppResponse<DepositTransactionResponse>> Handle(DepositToAccountCommand command, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteInTransactionWithRetryAsync(
+            () => DepositAsync(command, cancellationToken),
+            cancellationToken: cancellationToken,
+            shouldCommit: response => response.IsSuccess);
+
+    private async Task<AppResponse<DepositTransactionResponse>> DepositAsync(
+        DepositToAccountCommand command,
+        CancellationToken cancellationToken)
     {
         var request = command.Request;
+        var tenantId = tenantProvider.TenantId;
 
-        var account = await unitOfWork.DepositAccountRepository.FindByIdAsync(command.AccountId, cancellationToken);
+        if (tenantId == Guid.Empty)
+        {
+            return AppResponses.Failure<DepositTransactionResponse>(AppError.Forbidden("A tenant is required."));
+        }
+
+        var account = await unitOfWork.DepositAccountRepository.FindByIdAsync(command.AccountId, cancellationToken).ConfigureAwait(false);
+
         if (account == null)
         {
             return AppResponses.NotFound<DepositTransactionResponse>("Deposit account not found.");
@@ -35,8 +49,43 @@ internal class DepositToAccountCommandHandler(
             return AppResponses.Failure<DepositTransactionResponse>("Cannot deposit into an inactive account.");
         }
 
-        // Only allow deposits if the product allows it. E.g. Fixed deposits might only allow initial deposit.
-        // For now, we'll just process the deposit.
+        var product = await unitOfWork.DepositProductRepository.FindByIdAsync(account.DepositProductId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (product == null)
+        {
+            return AppResponses.NotFound<DepositTransactionResponse>("Deposit product associated with this account not found.");
+        }
+
+        var now = clock.GetUtcNow();
+
+        if (request.Amount < product.MinimumDeposit)
+        {
+            return AppResponses.Failure<DepositTransactionResponse>(
+                AppError.BusinessRule($"The minimum deposit for {product.Name} is {product.MinimumDeposit:N2}."));
+        }
+
+        var isFunded = await unitOfWork.DepositTransactionRepository
+            .AnyAsync(t => t.DepositAccountId == account.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (product.Type == DepositType.Fixed && isFunded)
+        {
+            return AppResponses.Failure<DepositTransactionResponse>(
+                AppError.BusinessRule("A fixed deposit takes one payment. Open another fixed deposit for more money."));
+        }
+
+        if (product.Type == DepositType.Fixed)
+        {
+            account.MaturityDate = now.AddMonths(product.TermMonths); // the term starts when the money arrives
+        }
+        else if (now >= account.MaturityDate)
+        {
+            return AppResponses.Failure<DepositTransactionResponse>(
+                AppError.BusinessRule("This deposit has matured. Open a new one to keep saving."));
+        }
+
+        account.AccrueInterest(product.InterestRate, DateOnly.FromDateTime(now.UtcDateTime).AddDays(-1));
         account.Balance += request.Amount;
 
         var transaction = DepositTransaction.Create(
@@ -45,23 +94,21 @@ internal class DepositToAccountCommandHandler(
             request.Amount,
             account.Balance,
             request.Reference,
-            actorProvider.ActorId.ToString()
-        );
+            actorProvider.ActorId);
 
-        await unitOfWork.DepositTransactionRepository.CreateAsync(transaction, cancellationToken);
-        await unitOfWork.DepositAccountRepository.UpdateAsync(account, cancellationToken);
-        await unitOfWork.CompleteAsync(cancellationToken);
+        await unitOfWork.DepositTransactionRepository.CreateAsync(transaction, cancellationToken).ConfigureAwait(false);
+        await unitOfWork.DepositAccountRepository.UpdateAsync(account, cancellationToken).ConfigureAwait(false);
+        await publisher.PublishAsync(DepositJournals.Deposit(tenantId, product, transaction), cancellationToken).ConfigureAwait(false);
 
-        var response = new DepositTransactionResponse(
-            transaction.Id,
-            transaction.DepositAccountId,
-            transaction.Type.ToString(),
-            transaction.Amount,
-            transaction.BalanceAfter,
-            transaction.Reference,
-            transaction.CreatedAt
-        );
-
-        return AppResponses.Success("Deposit transaction processed successfully.", response);
+        return AppResponses.Success(
+            "Deposit transaction processed successfully.",
+            new DepositTransactionResponse(
+                transaction.Id,
+                transaction.DepositAccountId,
+                transaction.Type.ToString(),
+                transaction.Amount,
+                transaction.BalanceAfter,
+                transaction.Reference,
+                transaction.CreatedAt));
     }
 }

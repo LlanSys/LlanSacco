@@ -1,0 +1,84 @@
+@page "/banking/settings"
+@using System.Globalization
+@using LS.UI.Blazor.Features.Banking.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Shared.Messaging
+@inject IBankingOperationsService BankingOperations
+@inject ISnackbar Snackbar
+@attribute [Authorize(Policy = "dividends.view")]
+
+<PageTitle>Banking Settings</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/banking"
+           Class="px-0 mb-3">Back To Banking</MudButton>
+<MudText Typo="Typo.h5"
+         Class="mb-4">Banking Settings</MudText>
+
+<MudPaper Class="poc-panel pa-4"
+          Elevation="0"
+          Style="max-width: 520px;">
+    @if (_loaded)
+    {
+        <MudNumericField @bind-Value="_taxRate"
+                         Label="Withholding tax on interest (%)"
+                         HelperText="Kenya's rate for interest paid to resident individuals is 15%."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
+        <MudSelect T="int"
+                   @bind-Value="_endMonth"
+                   Label="Financial year ends in"
+                   HelperText="Cannot change once yearly interest has been prepared.">
+            @for (var month = 1; month <= 12; month++)
+            {
+                var value = month;
+                <MudSelectItem T="int"
+                               Value="@value">@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(value)</MudSelectItem>
+            }
+        </MudSelect>
+        <AuthorizeView Policy="dividends.manage"
+                       Context="managePermission">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Success"
+                       Class="mt-4"
+                       Disabled="_saving"
+                       OnClick="SaveAsync">Save</MudButton>
+        </AuthorizeView>
+    }
+</MudPaper>
+
+@code {
+    private bool _loaded;
+    private bool _saving;
+    private decimal _taxRate;
+    private int _endMonth = 12;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await BankingOperations.GetSettingsAsync();
+
+        if (result.IsSuccess && result.Data is { } settings)
+        {
+            _taxRate = settings.InterestTaxRate;
+            _endMonth = settings.FinancialYearEndMonth;
+            _loaded = true;
+        }
+        else
+        {
+            Snackbar.Add(UserMessageSanitizer.Normalize(result.Error?.Message, "The settings could not be loaded."), Severity.Error);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        var result = await BankingOperations.SaveSettingsAsync(new(_taxRate, _endMonth));
+        _saving = false;
+
+        Snackbar.Add(
+            result.IsSuccess ? "Settings saved." : UserMessageSanitizer.Normalize(result.Error?.Message, "The settings could not be saved."),
+            result.IsSuccess ? Severity.Success : Severity.Error);
+    }
+}

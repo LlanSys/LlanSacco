@@ -4,6 +4,7 @@
 @using LS.UI.Blazor.Features.Banking.Contracts.Interfaces
 @using LS.UI.Blazor.Features.Shared.Messaging
 @inject ISavingsService SavingsService
+@inject IBankingOperationsService BankingOperations
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject TimeProvider Clock
@@ -178,25 +179,20 @@
         </MudSelect>
         <MudNumericField @bind-Value="_year"
                          Label="Year"
-                         HelperText="The year must have ended." />
+                         HelperText="The calendar year the financial year ended in." />
         <MudNumericField @bind-Value="_rate"
                          Label="Approved yearly rate (%)"
                          Format="N2"
                          Min="0M"
                          Max="100M" />
-        <MudNumericField T="decimal?"
-                         @bind-Value="_taxRate"
-                         Label="Withholding tax (%)"
-                         HelperText="Confirm the current rate with your tax adviser."
-                         Format="N2"
-                         Min="0M"
-                         Max="100M" />
+        <MudText Typo="Typo.body2"
+                 Class="mt-3">Withholding tax: @_taxRate.ToString("0.##")%, from <MudLink Href="/banking/settings">Banking Settings</MudLink>.</MudText>
     </DialogContent>
     <DialogActions>
         <CancelButton OnClick="@(() => _prepareOpen = false)" />
         <MudButton Variant="Variant.Filled"
                    Color="Color.Success"
-                   Disabled="@(_busy || _productId == Guid.Empty || _rate <= 0 || _taxRate is null)"
+                   Disabled="@(_busy || _productId == Guid.Empty || _rate <= 0)"
                    OnClick="PrepareAsync">Prepare</MudButton>
     </DialogActions>
 </MudDialog>
@@ -242,7 +238,7 @@
     private Guid _productId;
     private int _year;
     private decimal _rate;
-    private decimal? _taxRate;
+    private decimal _taxRate;
     private string _approvalReference = string.Empty;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
@@ -274,17 +270,26 @@
             return;
         }
 
+        var settings = await BankingOperations.GetSettingsAsync();
+
+        if (!settings.IsSuccess || settings.Data is null)
+        {
+            ShowError(settings.Error?.Message, "The banking settings could not be loaded.");
+            return;
+        }
+
         _products = products.Data.ToList();
         _productId = Guid.Empty;
-        _year = Clock.GetUtcNow().Year - 1;
+        var today = Clock.GetUtcNow();
+        _year = today.Month <= settings.Data.FinancialYearEndMonth ? today.Year - 1 : today.Year;
         _rate = 0;
-        _taxRate = null;
+        _taxRate = settings.Data.InterestTaxRate;
         _prepareOpen = true;
     }
 
     private async Task PrepareAsync()
     {
-        if (await RunAsync(() => SavingsService.PrepareInterestAsync(new(_productId, _year, _rate, _taxRate ?? 0)), "Interest prepared for approval."))
+        if (await RunAsync(() => SavingsService.PrepareInterestAsync(new(_productId, _year, _rate)), "Interest prepared for approval."))
         {
             _prepareOpen = false;
         }

@@ -1,0 +1,132 @@
+@using LS.SharedKernel.Dtos.Banking.FOSA
+@using LS.UI.Blazor.Features.Banking.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Shared.Messaging
+@inject IBankingOperationsService BankingOperations
+@inject IAuthSession AuthSession
+@inject ISnackbar Snackbar
+
+@if (_loading)
+{
+    <MudProgressCircular Color="Color.Primary"
+                         Indeterminate="true" />
+}
+else if (_account is null)
+{
+    <MudText Class="my-3">This member has no FOSA account.</MudText>
+    <AuthorizeView Policy="banking-accounts.open"
+                   Context="openPermission">
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="_busy"
+                   OnClick="OpenAccountAsync">Open FOSA account</MudButton>
+    </AuthorizeView>
+}
+else
+{
+    <MudText Typo="Typo.subtitle1"
+             Class="my-3">@_account.AccountNumber: @_account.Balance.ToString("N2")</MudText>
+    <AuthorizeView Policy="banking-transactions.post"
+                   Context="postPermission">
+        @if (_till is null)
+        {
+            <MudAlert Severity="Severity.Info"
+                      Dense="true">Open your till on the <MudLink Href="/banking/tellers">Tellers</MudLink> page to pay cash in or out.</MudAlert>
+        }
+        else
+        {
+            <div style="max-width: 420px;">
+                <MudText Typo="Typo.body2">Using @_till.Name, which holds @_till.CurrentBalance.ToString("N2").</MudText>
+                <MudNumericField @bind-Value="_amount"
+                                 Label="Amount"
+                                 Format="N2"
+                                 Min="0M"
+                                 Immediate="true" />
+                <MudTextField @bind-Value="_reference"
+                              Label="Receipt number"
+                              MaxLength="100"
+                              Immediate="true" />
+                <div class="d-flex gap-2 mt-3">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Success"
+                               Disabled="@(!CanPost)"
+                               OnClick="@(() => PostAsync("CashDeposit"))">Cash in</MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@(!CanPost)"
+                               OnClick="@(() => PostAsync("CashWithdrawal"))">Cash out</MudButton>
+                </div>
+            </div>
+        }
+    </AuthorizeView>
+}
+
+@code {
+    [Parameter] public Guid MemberId { get; set; }
+
+    private FosaAccountResponse? _account;
+    private TillResponse? _till;
+    private bool _loading = true;
+    private bool _busy;
+    private decimal _amount;
+    private string _reference = string.Empty;
+
+    private bool CanPost => !_busy && _amount > 0 && !string.IsNullOrWhiteSpace(_reference);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var accounts = await BankingOperations.GetFosaAccountsAsync(MemberId);
+        var desk = await BankingOperations.GetTellerDeskAsync();
+
+        if (!accounts.IsSuccess || !desk.IsSuccess)
+        {
+            ShowError(accounts.Error?.Message ?? desk.Error?.Message, "The FOSA account could not be loaded.");
+        }
+
+        _account = accounts.Data?.FirstOrDefault();
+        _till = desk.Data?.Tills.FirstOrDefault(t => t.Status == "Open"
+            && string.Equals(t.TellerUserId?.ToString(), AuthSession.CurrentUser?.AppUserId, StringComparison.OrdinalIgnoreCase));
+        _loading = false;
+    }
+
+    private async Task OpenAccountAsync()
+    {
+        _busy = true;
+        var result = await BankingOperations.OpenFosaAccountAsync(new(MemberId));
+        _busy = false;
+
+        if (!result.IsSuccess)
+        {
+            ShowError(result.Error?.Message, "The account could not be opened.");
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task PostAsync(string type)
+    {
+        if (_account is null || _till is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        var result = await BankingOperations.PostCounterCashAsync(new(_till.Id, _account.Id, type, _amount, _reference.Trim()));
+        _busy = false;
+
+        if (!result.IsSuccess)
+        {
+            ShowError(result.Error?.Message, "The cash could not be recorded.");
+            return;
+        }
+
+        Snackbar.Add("Cash recorded.", Severity.Success);
+        _amount = 0;
+        _reference = string.Empty;
+        await LoadAsync();
+    }
+
+    private void ShowError(string? message, string fallback) =>
+        Snackbar.Add(UserMessageSanitizer.Normalize(message, fallback), Severity.Error);
+}

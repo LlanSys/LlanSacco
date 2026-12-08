@@ -1,6 +1,7 @@
 using LS.Domain.Features.Banking.FOSA.Contracts.Repositories;
 using LS.Domain.Features.Banking.Deposits.Contracts.Repositories;
 using LS.Domain.Features.Banking.Savings.Contracts.Repositories;
+using LS.Domain.Features.Banking.Settings.Contracts.Repositories;
 using LS.Domain.Features.Banking.Shares.Contracts.Repositories;
 using LS.Domain.Shared.Contracts;
 using LS.Domain.Features.Banking.GuarantorReservations.Contracts.Repositories;
@@ -33,4 +34,7 @@ public interface IBankingUnitOfWork : ITransactionalUnitOfWork
     ITillBalancingRecordRepository TillBalancingRecordRepository { get; }
     IFosaTransactionRepository FosaTransactionRepository { get; }
     IVaultTransferRepository VaultTransferRepository { get; }
+    ICashMovementRepository CashMovementRepository { get; }
+
+    IBankingSettingsRepository BankingSettingsRepository { get; }
 }

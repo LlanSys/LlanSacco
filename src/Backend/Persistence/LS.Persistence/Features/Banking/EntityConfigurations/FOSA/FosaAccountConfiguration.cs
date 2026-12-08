@@ -22,9 +22,9 @@ internal sealed class FosaAccountConfiguration : IEntityTypeConfiguration<FosaAc
         builder.Property(x => x.OverdraftLimit)
             .HasPrecision(18, 4);
 
-        builder.HasIndex(x => x.AccountNumber)
+        builder.HasIndex(x => new { x.TenantId, x.AccountNumber })
             .IsUnique();
-            
+
         builder.HasIndex(x => x.MemberId);
     }
 }

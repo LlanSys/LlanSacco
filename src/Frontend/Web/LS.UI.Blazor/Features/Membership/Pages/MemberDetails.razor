@@ -121,6 +121,26 @@ else
             </dl>
         </MudTabPanel>
 
+        <MudTabPanel Text="Savings">
+            <AuthorizeView Policy="banking-accounts.view"
+                           Context="savingsPermission">
+                <Authorized>
+                    <LS.UI.Blazor.Features.Banking.Pages.MemberSavings MemberId="@_member.Id" />
+                </Authorized>
+                <NotAuthorized>You do not have access to members' accounts.</NotAuthorized>
+            </AuthorizeView>
+        </MudTabPanel>
+
+        <MudTabPanel Text="FOSA">
+            <AuthorizeView Policy="banking-accounts.view"
+                           Context="fosaPermission">
+                <Authorized>
+                    <LS.UI.Blazor.Features.Banking.Components.MemberFosa MemberId="@_member.Id" />
+                </Authorized>
+                <NotAuthorized>You do not have access to members' accounts.</NotAuthorized>
+            </AuthorizeView>
+        </MudTabPanel>
+
         <MudTabPanel Text="Shares">
             <LS.UI.Blazor.Features.Banking.Pages.MemberShares MemberId="@_member.Id" />
         </MudTabPanel>

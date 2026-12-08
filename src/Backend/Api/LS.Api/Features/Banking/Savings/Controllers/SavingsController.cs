@@ -40,4 +40,10 @@ public class SavingsController(IMediator mediator) : BaseController
         var response = await mediator.Send(new WithdrawSavingsCommand(request)).ConfigureAwait(false);
         return HandleResponse(response);
     }
+
+    /// <summary>Pays out the whole balance and closes the account.</summary>
+    [HttpPost("accounts/{accountId:guid}/close")]
+    [RequirePermission("banking-transactions.post")]
+    public async Task<IActionResult> Close(Guid accountId, CloseSavingsAccountRequest request, CancellationToken ct) =>
+        HandleResponse(await mediator.Send(new CloseSavingsAccountCommand(accountId, request), ct));
 }

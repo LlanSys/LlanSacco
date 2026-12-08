@@ -16,6 +16,7 @@ internal class OpenTillCommandHandler(IBankingUnitOfWork unitOfWork) : IRequestH
     public async Task<AppResponse<bool>> Handle(OpenTillCommand request, CancellationToken cancellationToken)
     {
         var till = await unitOfWork.TellerTillRepository.FindByIdAsync(request.TellerTillId, cancellationToken).ConfigureAwait(false);
+
         if (till is null)
         {
             return AppResponses.NotFound<bool>("Teller till not found.");
@@ -24,6 +25,13 @@ internal class OpenTillCommandHandler(IBankingUnitOfWork unitOfWork) : IRequestH
         if (till.Status == TillStatus.Open)
         {
             return AppResponses.Failure<bool>("Teller till is already open.");
+        }
+
+        if (await unitOfWork.TellerTillRepository
+            .AnyAsync(t => t.Status == TillStatus.Open && t.AssignedTellerUserId == request.TellerUserId, cancellationToken)
+            .ConfigureAwait(false))
+        {
+            return AppResponses.Failure<bool>(AppError.BusinessRule("This teller already has an open till."));
         }
 
         till.AssignedTellerUserId = request.TellerUserId;

@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.Contracts;
+using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
@@ -28,6 +29,7 @@ internal sealed class RecordOpeningSavingsBalanceCommandHandler(
     public async Task<AppResponse<Guid>> Handle(RecordOpeningSavingsBalanceCommand request, CancellationToken cancellationToken)
     {
         var tenantId = tenantProvider.TenantId;
+
         if (tenantId == Guid.Empty)
         {
             return AppResponses.Failure<Guid>(AppError.Forbidden("A tenant is required."));
@@ -35,11 +37,15 @@ internal sealed class RecordOpeningSavingsBalanceCommandHandler(
 
         var prior = await unitOfWork.SavingsTransactionRepository.FirstOrDefaultAsync(
             t => t.TenantId == tenantId && t.Type == SavingsTransactionType.Opening && t.ExternalReferenceId == request.Reference,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)
+            .ConfigureAwait(false);
+
         if (prior is not null)
         {
             var priorAccount = await unitOfWork.SavingsAccountRepository.FirstOrDefaultAsync(
-                a => a.TenantId == tenantId && a.Id == prior.SavingsAccountId, cancellationToken).ConfigureAwait(false);
+                a => a.TenantId == tenantId && a.Id == prior.SavingsAccountId, cancellationToken)
+                .ConfigureAwait(false);
+
             return priorAccount is not null && priorAccount.MemberId == request.MemberId
                 && priorAccount.SavingsProductId == request.SavingsProductId && prior.Amount == request.Amount
                 ? AppResponses.Success(priorAccount.Id)
@@ -47,7 +53,9 @@ internal sealed class RecordOpeningSavingsBalanceCommandHandler(
         }
 
         var product = await unitOfWork.SavingsProductRepository.FirstOrDefaultAsync(
-            p => p.TenantId == tenantId && p.Id == request.SavingsProductId, cancellationToken).ConfigureAwait(false);
+            p => p.TenantId == tenantId && p.Id == request.SavingsProductId, cancellationToken)
+            .ConfigureAwait(false);
+
         if (product is null)
         {
             return AppResponses.NotFound<Guid>("Savings product not found.");
@@ -55,14 +63,18 @@ internal sealed class RecordOpeningSavingsBalanceCommandHandler(
 
         var account = await unitOfWork.SavingsAccountRepository.FirstOrDefaultAsync(
             a => a.TenantId == tenantId && a.MemberId == request.MemberId && a.SavingsProductId == request.SavingsProductId,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)
+            .ConfigureAwait(false);
+
         var isNew = account is null;
 
         if (account is not null)
         {
             // The opening balance must be the account's first entry, or later activity would be counted twice.
             var hasActivity = account.Balance != 0 || await unitOfWork.SavingsTransactionRepository.FirstOrDefaultAsync(
-                t => t.SavingsAccountId == account.Id, cancellationToken).ConfigureAwait(false) is not null;
+                t => t.SavingsAccountId == account.Id, cancellationToken)
+                .ConfigureAwait(false) is not null;
+
             if (hasActivity)
             {
                 return AppResponses.Conflict<Guid>("The savings account already has activity; an opening balance must be its first entry.");
@@ -81,6 +93,9 @@ internal sealed class RecordOpeningSavingsBalanceCommandHandler(
             $"Opening balance at cutover {request.Cutoff:yyyy-MM-dd}",
             request.Reference,
             actor);
+
+        // However late it is loaded, the balance earns from the day after the cutover.
+        transaction.EffectiveAt = SavingsInterestMath.EndOfDay(SavingsInterestMath.KenyaDate(request.Cutoff));
 
         if (isNew)
         {

@@ -106,7 +106,7 @@
                            Label="Control account"
                            @bind-Value="_form.ControlAccountId"
                            Required="true"
-                           HelperText="Loans and channels: Asset. Savings and deposits: Liability. Shares: Equity. Fee income: Revenue.">
+                           HelperText="Loans, channels, cash and shortages: Asset. Savings, deposits, payables and overages: Liability. Shares: Equity. Fees and penalties: Revenue.">
                     @foreach (var account in Accounts)
                     {
                         <MudSelectItem T="Guid?"
@@ -157,9 +157,19 @@
     private const string FeeIncome = "FEE_INCOME";
     private const string InterestPayable = "INTEREST_PAYABLE";
     private const string WithholdingTaxPayable = "WITHHOLDING_TAX_PAYABLE";
-    private static readonly string[] Subjects = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, DefaultChannel, FeeIncome, InterestPayable, WithholdingTaxPayable];
+    private const string PenaltyIncome = "PENALTY_INCOME";
+    private const string CashInHand = "CASH_IN_HAND";
+    private const string CurrentAccounts = "CURRENT_ACCOUNTS";
+    private const string CashShortages = "CASH_SHORTAGES";
+    private const string CashOverages = "CASH_OVERAGES";
+    private static readonly string[] TenantWideSubjects =
+    [
+        DefaultChannel, FeeIncome, InterestPayable, WithholdingTaxPayable, PenaltyIncome, CashInHand, CurrentAccounts, CashShortages,
+        CashOverages
+    ];
+    private static readonly string[] Subjects = [LoanProduct, SavingsProduct, DepositProduct, ShareProduct, .. TenantWideSubjects];
 
-    private static bool IsTenantWide(string subject) => subject is DefaultChannel or FeeIncome or InterestPayable or WithholdingTaxPayable;
+    private static bool IsTenantWide(string subject) => TenantWideSubjects.Contains(subject);
 
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
 
@@ -233,6 +243,16 @@
             return "All fees without their own account";
         }
 
+        if (subject is CashInHand or CashShortages or CashOverages)
+        {
+            return "All tills and vaults";
+        }
+
+        if (subject == CurrentAccounts)
+        {
+            return "All FOSA accounts";
+        }
+
         if (IsTenantWide(subject))
         {
             return "All products";
@@ -251,6 +271,11 @@
         FeeIncome => "Fee income",
         InterestPayable => "Interest payable to members",
         WithholdingTaxPayable => "Withholding tax payable",
+        PenaltyIncome => "Penalty income",
+        CashInHand => "Cash in hand",
+        CurrentAccounts => "FOSA accounts",
+        CashShortages => "Till shortages",
+        CashOverages => "Till overages",
         _ => subject
     };
 

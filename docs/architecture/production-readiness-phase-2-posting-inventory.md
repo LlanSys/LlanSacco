@@ -14,7 +14,7 @@ A rejection is written to `AccountingIntegrationErrors` (shown on `/accounting/d
 
 ### Journal requests
 
-New postings use a neutral contract instead of a consumer per business event, so Accounting stays free of SACCO rules. The source context builds the balanced lines and publishes `JournalPostingRequestedIntegrationEvent` in its own commit; `JournalPostingRequestedConsumer` posts them. Each line names a ledger subject: its mapped control account is used, or the standard account code the line carries when nothing is mapped. A missing or inactive account goes to the dead-letter queue. A line marked `UsesInterestAccount` takes the mapping's interest account instead. Entries are in `SavingsJournals` and `ShareJournals`.
+New postings use a neutral contract instead of a consumer per business event, so Accounting stays free of SACCO rules. The source context builds the balanced lines and publishes `JournalPostingRequestedIntegrationEvent` in its own commit; `JournalPostingRequestedConsumer` posts them. Each line names a ledger subject: its mapped control account is used, or the standard account code the line carries when nothing is mapped. A missing or inactive account goes to the dead-letter queue. A line marked `UsesInterestAccount` takes the mapping's interest account instead. Entries are in `SavingsJournals`, `ShareJournals`, `DepositJournals` and `FosaJournals`.
 
 Every active workspace without accounts gets the standard chart (`StandardChartOfAccounts`), its posting rules and bank 1010 as the default payment channel from `ChartOfAccountsSetup`, within five minutes (`WorkspaceSetupJob`). It starts with no balances. `LoanProductLedgerSetup` then links each loan product to its principal account (1110 emergency, 1120 school, 1130 asset, otherwise 1100, by product name) and to interest income 4000. Links chosen by Finance are kept. Loan postings that failed before can be retried from the dead-letter queue.
 
@@ -22,14 +22,34 @@ The entries follow common SACCO practice and have not been reviewed by an accoun
 
 ### Yearly savings interest
 
-Members earn interest on the average of each day's closing balance, including money held as a loan guarantee. Days end at midnight in Kenya, and the year is January to December.
+Members earn interest on the average of each day's closing balance, including money held as a loan guarantee. Days end at midnight in Kenya, and the year ends in the month set at `/banking/settings` (December by default). That month cannot change once yearly interest has been prepared.
 
 1. `CalculateSavingsInterestJob` records each finished day's estimated cost per product at the product's expected rate. It catches up missed days.
-2. After the year ends, staff prepare the interest at `/banking/savings-interest` with the approved rate and the withholding tax rate. Amounts come from the transactions, so preparing is refused if any account's transactions do not add up to its balance.
+2. After the year ends, staff prepare the interest at `/banking/savings-interest` with the approved rate. Tax uses the saved rate. Amounts come from the transactions, so preparing is refused if any account's transactions do not add up to its balance.
 3. Someone other than the preparer approves it, recording the AGM reference.
 4. Payment adds the interest to each member's savings account and takes the tax as a separate transaction. An interrupted payment can be run again.
 
-Closed accounts earn nothing. Opening balances earn from the day they were loaded, not from the cutover date. Interest credited daily by the old job is deducted from that year's interest. The withholding tax rate must be confirmed by a tax adviser: sources disagree on 5% or 15% for member deposits. The unfinished Dividends feature also holds a deposit interest rate; it must not pay deposit interest as well.
+A closed account earns for the days it held money; staff pay that interest out from the member's Savings tab. An opening balance earns from the day after cutover, whenever it was loaded (`SavingsTransaction.EffectiveAt`). When cutover falls mid-year, interest for the earlier months is not known to the app. Interest credited daily by the old job is deducted from that year's interest. The unfinished Dividends feature also holds a deposit interest rate; it must not pay deposit interest as well.
+
+### Withholding tax on interest
+
+The saved rate (`BankingSettings.InterestTaxRate`) starts at 15% and applies to savings and fixed deposit interest. The [Income Tax Act 2026](https://www.kra.go.ke/images/publications/Income-Tax-Act-2026.pdf), Third Schedule paragraph 5(h)(iii), sets 15% as a final tax on interest paid to resident individuals. Paragraph 5(e) sets 5% for dividends, which belongs to the unfinished Dividends feature. Some SACCOs deduct 5% on both, so each SACCO should confirm its rate with a tax adviser. The rate assumes every member is a resident individual.
+
+### Fixed deposits and teller cash
+
+A fixed deposit takes one payment of at least the product's minimum, and its term starts on that day. A recurring deposit takes payments of at least the minimum until it matures. There are no fixed deposit screens yet.
+
+Deposit interest is simple daily interest. It is calculated each night and catches up missed days. The opening day earns interest and the maturity day does not. `DepositAccount.InterestInLedger` records how much accrued interest has been posted, so interest accrued before posting existed is posted by the next run.
+
+Tax is deducted when interest is paid at maturity.
+
+Closing a till sets its balance to the cash counted. A shortage is held as recoverable (1300) and an overage as unallocated funds (2200) until Finance resolves it.
+
+Tills and vaults are managed at `/banking/tellers`. Cash comes from the bank into a vault, then from the vault to an open till. A vault's opening cash is recorded once and posts nothing, because the opening balances already include it. A teller may have one open till, and only that teller can use it to serve members (the FOSA tab on a member's page).
+
+### Past transactions
+
+The panel on `/accounting/dlq` finds savings, share, fixed deposit and teller transactions with no journal, and posts them with their original dates. It leaves out opening balances and anything from the last hour. Staff choose the first day, which must be after the opening journal and anything entered by hand, or that money is counted twice. Posting again adds nothing.
 
 ## Inventory
 
@@ -42,11 +62,15 @@ Closed accounts earn nothing. Opening balances earn from the day they were loade
 | Savings deposit (`DepositSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr payment channel (1010) / Cr member savings (2010 withdrawable, 2000 non-withdrawable) |
 | Savings withdrawal (`WithdrawSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr member savings (amount + fee) / Cr payment channel (amount) / Cr fee income (4100, fee) |
 | Savings interest (`CalculateSavingsInterestJob`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts** a daily estimate: Dr the product's interest account (5200) / Cr interest payable to members (2410). See [yearly savings interest](#yearly-savings-interest) |
-| Yearly interest approval and payment (`ApproveSavingsInterest`, `PaySavingsInterest`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: approval moves the year's cost to the approved amount (5200 against 2410, dated 31 December); payment is Dr 2410 / Cr member savings (net) / Cr withholding tax (2300) |
+| Yearly interest approval and payment (`ApproveSavingsInterest`, `PaySavingsInterest`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: approval moves the year's cost to the approved amount (5200 against 2410, dated the last day of the financial year); payment is Dr 2410 / Cr member savings (net) / Cr withholding tax (2300) |
 | Share purchase (`PurchaseShares`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking; the `SHARE_PURCHASE` mapping is unused) | **Posts**: Dr payment channel (1010) / Cr share capital (3000) |
 | Share transfer (`TransferShares`) | Banking | `ShareTransferredIntegrationEvent` | Not needed | — | No GL effect: shares move between members and total share capital is unchanged |
-| Fixed/recurring deposit in and out, maturity (`DepositToAccount`, `WithdrawFromDeposit`, `ProcessDepositMaturitiesJob`) | Banking | **None** | — | — | Nothing posted (gap D) |
-| FOSA over-the-counter (`OverTheCounterTransaction`) | Banking | **None** | — | — | Nothing posted (gap D) |
+| Fixed/recurring deposit in and out (`DepositToAccount`, `WithdrawFromDeposit`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: payment channel (1010) against fixed deposits (2020); a flat early-withdrawal penalty goes to 4200, and forfeited interest reverses its cost |
+| Deposit interest and maturity (`CalculateDepositInterestJob`, `ProcessDepositMaturitiesJob`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts** daily: Dr the product's interest account (5200) / Cr interest payable (2410). At maturity: Dr 2410 / Cr 2020 (net) / Cr withholding tax (2300). See [fixed deposits](#fixed-deposits-and-teller-cash) |
+| FOSA over-the-counter (`OverTheCounterTransaction`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: cash in hand (1000) against member savings (2010) |
+| Till closing (`CloseTill`) | Banking | `JournalPostingRequestedIntegrationEvent`, only when the count differs | Yes | — (entries built by Banking) | **Posts**: shortage Dr 1300 / Cr 1000; overage Dr 1000 / Cr 2200 |
+| Cash between bank and vault (`MoveCash`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: cash in hand (1000) against the payment channel (1010) |
+| Till to vault, vault to till (`VaultTransfer`, `MoveCash`) | Banking | Not needed | Not needed | — | No GL effect: tills and vaults share account 1000 |
 | Guarantor reserve/release/commit | Banking | reservation outcome (internal) | — | — | No GL effect expected: holds are not ledger movements |
 | Checkoff batch posting (`MasterCheckoffBatchJob` → `ChildCheckoffChunkJob`) | CheckOff | via `DepositSavings`, `PurchaseShares`, `ProcessRepayment` | inherited | inherited | Inherits gaps A–C; employer remittance clearing is not modelled (gap E) |
 | Dividend payout (`PostDividendDistributions`) | Dividends | **None** (`TODO` enqueue) | — | — | Not implemented; owned by production-readiness Phase 4 |
@@ -58,7 +82,7 @@ Closed accounts earn nothing. Opening balances earn from the day they were loade
 - **A — Product ledger account never resolves.** Every handler passes `null` as the product account to `ResolveAccountId`, and loan, savings and share products have no GL account field. Any mapping side set to `PRODUCT_ACCOUNT` therefore always fails. Fix: give products their control-account mapping, either a GL account on the product or a product-to-GL mapping table owned by Accounting. Carry the product identity on the event and resolve it in the consumer.
 - **B — Payment channel is optional and unvalidated.** `PaymentChannelGlAccountId` defaults to `null` on disbursement, repayment and BOSA requests, so `CHANNEL_ACCOUNT` sides fail. Fix: require a known channel (cash, bank, M-Pesa, checkoff clearing) at the API, validate it against active Asset accounts, and default it from tenant configuration where the SACCO approves one.
 - **C — Banking events have no Accounting consumer (resolved).** Savings deposits, withdrawals and interest, and share purchases, now post through [journal requests](#journal-requests).
-- **D — Banking commands publish no event.** Fixed/recurring deposits and FOSA teller transactions change balances without an outbox event. Fix: publish events from the same commit and add consumers.
+- **D — Banking commands publish no event (resolved).** Fixed/recurring deposits and FOSA teller transactions now post through [journal requests](#journal-requests).
 - **E — No clearing or reconciliation view.** Checkoff remittances and channels have no clearing account or ledger-to-subledger tie-out. This is a later Phase 2 item (opening balances and control reconciliation), listed here so it is not lost.
 
 **Replay (resolved).** Dead-letter records keep the source event identity (`SourceEventId`, backfilled from saved payloads).
@@ -70,8 +94,8 @@ Closed accounts earn nothing. Opening balances earn from the day they were loade
 ## Proposed order
 
 1. ~~Gap A and B for loans~~: done in #44; DLQ replay done (retry and reissue).
-2. ~~Gap C~~: done (savings, interest and share purchases). Transactions made before this change are not posted and need a backfill.
-3. Gap D for fixed deposits and FOSA.
+2. ~~Gap C~~: done (savings, interest and share purchases). Earlier transactions: see [past transactions](#past-transactions).
+3. ~~Gap D for fixed deposits and FOSA~~: done. Earlier transactions: see [past transactions](#past-transactions).
 4. A ledger-to-subledger control check: loans outstanding vs 1100-series, deposits vs 2000-series, shares vs 3000. This becomes the regression gate for every later posting change.
 
 The account mappings in each step need Finance agreement before production (see the delivery plan). The Jamii reference chart of accounts (codes 1000–5300) is the development baseline.

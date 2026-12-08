@@ -15,14 +15,19 @@ internal class OpenFosaAccountCommandHandler(IBankingUnitOfWork unitOfWork) : IR
 {
     public async Task<AppResponse<Guid>> Handle(OpenFosaAccountCommand request, CancellationToken cancellationToken)
     {
-        // For production, the account number might be generated differently.
-        var accountNumber = $"FOSA-{request.MemberId.ToString()[..8].ToUpperInvariant()}";
-        
+        if (await unitOfWork.FosaAccountRepository.AnyAsync(a => a.MemberId == request.MemberId, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Conflict<Guid>("The member already has a FOSA account.");
+        }
+
+        // The start of a member id is a timestamp shared by members added together; its end is random.
+        var accountNumber = $"FOSA-{request.MemberId.ToString("N")[^10..].ToUpperInvariant()}";
+
         var account = FosaAccount.Create(request.MemberId, accountNumber, "System"); // Or map CreatedBy from CurrentActor
-        
+
         await unitOfWork.FosaAccountRepository.CreateAsync(account, cancellationToken).ConfigureAwait(false);
         await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-        
+
         return AppResponses.Success<Guid>("FOSA Account opened successfully.", account.Id);
     }
 }

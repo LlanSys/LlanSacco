@@ -10,6 +10,6 @@ internal sealed class PrepareSavingsInterestCommandValidator : AbstractValidator
         RuleFor(x => x.Request.SavingsProductId).NotEmpty();
         RuleFor(x => x.Request.Year).InclusiveBetween(2000, 2100);
         RuleFor(x => x.Request.Rate).GreaterThan(0).LessThanOrEqualTo(100);
-        RuleFor(x => x.Request.WithholdingTaxRate).InclusiveBetween(0, 100);
+        RuleFor(x => x.Request.WithholdingTaxRate).InclusiveBetween(0, 100).When(x => x.Request.WithholdingTaxRate is not null);
     }
 }

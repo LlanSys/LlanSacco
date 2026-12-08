@@ -8,6 +8,8 @@ namespace LS.Domain.Features.Banking.Savings.Entities;
 public class SavingsInterestRun : BaseEntity, IRetainedFinancialRecord
 {
     public Guid SavingsProductId { get; set; }
+
+    /// <summary>The calendar year the financial year ends in.</summary>
     public int Year { get; set; }
 
     /// <summary>The yearly rate members approved, as a percentage.</summary>

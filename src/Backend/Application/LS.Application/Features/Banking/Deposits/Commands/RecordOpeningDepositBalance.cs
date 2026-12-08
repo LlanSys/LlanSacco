@@ -31,6 +31,7 @@ internal sealed class RecordOpeningDepositBalanceCommandHandler(
     public async Task<AppResponse<Guid>> Handle(RecordOpeningDepositBalanceCommand request, CancellationToken cancellationToken)
     {
         var tenantId = tenantProvider.TenantId;
+
         if (tenantId == Guid.Empty)
         {
             return AppResponses.Failure<Guid>(AppError.Forbidden("A tenant is required."));
@@ -38,11 +39,15 @@ internal sealed class RecordOpeningDepositBalanceCommandHandler(
 
         var prior = await unitOfWork.DepositTransactionRepository.FirstOrDefaultAsync(
             t => t.TenantId == tenantId && t.Type == DepositTransactionType.Opening && t.Reference == request.Reference,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)
+            .ConfigureAwait(false);
+
         if (prior is not null)
         {
             var priorAccount = await unitOfWork.DepositAccountRepository.FirstOrDefaultAsync(
-                a => a.TenantId == tenantId && a.Id == prior.DepositAccountId, cancellationToken).ConfigureAwait(false);
+                a => a.TenantId == tenantId && a.Id == prior.DepositAccountId, cancellationToken)
+                .ConfigureAwait(false);
+
             return priorAccount is not null && priorAccount.MemberId == request.MemberId
                 && priorAccount.DepositProductId == request.DepositProductId && prior.Amount == request.Principal
                 && priorAccount.AccruedInterest == request.AccruedInterest && priorAccount.MaturityDate == request.MaturityDate
@@ -51,7 +56,9 @@ internal sealed class RecordOpeningDepositBalanceCommandHandler(
         }
 
         var product = await unitOfWork.DepositProductRepository.FirstOrDefaultAsync(
-            p => p.TenantId == tenantId && p.Id == request.DepositProductId, cancellationToken).ConfigureAwait(false);
+            p => p.TenantId == tenantId && p.Id == request.DepositProductId, cancellationToken)
+            .ConfigureAwait(false);
+
         if (product is null)
         {
             return AppResponses.NotFound<Guid>("Deposit product not found.");
@@ -62,6 +69,7 @@ internal sealed class RecordOpeningDepositBalanceCommandHandler(
         account.TenantId = tenantId;
         account.Balance = request.Principal;
         account.AccruedInterest = request.AccruedInterest;
+        account.InterestInLedger = request.AccruedInterest; // the opening journal covers it
         account.LastInterestAccruedOn = DateOnly.FromDateTime(request.Cutoff.UtcDateTime);
 
         var transaction = DepositTransaction.Create(
@@ -71,6 +79,7 @@ internal sealed class RecordOpeningDepositBalanceCommandHandler(
             request.Principal,
             request.Reference,
             actor);
+
         transaction.TenantId = tenantId;
 
         await unitOfWork.DepositAccountRepository.CreateAsync(account, cancellationToken).ConfigureAwait(false);

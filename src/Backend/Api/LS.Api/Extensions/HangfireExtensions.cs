@@ -41,6 +41,8 @@ public static class HangfireExtensions
         services.AddTransient<TenantGuarantorReservationJob>();
         services.AddTransient<WorkspaceSetupJob>();
         services.AddTransient<LS.Application.Features.Banking.Savings.Jobs.CalculateSavingsInterestJob>();
+        services.AddTransient<LS.Application.Features.Banking.Deposits.Jobs.CalculateDepositInterestJob>();
+        services.AddTransient<LS.Application.Features.Banking.Deposits.Jobs.ProcessDepositMaturitiesJob>();
 
         return services;
     }

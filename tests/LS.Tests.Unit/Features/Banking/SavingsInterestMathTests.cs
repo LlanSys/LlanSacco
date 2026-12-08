@@ -14,7 +14,7 @@ public sealed class SavingsInterestMathTests
     [InlineData("2024-02-29", 100000, 2024, 10, 8387.98)] // 307 of 366 days
     public void Interest_follows_the_daily_closing_balance(string date, decimal amount, int year, decimal rate, decimal expected)
     {
-        var due = Assert.Single(SavingsInterestMath.ForYear([Move(SavingsTransactionType.Deposit, amount, date + "T09:00:00Z")], year, rate, 0));
+        var due = Assert.Single(SavingsInterestMath.ForYear([Move(SavingsTransactionType.Deposit, amount, date + "T09:00:00Z")], new FinancialYear(year, 12), rate, 0));
         Assert.Equal(expected, due.Interest);
     }
 
@@ -27,7 +27,7 @@ public sealed class SavingsInterestMathTests
                 Move(SavingsTransactionType.Withdrawal, 36500, "2025-01-11T09:00:00Z"), // earned 1 to 10 January
                 Move(SavingsTransactionType.Deposit, 99999, "2026-01-01T09:00:00Z")
             ],
-            2025,
+            new FinancialYear(2025, 12),
             10,
             15));
 
@@ -44,11 +44,33 @@ public sealed class SavingsInterestMathTests
                 Move(SavingsTransactionType.Deposit, 10000, "2024-01-01T09:00:00Z"),
                 Move(SavingsTransactionType.Interest, 30, "2025-02-01T09:00:00Z", "INT:account:20250201")
             ],
-            2025,
+            new FinancialYear(2025, 12),
             10,
             0));
 
         Assert.Equal(970m, due.Interest);
+    }
+
+    [Fact]
+    public void A_year_ending_in_june_runs_from_july_and_is_named_after_its_last_year()
+    {
+        var year = new FinancialYear(2026, 6);
+        Assert.Equal((new DateOnly(2025, 7, 1), new DateOnly(2026, 6, 30), 365), (year.Start, year.End, year.Days));
+        Assert.Equal(year, FinancialYear.Containing(new DateOnly(2025, 7, 1), 6));
+        Assert.Equal(year, FinancialYear.Containing(new DateOnly(2026, 6, 30), 6));
+        Assert.Equal(new DateOnly(2027, 3, 1), new FinancialYear(2028, 2).Start);
+
+        // 181 days from 1 January to 30 June; July's deposit belongs to the next year.
+        var due = Assert.Single(SavingsInterestMath.ForYear(
+            [
+                Move(SavingsTransactionType.Deposit, 36500, "2026-01-01T09:00:00Z"),
+                Move(SavingsTransactionType.Deposit, 99999, "2026-07-01T09:00:00Z")
+            ],
+            year,
+            10,
+            15));
+
+        Assert.Equal(1810m, due.Interest);
     }
 
     [Fact]

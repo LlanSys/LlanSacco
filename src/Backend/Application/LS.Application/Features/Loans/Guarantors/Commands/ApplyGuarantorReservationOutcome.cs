@@ -1,5 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.Loans.IntegrationEvents;
+using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Application.Features.Loans.LoanApplications.Commands;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
@@ -15,7 +15,7 @@ public sealed record ApplyGuarantorReservationOutcomeCommand(GuarantorReservatio
 
 internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentTenantProvider tenant, IContextEventPublisher<ILoansUnitOfWork> publisher,
-    IEnumerable<IAmortizationStrategy> strategies, TimeProvider clock)
+    IEnumerable<IAmortizationStrategy> strategies, IMemberFundsQueries memberFunds, TimeProvider clock)
     : IRequestHandler<ApplyGuarantorReservationOutcomeCommand, AppResponse<bool>>
 {
     public Task<AppResponse<bool>> Handle(ApplyGuarantorReservationOutcomeCommand request, CancellationToken ct) =>
@@ -128,10 +128,10 @@ internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitO
                                     loan.TenantId,
                                     Guid.CreateVersion7(),
                                     loan.Id,
-                                        "Release",
+                                    "Release",
                                     [GuarantorReservationMapping.ToItem(original)],
                                     review.CreatedBy,
-                                        ReleaseCommitted: true,
+                                    ReleaseCommitted: true,
                                     ApprovedBy: review.ApprovedBy,
                                     EvidenceReference: review.EvidenceReference),
                                 ct)
@@ -191,17 +191,9 @@ internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitO
                             repayment.Id = recovery.Id;
                             repayment.PaymentDate = clock.GetUtcNow();
                             await unitOfWork.LoanRepaymentRepository.CreateAsync(repayment, ct).ConfigureAwait(false);
-                            await publisher.PublishAsync(
-                                new GuarantorRecoveryCompletedIntegrationEvent(
-                                    loan.TenantId,
-                                    loan.Id,
-                                    repayment.Id,
-                                        repayment.TotalAmount,
-                                    repayment.ReceiptNumber,
-                                    recovery.ApprovedBy!)
-                                { EventId = repayment.Id, OccurredAt = repayment.PaymentDate },
-                                ct)
-                                .ConfigureAwait(false);
+                            // Banking recorded what it took from each guarantor before it sent this outcome.
+                            var savingsTaken = await memberFunds.ListGuarantorRecoveryLinesAsync(recovery.Id, ct).ConfigureAwait(false);
+                            await publisher.PublishAsync(LoanJournals.Recovery(loan, repayment, savingsTaken), ct).ConfigureAwait(false);
 
                             if (loan.OutstandingPrincipal == 0 && loan.OutstandingInterest == 0)
                             {

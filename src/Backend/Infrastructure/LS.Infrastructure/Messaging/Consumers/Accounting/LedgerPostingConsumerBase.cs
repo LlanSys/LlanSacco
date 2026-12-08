@@ -18,9 +18,6 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
     protected readonly ILogger _logger;
     private readonly BackgroundExecutionContext _executionContext;
 
-    /// <summary>The cancellation token of the message being consumed, for lookups made while building entries.</summary>
-    protected CancellationToken ConsumeCancellation { get; private set; }
-
     protected LedgerPostingConsumerBase(
         IAccountingUnitOfWork unitOfWork,
         ILedgerService ledgerService,
@@ -36,7 +33,6 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
     public async Task Consume(ConsumeContext<TEvent> context)
     {
         var evt = context.Message;
-        ConsumeCancellation = context.CancellationToken;
         _executionContext.Initialize(GetTenantId(evt), ICurrentActorProvider.SystemActor);
 
         try
@@ -79,12 +75,13 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
         LogRejected(_logger, eventType, context.MessageId, message);
 
         // A retried or reissued event that fails again updates its open record instead of adding a duplicate.
-        var open = await FindOpenErrorAsync(eventType, sourceEventId, context.CancellationToken).ConfigureAwait(false);
+        var open = await FindOpenErrorAsync(sourceEventId, context.CancellationToken).ConfigureAwait(false);
 
         if (open is not null)
         {
             open.ErrorMessage = message;
             open.Status = AccountingIntegrationStatuses.Failed;
+            open.EventType = eventType;
             open.EventPayload = JsonSerializer.Serialize(evt);
             open.EventId = context.MessageId ?? open.EventId;
             open.OccurredAt = DateTimeOffset.UtcNow;
@@ -116,7 +113,7 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
 
     private async Task ResolveOpenErrorsAsync(TEvent evt, CancellationToken cancellationToken)
     {
-        var open = await FindOpenErrorAsync(typeof(TEvent).Name, GetSourceEventId(evt), cancellationToken).ConfigureAwait(false);
+        var open = await FindOpenErrorAsync(GetSourceEventId(evt), cancellationToken).ConfigureAwait(false);
 
         if (open is null)
         {
@@ -130,9 +127,10 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
         await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private Task<AccountingIntegrationError?> FindOpenErrorAsync(string eventType, Guid sourceEventId, CancellationToken cancellationToken)
+    // By source alone: a record saved under an older event type is settled by the journal request that replaced it.
+    private Task<AccountingIntegrationError?> FindOpenErrorAsync(Guid sourceEventId, CancellationToken cancellationToken)
         => _unitOfWork.AccountingIntegrationErrorRepository.FirstOrDefaultAsync(
-            e => e.EventType == eventType && e.SourceEventId == sourceEventId
+            e => e.SourceEventId == sourceEventId
                 && (e.Status == AccountingIntegrationStatuses.Failed
                     || e.Status == AccountingIntegrationStatuses.Retrying
                     || e.Status == AccountingIntegrationStatuses.PendingRetry),

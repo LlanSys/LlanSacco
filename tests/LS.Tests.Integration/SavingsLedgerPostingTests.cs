@@ -783,7 +783,6 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     [Fact]
     public async Task A_new_workspace_gets_its_own_chart_and_can_post_savings()
     {
-        var firstWorkspace = _tenantId;
         _tenantId = Guid.CreateVersion7();
         var product = SavingsProduct.Create("Ordinary", "NEW", 0, 0, true, 25, null, null, false, ActorId);
 
@@ -809,13 +808,8 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await using var check = _services.CreateAsyncScope();
         var db = check.ServiceProvider.GetRequiredService<AccountingDBContext>();
         Assert.Equal(StandardChartOfAccounts.Accounts.Count, await db.Accounts.CountAsync());
-        Assert.Equal(4, await db.TransactionTypeGlMappings.CountAsync());
         Assert.Equal("1010", (await db.LedgerAccountMappings.Include(mapping => mapping.ControlAccount).SingleAsync()).ControlAccount!.AccountCode);
         Assert.Single(await db.Journals.ToListAsync()); // the deposit; a new workspace starts with no balances
-
-        // The first workspace's identical posting rules and accounts are untouched.
-        var newRules = await RulesAsync(_tenantId);
-        Assert.Equal(await RulesAsync(firstWorkspace), newRules);
     }
 
     [Fact]
@@ -885,17 +879,6 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
             Microsoft.Extensions.Options.Options.Create(new OrgSettings()));
 
         await job.RunAsync(_tenantId, CancellationToken.None);
-    }
-
-    private async Task<List<string>> RulesAsync(Guid tenantId)
-    {
-        _tenantId = tenantId;
-        await using var scope = _services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().TransactionTypeGlMappings
-            .OrderBy(rule => rule.TransactionTypeCode)
-            .Select(rule => rule.TransactionTypeCode + rule.DebitSideSource + rule.CreditSideSource + rule.FeeSideSource
-                + rule.CreditAccount!.AccountCode + rule.FeeAccount!.AccountCode)
-            .ToListAsync();
     }
 
     private async Task SetInterestRateAsync(decimal rate)

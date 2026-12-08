@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerLockCheck, LS.Application.Features.Banking.Ledger.SavingsInterestLockCheck>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.Banking.Ledger.BankingSubledgerBalances>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.Loans.LoanProducts.LoanSubledgerBalances>();
+        services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerEventReissuer, LS.Application.Features.Loans.LoanLedgerEvents>();
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, ChartOfAccountsSetup>();
         // Setups run in this order: loan products need the chart of accounts first.
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, LS.Application.Features.Loans.LoanProducts.LoanProductLedgerSetup>();

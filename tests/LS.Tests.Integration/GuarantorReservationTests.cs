@@ -37,7 +37,8 @@ using LS.Infrastructure.Messaging.Consumers.Banking;
 using LS.Infrastructure.Messaging.Consumers.Loans;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.Services;
-using LS.Application.Features.Loans.IntegrationEvents;
+using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Loans;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
@@ -116,9 +117,7 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         services.AddScoped(sp => new AccountingDBContext(AccountingOptions(), sp.GetRequiredService<ICurrentTenantProvider>(), _actor));
         services.AddScoped<IAccountingUnitOfWork, AccountingUnitOfWork>();
         services.AddScoped<ILedgerService, LedgerService>();
-        services.AddScoped<GuarantorRecoveryCompletedIntegrationEventHandler>();
-        services.AddScoped<LoanDisbursedIntegrationEventHandler>();
-        services.AddScoped<LoanRepaymentIntegrationEventHandler>();
+        services.AddScoped<JournalPostingRequestedConsumer>();
         services.AddTransient<IAmortizationStrategy, ReducingBalanceAmortizationStrategy>();
         services.AddTransient<IAmortizationStrategy, StraightLineAmortizationStrategy>();
         services.AddMediatR(c =>
@@ -300,6 +299,41 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
             }
         }
         return result;
+    }
+
+    private LoanApplication JournalLoan(Guid productId, string number, decimal amount)
+    {
+        var loan = LoanApplication.Create(
+            _tenant.TenantId, number, Guid.CreateVersion7(), productId, amount, 12, 12, InterestMethod.ReducingBalance, ActorId);
+
+        loan.DisbursementDate = _clock.Now;
+        return loan;
+    }
+
+    /// <summary>The journals Loans has asked Accounting to post, oldest first.</summary>
+    private async Task<List<JournalPostingRequestedIntegrationEvent>> JournalsAsync()
+    {
+        await using var db = new LoansDBContext(LoanOptions(), _tenant, _actor);
+        var messages = await db.Set<OutboxMessage>().OrderBy(x => x.SequenceNumber).ToListAsync();
+        var result = new List<JournalPostingRequestedIntegrationEvent>();
+
+        foreach (var message in messages.Where(x => x.MessageType.Contains(nameof(JournalPostingRequestedIntegrationEvent), StringComparison.Ordinal)))
+        {
+            using var document = JsonDocument.Parse(message.Body);
+            result.Add(JsonSerializer.Deserialize<JournalPostingRequestedIntegrationEvent>(
+                document.RootElement.GetProperty("message").GetRawText(), new JsonSerializerOptions(JsonSerializerDefaults.Web))!);
+        }
+
+        return result;
+    }
+
+    private static async Task PostAsync(ServiceProvider services, JournalPostingRequestedIntegrationEvent journal)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var context = Substitute.For<ConsumeContext<JournalPostingRequestedIntegrationEvent>>();
+        context.Message.Returns(journal);
+        context.MessageId.Returns(Guid.CreateVersion7()); // every delivery has a new transport identity
+        await scope.ServiceProvider.GetRequiredService<JournalPostingRequestedConsumer>().Consume(context);
     }
 
     private async Task DeliverAsync(ServiceProvider services, GuarantorReservationInstruction instruction)
@@ -647,6 +681,44 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
             });
 
         Assert.All(await bank.SavingsTransactions.ToListAsync(), movement => Assert.Equal(recoveryId, movement.GuarantorOperationId));
+
+        // The borrower's loan falls by what came out of the guarantors' savings, and no cash moves.
+        var principal = Account.Create(_tenant.TenantId, "SYN-LOAN", "Loan principal", AccountType.Asset, null, ActorId);
+        var deposits = Account.Create(_tenant.TenantId, "SYN-DEP", "Member deposits", AccountType.Liability, null, ActorId);
+        var cash = Account.Create(_tenant.TenantId, "1010", "Bank", AccountType.Asset, null, ActorId);
+
+        await using (var db = new AccountingDBContext(AccountingOptions(), _tenant, _actor))
+        {
+            await db.Database.EnsureCreatedAsync();
+            db.AddRange(principal, deposits, cash);
+            db.AddRange(
+                Link(LedgerAccountSubjects.LoanProduct, loan.LoanProductId, principal),
+                Link(LedgerAccountSubjects.SavingsProduct, first.Product, deposits),
+                Link(LedgerAccountSubjects.SavingsProduct, second.Product, deposits));
+
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(2, (await JournalsAsync()).Count); // one disbursement, one recovery
+        Assert.True((await SendAsync(services, new ReissueLoanLedgerEventCommand(LoanLedgerEvents.Recovered, recoveryId))).IsSuccess);
+
+        foreach (var journal in await JournalsAsync())
+        {
+            await PostAsync(services, journal);
+        }
+
+        await using var ledger = new AccountingDBContext(AccountingOptions(), _tenant, _actor);
+        Assert.Empty(await ledger.Set<AccountingIntegrationError>().ToListAsync());
+        Assert.Equal(2, await ledger.Set<Journal>().CountAsync()); // the reissue posted nothing more
+        Assert.Equal(loan.OutstandingPrincipal, await NetAsync(principal));
+        Assert.Equal(100000, await NetAsync(deposits));
+        Assert.Equal(-200000, await NetAsync(cash));
+
+        Task<decimal> NetAsync(Account account) =>
+            ledger.Set<JournalLine>().Where(x => x.AccountId == account.Id).SumAsync(x => x.Debit - x.Credit);
+
+        LedgerAccountMapping Link(string subject, Guid id, Account account) => new()
+        { TenantId = _tenant.TenantId, Subject = subject, SubjectId = id, ControlGlAccountId = account.Id, CreatedBy = ActorId };
     }
 
     [Fact]
@@ -981,74 +1053,6 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
     }
 
     [Theory]
-    [InlineData("correct")]
-    [InlineData("cash")]
-    [InlineData("missing")]
-    public async Task Recovery_posts_one_internal_offset_with_approved_mapping_and_quarantines_missing_or_cash_mappings(string mappingKind)
-    {
-        var liability = Account.Create(_tenant.TenantId, "SYN-DEP", "Guarantor deposits", AccountType.Liability, null, ActorId);
-        var principal = Account.Create(_tenant.TenantId, "SYN-LOAN", "Loan principal", AccountType.Asset, null, ActorId);
-
-        await using (var db = new AccountingDBContext(AccountingOptions(), _tenant, _actor))
-        {
-            await db.Database.EnsureCreatedAsync();
-            db.AddRange(liability, principal);
-
-            if (mappingKind != "missing")
-            {
-                db.Add(new TransactionTypeGlMapping
-                {
-                    TenantId = _tenant.TenantId,
-                    TransactionTypeCode = "GUARANTOR_RECOVERY",
-                    CreatedBy = ActorId,
-                    DebitSideSource = mappingKind == "cash" ? "CHANNEL_ACCOUNT" : "EXPLICIT_GL",
-                    DebitExplicitGlAccountId = liability.Id,
-                    CreditSideSource = "EXPLICIT_GL",
-                    CreditExplicitGlAccountId = principal.Id,
-                    FeeSideSource = "EXPLICIT_GL"
-                });
-            }
-
-            await db.SaveChangesAsync();
-        }
-        await using var services = Services();
-        var recoveryId = Guid.CreateVersion7();
-        var message = new GuarantorRecoveryCompletedIntegrationEvent(
-            _tenant.TenantId,
-            Guid.CreateVersion7(),
-            recoveryId,
-            100000,
-            "GR-" + recoveryId.ToString("N"),
-            ActorId)
-        { EventId = recoveryId, OccurredAt = _clock.Now };
-
-        for (var delivery = 0; delivery < 2; delivery++)
-        {
-            await using var scope = services.CreateAsyncScope();
-            var context = Substitute.For<ConsumeContext<GuarantorRecoveryCompletedIntegrationEvent>>();
-            context.Message.Returns(message);
-            context.MessageId.Returns(recoveryId);
-            await scope.ServiceProvider.GetRequiredService<GuarantorRecoveryCompletedIntegrationEventHandler>().Consume(context);
-        }
-        await using var verify = new AccountingDBContext(AccountingOptions(), _tenant, _actor);
-
-        if (mappingKind == "correct")
-        {
-            var journal = await verify.Set<Journal>().Include(x => x.Lines).SingleAsync();
-            Assert.Equal(100000, journal.Lines.Sum(x => x.Debit));
-            Assert.Equal(100000, journal.Lines.Sum(x => x.Credit));
-            Assert.Contains(journal.Lines, x => x.AccountId == liability.Id && x.Debit == 100000);
-            Assert.Contains(journal.Lines, x => x.AccountId == principal.Id && x.Credit == 100000);
-            Assert.Empty(await verify.Set<AccountingIntegrationError>().ToListAsync());
-        }
-        else
-        {
-            Assert.Empty(await verify.Set<Journal>().ToListAsync());
-            Assert.NotEmpty(await verify.Set<AccountingIntegrationError>().ToListAsync());
-        }
-    }
-
-    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Loan_disbursement_and_repayment_post_balanced_journals_from_mapped_product_and_default_channel(bool mapped)
@@ -1062,28 +1066,26 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         {
             await db.Database.EnsureCreatedAsync();
             db.AddRange(loanControl, interestIncome, bank);
-            db.Add(new TransactionTypeGlMapping
-            {
-                TenantId = _tenant.TenantId, TransactionTypeCode = "LOAN_DISBURSEMENT", CreatedBy = ActorId,
-                DebitSideSource = "PRODUCT_ACCOUNT", CreditSideSource = "CHANNEL_ACCOUNT", FeeSideSource = "CHANNEL_ACCOUNT"
-            });
-            db.Add(new TransactionTypeGlMapping
-            {
-                TenantId = _tenant.TenantId, TransactionTypeCode = "LOAN_REPAYMENT", CreatedBy = ActorId,
-                DebitSideSource = "CHANNEL_ACCOUNT", CreditSideSource = "PRODUCT_ACCOUNT", FeeSideSource = "CHANNEL_ACCOUNT"
-            });
 
             if (mapped)
             {
                 db.Add(new LedgerAccountMapping
                 {
-                    TenantId = _tenant.TenantId, Subject = LedgerAccountSubjects.LoanProduct, SubjectId = productId,
-                    ControlGlAccountId = loanControl.Id, InterestGlAccountId = interestIncome.Id, CreatedBy = ActorId
+                    TenantId = _tenant.TenantId,
+                    Subject = LedgerAccountSubjects.LoanProduct,
+                    SubjectId = productId,
+                    ControlGlAccountId = loanControl.Id,
+                    InterestGlAccountId = interestIncome.Id,
+                    CreatedBy = ActorId
                 });
+
                 db.Add(new LedgerAccountMapping
                 {
-                    TenantId = _tenant.TenantId, Subject = LedgerAccountSubjects.DefaultPaymentChannel, SubjectId = Guid.Empty,
-                    ControlGlAccountId = bank.Id, CreatedBy = ActorId
+                    TenantId = _tenant.TenantId,
+                    Subject = LedgerAccountSubjects.DefaultPaymentChannel,
+                    SubjectId = Guid.Empty,
+                    ControlGlAccountId = bank.Id,
+                    CreatedBy = ActorId
                 });
             }
 
@@ -1091,28 +1093,10 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         }
 
         await using var services = Services();
-        var loanId = Guid.CreateVersion7();
-        var repaymentId = Guid.CreateVersion7();
-        var disbursed = new LoanDisbursedIntegrationEvent(_tenant.TenantId, loanId, Guid.CreateVersion7(), 6100, 0, "LN-SYN-1", ActorId, LoanProductId: productId)
-        { EventId = loanId, OccurredAt = _clock.Now };
-        var repaid = new LoanRepaymentIntegrationEvent(_tenant.TenantId, loanId, repaymentId, 6500, 6100, 400, 0, 0, "RCP-SYN-1", ActorId, LoanProductId: productId)
-        { EventId = repaymentId, OccurredAt = _clock.Now };
-
-        await using (var scope = services.CreateAsyncScope())
-        {
-            var context = Substitute.For<ConsumeContext<LoanDisbursedIntegrationEvent>>();
-            context.Message.Returns(disbursed);
-            context.MessageId.Returns(loanId);
-            await scope.ServiceProvider.GetRequiredService<LoanDisbursedIntegrationEventHandler>().Consume(context);
-        }
-
-        await using (var scope = services.CreateAsyncScope())
-        {
-            var context = Substitute.For<ConsumeContext<LoanRepaymentIntegrationEvent>>();
-            context.Message.Returns(repaid);
-            context.MessageId.Returns(repaymentId);
-            await scope.ServiceProvider.GetRequiredService<LoanRepaymentIntegrationEventHandler>().Consume(context);
-        }
+        var loan = JournalLoan(productId, "LN-SYN-1", 6100);
+        var repaid = LoanRepayment.Create(_tenant.TenantId, loan.Id, "RCP-SYN-1", 6500, 6100, 400, 0, ActorId);
+        await PostAsync(services, LoanJournals.Disbursement(loan));
+        await PostAsync(services, LoanJournals.Repayment(loan, repaid));
 
         await using var verify = new AccountingDBContext(AccountingOptions(), _tenant, _actor);
         var journals = await verify.Set<Journal>().Include(x => x.Lines).ToListAsync();
@@ -1151,36 +1135,28 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         {
             await db.Database.EnsureCreatedAsync();
             db.AddRange(loanControl, bank);
-            db.Add(new TransactionTypeGlMapping
-            {
-                TenantId = _tenant.TenantId, TransactionTypeCode = "LOAN_DISBURSEMENT", CreatedBy = ActorId,
-                DebitSideSource = "PRODUCT_ACCOUNT", CreditSideSource = "CHANNEL_ACCOUNT", FeeSideSource = "CHANNEL_ACCOUNT"
-            });
             db.Add(new LedgerAccountMapping
             {
-                TenantId = _tenant.TenantId, Subject = LedgerAccountSubjects.DefaultPaymentChannel, SubjectId = Guid.Empty,
-                ControlGlAccountId = bank.Id, CreatedBy = ActorId
+                TenantId = _tenant.TenantId,
+                Subject = LedgerAccountSubjects.DefaultPaymentChannel,
+                SubjectId = Guid.Empty,
+                ControlGlAccountId = bank.Id,
+                CreatedBy = ActorId
             });
+
             await db.SaveChangesAsync();
         }
 
         await using var services = Services();
-        var loanId = Guid.CreateVersion7();
-        var disbursed = new LoanDisbursedIntegrationEvent(_tenant.TenantId, loanId, Guid.CreateVersion7(), 4000, 0, "LN-DLQ-1", ActorId, LoanProductId: productId)
-        { EventId = loanId, OccurredAt = _clock.Now };
+        var loan = JournalLoan(productId, "LN-DLQ-1", 4000);
+        var loanId = loan.Id;
 
-        async Task DeliverAsync()
-        {
-            await using var scope = services.CreateAsyncScope();
-            var context = Substitute.For<ConsumeContext<LoanDisbursedIntegrationEvent>>();
-            context.Message.Returns(disbursed);
-            context.MessageId.Returns(Guid.CreateVersion7()); // every redelivery has a new transport identity
-            await scope.ServiceProvider.GetRequiredService<LoanDisbursedIntegrationEventHandler>().Consume(context);
-        }
+        Task DeliverAsync() => PostAsync(services, LoanJournals.Disbursement(loan));
 
         // Unmapped product: two failed deliveries leave one open record, not two.
         await DeliverAsync();
         await DeliverAsync();
+
         await using (var verify = new AccountingDBContext(AccountingOptions(), _tenant, _actor))
         {
             var error = Assert.Single(await verify.Set<AccountingIntegrationError>().ToListAsync());
@@ -1191,9 +1167,14 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
             // Finance maps the product, then the event is delivered again (as a retry would).
             verify.Add(new LedgerAccountMapping
             {
-                TenantId = _tenant.TenantId, Subject = LedgerAccountSubjects.LoanProduct, SubjectId = productId,
-                ControlGlAccountId = loanControl.Id, CreatedBy = ActorId
+                TenantId = _tenant.TenantId,
+                Subject = LedgerAccountSubjects.LoanProduct,
+                SubjectId = productId,
+                ControlGlAccountId = loanControl.Id,
+                CreatedBy = ActorId
             });
+
+            error.EventType = LoanLedgerEvents.Disbursed; // a record from before Loans published journal requests is settled too
             error.Status = AccountingIntegrationStatuses.Retrying;
             await verify.SaveChangesAsync();
         }
@@ -1217,13 +1198,25 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         var savings = SavingsProduct.Create("Opening savings", "OPN-S-" + Interlocked.Increment(ref _productSequence), 0, 0, true, 0, null, null, false, ActorId);
         var shares = LS.Domain.Features.Banking.Shares.Entities.ShareProduct.Create("Opening shares", "OPN-SH-" + _productSequence, 100, 1, ActorId);
         var deposits = LS.Domain.Features.Banking.Deposits.Entities.DepositProduct.Create(
-            "Opening fixed deposit", "OPN-FD-" + _productSequence, null, LS.Domain.Features.Banking.Deposits.Enums.DepositType.Fixed,
-            8, 12, 1000, LS.Domain.Features.Banking.Deposits.Enums.EarlyWithdrawalPenaltyStrategy.FlatPercentage, 1, null, null, ActorId);
+            "Opening fixed deposit",
+            "OPN-FD-" + _productSequence,
+            null,
+            LS.Domain.Features.Banking.Deposits.Enums.DepositType.Fixed,
+            8,
+            12,
+            1000,
+            LS.Domain.Features.Banking.Deposits.Enums.EarlyWithdrawalPenaltyStrategy.FlatPercentage,
+            1,
+            null,
+            null,
+            ActorId);
+
         var loanProduct = LoanProduct.Create(_tenant.TenantId, "OPN-LOAN", "Opening loan", null, 12, InterestMethod.ReducingBalance, 36, 1000000, ActorId);
 
         await using (var db = new BankingDBContext(Options(), _tenant, new Actor()))
         {
             await db.Database.EnsureCreatedAsync();
+
             foreach (var product in new object[] { savings, shares, deposits })
             {
                 db.Add(product);
@@ -1244,6 +1237,7 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         var openShares = new LS.Application.Features.Banking.Shares.Commands.RecordOpeningShareHoldingCommand(member, shares.Id, 600, 60000, cutoff, "OB:T:1:SH");
         var openDeposit = new LS.Application.Features.Banking.Deposits.Commands.RecordOpeningDepositBalanceCommand(
             member, deposits.Id, 200000, 1500, cutoff.AddMonths(6), cutoff, "OB:T:1:FD");
+
         var openLoan = new LS.Application.Features.Loans.LoanApplications.Commands.ImportOpeningLoanCommand(
             "LEGACY-L-001", member, loanProduct.Id, 150000, 100000, 12, 24, 12, cutoff.AddMonths(-12), cutoff.AddDays(5), 2000, cutoff);
 

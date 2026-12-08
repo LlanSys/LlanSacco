@@ -1,5 +1,4 @@
 using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.Loans.IntegrationEvents;
 using LS.Application.Features.Loans.Guarantors;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
@@ -49,9 +48,11 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                     return AppResponses.Failure<Guid>("A positive amount and valid receipt number are required.");
                 }
 
-                var prior = await unitOfWork.LoanApplicationRepository.FirstOrDefaultAsync(q => q.Where(l => l.TenantId == tenantId)
-                    .SelectMany(l => l.Repayments)
-                    .Where(r => r.ReceiptNumber == request.ReceiptNumber), cancellationToken);
+                var prior = await unitOfWork.LoanApplicationRepository.FirstOrDefaultAsync(
+                    q => q.Where(l => l.TenantId == tenantId)
+                        .SelectMany(l => l.Repayments)
+                        .Where(r => r.ReceiptNumber == request.ReceiptNumber),
+                    cancellationToken);
 
                 if (prior is not null)
                 {
@@ -110,25 +111,10 @@ internal sealed partial class ProcessRepaymentCommandHandler(
 
                 await unitOfWork.LoanApplicationRepository.UpdateAsync(loan, cancellationToken).ConfigureAwait(false);
 
-                var repaymentEvent = new LoanRepaymentIntegrationEvent(
-                    TenantId: loan.TenantId,
-                    LoanApplicationId: loan.Id,
-                    RepaymentId: repayment.Id,
-                    Amount: repayment.TotalAmount,
-                    PrincipalComponent: repayment.PrincipalComponent,
-                    InterestComponent: repayment.InterestComponent,
-                    PenaltyComponent: repayment.PenaltyComponent,
-                    FeeComponent: 0m,
-                    ReceiptNumber: repayment.ReceiptNumber,
-                    CreatedBy: actorId.ToString(),
-                    BranchId: request.BranchId,
-                    CostCenterId: request.CostCenterId,
-                    PaymentChannelGlAccountId: request.PaymentChannelGlAccountId,
-                    LoanProductId: loan.LoanProductId
-                )
-                { EventId = repayment.Id, OccurredAt = repayment.PaymentDate };
-
-                await publisher.PublishAsync(repaymentEvent, cancellationToken).ConfigureAwait(false);
+                await publisher.PublishAsync(
+                    LoanJournals.Repayment(loan, repayment, request.BranchId, request.CostCenterId, request.PaymentChannelGlAccountId),
+                    cancellationToken)
+                    .ConfigureAwait(false);
 
                 if (loan.Status == LoanStatus.Closed)
                 {

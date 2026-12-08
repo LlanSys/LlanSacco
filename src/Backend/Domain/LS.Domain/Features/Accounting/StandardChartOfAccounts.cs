@@ -14,8 +14,6 @@ public static class StandardChartOfAccounts
     public const string StatutoryDeductionsPayable = "2300";
     public const string InterestPayable = "2410";
     public const string ShareCapital = "3000";
-    public const string FeeIncome = "4100";
-    public const string LoanApplicationFees = "4110";
     public const string PenaltyIncome = "4200";
     public const string FinancialExpenses = "5200";
 

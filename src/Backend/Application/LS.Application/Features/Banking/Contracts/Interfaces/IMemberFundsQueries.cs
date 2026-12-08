@@ -1,3 +1,4 @@
+using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Banking.Contracts.Dtos;
 using LS.SharedKernel.Features.Loans.Dtos;
 
@@ -17,6 +18,9 @@ public interface IMemberFundsQueries
 
     /// <summary>Every savings account of the member, with its unreserved balance above the product minimum.</summary>
     Task<List<GuarantorSavingsAccountResponse>> ListGuarantorReviewAccountsAsync(Guid memberId, CancellationToken cancellationToken);
+
+    /// <summary>The journal lines lowering the savings an approved guarantor recovery took, one for each savings product.</summary>
+    Task<List<JournalPostingLine>> ListGuarantorRecoveryLinesAsync(Guid recoveryId, CancellationToken cancellationToken);
 
     /// <summary>Active accounts on active products that allow guarantor reservations, with available balance floored at zero.</summary>
     Task<List<GuarantorSavingsAccountResponse>> ListPledgeableAccountsAsync(Guid memberId, CancellationToken cancellationToken);

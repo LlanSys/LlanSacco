@@ -3,8 +3,8 @@ using LS.Domain.Shared.Contracts.Common;
 namespace LS.Application.Features.Accounting.IntegrationEvents;
 
 /// <summary>
-/// Asks the owning context to publish a ledger event again from its own records. Used when a saved event cannot be
-/// replayed as-is, for example a loan event recorded before it carried the loan product identity.
+/// Asks the owning context to post a failed ledger event again from its own records. Used for events saved before their
+/// context published journal requests.
 /// </summary>
 public sealed record LedgerEventReissueRequestedIntegrationEvent(
     Guid TenantId,

@@ -14,11 +14,11 @@ using LS.Application.Features.Banking.Ledger.Queries;
 using LS.Application.Features.Banking.Savings.Commands;
 using LS.Application.Features.Banking.Settings.Commands;
 using LS.Application.Features.Loans.Contracts.Interfaces;
+using LS.Application.Features.Loans.LoanProducts;
 using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.SharedKernel.Dtos.Common;
 using LS.Application.Features.Banking.Savings.Jobs;
 using LS.Application.Features.Banking.Shares.Commands;
-using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Contracts;
@@ -63,6 +63,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private readonly SavingsProduct _deposits = SavingsProduct.Create("Deposits", "DEP", 0, 0, false, 0, null, null, true, ActorId);
     private readonly ShareProduct _shares = ShareProduct.Create("Shares", "SHR", 100, 1, ActorId);
     private readonly Guid _member = Guid.CreateVersion7();
+    private const int StandardAccountCount = 34;
     private Dictionary<string, decimal> _seeded = [];
     private ServiceProvider _services = null!;
     private string _actor = ActorId;
@@ -703,7 +704,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await SetUpAsync();
 
         await using var check = _services.CreateAsyncScope();
-        Assert.Equal(StandardChartOfAccounts.Accounts.Count, await check.ServiceProvider.GetRequiredService<AccountingDBContext>().Accounts.CountAsync());
+        Assert.Equal(StandardAccountCount, await check.ServiceProvider.GetRequiredService<AccountingDBContext>().Accounts.CountAsync());
     }
 
     [Fact]
@@ -807,7 +808,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
 
         await using var check = _services.CreateAsyncScope();
         var db = check.ServiceProvider.GetRequiredService<AccountingDBContext>();
-        Assert.Equal(StandardChartOfAccounts.Accounts.Count, await db.Accounts.CountAsync());
+        Assert.Equal(StandardAccountCount, await db.Accounts.CountAsync());
         Assert.Equal("1010", (await db.LedgerAccountMappings.Include(mapping => mapping.ControlAccount).SingleAsync()).ControlAccount!.AccountCode);
         Assert.Single(await db.Journals.ToListAsync()); // the deposit; a new workspace starts with no balances
     }
@@ -820,7 +821,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
 
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
-        Assert.Equal(StandardChartOfAccounts.Accounts.Count, await db.Accounts.CountAsync());
+        Assert.Equal(StandardAccountCount, await db.Accounts.CountAsync());
         Assert.False((await db.Accounts.SingleAsync(account => account.AccountCode == "2010")).IsActive);
         Assert.Empty(await db.LedgerAccountMappings.ToListAsync());
     }
@@ -1100,6 +1101,8 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var members = Substitute.For<IMemberDirectory>();
         members.CanPayInAsync(default, default, default).ReturnsForAnyArgs(_ => _canPayIn);
         services.AddSingleton(members);
+        services.AddSingleton<IStartingAccounts, BankingStartingAccounts>();
+        services.AddSingleton<IStartingAccounts, LoanStartingAccounts>();
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<JournalPostingRequestedConsumer>();
 

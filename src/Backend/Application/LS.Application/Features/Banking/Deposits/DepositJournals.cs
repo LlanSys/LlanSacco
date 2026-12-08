@@ -1,4 +1,5 @@
 using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Banking.Ledger;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Deposits.Entities;
@@ -116,8 +117,8 @@ internal static class DepositJournals
         new(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, StandardChartOfAccounts.Bank, debit, credit, description);
 
     private static JournalPostingLine Principal(Guid productId, decimal debit, decimal credit, string description) =>
-        new(LedgerAccountSubjects.DepositProduct, productId, StandardChartOfAccounts.FixedDeposits, debit, credit, description);
+        new(LedgerAccountSubjects.DepositProduct, productId, BankingStartingAccounts.FixedDeposits, debit, credit, description);
 
     private static JournalPostingLine InterestPayable(decimal debit, decimal credit, string description) =>
-        new(LedgerAccountSubjects.InterestPayable, Guid.Empty, StandardChartOfAccounts.InterestPayable, debit, credit, description);
+        new(LedgerAccountSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, debit, credit, description);
 }

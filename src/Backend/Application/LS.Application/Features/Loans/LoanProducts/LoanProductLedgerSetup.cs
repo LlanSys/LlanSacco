@@ -15,12 +15,6 @@ public sealed class LoanProductLedgerSetup(
     ILedgerAccountLinks ledgerAccountLinks,
     ICurrentTenantProvider tenantProvider) : IWorkspaceSetup
 {
-    private const string NormalLoans = "1100";
-    private const string EmergencyLoans = "1110";
-    private const string SchoolFeeLoans = "1120";
-    private const string AssetFinanceLoans = "1130";
-    private const string LoanInterestIncome = "4000";
-
     public async Task EnsureAsync(CancellationToken cancellationToken)
     {
         var tenantId = tenantProvider.TenantId;
@@ -34,7 +28,7 @@ public sealed class LoanProductLedgerSetup(
                     LedgerAccountSubjects.LoanProduct,
                     product.Id,
                     PrincipalAccount(product.ProductName),
-                    LoanInterestIncome,
+                    LoanStartingAccounts.InterestIncome,
                     "Standard loan accounts"))
             ],
             cancellationToken)
@@ -47,15 +41,15 @@ public sealed class LoanProductLedgerSetup(
 
         if (Has("emergency"))
         {
-            return EmergencyLoans;
+            return LoanStartingAccounts.EmergencyLoans;
         }
 
         if (Has("school"))
         {
-            return SchoolFeeLoans;
+            return LoanStartingAccounts.SchoolFeeLoans;
         }
 
-        return Has("asset") ? AssetFinanceLoans : NormalLoans;
+        return Has("asset") ? LoanStartingAccounts.AssetFinanceLoans : LoanStartingAccounts.NormalLoans;
 
         bool Has(string word) => productName.Contains(word, StringComparison.OrdinalIgnoreCase);
     }

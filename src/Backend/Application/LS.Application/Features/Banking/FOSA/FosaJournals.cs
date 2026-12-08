@@ -1,4 +1,5 @@
 using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Banking.Ledger;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.FOSA.Entities;
@@ -28,7 +29,7 @@ internal static class FosaJournals
                 new JournalPostingLine(
                     LedgerAccountSubjects.CurrentAccounts,
                     Guid.Empty,
-                    StandardChartOfAccounts.MemberSavings,
+                    BankingStartingAccounts.MemberSavings,
                     withdrawn,
                     deposited,
                     "Member FOSA account")

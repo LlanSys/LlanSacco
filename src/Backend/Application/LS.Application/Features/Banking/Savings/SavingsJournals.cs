@@ -1,4 +1,5 @@
 using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Banking.Ledger;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Savings;
@@ -13,15 +14,9 @@ namespace LS.Application.Features.Banking.Savings;
 /// </summary>
 internal static class SavingsJournals
 {
-    private const string BankAccount = "1010";
-    private const string NonWithdrawableDeposits = "2000";
-    private const string WithdrawableSavings = "2010";
-    private const string FeeIncome = "4100";
-    private const string FinancialExpenses = "5200";
-
     /// <summary>The standard account holding what members have saved in the product.</summary>
     public static string MemberAccountCode(SavingsProduct product) =>
-        product.AllowsWithdrawals ? WithdrawableSavings : NonWithdrawableDeposits;
+        product.AllowsWithdrawals ? BankingStartingAccounts.MemberSavings : BankingStartingAccounts.NonWithdrawableDeposits;
 
     public static JournalPostingRequestedIntegrationEvent Deposit(Guid tenantId, SavingsProduct product, SavingsTransaction deposit) =>
         Journal(
@@ -44,7 +39,7 @@ internal static class SavingsJournals
 
         if (fee > 0)
         {
-            lines.Add(new JournalPostingLine(LedgerAccountSubjects.FeeIncome, Guid.Empty, FeeIncome, 0, fee, "Withdrawal fee"));
+            lines.Add(new JournalPostingLine(LedgerAccountSubjects.FeeIncome, Guid.Empty, StandardChartOfAccounts.FeeIncome, 0, fee, "Withdrawal fee"));
         }
 
         return Journal(tenantId, withdrawal, "SAV-WDL", $"Savings withdrawal: {product.Name}", lines);
@@ -130,17 +125,17 @@ internal static class SavingsJournals
         new(
             LedgerAccountSubjects.SavingsProduct,
             product.Id,
-            FinancialExpenses,
+            StandardChartOfAccounts.FinancialExpenses,
             debit,
             credit,
             "Interest earned by members",
             UsesInterestAccount: true);
 
     private static JournalPostingLine InterestPayable(decimal debit, decimal credit, string description) =>
-        new(LedgerAccountSubjects.InterestPayable, Guid.Empty, StandardChartOfAccounts.InterestPayable, debit, credit, description);
+        new(LedgerAccountSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, debit, credit, description);
 
     private static JournalPostingLine Channel(decimal debit, decimal credit, string description) =>
-        new(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, BankAccount, debit, credit, description);
+        new(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, StandardChartOfAccounts.Bank, debit, credit, description);
 
     public static JournalPostingLine MemberSavings(SavingsProduct product, decimal debit, decimal credit, string description) =>
         new(

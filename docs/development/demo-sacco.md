@@ -26,7 +26,7 @@ All of it is in the first workspace ("Default Tenant"), which is also the worksp
 Do this once the demo has passed. There is no button for it yet, and deleting rows is not enough: a new database would bring the built-in data back.
 
 1. **Agree that testing is finished.** Record what was tested and back up the demo database.
-2. **Remove the built-in demo data.** Take journal `OB-001`, its lines and the sample employees out of the seeds, with a migration that removes them. Keep the chart of accounts, posting rules, permissions and menus.
+2. **Remove the built-in demo data.** Take journal `OB-001`, its lines and the sample employees out of the seeds, with a migration that removes them. Keep the chart of accounts, permissions and menus.
 3. **Start from a new, empty database.** Do not clean up the demo one. Turn the development identity seed off.
 4. **Check it is empty:** no members, savings, loans, journals, employees or failed postings.
 5. **Create each real SACCO as its own workspace.** It gets a chart of accounts with no balances. Load its real opening balances through the [opening-balance import](../architecture/production-readiness-phase-2-opening-balances-plan.md).

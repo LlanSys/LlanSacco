@@ -3,13 +3,27 @@ using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Accounting.Services;
+using LS.Application.Features.Banking.Deposits.Commands;
+using LS.Application.Features.Banking.Deposits.Jobs;
+using LS.Application.Features.Banking.FOSA.Commands;
+using LS.Application.Features.Banking.Ledger;
+using LS.Application.Features.Banking.Ledger.Commands;
+using LS.Application.Features.Banking.Ledger.Queries;
 using LS.Application.Features.Banking.Savings.Commands;
+using LS.Application.Features.Banking.Settings.Commands;
+using LS.Application.Features.Loans.Contracts.Interfaces;
+using LS.SharedKernel.Dtos.Common;
 using LS.Application.Features.Banking.Savings.Jobs;
 using LS.Application.Features.Banking.Shares.Commands;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Contracts;
+using LS.Domain.Features.Banking.Deposits.Entities;
+using LS.Domain.Features.Banking.Deposits.Enums;
+using LS.Domain.Features.Banking.FOSA.Entities;
+using LS.Domain.Features.Banking.FOSA.Enums;
+using LS.Domain.Features.Banking.FOSA.ValueObjects;
 using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Savings.Enums;
@@ -22,6 +36,7 @@ using LS.Infrastructure.Messaging.Consumers.Accounting;
 using LS.Persistence.Features.Accounting;
 using LS.Persistence.Features.Accounting.DataContext;
 using LS.Persistence.Features.Banking.DataContext;
+using LS.SharedKernel.Features.Banking.Deposits.Dtos;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
 using LS.Tests.Integration.TestFixtures;
 using MassTransit;
@@ -32,7 +47,7 @@ using NSubstitute;
 
 namespace LS.Tests.Integration;
 
-/// <summary>Runs real savings and share commands, delivers what they publish to Accounting, and reads the resulting ledger.</summary>
+/// <summary>Runs real savings, deposit, teller and share commands, delivers what they publish to Accounting, and reads the resulting ledger.</summary>
 public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
 {
     // The tenant the standard chart of accounts is seeded for.
@@ -46,6 +61,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private readonly Guid _member = Guid.CreateVersion7();
     private ServiceProvider _services = null!;
     private string _actor = ActorId;
+    private bool _hasLoan;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
 
     private const string ActorId = "00000000-0000-0000-0000-000000000001";
@@ -100,6 +116,287 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(700m, await NetAsync("1020"));
         Assert.Equal(-25m, await NetAsync("4300"));
         Assert.Equal(0m, await NetAsync("2010"));
+    }
+
+    [Fact]
+    public async Task Fixed_deposit_interest_is_owed_until_maturity_and_then_joins_the_deposit()
+    {
+        var opened = new DateTimeOffset(2030, 1, 1, 9, 0, 0, TimeSpan.Zero);
+        var account = await OpenFixedDepositAsync(new() { Name = "Fixed", Code = "FIX", InterestRate = 12m, Type = DepositType.Recurring, CreatedBy = ActorId }, opened.AddDays(10));
+        _now = opened;
+        await MoveDepositAsync(account, 10000);
+
+        await RunDepositJobsAsync(opened);
+        await RunDepositJobsAsync(opened); // nothing new
+        await RunDepositJobsAsync(opened.AddDays(5)); // catches up the missed days
+        _now = opened.AddDays(6);
+        await MoveDepositAsync(account, 5000); // earns only from this day
+        await DeliverAllAsync();
+
+        Assert.Equal(19.73m, await NetAsync("5200")); // six days on 10,000
+        Assert.Equal(-19.73m, await NetAsync("2410"));
+        Assert.Equal(-15000m, await NetAsync("2020"));
+
+        // The daily job never ran again before maturity: ten days in all, the last four on 15,000.
+        await RunDepositJobsAsync(opened.AddDays(20));
+        await RunDepositJobsAsync(opened.AddDays(21));
+        await DeliverAllAsync();
+
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(39.45m, await NetAsync("5200"));
+        Assert.Equal(0m, await NetAsync("2410"));
+        Assert.Equal(15000m, await NetAsync("1010"));
+        Assert.Equal(-5.92m, await NetAsync("2300")); // 15% of the interest
+        Assert.Equal(-(await DepositAsync(account)).Balance, await NetAsync("2020"));
+
+        _now = opened.AddDays(30);
+        await MoveDepositAsync(account, -15033.53m);
+        await DeliverAllAsync();
+        Assert.Equal(0m, await NetAsync("2020"));
+    }
+
+    [Fact]
+    public async Task A_fixed_deposit_takes_one_payment_of_at_least_the_minimum_and_its_term_starts_then()
+    {
+        var product = new DepositProduct { Name = "Fixed", Code = "FIX", MinimumDeposit = 5000, TermMonths = 6, CreatedBy = ActorId };
+        var account = await OpenFixedDepositAsync(product, _now);
+        _now = new DateTimeOffset(2030, 1, 31, 9, 0, 0, TimeSpan.Zero);
+
+        Assert.False((await SendAsync(new DepositToAccountCommand(account, new(4999.99m, null)))).IsSuccess);
+        await MoveDepositAsync(account, 5000);
+        Assert.False((await SendAsync(new DepositToAccountCommand(account, new(5000, null)))).IsSuccess);
+
+        var saved = await DepositAsync(account);
+        Assert.Equal(5000m, saved.Balance);
+        Assert.Equal(new DateTimeOffset(2030, 7, 31, 9, 0, 0, TimeSpan.Zero), saved.MaturityDate);
+    }
+
+    [Fact]
+    public async Task A_matured_recurring_deposit_takes_no_more_money()
+    {
+        var opened = new DateTimeOffset(2030, 1, 1, 9, 0, 0, TimeSpan.Zero);
+        var product = new DepositProduct { Name = "Recurring", Code = "REC", Type = DepositType.Recurring, CreatedBy = ActorId };
+        var account = await OpenFixedDepositAsync(product, opened);
+        _now = opened;
+
+        Assert.False((await SendAsync(new DepositToAccountCommand(account, new(100, null)))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_closed_account_is_paid_out_and_still_earns_for_the_days_it_held_money()
+    {
+        await DepositAsync(_deposits, 36500, on: new DateOnly(2025, 1, 1));
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var id = (await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsAccounts.SingleAsync()).Id;
+
+            _hasLoan = true;
+            Assert.False((await SendAsync(new CloseSavingsAccountCommand(id, new("Left")))).IsSuccess);
+            _hasLoan = false;
+
+            Assert.Equal(36500m, (await SendAsync(new CloseSavingsAccountCommand(id, new("Left")))).Data);
+            Assert.False((await SendAsync(new CloseSavingsAccountCommand(id, new("Left")))).IsSuccess);
+            var left = At(new DateOnly(2025, 1, 11)); // earned 1 to 10 January
+            await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsTransactions
+                .Where(t => t.Type == SavingsTransactionType.Withdrawal)
+                .ExecuteUpdateAsync(set => set.SetProperty(t => t.CreatedAt, left));
+
+            _now = At(new DateOnly(2026, 1, 5));
+            var run = await SendAsync(new PrepareSavingsInterestCommand(new(_deposits.Id, 2025, 10)));
+            Assert.True(run.IsSuccess, run.Error?.Message);
+            _actor = Guid.CreateVersion7().ToString();
+            Assert.True((await SendAsync(new ApproveSavingsInterestCommand(run.Data, new("AGM 1")))).IsSuccess);
+            Assert.True((await SendAsync(new PaySavingsInterestCommand(run.Data))).IsSuccess);
+
+            Assert.Equal(85m, (await SendAsync(new CloseSavingsAccountCommand(id, new("Final interest")))).Data); // 100 less 15% tax
+        }
+
+        await DeliverAllAsync();
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(0m, await NetAsync("2000"));
+        Assert.Equal(-15m, await NetAsync("2300"));
+    }
+
+    [Fact]
+    public async Task Saved_settings_set_the_tax_and_the_year_until_interest_is_prepared()
+    {
+        await DepositAsync(_savings, 36500, on: new DateOnly(2025, 1, 1));
+        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(5, 6)))).IsSuccess);
+        _now = At(new DateOnly(2025, 6, 30));
+        Assert.False((await SendAsync(new PrepareSavingsInterestCommand(new(_savings.Id, 2025, 10)))).IsSuccess); // the year ends today
+        _now = At(new DateOnly(2025, 7, 1));
+        var run = await SendAsync(new PrepareSavingsInterestCommand(new(_savings.Id, 2025, 10)));
+        Assert.True(run.IsSuccess, run.Error?.Message);
+
+        await using var scope = _services.CreateAsyncScope();
+        var saved = await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsInterestRuns.SingleAsync();
+        Assert.Equal((1810m, 90.5m), (saved.TotalInterest, saved.TotalTax)); // 181 days
+        Assert.False((await SendAsync(new UpdateBankingSettingsCommand(new(5, 12)))).IsSuccess);
+        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(15, 6)))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task An_opening_balance_loaded_late_earns_from_the_day_after_cutover()
+    {
+        var cutoff = new DateTimeOffset(2024, 12, 31, 12, 0, 0, TimeSpan.Zero);
+        Assert.True((await SendAsync(new RecordOpeningSavingsBalanceCommand(_member, _savings.Id, 10000, cutoff, "OB-1"))).IsSuccess);
+        await PrepareAsync(2025, 10, 0, new DateOnly(2026, 1, 5));
+
+        await using var scope = _services.CreateAsyncScope();
+        Assert.Equal(1000m, (await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsInterestRuns.SingleAsync()).TotalInterest);
+    }
+
+    [Fact]
+    public async Task Cash_goes_from_the_bank_to_a_vault_to_the_tellers_own_till()
+    {
+        var teller = Guid.CreateVersion7();
+        var vault = (await SendAsync(new CreateVaultCommand(new("Main")))).Data;
+        var till = (await SendAsync(new CreateTillCommand(new("Till 1", 5000)))).Data;
+        Assert.False((await SendAsync(new CreateTillCommand(new("Till 1", 5000)))).IsSuccess);
+
+        Task<AppResponse<bool>> Move(string type, decimal amount, Guid? id = null) =>
+            SendAsync(new MoveCashCommand(new(id ?? Guid.CreateVersion7(), type, vault, till, amount, "REF")));
+
+        var collect = Guid.CreateVersion7();
+        Assert.True((await Move("BankToVault", 9000, collect)).IsSuccess);
+        Assert.True((await Move("BankToVault", 9000, collect)).IsSuccess); // a repeat moves nothing more
+        Assert.False((await Move("BankToVault", 1, collect)).IsSuccess);
+        Assert.False((await Move("OpeningCash", 100)).IsSuccess); // the vault is already in use
+        Assert.False((await Move("VaultToTill", 1000)).IsSuccess); // the till is closed
+        Assert.True((await SendAsync(new OpenTillCommand(till, teller))).IsSuccess);
+        Assert.False((await Move("VaultToTill", 5001)).IsSuccess); // over the till's limit
+        Assert.True((await Move("VaultToTill", 4000)).IsSuccess);
+        Assert.False((await Move("VaultToBank", 5001)).IsSuccess); // more than the vault holds
+        Assert.True((await Move("VaultToBank", 2000)).IsSuccess);
+
+        var account = (await SendAsync(new OpenFosaAccountCommand(_member))).Data;
+        Assert.False((await SendAsync(new OpenFosaAccountCommand(_member))).IsSuccess);
+        var deposit = new OverTheCounterTransactionCommand(till, account, OtcTransactionType.CashDeposit, 500, "R1");
+        Assert.False((await SendAsync(deposit)).IsSuccess); // someone else's till
+        _actor = teller.ToString();
+        Assert.True((await SendAsync(deposit)).IsSuccess);
+
+        await DeliverAllAsync();
+        Assert.Empty(await ErrorsAsync());
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BankingDBContext>();
+        Assert.Equal(4500m, (await db.TellerTills.SingleAsync()).CurrentBalance);
+        Assert.Equal(3000m, (await db.Vaults.SingleAsync()).CurrentBalance);
+        Assert.Equal(7500m, await NetAsync("1000"));
+        Assert.Equal(-7000m, await NetAsync("1010"));
+    }
+
+    [Fact]
+    public async Task Past_transactions_are_posted_once_and_opening_balances_never()
+    {
+        await DepositAsync(_savings, 1000);
+        await WithdrawAsync(_savings, 300); // with a fee of 25
+        await PurchaseSharesAsync(500, null);
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-1);
+        Assert.True((await SendAsync(new RecordOpeningSavingsBalanceCommand(Guid.CreateVersion7(), _savings.Id, 9999, cutoff, "OB-1"))).IsSuccess);
+        _published.Clear(); // as if made before postings existed
+        var from = DateTimeOffset.UtcNow.AddDays(-2);
+
+        Assert.Empty((await SendAsync(new GetPastTransactionsQuery(from))).Data!); // may still be on the way
+        _now = DateTimeOffset.UtcNow.AddHours(2);
+        Assert.Empty((await SendAsync(new GetPastTransactionsQuery(_now))).Data!); // before the chosen day
+        Assert.Equal(3, (await SendAsync(new GetPastTransactionsQuery(from))).Data!.Sum(p => p.Count));
+        Assert.Equal(3, (await SendAsync(new PostPastTransactionsCommand(from))).Data);
+        await DeliverAllAsync();
+
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(-675m, await NetAsync("2010"));
+        Assert.Equal(-25m, await NetAsync("4100"));
+        Assert.Equal(-500m, await NetAsync("3000"));
+        Assert.Equal(0, (await SendAsync(new PostPastTransactionsCommand(from))).Data);
+    }
+
+    [Fact]
+    public async Task Interest_resumes_only_from_the_day_an_empty_deposit_is_filled()
+    {
+        var opened = new DateTimeOffset(2030, 1, 1, 9, 0, 0, TimeSpan.Zero);
+        var account = await OpenFixedDepositAsync(new() { Name = "Fixed", Code = "FIX", InterestRate = 36.5m, Type = DepositType.Recurring, CreatedBy = ActorId }, opened.AddDays(90));
+        _now = opened;
+        await MoveDepositAsync(account, 1000);
+        await RunDepositJobsAsync(opened);
+        _now = opened.AddDays(1);
+        await MoveDepositAsync(account, -1000);
+        _now = opened.AddDays(50);
+        await MoveDepositAsync(account, 1000);
+        await RunDepositJobsAsync(opened.AddDays(50));
+
+        Assert.Equal(2m, (await DepositAsync(account)).AccruedInterest);
+    }
+
+    [Theory]
+    [InlineData(EarlyWithdrawalPenaltyStrategy.FlatPercentage, 50, 10)]
+    [InlineData(EarlyWithdrawalPenaltyStrategy.InterestForfeiture, 0, 4)]
+    [InlineData(EarlyWithdrawalPenaltyStrategy.ProRataInterestReduction, 0, 2)]
+    public async Task Early_withdrawal_posts_its_penalty_or_reverses_forfeited_interest(
+        EarlyWithdrawalPenaltyStrategy strategy,
+        decimal penalty,
+        decimal interestLeft)
+    {
+        var opened = new DateTimeOffset(2030, 1, 1, 9, 0, 0, TimeSpan.Zero);
+        var account = await OpenFixedDepositAsync(
+            new()
+            {
+                Name = "Fixed",
+                Code = "FIX",
+                InterestRate = 36.5m,
+                Type = DepositType.Recurring,
+                PenaltyStrategy = strategy,
+                FlatPenaltyRate = 10,
+                InterestForfeiturePercentage = 60,
+                ProRataReducedInterestRate = 7.3m,
+                CreatedBy = ActorId
+            },
+            opened.AddDays(90));
+
+        _now = opened;
+        await MoveDepositAsync(account, 10000);
+        await RunDepositJobsAsync(opened);
+        await MoveDepositAsync(account, -500);
+        await DeliverAllAsync();
+
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(-penalty, await NetAsync("4200"));
+        Assert.Equal(interestLeft, await NetAsync("5200"));
+        Assert.Equal(-interestLeft, await NetAsync("2410"));
+        Assert.Equal(-(await DepositAsync(account)).Balance, await NetAsync("2020"));
+        Assert.Equal(9500m, await NetAsync("1010"));
+    }
+
+    [Theory]
+    [InlineData(700, "1300", 0)]
+    [InlineData(690, "1300", 10)]
+    [InlineData(720, "2200", -20)]
+    public async Task Teller_cash_and_till_differences_reach_the_ledger(int counted, string differenceAccount, decimal difference)
+    {
+        var account = FosaAccount.Create(_member, "FOSA-1", ActorId);
+        var till = TellerTill.Create("Till 1", 10000, ActorId);
+        till.Status = TillStatus.Open;
+        await AddAsync(account, till);
+
+        Assert.True((await SendAsync(new OverTheCounterTransactionCommand(till.Id, account.Id, OtcTransactionType.CashDeposit, 1000, "R1"))).IsSuccess);
+        var withdrawal = new OverTheCounterTransactionCommand(till.Id, account.Id, OtcTransactionType.CashWithdrawal, 300, "R2");
+        Assert.True((await SendAsync(withdrawal)).IsSuccess);
+        Assert.True((await SendAsync(withdrawal)).IsSuccess); // a repeat takes nothing more
+        Assert.False((await SendAsync(withdrawal with { Amount = 5000, Reference = "R3" })).IsSuccess);
+        Assert.False((await SendAsync(new CloseTillCommand(till.Id, new(0, 0, 0, 0, 0, 0, 0, 0, -1), "bad"))).IsSuccess);
+        Assert.True((await SendAsync(new CloseTillCommand(till.Id, new(0, 0, 0, 0, 0, 0, 0, 0, counted), "end of day"))).IsSuccess);
+        await DeliverAllAsync();
+        await DeliverAllAsync();
+
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(-700m, await NetAsync("2010"));
+        Assert.Equal(difference, await NetAsync(differenceAccount));
+
+        await using var scope = _services.CreateAsyncScope();
+        var held = (await scope.ServiceProvider.GetRequiredService<BankingDBContext>().TellerTills.SingleAsync()).CurrentBalance;
+        Assert.Equal(counted, held);
+        Assert.Equal(held, await NetAsync("1000"));
     }
 
     [Fact]
@@ -405,6 +702,46 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await ActivatorUtilities.CreateInstance<CalculateSavingsInterestJob>(scope.ServiceProvider).ExecuteAsync(CancellationToken.None);
     }
 
+    private async Task AddAsync(params object[] entities)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BankingDBContext>();
+        db.AddRange(entities);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<Guid> OpenFixedDepositAsync(DepositProduct product, DateTimeOffset maturity)
+    {
+        var account = DepositAccount.Create(_member, product.Id, maturity, ActorId);
+        await AddAsync(product, account);
+        return account.Id;
+    }
+
+    /// <summary>Pays in a positive amount, or withdraws a negative one.</summary>
+    private async Task MoveDepositAsync(Guid accountId, decimal amount)
+    {
+        var request = new DepositTransactionRequest(Math.Abs(amount), null);
+        var result = amount > 0
+            ? await SendAsync(new DepositToAccountCommand(accountId, request))
+            : await SendAsync(new WithdrawFromDepositCommand(accountId, request));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+    }
+
+    private async Task RunDepositJobsAsync(DateTimeOffset now)
+    {
+        _now = now;
+        await using var scope = _services.CreateAsyncScope();
+        await ActivatorUtilities.CreateInstance<CalculateDepositInterestJob>(scope.ServiceProvider).ProcessAsync(CancellationToken.None);
+        await ActivatorUtilities.CreateInstance<ProcessDepositMaturitiesJob>(scope.ServiceProvider).ProcessAsync(CancellationToken.None);
+    }
+
+    private async Task<DepositAccount> DepositAsync(Guid accountId)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<BankingDBContext>().DepositAccounts.SingleAsync(a => a.Id == accountId);
+    }
+
     private async Task<Guid> PrepareAsync(int year, decimal rate, decimal tax, DateOnly today)
     {
         _now = At(today);
@@ -490,7 +827,10 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Set<Journal>()
             .Include(journal => journal.Lines)
-            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-") || journal.ReferenceNumber.StartsWith("SHR-"))
+            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-") || journal.ReferenceNumber.StartsWith("SHR-")
+                || journal.ReferenceNumber.StartsWith("DEP-") || journal.ReferenceNumber.StartsWith("FOSA-")
+                || journal.ReferenceNumber.StartsWith("TILL-")
+                || journal.ReferenceNumber.StartsWith("CASH-"))
             .ToListAsync();
     }
 
@@ -546,6 +886,11 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<DepositSavingsCommand>());
         services.AddSingleton<IContextEventPublisher<IBankingUnitOfWork>>(new RecordingPublisher(_published));
         services.AddScoped<ILedgerService, LedgerService>();
+        services.AddScoped<IPostedJournals, PostedJournals>();
+        services.AddScoped<PastTransactions>();
+        var loans = Substitute.For<ILoanOwnershipQueries>();
+        loans.HasOpenLoanAsync(default, default, default).ReturnsForAnyArgs(_ => _hasLoan);
+        services.AddSingleton(loans);
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<JournalPostingRequestedConsumer>();
 

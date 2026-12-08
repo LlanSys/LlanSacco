@@ -2162,11 +2162,11 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             await final.DepositAccounts.ToListAsync(),
             a =>
             {
-                Assert.Equal(10020m, a.Balance);
+                Assert.Equal(10017m, a.Balance); // 20 interest less 15% tax
                 Assert.Equal(0m, a.AccruedInterest);
             });
 
-        Assert.Equal(201, await final.DepositTransactions.CountAsync());
+        Assert.Equal(402, await final.DepositTransactions.CountAsync()); // interest and tax
     }
 
     [Fact]

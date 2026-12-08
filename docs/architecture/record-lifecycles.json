@@ -70,6 +70,16 @@
     "Reason": "An inactive account remains the parent of its teller and FOSA transactions."
   },
   {
+    "Entity": "LS.Domain.Features.Banking.Settings.Entities.BankingSettings",
+    "Mode": "BusinessLifecycle",
+    "Reason": "One row per SACCO, edited in place and never deleted."
+  },
+  {
+    "Entity": "LS.Domain.Features.Banking.FOSA.Entities.CashMovement",
+    "Mode": "FinancialHistory",
+    "Reason": "Each movement explains a vault, till or bank cash balance."
+  },
+  {
     "Entity": "LS.Domain.Features.Banking.FOSA.Entities.FosaTransaction",
     "Mode": "FinancialHistory",
     "Reason": "The posting reference, account, teller and amount reconcile over-the-counter movements."

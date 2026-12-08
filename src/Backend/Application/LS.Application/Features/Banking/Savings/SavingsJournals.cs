@@ -70,6 +70,7 @@ internal static class SavingsJournals
         Guid tenantId,
         SavingsProduct product,
         SavingsInterestRun run,
+        DateOnly lastDay,
         decimal difference)
     {
         var increase = Math.Max(difference, 0);
@@ -84,7 +85,7 @@ internal static class SavingsJournals
                 InterestExpense(product, increase, decrease),
                 InterestPayable(decrease, increase, "Corrected to the approved amount")
             ])
-        { OccurredAt = SavingsInterestMath.EndOfDay(new DateOnly(run.Year, 12, 31)).AddSeconds(-1) };
+        { OccurredAt = SavingsInterestMath.EndOfDay(lastDay).AddSeconds(-1) };
     }
 
     /// <summary>One journal for a batch of members: what was owed becomes savings, less the tax kept for the tax authority.</summary>

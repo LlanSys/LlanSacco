@@ -1,0 +1,117 @@
+@using LS.SharedKernel.Features.Banking.Ledger.Dtos
+@using LS.UI.Blazor.Features.Banking.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Shared.Messaging
+@inject IBankingOperationsService BankingOperations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudPaper Class="poc-panel mt-4"
+          Elevation="0">
+    <MudText Typo="Typo.h6">Past transactions</MudText>
+    <MudText Typo="Typo.body2"
+             Class="mb-3">Find member savings, shares, fixed deposits and counter cash that never reached the ledger. Start after your opening balances, and after anything already entered by hand.</MudText>
+    <div class="list-toolbar">
+        <MudDatePicker @bind-Date="_from"
+                       Label="From"
+                       DateFormat="dd MMM yyyy" />
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   Disabled="@(_busy || _from is null)"
+                   OnClick="CheckAsync">Check</MudButton>
+    </div>
+
+    @if (_missing is { Count: 0 })
+    {
+        <MudAlert Severity="Severity.Success"
+                  Dense="true"
+                  Class="mt-3">Nothing is missing from the ledger.</MudAlert>
+    }
+    else if (_missing is not null)
+    {
+        <MudSimpleTable Dense="true"
+                        Class="my-3">
+            <thead>
+                <tr>
+                    <th>Kind</th>
+                    <th>Transactions</th>
+                    <th>Amount</th>
+                    <th>Dates</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in _missing)
+                {
+                    <tr>
+                        <td>@item.Kind</td>
+                        <td>@item.Count</td>
+                        <td>@item.Amount.ToString("N2")</td>
+                        <td>@item.Oldest.ToString("d MMM yyyy") – @item.Newest.ToString("d MMM yyyy")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <AuthorizeView Policy="accounting-integrations.retry"
+                       Context="postPermission">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Success"
+                       Disabled="_busy"
+                       OnClick="PostAsync">Post to ledger</MudButton>
+        </AuthorizeView>
+    }
+</MudPaper>
+
+@code {
+    private DateTime? _from;
+    private DateTimeOffset _checkedFrom;
+    private List<PastTransactionsResponse>? _missing;
+    private bool _busy;
+
+    private async Task CheckAsync()
+    {
+        _busy = true;
+
+        // The chosen day starts at midnight in Kenya.
+        _checkedFrom = new DateTimeOffset(_from!.Value.Date, TimeSpan.FromHours(3));
+        var result = await BankingOperations.GetPastTransactionsAsync(_checkedFrom);
+        _busy = false;
+        _missing = result.Data;
+
+        if (!result.IsSuccess)
+        {
+            _missing = null;
+            ShowError(result.Error?.Message);
+        }
+    }
+
+    private async Task PostAsync()
+    {
+        var parameters = new DialogParameters
+        {
+            ["Message"] = $"{_missing!.Sum(m => m.Count)} transactions will be added to the ledger. This cannot be undone.",
+            ["ConfirmText"] = "Post"
+        };
+        var dialog = await DialogService.ShowAsync<LS.UI.Blazor.Components.Common.ConfirmDialog>("Post", parameters);
+
+        if (await dialog.Result is not { Canceled: false })
+        {
+            return;
+        }
+
+        _busy = true;
+        var result = await BankingOperations.PostPastTransactionsAsync(_checkedFrom);
+        _busy = false;
+
+        if (!result.IsSuccess)
+        {
+            ShowError(result.Error?.Message);
+            return;
+        }
+
+        // The ledger catches up in the background, so checking again at once would still list them.
+        _missing = null;
+        Snackbar.Add($"{result.Data} transactions sent to the ledger. Any that fail will appear above.", Severity.Success);
+    }
+
+    private void ShowError(string? message) =>
+        Snackbar.Add(UserMessageSanitizer.Normalize(message, "The past transactions could not be processed."), Severity.Error);
+}

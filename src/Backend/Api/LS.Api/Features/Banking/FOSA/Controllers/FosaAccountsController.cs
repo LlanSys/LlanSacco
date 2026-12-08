@@ -4,6 +4,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Features.Banking.FOSA.Commands;
+using LS.Application.Features.Banking.FOSA.Queries;
 using LS.SharedKernel.Dtos.Banking.FOSA;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
@@ -17,6 +18,11 @@ namespace LS.Api.Features.Banking.FOSA.Controllers;
 [Authorize]
 public class FosaAccountsController(IMediator mediator) : BaseController
 {
+    [HttpGet("members/{memberId:guid}")]
+    [RequirePermission("banking-accounts.view")]
+    public async Task<IActionResult> GetMemberAccounts(Guid memberId, CancellationToken cancellationToken) =>
+        HandleResponse(await mediator.Send(new GetMemberFosaAccountsQuery(memberId), cancellationToken).ConfigureAwait(false));
+
     [HttpPost("open")]
     [RequirePermission("banking-accounts.open")]
     public async Task<IActionResult> OpenAccount([FromBody] OpenFosaAccountRequest request, CancellationToken cancellationToken)

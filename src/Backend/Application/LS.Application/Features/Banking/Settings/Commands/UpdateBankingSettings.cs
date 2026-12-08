@@ -1,0 +1,59 @@
+using LS.Application.Contracts.Interfaces.Common;
+using LS.Domain.Features.Banking.Contracts;
+using LS.Domain.Features.Banking.Savings.Enums;
+using LS.Domain.Features.Banking.Settings.Entities;
+using LS.Domain.Shared.Contracts.Common;
+using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.Banking.Settings.Dtos;
+using MediatR;
+
+namespace LS.Application.Features.Banking.Settings.Commands;
+
+public sealed record UpdateBankingSettingsCommand(BankingSettingsDto Settings) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
+
+internal sealed class UpdateBankingSettingsCommandHandler(
+    IBankingUnitOfWork unitOfWork,
+    ICurrentTenantProvider tenantProvider,
+    ICurrentActorProvider actorProvider) : IRequestHandler<UpdateBankingSettingsCommand, AppResponse<bool>>
+{
+    public async Task<AppResponse<bool>> Handle(UpdateBankingSettingsCommand command, CancellationToken cancellationToken)
+    {
+        var tenantId = tenantProvider.TenantId;
+
+        if (tenantId == Guid.Empty)
+        {
+            return AppResponses.Failure<bool>(AppError.Forbidden("A tenant is required."));
+        }
+
+        var saved = await unitOfWork.BankingSettingsRepository
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId, cancellationToken)
+            .ConfigureAwait(false);
+
+        var settings = saved ?? new BankingSettings { TenantId = tenantId, CreatedBy = actorProvider.ActorId };
+
+        // Moving the year end after a year is settled would pay some days twice or not at all.
+        if (settings.FinancialYearEndMonth != command.Settings.FinancialYearEndMonth
+            && await unitOfWork.SavingsInterestRunRepository
+                .AnyAsync(r => r.TenantId == tenantId && r.Status != SavingsInterestRunStatus.Cancelled, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return AppResponses.Failure<bool>(
+                AppError.BusinessRule("The financial year cannot change once yearly interest has been prepared."));
+        }
+
+        settings.InterestTaxRate = command.Settings.InterestTaxRate;
+        settings.FinancialYearEndMonth = command.Settings.FinancialYearEndMonth;
+
+        if (saved is null)
+        {
+            await unitOfWork.BankingSettingsRepository.CreateAsync(settings, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await unitOfWork.BankingSettingsRepository.UpdateAsync(settings, cancellationToken).ConfigureAwait(false);
+        }
+
+        await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        return AppResponses.Success("Settings saved.", true);
+    }
+}

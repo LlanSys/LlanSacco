@@ -1,4 +1,4 @@
-using LS.Application.Features.Banking.Deposits.Handlers;
+using LS.Application.Contracts.Interfaces.Common;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Deposits.Entities;
 using LS.Domain.Features.Banking.Deposits.Enums;
@@ -6,9 +6,6 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Banking.Deposits.Dtos;
 using MediatR;
-using System;
-using System.Linq;
-using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.Banking.Deposits.Commands;
 
@@ -16,15 +13,32 @@ public record WithdrawFromDepositCommand(Guid AccountId, DepositTransactionReque
 
 internal class WithdrawFromDepositCommandHandler(
     IBankingUnitOfWork unitOfWork,
-    ICurrentActorProvider actorProvider) 
+    ICurrentActorProvider actorProvider,
+    ICurrentTenantProvider tenantProvider,
+    IContextEventPublisher<IBankingUnitOfWork> publisher,
+    TimeProvider clock)
     : IRequestHandler<WithdrawFromDepositCommand, AppResponse<DepositTransactionResponse>>
 {
-    public async Task<AppResponse<DepositTransactionResponse>> Handle(WithdrawFromDepositCommand command, CancellationToken cancellationToken)
+    public Task<AppResponse<DepositTransactionResponse>> Handle(WithdrawFromDepositCommand command, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteInTransactionWithRetryAsync(
+            () => WithdrawAsync(command, cancellationToken),
+            cancellationToken: cancellationToken,
+            shouldCommit: response => response.IsSuccess);
+
+    private async Task<AppResponse<DepositTransactionResponse>> WithdrawAsync(
+        WithdrawFromDepositCommand command,
+        CancellationToken cancellationToken)
     {
         var request = command.Request;
+        var tenantId = tenantProvider.TenantId;
 
-        var account = await unitOfWork.DepositAccountRepository.FindByIdAsync(command.AccountId, cancellationToken);
-            
+        if (tenantId == Guid.Empty)
+        {
+            return AppResponses.Failure<DepositTransactionResponse>(AppError.Forbidden("A tenant is required."));
+        }
+
+        var account = await unitOfWork.DepositAccountRepository.FindByIdAsync(command.AccountId, cancellationToken).ConfigureAwait(false);
+
         if (account == null)
         {
             return AppResponses.NotFound<DepositTransactionResponse>("Deposit account not found.");
@@ -40,83 +54,38 @@ internal class WithdrawFromDepositCommandHandler(
             return AppResponses.Failure<DepositTransactionResponse>("Insufficient balance for withdrawal.");
         }
 
-        var product = await unitOfWork.DepositProductRepository.FindByIdAsync(account.DepositProductId, cancellationToken);
+        var product = await unitOfWork.DepositProductRepository.FindByIdAsync(account.DepositProductId, cancellationToken)
+            .ConfigureAwait(false);
+
         if (product == null)
         {
             return AppResponses.NotFound<DepositTransactionResponse>("Deposit product associated with this account not found.");
         }
 
-        // Penalty Engine check
-        bool isEarlyWithdrawal = DateTimeOffset.UtcNow < account.MaturityDate;
-        
-        if (isEarlyWithdrawal)
+        var now = clock.GetUtcNow();
+        var isEarly = now < account.MaturityDate;
+        var penalty = isEarly && product.PenaltyStrategy == EarlyWithdrawalPenaltyStrategy.FlatPercentage
+            ? Math.Round(request.Amount * ((product.FlatPenaltyRate ?? 0) / 100m), 2)
+            : 0;
+
+        // Reject before changing the tracked account.
+        if (account.Balance - penalty < request.Amount)
         {
-            var strategy = product.PenaltyStrategy;
-            
-            if (strategy == EarlyWithdrawalPenaltyStrategy.FlatPercentage && product.FlatPenaltyRate.HasValue)
-            {
-                // Charge a flat fee on the withdrawn amount
-                decimal penaltyAmount = request.Amount * (product.FlatPenaltyRate.Value / 100m);
-                // Reject before mutating the tracked account or staging a penalty.
-                if (account.Balance - penaltyAmount < request.Amount)
-                {
-                    return AppResponses.Failure<DepositTransactionResponse>("Insufficient balance for withdrawal after early withdrawal penalties.");
-                }
-                account.Balance -= penaltyAmount;
-                
-                var penaltyTx = DepositTransaction.Create(
-                    account.Id,
-                    DepositTransactionType.Penalty,
-                    penaltyAmount,
-                    account.Balance,
-                    "Early Withdrawal Flat Penalty",
-                    actorProvider.ActorId.ToString()
-                );
-                await unitOfWork.DepositTransactionRepository.CreateAsync(penaltyTx, cancellationToken);
-            }
-            else if (strategy == EarlyWithdrawalPenaltyStrategy.InterestForfeiture && product.InterestForfeiturePercentage.HasValue)
-            {
-                // Forfeit a percentage of the accrued interest
-                decimal forfeitedAmount = account.AccruedInterest * (product.InterestForfeiturePercentage.Value / 100m);
-                account.AccruedInterest -= forfeitedAmount;
-                
-                // Track forfeiture as a zero-balance-impact penalty transaction for audit purposes, or skip
-                var penaltyTx = DepositTransaction.Create(
-                    account.Id,
-                    DepositTransactionType.Penalty,
-                    0, // Principal balance doesn't change
-                    account.Balance,
-                    $"Early Withdrawal Interest Forfeiture: {forfeitedAmount}",
-                    actorProvider.ActorId.ToString()
-                );
-                await unitOfWork.DepositTransactionRepository.CreateAsync(penaltyTx, cancellationToken);
-            }
-            else if (strategy == EarlyWithdrawalPenaltyStrategy.ProRataInterestReduction && product.ProRataReducedInterestRate.HasValue)
-            {
-                // Recalculate interest. For simplicity in this engine, we reduce the accrued interest proportionally
-                if (product.InterestRate > 0)
-                {
-                    decimal ratio = product.ProRataReducedInterestRate.Value / product.InterestRate;
-                    decimal newAccruedInterest = account.AccruedInterest * ratio;
-                    decimal forfeitedAmount = account.AccruedInterest - newAccruedInterest;
-                    
-                    account.AccruedInterest = newAccruedInterest;
-                    
-                    var penaltyTx = DepositTransaction.Create(
-                        account.Id,
-                        DepositTransactionType.Penalty,
-                        0,
-                        account.Balance,
-                        $"Early Withdrawal ProRata Interest Reduction: {forfeitedAmount}",
-                        actorProvider.ActorId.ToString()
-                    );
-                    await unitOfWork.DepositTransactionRepository.CreateAsync(penaltyTx, cancellationToken);
-                }
-            }
+            return AppResponses.Failure<DepositTransactionResponse>("Insufficient balance for withdrawal after early withdrawal penalties.");
         }
 
-        // All balance checks have passed; stage the withdrawal with its penalty.
-        
+        account.AccrueInterest(product.InterestRate, DateOnly.FromDateTime(now.UtcDateTime).AddDays(-1));
+
+        if (penalty > 0)
+        {
+            account.Balance -= penalty;
+            await RecordPenaltyAsync(account, penalty, "Early Withdrawal Flat Penalty", cancellationToken).ConfigureAwait(false);
+        }
+        else if (isEarly && KeptInterestShare(product) is { } share)
+        {
+            await ForfeitInterestAsync(tenantId, product, account, share, now, cancellationToken).ConfigureAwait(false);
+        }
+
         account.Balance -= request.Amount;
 
         var transaction = DepositTransaction.Create(
@@ -125,23 +94,67 @@ internal class WithdrawFromDepositCommandHandler(
             request.Amount,
             account.Balance,
             request.Reference,
-            actorProvider.ActorId.ToString()
-        );
+            actorProvider.ActorId);
 
-        await unitOfWork.DepositTransactionRepository.CreateAsync(transaction, cancellationToken);
-        await unitOfWork.DepositAccountRepository.UpdateAsync(account, cancellationToken);
-        await unitOfWork.CompleteAsync(cancellationToken);
+        await unitOfWork.DepositTransactionRepository.CreateAsync(transaction, cancellationToken).ConfigureAwait(false);
+        await unitOfWork.DepositAccountRepository.UpdateAsync(account, cancellationToken).ConfigureAwait(false);
+        await publisher.PublishAsync(DepositJournals.Withdrawal(tenantId, product, transaction, penalty), cancellationToken)
+            .ConfigureAwait(false);
 
-        var response = new DepositTransactionResponse(
-            transaction.Id,
-            transaction.DepositAccountId,
-            transaction.Type.ToString(),
-            transaction.Amount,
-            transaction.BalanceAfter,
-            transaction.Reference,
-            transaction.CreatedAt
-        );
-
-        return AppResponses.Success("Withdrawal processed successfully.", response);
+        return AppResponses.Success(
+            "Withdrawal processed successfully.",
+            new DepositTransactionResponse(
+                transaction.Id,
+                transaction.DepositAccountId,
+                transaction.Type.ToString(),
+                transaction.Amount,
+                transaction.BalanceAfter,
+                transaction.Reference,
+                transaction.CreatedAt));
     }
+
+    /// <summary>The part of the accrued interest the member keeps, or null when the product forfeits none.</summary>
+    private static decimal? KeptInterestShare(DepositProduct product) => product.PenaltyStrategy switch
+    {
+        EarlyWithdrawalPenaltyStrategy.InterestForfeiture when product.InterestForfeiturePercentage is { } percentage =>
+            1 - (percentage / 100m),
+        EarlyWithdrawalPenaltyStrategy.ProRataInterestReduction when product.ProRataReducedInterestRate is { } rate && product.InterestRate > 0 =>
+            rate / product.InterestRate,
+        _ => null
+    };
+
+    private async Task ForfeitInterestAsync(
+        Guid tenantId,
+        DepositProduct product,
+        DepositAccount account,
+        decimal keptShare,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var kept = Math.Round(account.AccruedInterest * keptShare, 4);
+        var forfeited = account.AccruedInterest - kept;
+        account.AccruedInterest = kept;
+
+        // The deposit itself is unchanged, so the transaction carries no amount.
+        await RecordPenaltyAsync(account, 0, $"Early Withdrawal Interest Forfeiture: {forfeited}", cancellationToken).ConfigureAwait(false);
+
+        var change = account.TakeUnpostedInterest();
+
+        if (change != 0)
+        {
+            await publisher.PublishAsync(DepositJournals.InterestChanged(tenantId, product.Id, change, now), cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private Task RecordPenaltyAsync(DepositAccount account, decimal amount, string reference, CancellationToken cancellationToken) =>
+        unitOfWork.DepositTransactionRepository.CreateAsync(
+            DepositTransaction.Create(
+                account.Id,
+                DepositTransactionType.Penalty,
+                amount,
+                account.Balance,
+                reference,
+                actorProvider.ActorId),
+            cancellationToken);
 }

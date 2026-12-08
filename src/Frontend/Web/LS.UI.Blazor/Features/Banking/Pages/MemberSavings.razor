@@ -8,10 +8,17 @@
 <div class="d-flex justify-space-between mb-4 mt-2">
     <MudText Typo="Typo.subtitle1">Savings Accounts</MudText>
     <div>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenDepositDialog" Class="mr-2">
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="OpenDepositDialog"
+                   Class="mr-2">
             Deposit
         </MudButton>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Remove" OnClick="OpenWithdrawDialog">
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Remove"
+                   OnClick="OpenWithdrawDialog">
             Withdraw
         </MudButton>
     </div>
@@ -19,7 +26,8 @@
 
 @if (_isLoading)
 {
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+    <MudProgressCircular Color="Color.Primary"
+                         Indeterminate="true" />
 }
 else
 {
@@ -36,6 +44,7 @@ else
                 <MudTh>Balance</MudTh>
                 <MudTh>Status</MudTh>
                 <MudTh>Opened At</MudTh>
+                <MudTh>Actions</MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="Product">@context.ProductName</MudTd>
@@ -43,14 +52,31 @@ else
                 <MudTd DataLabel="Status">
                     @if (context.IsActive)
                     {
-                        <MudChip Variant="Variant.Outlined" T="string" Color="Color.Success" Size="Size.Small">Active</MudChip>
+                        <MudChip Variant="Variant.Outlined"
+                                 T="string"
+                                 Color="Color.Success"
+                                 Size="Size.Small">Active</MudChip>
                     }
                     else
                     {
-                        <MudChip Variant="Variant.Outlined" T="string" Color="Color.Error" Size="Size.Small">Inactive</MudChip>
+                        <MudChip Variant="Variant.Outlined"
+                                 T="string"
+                                 Color="Color.Error"
+                                 Size="Size.Small">Inactive</MudChip>
                     }
                 </MudTd>
                 <MudTd DataLabel="Opened At">@context.OpenedAt.ToString("g")</MudTd>
+                <MudTd DataLabel="Actions">
+                    @if (context.IsActive || context.Balance > 0)
+                    {
+                        <AuthorizeView Policy="banking-transactions.post"
+                                       Context="closePermission">
+                            <MudButton Size="Size.Small"
+                                       Color="Color.Error"
+                                       OnClick="@(() => OpenClose(context))">@(context.IsActive ? "Close account" : "Pay out")</MudButton>
+                        </AuthorizeView>
+                    }
+                </MudTd>
             </RowTemplate>
             <PagerContent>
                 <ListTablePager />
@@ -59,7 +85,62 @@ else
     </div>
 }
 
+<MudDialog @bind-Visible="_closeOpen"
+           Options="@(new DialogOptions {  MaxWidth = MaxWidth.Small,  FullWidth = true }  )">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_closing?.IsActive == true ? "Close account" : "Pay out closed account")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3">@_closing?.Balance.ToString("N2") will be paid to the member from @_closing?.ProductName. A closed account still receives its share of this year's interest, which you can pay out later.</MudText>
+        <MudTextField @bind-Value="_closeReason"
+                      Label="Reason"
+                      MaxLength="400"
+                      Immediate="true" />
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => _closeOpen = false)" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Error"
+                   Disabled="@(_isClosing || string.IsNullOrWhiteSpace(_closeReason))"
+                   OnClick="CloseAsync">Pay out</MudButton>
+    </DialogActions>
+</MudDialog>
+
 @code {
+    private SavingsAccountResponse? _closing;
+    private bool _closeOpen;
+    private bool _isClosing;
+    private string _closeReason = string.Empty;
+
+    private void OpenClose(SavingsAccountResponse account)
+    {
+        _closing = account;
+        _closeReason = string.Empty;
+        _closeOpen = true;
+    }
+
+    private async Task CloseAsync()
+    {
+        if (_closing is null)
+        {
+            return;
+        }
+
+        _isClosing = true;
+        var result = await SavingsService.CloseAccountAsync(_closing.Id, new(_closeReason));
+        _isClosing = false;
+
+        if (!result.IsSuccess)
+        {
+            Snackbar.Add(result.Error?.Message ?? "The account could not be closed.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add(result.Message ?? "Account closed.", Severity.Success);
+        _closeOpen = false;
+        await LoadAccountsAsync();
+    }
+
     [Parameter] public Guid MemberId { get; set; }
 
     private bool _isLoading = true;

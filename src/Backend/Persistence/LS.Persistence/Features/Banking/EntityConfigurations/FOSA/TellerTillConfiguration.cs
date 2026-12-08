@@ -18,12 +18,12 @@ internal sealed class TellerTillConfiguration : IEntityTypeConfiguration<TellerT
 
         builder.Property(x => x.CurrentBalance)
             .HasPrecision(18, 4);
-            // .IsConcurrencyToken(); wait, BaseEntity already provides a RowVersion for concurrency control!
+        // .IsConcurrencyToken(); wait, BaseEntity already provides a RowVersion for concurrency control!
 
         builder.Property(x => x.MaxLimit)
             .HasPrecision(18, 4);
 
-        builder.HasIndex(x => x.TillName)
+        builder.HasIndex(x => new { x.TenantId, x.TillName })
             .IsUnique();
     }
 }

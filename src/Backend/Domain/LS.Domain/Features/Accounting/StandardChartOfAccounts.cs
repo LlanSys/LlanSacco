@@ -5,13 +5,19 @@ namespace LS.Domain.Features.Accounting;
 /// <summary>The accounts every workspace starts with. Postings refer to them by code, so never reuse a code.</summary>
 public static class StandardChartOfAccounts
 {
+    public const string CashInHand = "1000";
     public const string Bank = "1010";
+    public const string AccountsReceivable = "1300";
+    public const string MemberSavings = "2010";
+    public const string FixedDeposits = "2020";
+    public const string UnallocatedFunds = "2200";
     public const string StatutoryDeductionsPayable = "2300";
     public const string InterestPayable = "2410";
     public const string ShareCapital = "3000";
     public const string FeeIncome = "4100";
     public const string LoanApplicationFees = "4110";
     public const string PenaltyIncome = "4200";
+    public const string FinancialExpenses = "5200";
 
     public static IReadOnlyList<StandardAccount> Accounts { get; } =
     [

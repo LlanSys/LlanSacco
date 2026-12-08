@@ -29,7 +29,11 @@ internal sealed class PrepareSavingsInterestCommandHandler(
             return AppResponses.Failure<Guid>(AppError.Forbidden("A tenant is required."));
         }
 
-        if (request.Year >= SavingsInterestMath.KenyaDate(timeProvider.GetUtcNow()).Year)
+        var settings = await unitOfWork.BankingSettingsRepository.GetOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var year = new FinancialYear(request.Year, settings.FinancialYearEndMonth);
+        var taxRate = request.WithholdingTaxRate ?? settings.InterestTaxRate;
+
+        if (year.End >= SavingsInterestMath.KenyaDate(timeProvider.GetUtcNow()))
         {
             return AppResponses.Failure<Guid>(AppError.BusinessRule("Interest can be worked out only after the year has ended."));
         }
@@ -63,7 +67,7 @@ internal sealed class PrepareSavingsInterestCommandHandler(
                 $"{unreconciled} account(s) have a balance that differs from their transactions. Correct them before working out interest."));
         }
 
-        var due = SavingsInterestMath.ForYear(movements, request.Year, request.Rate, request.WithholdingTaxRate);
+        var due = SavingsInterestMath.ForYear(movements, year, request.Rate, taxRate);
 
         if (due.Count == 0)
         {
@@ -77,7 +81,7 @@ internal sealed class PrepareSavingsInterestCommandHandler(
             SavingsProductId = request.SavingsProductId,
             Year = request.Year,
             Rate = request.Rate,
-            WithholdingTaxRate = request.WithholdingTaxRate,
+            WithholdingTaxRate = taxRate,
             Status = SavingsInterestRunStatus.Prepared,
             AccountCount = due.Count,
             TotalInterest = due.Sum(d => d.Interest),

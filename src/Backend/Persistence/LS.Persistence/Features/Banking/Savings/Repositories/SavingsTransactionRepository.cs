@@ -18,7 +18,7 @@ internal sealed class SavingsTransactionRepository(BankingDBContext context)
 
         return (from account in _banking.SavingsAccounts.AsNoTracking()
                 join transaction in _banking.SavingsTransactions.AsNoTracking() on account.Id equals transaction.SavingsAccountId
-                where account.SavingsProductId == savingsProductId && account.IsActive && transaction.CreatedAt < before
+                where account.SavingsProductId == savingsProductId && (transaction.EffectiveAt ?? transaction.CreatedAt) < before
                 select reductions.Contains(transaction.Type) ? -transaction.Amount : transaction.Amount)
             .SumAsync(cancellationToken);
     }
@@ -29,7 +29,7 @@ internal sealed class SavingsTransactionRepository(BankingDBContext context)
             from account in _banking.SavingsAccounts.AsNoTracking()
             join transaction in _banking.SavingsTransactions.AsNoTracking() on account.Id equals transaction.SavingsAccountId into transactions
             from transaction in transactions.DefaultIfEmpty()
-            where account.SavingsProductId == savingsProductId && account.IsActive
+            where account.SavingsProductId == savingsProductId
             select new { account.Id, account.MemberId, account.Balance, Transaction = transaction })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -40,7 +40,7 @@ internal sealed class SavingsTransactionRepository(BankingDBContext context)
             row.Balance,
             row.Transaction?.Type,
             row.Transaction?.Amount,
-            row.Transaction?.CreatedAt,
+            row.Transaction?.EffectiveAt ?? row.Transaction?.CreatedAt,
             row.Transaction?.ExternalReferenceId));
     }
 }

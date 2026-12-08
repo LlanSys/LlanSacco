@@ -1,5 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Domain.Features.Banking.Contracts;
+using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
@@ -49,8 +50,10 @@ internal sealed class ApproveSavingsInterestCommandHandler(
             return AppResponses.NotFound<bool>("Savings product not found.");
         }
 
-        var firstDay = new DateOnly(run.Year, 1, 1);
-        var lastDay = new DateOnly(run.Year, 12, 31);
+        var settings = await unitOfWork.BankingSettingsRepository.GetOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var year = new FinancialYear(run.Year, settings.FinancialYearEndMonth);
+        var firstDay = year.Start;
+        var lastDay = year.End;
         var estimates = await unitOfWork.SavingsInterestAccrualRepository.ListAsync(
             q => q.Where(a => a.SavingsProductId == run.SavingsProductId && a.AccruedOn >= firstDay && a.AccruedOn <= lastDay)
                 .Select(a => a.Amount),
@@ -67,7 +70,7 @@ internal sealed class ApproveSavingsInterestCommandHandler(
 
         if (difference != 0)
         {
-            await publisher.PublishAsync(SavingsJournals.InterestAdjusted(run.TenantId, product, run, difference), cancellationToken)
+            await publisher.PublishAsync(SavingsJournals.InterestAdjusted(run.TenantId, product, run, lastDay, difference), cancellationToken)
                 .ConfigureAwait(false);
         }
 

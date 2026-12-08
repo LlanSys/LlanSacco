@@ -12,6 +12,9 @@ public class SavingsTransaction : BaseEntity, IRetainedFinancialRecord
 
     public decimal Amount { get; set; }
 
+    /// <summary>When the money counts for interest, if that is not when the transaction was recorded.</summary>
+    public DateTimeOffset? EffectiveAt { get; set; }
+
     public string? Notes { get; set; }
 
     public string? ExternalReferenceId { get; set; }

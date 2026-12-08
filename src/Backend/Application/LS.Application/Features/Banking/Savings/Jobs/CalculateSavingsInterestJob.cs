@@ -36,6 +36,7 @@ public class CalculateSavingsInterestJob(
             cancellationToken)
             .ConfigureAwait(false);
 
+        var settings = await unitOfWork.BankingSettingsRepository.GetOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var recorded = 0;
 
         foreach (var product in products)
@@ -57,9 +58,11 @@ public class CalculateSavingsInterestJob(
 
             for (var date = last?.AddDays(1) ?? yesterday; date <= yesterday; date = date.AddDays(1))
             {
-                if (!settledYears.Contains(date.Year))
+                var year = FinancialYear.Containing(date, settings.FinancialYearEndMonth);
+
+                if (!settledYears.Contains(year.Year))
                 {
-                    await RecordAsync(tenantId, product, date, cancellationToken).ConfigureAwait(false);
+                    await RecordAsync(tenantId, product, date, year.Days, cancellationToken).ConfigureAwait(false);
                     recorded++;
                 }
             }
@@ -68,7 +71,7 @@ public class CalculateSavingsInterestJob(
         BankingInterestLogDefinitions.Completed(logger, "Savings accrual", recorded);
     }
 
-    private Task<bool> RecordAsync(Guid tenantId, SavingsProduct product, DateOnly date, CancellationToken cancellationToken) =>
+    private Task<bool> RecordAsync(Guid tenantId, SavingsProduct product, DateOnly date, int daysInYear, CancellationToken cancellationToken) =>
         unitOfWork.ExecuteInTransactionWithRetryAsync(
             async () =>
             {
@@ -83,7 +86,7 @@ public class CalculateSavingsInterestJob(
                     AccruedOn = date,
                     ClosingBalance = balance,
                     Rate = product.InterestRate,
-                    Amount = Math.Max(0, SavingsInterestMath.Daily(balance, product.InterestRate, date.Year)),
+                    Amount = Math.Max(0, SavingsInterestMath.Daily(balance, product.InterestRate, daysInYear)),
                     CreatedBy = ICurrentActorProvider.SystemActor
                 };
 

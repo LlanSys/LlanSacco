@@ -1,0 +1,359 @@
+@page "/banking/tellers"
+@using LS.SharedKernel.Dtos.Banking.FOSA
+@using LS.SharedKernel.Dtos.Common
+@using LS.UI.Blazor.Features.Banking.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Shared.Messaging
+@inject IBankingOperationsService BankingOperations
+@inject IAuthSession AuthSession
+@inject ISnackbar Snackbar
+@attribute [Authorize(Policy = "banking-accounts.view")]
+
+<PageTitle>Tellers</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/banking"
+           Class="px-0 mb-3">Back To Banking</MudButton>
+<MudText Typo="Typo.h5">Tellers</MudText>
+<MudText Typo="Typo.body2"
+         Color="Color.Secondary"
+         Class="mb-4">Bring cash from the bank into a vault, then give it to an open till. Serve members from the FOSA tab on their page.</MudText>
+
+<MudPaper Class="poc-panel mb-4"
+          Elevation="0">
+    <div class="d-flex justify-space-between align-center mb-2">
+        <MudText Typo="Typo.h6">Tills</MudText>
+        <AuthorizeView Policy="teller-tills.manage"
+                       Context="createTillPermission">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="@(() => Show(Form.NewTill))">New till</MudButton>
+        </AuthorizeView>
+    </div>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_tillTable"
+                  Items="@_desk.Tills"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Till</MudTh>
+                <MudTh>Cash</MudTh>
+                <MudTh>Limit</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Till">@context.Name</MudTd>
+                <MudTd DataLabel="Cash">@context.CurrentBalance.ToString("N2")</MudTd>
+                <MudTd DataLabel="Limit">@context.MaxLimit.ToString("N2")</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@context.Status" />
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    @if (context.Status == "Open")
+                    {
+                        <AuthorizeView Policy="vault-transfers.create"
+                                       Context="cashPermission">
+                            <MudButton Size="Size.Small"
+                                       OnClick="@(() => Show(Form.GiveTillCash, context))">Give cash</MudButton>
+                            <MudButton Size="Size.Small"
+                                       OnClick="@(() => Show(Form.ReturnToVault, context))">Return to vault</MudButton>
+                        </AuthorizeView>
+                        <AuthorizeView Policy="teller-tills.manage"
+                                       Context="closePermission">
+                            <MudButton Size="Size.Small"
+                                       Color="Color.Error"
+                                       OnClick="@(() => Show(Form.CloseTill, context))">Close</MudButton>
+                        </AuthorizeView>
+                    }
+                    else
+                    {
+                        <AuthorizeView Policy="teller-tills.manage"
+                                       Context="openPermission">
+                            <MudButton Size="Size.Small"
+                                       Color="Color.Success"
+                                       Disabled="_busy"
+                                       OnClick="@(() => OpenTillAsync(context))">Open as me</MudButton>
+                        </AuthorizeView>
+                    }
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_loading ? "Loading tills..." : "There are no tills yet.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_tillTable"
+                                IsLoading="_loading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="d-flex justify-space-between align-center mb-2">
+        <MudText Typo="Typo.h6">Vaults</MudText>
+        <AuthorizeView Policy="teller-tills.manage"
+                       Context="createVaultPermission">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="@(() => Show(Form.NewVault))">New vault</MudButton>
+        </AuthorizeView>
+    </div>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_vaultTable"
+                  Items="@_desk.Vaults"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Vault</MudTh>
+                <MudTh>Cash</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Vault">@context.Name</MudTd>
+                <MudTd DataLabel="Cash">@context.CurrentBalance.ToString("N2")</MudTd>
+                <MudTd DataLabel="Actions">
+                    <AuthorizeView Policy="vault-transfers.create"
+                                   Context="vaultPermission">
+                        <MudButton Size="Size.Small"
+                                   OnClick="@(() => Show(Form.FromBank, vault: context))">From bank</MudButton>
+                        <MudButton Size="Size.Small"
+                                   OnClick="@(() => Show(Form.ToBank, vault: context))">To bank</MudButton>
+                        <MudButton Size="Size.Small"
+                                   OnClick="@(() => Show(Form.OpeningCash, vault: context))">Opening cash</MudButton>
+                    </AuthorizeView>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_loading ? "Loading vaults..." : "There are no vaults yet.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_vaultTable"
+                                IsLoading="_loading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+<MudDialog @bind-Visible="_dialogOpen"
+           Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@Title</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_form is Form.NewTill or Form.NewVault)
+        {
+            <MudTextField @bind-Value="_text"
+                          Label="Name"
+                          MaxLength="100"
+                          Immediate="true" />
+        }
+        @if (_form is Form.GiveTillCash or Form.ReturnToVault)
+        {
+            <MudSelect T="Guid"
+                       @bind-Value="_vaultId"
+                       Label="Vault">
+                @foreach (var vault in _desk.Vaults)
+                {
+                    <MudSelectItem T="Guid"
+                                   Value="@vault.Id">@vault.Name (@vault.CurrentBalance.ToString("N2"))</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        @if (CountsNotes)
+        {
+            <MudText Class="my-2">Count the cash. Total: @Counted.ToString("N2")</MudText>
+            <MudGrid Spacing="2">
+                @for (var i = 0; i < Denominations.Length; i++)
+                {
+                    var index = i;
+                    <MudItem xs="4">
+                        <MudNumericField T="int"
+                                         @bind-Value="_counts[index]"
+                                         Label="@($"{Denominations[index]} ×")"
+                                         Min="0"
+                                         Immediate="true" />
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+        else if (_form != Form.NewVault)
+        {
+            <MudNumericField @bind-Value="_amount"
+                             Label="@(_form == Form.NewTill ? "Most cash it may hold" : "Amount")"
+                             Format="N2"
+                             Min="0M"
+                             Immediate="true" />
+        }
+        @if (_form is not (Form.NewTill or Form.NewVault))
+        {
+            <MudTextField @bind-Value="_text"
+                          Label="@(CountsNotes ? "Remarks" : "Reference")"
+                          MaxLength="200"
+                          Immediate="true" />
+        }
+        @if (_form == Form.OpeningCash)
+        {
+            <MudAlert Severity="Severity.Info"
+                      Dense="true"
+                      Class="mt-3">Use this once, for cash already in the vault and in your opening balances.</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => _dialogOpen = false)" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="@(_busy || !CanSave)"
+                   OnClick="SaveAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private enum Form { NewTill, NewVault, GiveTillCash, ReturnToVault, CloseTill, FromBank, ToBank, OpeningCash }
+
+    private static readonly int[] Denominations = [1000, 500, 200, 100, 50, 20, 10, 5, 1];
+
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+    private readonly int[] _counts = new int[Denominations.Length];
+    private MudTable<TillResponse>? _tillTable;
+    private MudTable<VaultResponse>? _vaultTable;
+    private TellerDeskResponse _desk = new([], []);
+    private bool _loading = true;
+    private bool _busy;
+    private bool _dialogOpen;
+    private Form _form;
+    private TillResponse? _till;
+    private Guid _vaultId;
+    private Guid _requestId;
+    private decimal _amount;
+    private string _text = string.Empty;
+
+    private bool CountsNotes => _form is Form.ReturnToVault or Form.CloseTill;
+
+    private decimal Counted => Denominations.Select((value, i) => (decimal)value * _counts[i]).Sum();
+
+    private bool CanSave => _form switch
+    {
+        Form.NewVault => HasText,
+        Form.CloseTill => true,
+        Form.ReturnToVault => _vaultId != Guid.Empty && Counted > 0,
+        Form.GiveTillCash => _vaultId != Guid.Empty && _amount > 0 && HasText,
+        _ => _amount > 0 && HasText
+    };
+
+    private bool HasText => !string.IsNullOrWhiteSpace(_text);
+
+    private string Title => _form switch
+    {
+        Form.NewTill => "New till",
+        Form.NewVault => "New vault",
+        Form.GiveTillCash => $"Give cash to {_till?.Name}",
+        Form.ReturnToVault => $"Return cash from {_till?.Name}",
+        Form.CloseTill => $"Close {_till?.Name}",
+        Form.FromBank => "Cash from the bank",
+        Form.ToBank => "Cash to the bank",
+        _ => "Opening cash"
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await BankingOperations.GetTellerDeskAsync();
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _desk = result.Data;
+        }
+        else
+        {
+            ShowError(result.Error?.Message, "The tills could not be loaded.");
+        }
+
+        _loading = false;
+    }
+
+    private void Show(Form form, TillResponse? till = null, VaultResponse? vault = null)
+    {
+        _form = form;
+        _till = till;
+        _vaultId = vault?.Id ?? (_desk.Vaults.Count == 1 ? _desk.Vaults[0].Id : Guid.Empty);
+        _requestId = Guid.CreateVersion7();
+        _amount = 0;
+        _text = string.Empty;
+        Array.Clear(_counts);
+        _dialogOpen = true;
+    }
+
+    private async Task OpenTillAsync(TillResponse till)
+    {
+        if (Guid.TryParse(AuthSession.CurrentUser?.AppUserId, out var teller))
+        {
+            await RunAsync(() => BankingOperations.OpenTillAsync(new(till.Id, teller)));
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var saved = _form switch
+        {
+            Form.NewTill => await RunAsync(() => BankingOperations.CreateTillAsync(new(_text, _amount))),
+            Form.NewVault => await RunAsync(() => BankingOperations.CreateVaultAsync(new(_text))),
+            Form.CloseTill => await RunAsync(() => BankingOperations.CloseTillAsync(new(
+                _till!.Id, _counts[0], _counts[1], _counts[2], _counts[3], _counts[4], _counts[5], _counts[6], _counts[7], _counts[8], _text))),
+            Form.ReturnToVault => await RunAsync(() => BankingOperations.ReturnToVaultAsync(new(
+                _till!.Id, _vaultId, _counts[0], _counts[1], _counts[2], _counts[3], _counts[4], _counts[5], _counts[6], _counts[7], _counts[8],
+                _text, _requestId))),
+            Form.GiveTillCash => await MoveAsync("VaultToTill"),
+            Form.FromBank => await MoveAsync("BankToVault"),
+            Form.ToBank => await MoveAsync("VaultToBank"),
+            _ => await MoveAsync("OpeningCash")
+        };
+
+        _dialogOpen = !saved;
+    }
+
+    private Task<bool> MoveAsync(string type) =>
+        RunAsync(() => BankingOperations.MoveCashAsync(new(_requestId, type, _vaultId, _till?.Id, _amount, _text)));
+
+    private async Task<bool> RunAsync<T>(Func<Task<AppResponse<T>>> action)
+    {
+        _busy = true;
+
+        try
+        {
+            var result = await action();
+
+            if (!result.IsSuccess)
+            {
+                ShowError(result.Error?.Message, "The change could not be saved.");
+                return false;
+            }
+
+            Snackbar.Add(result.Message ?? "Saved.", Severity.Success);
+            await LoadAsync();
+            return true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ShowError(string? message, string fallback) =>
+        Snackbar.Add(UserMessageSanitizer.Normalize(message, fallback), Severity.Error);
+}

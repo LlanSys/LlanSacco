@@ -46,6 +46,10 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                     b.Property<Guid>("DepositProductId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("InterestInLedger")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -227,6 +231,62 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                     b.ToTable("DepositTransactions", "banking");
                 });
 
+            modelBuilder.Entity("LS.Domain.Features.Banking.FOSA.Entities.CashMovement", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid?>("TellerTillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("VaultId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TellerTillId");
+
+                    b.HasIndex("VaultId");
+
+                    b.ToTable("CashMovements", (string)null);
+                });
+
             modelBuilder.Entity("LS.Domain.Features.Banking.FOSA.Entities.FosaAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -276,10 +336,10 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AccountNumber")
-                        .IsUnique();
-
                     b.HasIndex("MemberId");
+
+                    b.HasIndex("TenantId", "AccountNumber")
+                        .IsUnique();
 
                     b.ToTable("FosaAccounts", (string)null);
                 });
@@ -400,7 +460,7 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TillName")
+                    b.HasIndex("TenantId", "TillName")
                         .IsUnique();
 
                     b.ToTable("TellerTills", (string)null);
@@ -496,7 +556,7 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("TenantId", "Name")
                         .IsUnique();
 
                     b.ToTable("Vaults", (string)null);
@@ -1061,6 +1121,9 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ExternalReferenceId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -1109,6 +1172,49 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                         .HasFilter("\"ExternalReferenceId\" IS NOT NULL");
 
                     b.ToTable("SavingsTransactions", "banking");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Banking.Settings.Entities.BankingSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("FinancialYearEndMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("InterestTaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("BankingSettings", "banking");
                 });
 
             modelBuilder.Entity("LS.Domain.Features.Banking.Shares.Entities.ShareAccount", b =>
@@ -1500,6 +1606,20 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                         .IsRequired();
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Banking.FOSA.Entities.CashMovement", b =>
+                {
+                    b.HasOne("LS.Domain.Features.Banking.FOSA.Entities.TellerTill", null)
+                        .WithMany()
+                        .HasForeignKey("TellerTillId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LS.Domain.Features.Banking.FOSA.Entities.Vault", null)
+                        .WithMany()
+                        .HasForeignKey("VaultId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LS.Domain.Features.Banking.FOSA.Entities.FosaTransaction", b =>

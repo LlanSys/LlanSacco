@@ -52,6 +52,9 @@ internal sealed class SavingsService(IBackendApiClient apiClient) : ISavingsServ
             request);
     }
 
+    public Task<AppResponse<decimal>> CloseAccountAsync(Guid accountId, CloseSavingsAccountRequest request) =>
+        apiClient.SendAsync<decimal>(HttpMethod.Post, $"api/banking/savings/accounts/{accountId}/close", request);
+
     public Task<AppResponse<List<SavingsInterestRunResponse>>> GetInterestRunsAsync() =>
         apiClient.SendAsync<List<SavingsInterestRunResponse>>(HttpMethod.Get, "api/banking/savings-interest");
 

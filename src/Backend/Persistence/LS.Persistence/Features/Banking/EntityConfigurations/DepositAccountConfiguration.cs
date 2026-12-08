@@ -14,6 +14,7 @@ internal sealed class DepositAccountConfiguration : IEntityTypeConfiguration<Dep
 
         builder.Property(x => x.Balance).HasPrecision(18, 4);
         builder.Property(x => x.AccruedInterest).HasPrecision(18, 4);
+        builder.Property(x => x.InterestInLedger).HasPrecision(18, 4);
 
         // Optimistic concurrency
         builder.Property(x => x.RowVersion).IsRowVersion();

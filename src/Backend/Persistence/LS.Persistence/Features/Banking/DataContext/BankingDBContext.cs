@@ -61,6 +61,8 @@ public class BankingDBContext : DbContext, ITenantFilteredDBContext, IDomainEven
     public DbSet<GuarantorReservation> GuarantorReservations { get; set; }
     public DbSet<GuarantorReservationReceipt> GuarantorReservationReceipts { get; set; }
 
+    public DbSet<LS.Domain.Features.Banking.Settings.Entities.BankingSettings> BankingSettings { get; set; }
+
     public DbSet<DepositProduct> DepositProducts { get; set; }
     public DbSet<DepositAccount> DepositAccounts { get; set; }
     public DbSet<DepositTransaction> DepositTransactions { get; set; }
@@ -70,6 +72,7 @@ public class BankingDBContext : DbContext, ITenantFilteredDBContext, IDomainEven
     public DbSet<LS.Domain.Features.Banking.FOSA.Entities.Vault> Vaults { get; set; }
     public DbSet<LS.Domain.Features.Banking.FOSA.Entities.TillBalancingRecord> TillBalancingRecords { get; set; }
     public DbSet<LS.Domain.Features.Banking.FOSA.Entities.FosaTransaction> FosaTransactions { get; set; }
+    public DbSet<LS.Domain.Features.Banking.FOSA.Entities.CashMovement> CashMovements { get; set; }
 
 
     public Guid CurrentTenantId => _tenantProvider?.TenantId ?? Guid.Empty;

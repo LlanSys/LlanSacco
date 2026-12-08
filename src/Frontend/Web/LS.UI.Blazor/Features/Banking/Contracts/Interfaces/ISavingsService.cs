@@ -14,6 +14,7 @@ internal interface ISavingsService
     Task<AppResponse<IEnumerable<SavingsAccountResponse>>> GetMemberSavingsAccountsAsync(Guid memberId);
     Task<AppResponse<SavingsAccountResponse>> DepositSavingsAsync(DepositSavingsRequest request);
     Task<AppResponse<SavingsAccountResponse>> WithdrawSavingsAsync(WithdrawSavingsRequest request);
+    Task<AppResponse<decimal>> CloseAccountAsync(Guid accountId, CloseSavingsAccountRequest request);
     Task<AppResponse<List<SavingsInterestRunResponse>>> GetInterestRunsAsync();
     Task<AppResponse<List<SavingsInterestAllocationResponse>>> GetInterestAllocationsAsync(Guid runId);
     Task<AppResponse<Guid>> PrepareInterestAsync(PrepareSavingsInterestRequest request);

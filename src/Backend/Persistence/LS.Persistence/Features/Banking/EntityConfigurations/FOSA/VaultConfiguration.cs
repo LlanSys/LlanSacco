@@ -19,7 +19,7 @@ internal sealed class VaultConfiguration : IEntityTypeConfiguration<Vault>
         builder.Property(x => x.CurrentBalance)
             .HasPrecision(18, 4);
 
-        builder.HasIndex(x => x.Name)
+        builder.HasIndex(x => new { x.TenantId, x.Name })
             .IsUnique();
     }
 }

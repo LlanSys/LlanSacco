@@ -435,6 +435,46 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a254b2-e043-7863-a2ce-3f5b7d738f32"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Compare members' balances with the ledger.",
+                            DisplayOrder = 70,
+                            Icon = "FactCheck",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "accounting-balance-check",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10601"),
+                            Placement = "Accounting",
+                            RequiredModule = "core",
+                            RequiredPermissionKey = "transactions.view",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Balance Check",
+                            Url = "/accounting/balance-check"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a254b2-e043-7d62-8d77-bbaa6cf66998"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Lock finished financial years.",
+                            DisplayOrder = 80,
+                            Icon = "Lock",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "accounting-financial-years",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10601"),
+                            Placement = "Accounting",
+                            RequiredModule = "core",
+                            RequiredPermissionKey = "transactions.view",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Financial Years",
+                            Url = "/accounting/financial-years"
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10901"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -1970,6 +2010,21 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "gl-mappings.manage",
                             Resource = "gl-mappings",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a254b2-e040-7376-93b3-8fdd2176fdf6"),
+                            Action = "close",
+                            Context = "Accounting",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Lock and reopen financial years.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "financial-years.close",
+                            Resource = "financial-years",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },
@@ -3971,6 +4026,20 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "gl-mappings",
                             Label = "GL mappings",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a254b2-e042-7410-a5c5-eab6f2d5491c"),
+                            ContextKey = "Accounting",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Locking finished financial years.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "financial-years",
+                            Label = "Financial years",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

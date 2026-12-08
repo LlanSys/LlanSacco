@@ -4,6 +4,7 @@ using LS.Domain.Features.Accounting.Contracts.Repositories;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
 using LS.SharedKernel.Features.Accounting.Dtos;
+using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -14,22 +15,25 @@ using System;
 
 namespace LS.Application.Features.Accounting.Handlers;
 
-internal class GetBalanceSheetQueryHandler(IAccountingUnitOfWork unitOfWork, ILogger<GetBalanceSheetQueryHandler> logger) : IRequestHandler<GetBalanceSheetQuery, AppResponse<BalanceSheetResponse>>
+internal class GetBalanceSheetQueryHandler(IAccountingUnitOfWork unitOfWork, TimeProvider clock, ILogger<GetBalanceSheetQueryHandler> logger) : IRequestHandler<GetBalanceSheetQuery, AppResponse<BalanceSheetResponse>>
 {
     private readonly IAccountingUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILogger<GetBalanceSheetQueryHandler> _logger = logger;
 
     public async Task<AppResponse<BalanceSheetResponse>> Handle(GetBalanceSheetQuery request, CancellationToken cancellationToken)
     {
-        var accounts = await _unitOfWork.AccountRepository.ListAsync(q => q.Where(a => 
-            a.AccountType == AccountType.Asset || 
-            a.AccountType == AccountType.Liability || 
-            a.AccountType == AccountType.Equity ||
-            a.AccountType == AccountType.Revenue ||
-            a.AccountType == AccountType.Expense
-        ), cancellationToken);
+        var accounts = await _unitOfWork.AccountRepository.ListAsync(
+            q => q.Where(a =>
+                a.AccountType == AccountType.Asset ||
+                a.AccountType == AccountType.Liability ||
+                a.AccountType == AccountType.Equity ||
+                a.AccountType == AccountType.Revenue ||
+                a.AccountType == AccountType.Expense
+                ),
+            cancellationToken);
 
-        var balances = await _unitOfWork.AccountRepository.GetAccountBalancesAsync(request.AsOfDate, cancellationToken);
+        var asOf = request.AsOfDate ?? KenyaTime.DateOf(clock.GetUtcNow());
+        var balances = await _unitOfWork.AccountRepository.GetAccountBalancesAsync(KenyaTime.EndOf(asOf), cancellationToken);
 
         // Assets (Debit balances)
         var assets = accounts.Where(a => a.AccountType == AccountType.Asset).Select(a =>
@@ -41,7 +45,9 @@ internal class GetBalanceSheetQueryHandler(IAccountingUnitOfWork unitOfWork, ILo
                 AccountName = a.AccountName,
                 Balance = accountBalance
             };
-        }).Where(r => r.Balance != 0).ToList();
+        })
+            .Where(r => r.Balance != 0)
+            .ToList();
 
         // Liabilities (Credit balances)
         var liabilities = accounts.Where(a => a.AccountType == AccountType.Liability).Select(a =>
@@ -53,7 +59,9 @@ internal class GetBalanceSheetQueryHandler(IAccountingUnitOfWork unitOfWork, ILo
                 AccountName = a.AccountName,
                 Balance = accountBalance < 0 ? Math.Abs(accountBalance) : -accountBalance
             };
-        }).Where(r => r.Balance != 0).ToList();
+        })
+            .Where(r => r.Balance != 0)
+            .ToList();
 
         // Equities (Credit balances)
         var equities = accounts.Where(a => a.AccountType == AccountType.Equity).Select(a =>
@@ -65,15 +73,17 @@ internal class GetBalanceSheetQueryHandler(IAccountingUnitOfWork unitOfWork, ILo
                 AccountName = a.AccountName,
                 Balance = accountBalance < 0 ? Math.Abs(accountBalance) : -accountBalance
             };
-        }).Where(r => r.Balance != 0).ToList();
+        })
+            .Where(r => r.Balance != 0)
+            .ToList();
 
         // Calculate Retained Earnings (Net Surplus up to AsOfDate)
         var revenueAccounts = accounts.Where(a => a.AccountType == AccountType.Revenue).Select(a => a.Id).ToList();
         var expenseAccounts = accounts.Where(a => a.AccountType == AccountType.Expense).Select(a => a.Id).ToList();
-        
+
         var totalRevenue = revenueAccounts.Sum(id => balances.TryGetValue(id, out var b) ? b : 0m);
         var totalExpense = expenseAccounts.Sum(id => balances.TryGetValue(id, out var b) ? b : 0m);
-        
+
         // Revenue is credit (negative), Expense is debit (positive)
         // Net Surplus = Revenue (abs) - Expense
         var netSurplus = (totalRevenue < 0 ? Math.Abs(totalRevenue) : -totalRevenue) - totalExpense;

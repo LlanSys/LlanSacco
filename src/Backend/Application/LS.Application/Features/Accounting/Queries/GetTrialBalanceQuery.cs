@@ -6,7 +6,8 @@ using System;
 
 namespace LS.Application.Features.Accounting.Queries;
 
-public record GetTrialBalanceQuery(DateTimeOffset AsOfDate) : IRequest<AppResponse<TrialBalanceResponse>>, IUncachedQuery
+/// <param name="AsOfDate">The last Kenya day to include; today when omitted.</param>
+public record GetTrialBalanceQuery(DateOnly? AsOfDate) : IRequest<AppResponse<TrialBalanceResponse>>, IUncachedQuery
 {
     string IUncachedQuery.CacheBypassReason => "Trial balances must reflect all committed postings as of the requested date.";
 }

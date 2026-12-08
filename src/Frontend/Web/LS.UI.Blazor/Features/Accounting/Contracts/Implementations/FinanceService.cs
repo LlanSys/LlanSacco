@@ -12,13 +12,13 @@ namespace LS.UI.Blazor.Features.Accounting.Contracts.Implementations;
 
 internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<BackendApiSettings> apiSettings) : IFinanceService
 {
-    public Task<AppResponse<TrialBalanceResponse>> GetTrialBalanceAsync(DateTimeOffset? asOfDate)
+    public Task<AppResponse<TrialBalanceResponse>> GetTrialBalanceAsync(DateOnly? asOfDate)
     {
         var url = "api/v1.0/finance/trial-balance";
 
         if (asOfDate.HasValue)
         {
-            url += $"?asOfDate={Uri.EscapeDataString(asOfDate.Value.ToString("o"))}";
+            url += $"?asOfDate={asOfDate.Value:yyyy-MM-dd}";
         }
 
         return apiClient.SendAsync<TrialBalanceResponse>(
@@ -30,7 +30,16 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
     public Task<AppResponse<BalanceCheckResponse>> GetBalanceCheckAsync() =>
         apiClient.SendAsync<BalanceCheckResponse>(HttpMethod.Get, "api/v1.0/finance/balance-check");
 
-    public Task<AppResponse<IncomeStatementResponse>> GetIncomeStatementAsync(DateTimeOffset? startDate, DateTimeOffset? endDate)
+    public Task<AppResponse<FinancialYearsResponse>> GetFinancialYearsAsync() =>
+        apiClient.SendAsync<FinancialYearsResponse>(HttpMethod.Get, "api/v1.0/finance/financial-years");
+
+    public Task<AppResponse<bool>> LockFinancialYearAsync(FinancialYearLockRequest request) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, "api/v1.0/finance/financial-years/lock", request);
+
+    public Task<AppResponse<bool>> ReopenFinancialYearAsync(FinancialYearLockRequest request) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, "api/v1.0/finance/financial-years/reopen", request);
+
+    public Task<AppResponse<IncomeStatementResponse>> GetIncomeStatementAsync(DateOnly? startDate, DateOnly? endDate)
     {
         var url = "api/v1.0/finance/income-statement";
 
@@ -38,12 +47,12 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
 
         if (startDate.HasValue)
         {
-            queryParams.Add($"startDate={Uri.EscapeDataString(startDate.Value.ToString("o"))}");
+            queryParams.Add($"startDate={startDate.Value:yyyy-MM-dd}");
         }
 
         if (endDate.HasValue)
         {
-            queryParams.Add($"endDate={Uri.EscapeDataString(endDate.Value.ToString("o"))}");
+            queryParams.Add($"endDate={endDate.Value:yyyy-MM-dd}");
         }
 
         if (queryParams.Count > 0)
@@ -57,13 +66,13 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
         );
     }
 
-    public Task<AppResponse<BalanceSheetResponse>> GetBalanceSheetAsync(DateTimeOffset? asOfDate)
+    public Task<AppResponse<BalanceSheetResponse>> GetBalanceSheetAsync(DateOnly? asOfDate)
     {
         var url = "api/v1.0/finance/balance-sheet";
 
         if (asOfDate.HasValue)
         {
-            url += $"?asOfDate={Uri.EscapeDataString(asOfDate.Value.ToString("o"))}";
+            url += $"?asOfDate={asOfDate.Value:yyyy-MM-dd}";
         }
 
         return apiClient.SendAsync<BalanceSheetResponse>(

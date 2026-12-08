@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
+using LS.Application.Features.Accounting.Commands;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.Accounting.Services;
@@ -38,6 +39,7 @@ using LS.Infrastructure.Messaging.Consumers.Accounting;
 using LS.Persistence.Features.Accounting;
 using LS.Persistence.Features.Accounting.DataContext;
 using LS.Persistence.Features.Banking.DataContext;
+using LS.SharedKernel.Features.Accounting.Dtos;
 using LS.SharedKernel.Features.Banking.Deposits.Dtos;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
 using LS.Tests.Integration.TestFixtures;
@@ -120,6 +122,127 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
 
         await DeliverAllAsync();
         await AssertLedgerAgreesAsync();
+    }
+
+    [Fact]
+    public async Task A_locked_year_takes_no_entries_until_it_is_reopened()
+    {
+        _now = At(new DateOnly(2026, 2, 1));
+        Assert.False((await LockAsync(2026)).IsSuccess); // not over yet
+        Assert.True((await LockAsync(2025)).IsSuccess);
+        Assert.False((await LockAsync(2025)).IsSuccess);
+        Assert.False((await LockAsync(2024)).IsSuccess); // locked along with 2025
+
+        Assert.False(await PostManuallyAsync("OLD", new DateOnly(2024, 6, 1)));
+        Assert.False(await PostManuallyAsync("YE", new DateOnly(2025, 12, 31)));
+        Assert.True(await PostManuallyAsync("NEW", new DateOnly(2026, 1, 1)));
+        Assert.False((await SendAsync(new PostPastTransactionsCommand(At(new DateOnly(2025, 12, 31))))).IsSuccess);
+        Assert.False((await SendAsync(new UpdateBankingSettingsCommand(new(15, 6)))).IsSuccess); // moving the year end
+        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(10, 12)))).IsSuccess);
+
+        Assert.False((await SendAsync(new ReopenFinancialYearCommand(new(2024, "Error")))).IsSuccess); // 2025 comes first
+        Assert.True((await SendAsync(new ReopenFinancialYearCommand(new(2025, "Audit correction")))).IsSuccess);
+        Assert.True(await PostManuallyAsync("YE", new DateOnly(2025, 12, 31)));
+        Assert.False(await PostManuallyAsync("OLD", new DateOnly(2024, 6, 1))); // earlier years stay locked
+
+        Assert.True((await LockAsync(2025)).IsSuccess);
+        Assert.False(await PostManuallyAsync("YE-2", new DateOnly(2025, 12, 31)));
+        Assert.True(await PostManuallyAsync("YE", new DateOnly(2025, 12, 31))); // a repeat of an entry already there
+
+        var years = (await SendAsync(new GetFinancialYearsQuery())).Data!;
+        Assert.Equal(new DateOnly(2025, 12, 31), years.LockedThrough);
+        Assert.Equal(2025, years.NewestLockedYear);
+        Assert.Empty(years.OpenYears);
+        Assert.Equal([false, true, false], years.History.Select(change => change.IsReopening));
+    }
+
+    [Fact]
+    public async Task Reports_cover_whole_days_in_Kenya()
+    {
+        var day = new DateOnly(2025, 12, 31);
+        var midnight = new DateTimeOffset(2025, 12, 30, 21, 0, 0, TimeSpan.Zero); // the day's start in Kenya
+        Assert.True(await PostManuallyAsync("BEFORE", midnight.AddMicroseconds(-1)));
+        var earlier = await ReportedCashAsync(day.AddDays(-1));
+
+        Assert.True(await PostManuallyAsync("FIRST", midnight));
+        Assert.True(await PostManuallyAsync("LAST", midnight.AddDays(1).AddMicroseconds(-1)));
+        Assert.True(await PostManuallyAsync("AFTER", midnight.AddDays(1)));
+
+        Assert.Equal(earlier, await ReportedCashAsync(day.AddDays(-1)));
+        Assert.Equal((earlier.Trial + 20, earlier.Sheet + 20), await ReportedCashAsync(day));
+        Assert.Equal(20, (await SendAsync(new GetIncomeStatementQuery(day, day))).Data!.NetSurplus);
+
+        _now = midnight; // already 31 December in Kenya
+        Assert.Equal(await ReportedCashAsync(day), await ReportedCashAsync(null));
+    }
+
+    private async Task<(decimal Trial, decimal Sheet)> ReportedCashAsync(DateOnly? asOf)
+    {
+        var trial = (await SendAsync(new GetTrialBalanceQuery(asOf))).Data!;
+        var sheet = (await SendAsync(new GetBalanceSheetQuery(asOf))).Data!;
+        return (
+            trial.Rows.Where(row => row.AccountCode == "1010").Sum(row => row.Debit - row.Credit),
+            sheet.Assets.Where(row => row.AccountCode == "1010").Sum(row => row.Balance));
+    }
+
+    [Fact]
+    public async Task A_year_with_unfinished_work_cannot_be_locked()
+    {
+        await SetInterestRateAsync(36.5m);
+        await DepositAsync(_savings, 1000, on: new DateOnly(2025, 3, 1));
+        await SetActiveAsync("1010", false);
+        await DeliverAllAsync();
+        _now = At(new DateOnly(2026, 2, 1));
+        Assert.Contains("failed", (await LockAsync(2025)).Error!.Message, StringComparison.Ordinal);
+
+        await SetActiveAsync("1010", true);
+        await DeliverAllAsync();
+        var runId = await PrepareAsync(2025, 8, 5, new DateOnly(2026, 2, 1));
+        Assert.Contains("waiting for approval", (await LockAsync(2025)).Error!.Message, StringComparison.Ordinal);
+
+        Assert.True((await SendAsync(new CancelSavingsInterestCommand(runId))).IsSuccess);
+        Assert.True((await LockAsync(2025)).IsSuccess);
+
+        // Approval would post in the locked year.
+        runId = await PrepareAsync(2025, 8, 5, new DateOnly(2026, 2, 1));
+        _actor = "00000000-0000-0000-0000-000000000002";
+        Assert.Contains("locked", (await SendAsync(new ApproveSavingsInterestCommand(runId, new("AGM")))).Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_year_without_prepared_interest_is_only_warned_about()
+    {
+        await SetInterestRateAsync(36.5m);
+        await DepositAsync(_savings, 1000, on: new DateOnly(2025, 3, 1));
+        await RunInterestAsync(new DateOnly(2025, 3, 3));
+        _now = At(new DateOnly(2026, 2, 1));
+
+        var years = (await SendAsync(new GetFinancialYearsQuery())).Data!;
+        Assert.Equal([2024, 2025], years.OpenYears.Select(year => year.Year));
+        Assert.Empty(years.OpenYears[0].Warnings);
+        Assert.Contains("has not been prepared", Assert.Single(years.OpenYears[1].Warnings), StringComparison.Ordinal);
+        Assert.True((await LockAsync(2025)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task An_entry_made_while_a_year_is_being_locked_waits_and_is_refused()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IAccountingUnitOfWork>();
+        Task<bool>? entry = null;
+
+        await unitOfWork.ExecuteInTransactionAsync(
+            async () =>
+            {
+                await unitOfWork.LedgerLockRepository.HoldForChangeAsync(default);
+                entry = PostManuallyAsync("RACE", new DateOnly(2025, 12, 31));
+                Assert.NotSame(entry, await Task.WhenAny(entry, Task.Delay(TimeSpan.FromSeconds(1))));
+                return await unitOfWork.LedgerLockRepository.CreateAsync(
+                    new LedgerLock { TenantId = _tenantId, Year = 2025, LockedThrough = new DateOnly(2025, 12, 31), CreatedBy = ActorId });
+            },
+            default);
+
+        Assert.False(await entry!);
     }
 
     [Fact]
@@ -708,6 +831,32 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Empty(await db.LedgerAccountMappings.ToListAsync());
     }
 
+    private Task<AppResponse<bool>> LockAsync(int year) => SendAsync(new LockFinancialYearCommand(new(year, null)));
+
+    private Task<bool> PostManuallyAsync(string reference, DateOnly date) => PostManuallyAsync(reference, At(date));
+
+    private async Task<bool> PostManuallyAsync(string reference, DateTimeOffset moment)
+    {
+        Guid[] accounts;
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            accounts = await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Accounts
+                .Where(account => account.AccountCode == "1010" || account.AccountCode == "4300")
+                .OrderBy(account => account.AccountCode)
+                .Select(account => account.Id)
+                .ToArrayAsync();
+        }
+
+        return (await SendAsync(new CreateJournalCommand(new CreateJournalRequest
+        {
+            ReferenceNumber = reference,
+            Description = "Manual entry",
+            TransactionDate = moment,
+            Entries = [new() { AccountId = accounts[0], Debit = 10 }, new() { AccountId = accounts[1], Credit = 10 }]
+        }))).IsSuccess;
+    }
+
     /// <summary>Nothing the test did left the ledger different from members' balances.</summary>
     private async Task AssertLedgerAgreesAsync()
     {
@@ -957,6 +1106,10 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddScoped<PastTransactions>();
+        services.AddScoped<LedgerLocks>();
+        services.AddScoped<ILedgerLocks>(sp => sp.GetRequiredService<LedgerLocks>());
+        services.AddScoped<IFinancialCalendar, BankingFinancialCalendar>();
+        services.AddScoped<ILedgerLockCheck, SavingsInterestLockCheck>();
         services.AddScoped<ISubledgerBalances, BankingSubledgerBalances>();
         var loans = Substitute.For<ILoanOwnershipQueries>();
         loans.HasOpenLoanAsync(default, default, default).ReturnsForAnyArgs(_ => _hasLoan);

@@ -25,17 +25,16 @@ namespace LS.Api.Features.Accounting.Controllers;
 public class FinanceController(ISender sender) : BaseController
 {
     /// <summary>
-    /// Gets the trial balance for a specified date range.
+    /// Gets the trial balance as of a specified date.
     /// </summary>
-    /// <param name="startDate">The start date (optional).</param>
-    /// <param name="endDate">The end date (optional, defaults to now).</param>
+    /// <param name="asOfDate">The last day to include (optional, defaults to today in Kenya).</param>
     /// <returns>The trial balance.</returns>
     [HttpGet("trial-balance")]
     [RequirePermission("transactions.view")]
     [ProducesResponseType(typeof(AppResponse<TrialBalanceResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetTrialBalance([FromQuery] DateTimeOffset? asOfDate)
+    public async Task<IActionResult> GetTrialBalance([FromQuery] DateOnly? asOfDate)
     {
-        var query = new GetTrialBalanceQuery(asOfDate ?? DateTimeOffset.UtcNow);
+        var query = new GetTrialBalanceQuery(asOfDate);
         var result = await sender.Send(query).ConfigureAwait(false);
         return HandleResponse(result);
     }
@@ -49,6 +48,44 @@ public class FinanceController(ISender sender) : BaseController
     public async Task<IActionResult> GetBalanceCheck()
     {
         var result = await sender.Send(new GetBalanceCheckQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Gets which financial years are locked or can be.
+    /// </summary>
+    [HttpGet("financial-years")]
+    [RequirePermission("transactions.view")]
+    [ProducesResponseType(typeof(AppResponse<FinancialYearsResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetFinancialYears()
+    {
+        var result = await sender.Send(new GetFinancialYearsQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Locks a finished financial year, so nothing more can be posted in it.
+    /// </summary>
+    [HttpPost("financial-years/lock")]
+    [RequirePermission("financial-years.close")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> LockFinancialYear([FromBody] FinancialYearLockRequest request)
+    {
+        var result = await sender.Send(new LockFinancialYearCommand(request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Reopens the most recent locked financial year.
+    /// </summary>
+    [HttpPost("financial-years/reopen")]
+    [RequirePermission("financial-years.close")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ReopenFinancialYear([FromBody] FinancialYearLockRequest request)
+    {
+        var result = await sender.Send(new ReopenFinancialYearCommand(request)).ConfigureAwait(false);
         return HandleResponse(result);
     }
 
@@ -67,17 +104,15 @@ public class FinanceController(ISender sender) : BaseController
     /// <summary>
     /// Gets the income statement for a specified date range.
     /// </summary>
-    /// <param name="startDate">The start date (optional).</param>
-    /// <param name="endDate">The end date (optional, defaults to now).</param>
+    /// <param name="startDate">The first day to include (optional, defaults to the start of this year).</param>
+    /// <param name="endDate">The last day to include (optional, defaults to today in Kenya).</param>
     /// <returns>The income statement.</returns>
     [HttpGet("income-statement")]
     [RequirePermission("transactions.view")]
     [ProducesResponseType(typeof(AppResponse<IncomeStatementResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetIncomeStatement([FromQuery] DateTimeOffset? startDate, [FromQuery] DateTimeOffset? endDate)
+    public async Task<IActionResult> GetIncomeStatement([FromQuery] DateOnly? startDate, [FromQuery] DateOnly? endDate)
     {
-        var sDate = startDate ?? new DateTimeOffset(DateTime.UtcNow.Year, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var eDate = endDate ?? DateTimeOffset.UtcNow;
-        var query = new GetIncomeStatementQuery(sDate, eDate);
+        var query = new GetIncomeStatementQuery(startDate, endDate);
         var result = await sender.Send(query).ConfigureAwait(false);
         return HandleResponse(result);
     }
@@ -85,14 +120,14 @@ public class FinanceController(ISender sender) : BaseController
     /// <summary>
     /// Gets the balance sheet as of a specified date.
     /// </summary>
-    /// <param name="asOfDate">The date to generate the balance sheet for (optional, defaults to now).</param>
+    /// <param name="asOfDate">The last day to include (optional, defaults to today in Kenya).</param>
     /// <returns>The balance sheet.</returns>
     [HttpGet("balance-sheet")]
     [RequirePermission("transactions.view")]
     [ProducesResponseType(typeof(AppResponse<BalanceSheetResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetBalanceSheet([FromQuery] DateTimeOffset? asOfDate)
+    public async Task<IActionResult> GetBalanceSheet([FromQuery] DateOnly? asOfDate)
     {
-        var query = new GetBalanceSheetQuery(asOfDate ?? DateTimeOffset.UtcNow);
+        var query = new GetBalanceSheetQuery(asOfDate);
         var result = await sender.Send(query).ConfigureAwait(false);
         return HandleResponse(result);
     }

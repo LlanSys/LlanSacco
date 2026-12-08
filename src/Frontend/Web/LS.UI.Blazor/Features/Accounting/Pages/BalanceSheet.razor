@@ -3,24 +3,42 @@
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
+@inject TimeProvider Clock
 @attribute [Authorize]
 
 <PageTitle>Balance Sheet</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-4">Balance Sheet</MudText>
+<MudText Typo="Typo.h5"
+         Class="mb-4">Balance Sheet</MudText>
 
-<MudButton Variant="Variant.Text" Href="/accounting" Class="px-0 mb-3" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
 
-<MudPaper Class="pa-4 mb-4" Elevation="1">
+<MudPaper Class="pa-4 mb-4"
+          Elevation="1">
     <MudGrid>
-        <MudItem xs="12" md="4">
-            <MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" Label="As Of Date" @bind-Date="AsOfDate" />
+        <MudItem xs="12"
+                 md="4">
+            <MudDatePicker Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Label="As Of Date"
+                           @bind-Date="AsOfDate" />
         </MudItem>
-        <MudItem xs="12" md="4" Class="d-flex align-end">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadReport" Disabled="IsLoading" StartIcon="@Icons.Material.Filled.Assessment">
+        <MudItem xs="12"
+                 md="4"
+                 Class="d-flex align-end">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       OnClick="LoadReport"
+                       Disabled="IsLoading"
+                       StartIcon="@Icons.Material.Filled.Assessment">
                 @if (IsLoading)
                 {
-                    <MudProgressCircular Class="ms-n1" Indeterminate="true"/>
+                    <MudProgressCircular Class="ms-n1"
+                                         Indeterminate="true" />
                     <MudText Class="ms-2">Loading</MudText>
                 }
                 else
@@ -36,7 +54,8 @@
 {
     <MudGrid>
         <!-- Assets -->
-        <MudItem xs="12" md="6">
+        <MudItem xs="12"
+                 md="6">
             <MudCard Elevation="1">
                 <MudCardHeader>
                     <CardHeaderContent>
@@ -44,7 +63,10 @@
                     </CardHeaderContent>
                 </MudCardHeader>
                 <MudCardContent>
-                    <MudTable Items="ReportData.Assets" Dense="true" Hover="true" Elevation="0">
+                    <MudTable Items="ReportData.Assets"
+                              Dense="true"
+                              Hover="true"
+                              Elevation="0">
                         <HeaderContent>
                             <MudTh>Account</MudTh>
                             <MudTh Style="text-align:right">Balance</MudTh>
@@ -55,8 +77,12 @@
                         </RowTemplate>
                         <FooterContent>
                             <MudTFootRow>
-                                <MudTd><strong>Total Assets</strong></MudTd>
-                                <MudTd Style="text-align:right"><strong>@ReportData.TotalAssets.ToString("N2")</strong></MudTd>
+                                <MudTd>
+                                    <strong>Total Assets</strong>
+                                </MudTd>
+                                <MudTd Style="text-align:right">
+                                    <strong>@ReportData.TotalAssets.ToString("N2")</strong>
+                                </MudTd>
                             </MudTFootRow>
                         </FooterContent>
                     </MudTable>
@@ -65,15 +91,20 @@
         </MudItem>
 
         <!-- Liabilities & Equity -->
-        <MudItem xs="12" md="6">
-            <MudCard Elevation="1" Class="mb-4">
+        <MudItem xs="12"
+                 md="6">
+            <MudCard Elevation="1"
+                     Class="mb-4">
                 <MudCardHeader>
                     <CardHeaderContent>
                         <MudText Typo="Typo.h6">Liabilities</MudText>
                     </CardHeaderContent>
                 </MudCardHeader>
                 <MudCardContent>
-                    <MudTable Items="ReportData.Liabilities" Dense="true" Hover="true" Elevation="0">
+                    <MudTable Items="ReportData.Liabilities"
+                              Dense="true"
+                              Hover="true"
+                              Elevation="0">
                         <HeaderContent>
                             <MudTh>Account</MudTh>
                             <MudTh Style="text-align:right">Balance</MudTh>
@@ -84,8 +115,12 @@
                         </RowTemplate>
                         <FooterContent>
                             <MudTFootRow>
-                                <MudTd><strong>Total Liabilities</strong></MudTd>
-                                <MudTd Style="text-align:right"><strong>@ReportData.TotalLiabilities.ToString("N2")</strong></MudTd>
+                                <MudTd>
+                                    <strong>Total Liabilities</strong>
+                                </MudTd>
+                                <MudTd Style="text-align:right">
+                                    <strong>@ReportData.TotalLiabilities.ToString("N2")</strong>
+                                </MudTd>
                             </MudTFootRow>
                         </FooterContent>
                     </MudTable>
@@ -99,7 +134,10 @@
                     </CardHeaderContent>
                 </MudCardHeader>
                 <MudCardContent>
-                    <MudTable Items="ReportData.Equities" Dense="true" Hover="true" Elevation="0">
+                    <MudTable Items="ReportData.Equities"
+                              Dense="true"
+                              Hover="true"
+                              Elevation="0">
                         <HeaderContent>
                             <MudTh>Account</MudTh>
                             <MudTh Style="text-align:right">Balance</MudTh>
@@ -110,29 +148,37 @@
                         </RowTemplate>
                         <FooterContent>
                             <MudTFootRow>
-                                <MudTd><strong>Total Equity</strong></MudTd>
-                                <MudTd Style="text-align:right"><strong>@ReportData.TotalEquity.ToString("N2")</strong></MudTd>
+                                <MudTd>
+                                    <strong>Total Equity</strong>
+                                </MudTd>
+                                <MudTd Style="text-align:right">
+                                    <strong>@ReportData.TotalEquity.ToString("N2")</strong>
+                                </MudTd>
                             </MudTFootRow>
                         </FooterContent>
                     </MudTable>
                 </MudCardContent>
             </MudCard>
 
-            <MudPaper Class="pa-4 mt-4 d-flex justify-space-between" Elevation="1" Style="background-color: var(--mud-palette-surface);">
+            <MudPaper Class="pa-4 mt-4 d-flex justify-space-between"
+                      Elevation="1"
+                      Style="background-color: var(--mud-palette-surface);">
                 <MudText Typo="Typo.h6">Total Liab. & Equity</MudText>
-                <MudText Typo="Typo.h6" Style="text-align:right">@ReportData.TotalLiabilitiesAndEquity.ToString("N2")</MudText>
+                <MudText Typo="Typo.h6"
+                         Style="text-align:right">@ReportData.TotalLiabilitiesAndEquity.ToString("N2")</MudText>
             </MudPaper>
         </MudItem>
     </MudGrid>
 }
 
 @code {
-    private DateTime? AsOfDate { get; set; } = DateTime.Today;
+    private DateTime? AsOfDate { get; set; }
     private bool IsLoading { get; set; }
     private BalanceSheetResponse? ReportData;
 
     protected override async Task OnInitializedAsync()
     {
+        AsOfDate = Clock.GetUtcNow().ToOffset(TimeSpan.FromHours(3)).Date;
         await LoadReport();
     }
 
@@ -141,11 +187,8 @@
         IsLoading = true;
         try
         {
-            var offset = AsOfDate.HasValue 
-                ? new DateTimeOffset(DateTime.SpecifyKind(AsOfDate.Value, DateTimeKind.Utc)) 
-                : DateTimeOffset.UtcNow;
-                
-            var response = await FinanceService.GetBalanceSheetAsync(offset);
+            var asOf = AsOfDate is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
+            var response = await FinanceService.GetBalanceSheetAsync(asOf);
             if (response.IsSuccess && response.Data != null)
             {
                 ReportData = response.Data;

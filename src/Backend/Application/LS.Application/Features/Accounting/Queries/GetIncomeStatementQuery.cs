@@ -6,7 +6,9 @@ using System;
 
 namespace LS.Application.Features.Accounting.Queries;
 
-public record GetIncomeStatementQuery(DateTimeOffset StartDate, DateTimeOffset EndDate) : IRequest<AppResponse<IncomeStatementResponse>>, IUncachedQuery
+/// <param name="StartDate">The first Kenya day to include; the start of this calendar year when omitted.</param>
+/// <param name="EndDate">The last Kenya day to include; today when omitted.</param>
+public record GetIncomeStatementQuery(DateOnly? StartDate, DateOnly? EndDate) : IRequest<AppResponse<IncomeStatementResponse>>, IUncachedQuery
 {
     string IUncachedQuery.CacheBypassReason => "Financial statements reflect journals posted for the requested date range.";
 }

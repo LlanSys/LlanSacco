@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Features.Banking.Settings.Entities;
@@ -14,7 +15,8 @@ public sealed record UpdateBankingSettingsCommand(BankingSettingsDto Settings) :
 internal sealed class UpdateBankingSettingsCommandHandler(
     IBankingUnitOfWork unitOfWork,
     ICurrentTenantProvider tenantProvider,
-    ICurrentActorProvider actorProvider) : IRequestHandler<UpdateBankingSettingsCommand, AppResponse<bool>>
+    ICurrentActorProvider actorProvider,
+    ILedgerLocks ledgerLocks) : IRequestHandler<UpdateBankingSettingsCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(UpdateBankingSettingsCommand command, CancellationToken cancellationToken)
     {
@@ -39,6 +41,12 @@ internal sealed class UpdateBankingSettingsCommandHandler(
         {
             return AppResponses.Failure<bool>(
                 AppError.BusinessRule("The financial year cannot change once yearly interest has been prepared."));
+        }
+
+        if (settings.FinancialYearEndMonth != command.Settings.FinancialYearEndMonth
+            && await ledgerLocks.GetLockedThroughAsync(cancellationToken).ConfigureAwait(false) is not null)
+        {
+            return AppResponses.Failure<bool>(AppError.BusinessRule("The financial year cannot change once a year has been locked."));
         }
 
         settings.InterestTaxRate = command.Settings.InterestTaxRate;

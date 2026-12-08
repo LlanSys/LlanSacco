@@ -9,5 +9,6 @@ public interface IAccountingUnitOfWork : ITransactionalUnitOfWork
     IJournalRepository JournalRepository { get; }
     ITransactionTypeGlMappingRepository TransactionTypeGlMappingRepository { get; }
     ILedgerAccountMappingRepository LedgerAccountMappingRepository { get; }
+    ILedgerLockRepository LedgerLockRepository { get; }
     IAccountingIntegrationErrorRepository AccountingIntegrationErrorRepository { get; }
 }

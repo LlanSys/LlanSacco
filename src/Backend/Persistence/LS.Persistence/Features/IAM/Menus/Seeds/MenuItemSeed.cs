@@ -27,6 +27,8 @@ internal static class MenuItemSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c40102", AccountingId, null, "accounting-income-statement", "Income Statement", "View Income Statement.", "/accounting/income-statement", "TrendingUp", "Accounting", null, "Core", 40),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c40103", AccountingId, null, "accounting-balance-sheet", "Balance Sheet", "View Balance Sheet.", "/accounting/balance-sheet", "AccountBalanceWallet", "Accounting", null, "Core", 50),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c40106", AccountingId, null, "accounting-dlq", "Integration DLQ", "Integration Errors (DLQ).", "/accounting/dlq", "SyncProblem", "Accounting", null, "Core", 60),
+        Create("01a254b2-e043-7863-a2ce-3f5b7d738f32", AccountingId, null, "accounting-balance-check", "Balance Check", "Compare members' balances with the ledger.", "/accounting/balance-check", "FactCheck", "Accounting", "transactions.view", "Core", 70),
+        Create("01a254b2-e043-7d62-8d77-bbaa6cf66998", AccountingId, null, "accounting-financial-years", "Financial Years", "Lock finished financial years.", "/accounting/financial-years", "Lock", "Accounting", "transactions.view", "Core", 80),
 
         Create(HrId, null, null, "hr", "HR & Payroll", "Human resources and payroll processing.", "/hr", "Badge", "Sidebar", null, "Core", 20),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c70101", HrId, null, "hr-payroll", "Payroll", "Run and manage payroll.", "/hr/payroll", "Payments", "Hr", "hr.payroll.view", "Core", 10),

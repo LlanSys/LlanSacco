@@ -46,6 +46,7 @@ public class AccountingDBContext : DbContext, ITenantFilteredDBContext, IDomainE
     public DbSet<JournalLine> JournalLines { get; set; }
     public DbSet<TransactionTypeGlMapping> TransactionTypeGlMappings { get; set; }
     public DbSet<LedgerAccountMapping> LedgerAccountMappings { get; set; }
+    public DbSet<LedgerLock> LedgerLocks { get; set; }
     public DbSet<AccountingIntegrationError> AccountingIntegrationErrors { get; set; }
 
     public Guid CurrentTenantId => _tenantProvider?.TenantId ?? Guid.Empty;
@@ -75,6 +76,7 @@ public class AccountingDBContext : DbContext, ITenantFilteredDBContext, IDomainE
         {
             var domainEvents = DBContextHelper.CollectDomainEvents(ChangeTracker);
             DBContextHelper.ClearDomainEventsFromAggregates(ChangeTracker);
+
             if (_tenantProvider is not null)
             {
                 DBContextHelper.EnforceTenantOwnership(ChangeTracker, CurrentTenantId);
@@ -91,8 +93,12 @@ public class AccountingDBContext : DbContext, ITenantFilteredDBContext, IDomainE
             foreach (var entry in ex.Entries)
             {
                 var entityId = entry.Entity is BaseEntity b ? b.Id.ToString() : "(unknown)";
+
                 if (_logger is not null)
+                {
                     PersistenceLogDefinitions.LogConcurrencyConflict(_logger, entry.Entity.GetType().Name, entityId);
+                }
+
                 _ = await entry.GetDatabaseValuesAsync(cancellationToken).ConfigureAwait(false);
             }
             _collectedDomainEvents?.Clear();
@@ -101,15 +107,23 @@ public class AccountingDBContext : DbContext, ITenantFilteredDBContext, IDomainE
         catch (DbUpdateException ex)
         {
             foreach (var entry in ex.Entries)
+            {
                 if (_logger is not null)
+                {
                     PersistenceLogDefinitions.LogDatabaseError(_logger, entry.Entity.GetType().Name, ex);
+                }
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }
         catch (Exception ex)
         {
             if (_logger is not null)
+            {
                 PersistenceLogDefinitions.LogDBContextSaveChangesError(_logger, nameof(AccountingDBContext), ex);
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }

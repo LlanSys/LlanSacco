@@ -45,6 +45,11 @@
     "Reason": "Posting resolves one stable mapping per product or default channel and updates its accounts in place."
   },
   {
+    "Entity": "LS.Domain.Features.Accounting.Entities.LedgerLock",
+    "Mode": "FinancialHistory",
+    "Reason": "Each record is the evidence of who locked or reopened a financial year, when and why."
+  },
+  {
     "Entity": "LS.Domain.Features.Accounting.Entities.TransactionTypeGlMapping",
     "Mode": "BusinessLifecycle",
     "Reason": "Posting resolves a stable mapping by transaction code and updates its configuration in place."

@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.Savings;
+using LS.Domain.Shared.ValueObjects;
 using LS.Domain.Features.Banking.Savings.Enums;
 
 namespace LS.Tests.Unit.Features.Banking;

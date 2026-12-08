@@ -30,7 +30,7 @@
         <MudSelect T="int"
                    @bind-Value="_endMonth"
                    Label="Financial year ends in"
-                   HelperText="Cannot change once yearly interest has been prepared.">
+                   HelperText="Cannot change once yearly interest has been prepared or a year has been locked.">
             @for (var month = 1; month <= 12; month++)
             {
                 var value = month;

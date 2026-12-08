@@ -2,6 +2,7 @@ using LS.Application.Features.Accounting.Services;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Shared.Contracts.Common;
+using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Accounting.Dtos;
 using LS.SharedKernel.Features.Shared.Common.Enums;
 using NSubstitute;
@@ -14,22 +15,50 @@ public class LedgerServiceTests
     private readonly IAccountingUnitOfWork _uow = Substitute.For<IAccountingUnitOfWork>();
     private readonly ICurrentTenantProvider _tenantProvider = Substitute.For<ICurrentTenantProvider>();
 
-    public LedgerServiceTests() => _tenantProvider.TenantId.Returns(Guid.CreateVersion7());
+    public LedgerServiceTests()
+    {
+        _tenantProvider.TenantId.Returns(Guid.CreateVersion7());
+        _uow.ExecuteInTransactionAsync(Arg.Any<Func<Task<AppResponse<Guid>>>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Func<Task<AppResponse<Guid>>>>()());
+    }
+
+    [Theory]
+    [InlineData("2025-12-31T20:59:59Z", false)] // a second before midnight in Kenya
+    [InlineData("2025-12-31T21:00:00Z", true)]
+    public async Task Nothing_is_posted_on_a_locked_day(string moment, bool posted)
+    {
+        _uow.AccountRepository.CountAsync(Arg.Any<Expression<Func<Account, bool>>>(), Arg.Any<CancellationToken>()).Returns(2);
+        _uow.LedgerLockRepository.GetLockedThroughAsync(Arg.Any<CancellationToken>()).Returns(new DateOnly(2025, 12, 31));
+
+        var result = await new LedgerService(_uow, _tenantProvider).PostJournalAsync(
+            "REF-001",
+            "Test journal",
+            DateTimeOffset.Parse(moment, System.Globalization.CultureInfo.InvariantCulture),
+            [new() { AccountId = Guid.CreateVersion7(), Debit = 100 }, new() { AccountId = Guid.CreateVersion7(), Credit = 100 }],
+            ICurrentActorProvider.SystemActor);
+
+        Assert.Equal(posted, result.IsSuccess);
+        await _uow.JournalRepository.Received(posted ? 1 : 0).CreateAsync(Arg.Any<Journal>(), Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public async Task Balanced_journal_is_saved_once()
     {
         _uow.AccountRepository.CountAsync(Arg.Any<Expression<Func<Account, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(2);
+
         var service = new LedgerService(_uow, _tenantProvider);
-        var result = await service.PostJournalAsync("REF-001", "Test journal", DateTimeOffset.UtcNow,
+        var result = await service.PostJournalAsync(
+            "REF-001",
+            "Test journal",
+            DateTimeOffset.UtcNow,
             [new() { AccountId = Guid.CreateVersion7(), Debit = 100 }, new() { AccountId = Guid.CreateVersion7(), Credit = 100 }],
             ICurrentActorProvider.SystemActor);
 
         Assert.True(result.IsSuccess);
         Assert.NotEqual(Guid.Empty, result.Data);
         await _uow.JournalRepository.Received(1).CreateAsync(Arg.Any<Journal>(), Arg.Any<CancellationToken>());
-        await _uow.Received(1).CompleteAsync(Arg.Any<CancellationToken>());
+        await _uow.ReceivedWithAnyArgs(1).ExecuteInTransactionAsync<AppResponse<Guid>>(default!, default);
     }
 
     [Theory]
@@ -49,15 +78,24 @@ public class LedgerServiceTests
             "both-sides" => [new() { AccountId = id, Debit = 100, Credit = 100 }],
             _ => [new() { AccountId = id, Debit = 100 }, new() { AccountId = Guid.CreateVersion7(), Credit = 100 }]
         };
+
         var service = new LedgerService(_uow, _tenantProvider);
-        var result = await service.PostJournalAsync("REF-001", "Test journal", DateTimeOffset.UtcNow,
-            entries, ICurrentActorProvider.SystemActor);
+        var result = await service.PostJournalAsync(
+            "REF-001",
+            "Test journal",
+            DateTimeOffset.UtcNow,
+            entries,
+            ICurrentActorProvider.SystemActor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(expected, result.Error?.Type);
+
         if (expected == ErrorType.Validation)
+        {
             Assert.Contains(nameof(CreateJournalRequest.Entries), result.Error!.ValidationErrors!);
+        }
+
         await _uow.JournalRepository.DidNotReceiveWithAnyArgs().CreateAsync(default!);
-        await _uow.DidNotReceiveWithAnyArgs().CompleteAsync();
+        await _uow.DidNotReceiveWithAnyArgs().ExecuteInTransactionAsync<AppResponse<Guid>>(default!, default);
     }
 }

@@ -834,6 +834,55 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.ToTable("LedgerAccountMappings", "accounting");
                 });
 
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.LedgerLock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsReopening")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly>("LockedThrough")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.ToTable("LedgerLocks", "accounting");
+                });
+
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.TransactionTypeGlMapping", b =>
                 {
                     b.Property<Guid>("Id")

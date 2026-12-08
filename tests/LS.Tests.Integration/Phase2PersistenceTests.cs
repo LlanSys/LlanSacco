@@ -2119,22 +2119,19 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         var reads = new Reads();
         var options = Options<BankingDBContext>(reads);
         var today = new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
-        var savingsProduct = SavingsProduct.Create("Savings", "SAV", 36.5m, 0, true, 0, null, null, true, new Actor().ActorId);
         var depositProduct = new DepositProduct { Name = "Fixed", Code = "FIX", CreatedBy = new Actor().ActorId, InterestRate = 36.5m };
 
         await using (var setup = new BankingDBContext(options, tenant, new Actor()))
         {
             await setup.Database.EnsureCreatedAsync();
-            setup.AddRange(savingsProduct, depositProduct);
+            setup.Add(depositProduct);
 
             for (var i = 0; i < 201; i++)
             {
                 var memberId = Guid.CreateVersion7();
-                var savings = SavingsAccount.Create(memberId, savingsProduct.Id, new Actor().ActorId);
-                savings.Balance = 10000;
                 var deposit = DepositAccount.Create(memberId, depositProduct.Id, today.AddDays(2), new Actor().ActorId);
                 deposit.Balance = 10000;
-                setup.AddRange(savings, deposit);
+                setup.Add(deposit);
             }
             await setup.SaveChangesAsync();
         }
@@ -2144,23 +2141,13 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             await using var context = new BankingDBContext(options, tenant, new Actor());
             await using var services = Services(context, tenant, clock: new FixedClock(date));
             reads.Count = 0;
-            await ActivatorUtilities.CreateInstance<CalculateSavingsInterestJob>(services).ExecuteAsync(CancellationToken.None);
             await ActivatorUtilities.CreateInstance<CalculateDepositInterestJob>(services).ProcessAsync(CancellationToken.None);
             Assert.InRange(reads.Count, 1, 8);
         }
 
         await using (var fresh = new BankingDBContext(options, tenant, new Actor()))
         {
-            Assert.All(
-                await fresh.SavingsAccounts.ToListAsync(),
-                a =>
-                {
-                    Assert.Equal(10020.01m, a.Balance);
-                    Assert.Equal(new DateOnly(2030, 1, 2), a.LastInterestAccruedOn);
-                });
-
             Assert.All(await fresh.DepositAccounts.ToListAsync(), a => Assert.Equal(20m, a.AccruedInterest));
-            Assert.Equal(402, await fresh.SavingsTransactions.CountAsync());
         }
 
         for (var run = 0; run < 2; run++)
@@ -2183,35 +2170,50 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
     }
 
     [Fact]
-    public async Task Failed_interest_batch_leaves_no_partial_balances_dates_or_transactions()
+    public async Task Failed_interest_payment_leaves_no_partial_balances_or_transactions()
     {
         var tenant = new Tenant();
         var options = Options<BankingDBContext>();
         var product = SavingsProduct.Create("Savings", "SAV", 36.5m, 0, true, 0, null, null, true, new Actor().ActorId);
         await using var context = new BankingDBContext(options, tenant, new Actor());
         await context.Database.EnsureCreatedAsync();
-        context.Add(product);
+        var run = new SavingsInterestRun
+        {
+            SavingsProductId = product.Id,
+            Year = 2025,
+            Status = SavingsInterestRunStatus.Approved,
+            PreparedBy = new Actor().ActorId,
+            CreatedBy = new Actor().ActorId
+        };
+
+        context.AddRange(product, run);
 
         for (var i = 0; i < 2; i++)
         {
             var account = SavingsAccount.Create(Guid.CreateVersion7(), product.Id, new Actor().ActorId);
             account.Balance = 10000;
             context.Add(account);
+            context.Add(new SavingsInterestAllocation
+            {
+                SavingsInterestRunId = run.Id,
+                SavingsAccountId = account.Id,
+                MemberId = account.MemberId,
+                Interest = 10,
+                CreatedBy = new Actor().ActorId
+            });
         }
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
         await using var services = Services(context, tenant, failInterestPublication: true);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ActivatorUtilities.CreateInstance<CalculateSavingsInterestJob>(services).ExecuteAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => services.GetRequiredService<ISender>().Send(new PaySavingsInterestCommand(run.Id)));
         await services.GetRequiredService<IBankingUnitOfWork>().CompleteAsync();
         await using var fresh = new BankingDBContext(options, tenant, new Actor());
         Assert.All(
             await fresh.SavingsAccounts.ToListAsync(),
-            a =>
-            {
-                Assert.Equal(10000m, a.Balance);
-                Assert.Null(a.LastInterestAccruedOn);
-            });
+            a => Assert.Equal(10000m, a.Balance));
 
+        Assert.All(await fresh.SavingsInterestAllocations.ToListAsync(), a => Assert.Null(a.PaidAt));
+        Assert.Equal(SavingsInterestRunStatus.Approved, (await fresh.SavingsInterestRuns.SingleAsync()).Status);
         Assert.False(await fresh.SavingsTransactions.AnyAsync());
     }
 

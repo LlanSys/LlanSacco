@@ -3,6 +3,7 @@ extern alias Blazor;
 using Blazor::LS.UI.Blazor.Components.Security;
 using LS.Api.Common.Authorization;
 using LS.Api.Features.Accounting.Controllers;
+using LS.Api.Features.Banking.Savings.Controllers;
 using LS.Api.Features.CheckOff.Controllers;
 using LS.Api.Features.HR.Payroll.Controllers;
 using LS.Api.Features.Loans;
@@ -18,6 +19,7 @@ public sealed class SaccoOperationAuthorizationTests
     [Theory]
     [InlineData("BatchesList", typeof(CheckOffController), nameof(CheckOffController.GetBatches), "checkoff.view", "checkoff.prepare")]
     [InlineData("BatchDetails", typeof(CheckOffController), nameof(CheckOffController.GetBatchDetails), "checkoff.view", "checkoff.post")]
+    [InlineData("SavingsInterest", typeof(SavingsInterestController), nameof(SavingsInterestController.GetRuns), "dividends.view", "dividends.approve")]
     [InlineData("Payroll", typeof(PayrollController), nameof(PayrollController.GetDashboardStats), "hr.payroll.view", "hr.payroll.run")]
     [InlineData("AccountingDlq", typeof(FinanceController), nameof(FinanceController.GetIntegrationErrors), "accounting-integrations.view", "accounting-integrations.retry")]
     [InlineData("GlMappings", typeof(FinanceController), nameof(FinanceController.GetGlMappings), "gl-mappings.view", "gl-mappings.manage")]

@@ -51,4 +51,22 @@ internal sealed class SavingsService(IBackendApiClient apiClient) : ISavingsServ
             "api/banking/savings/withdraw",
             request);
     }
+
+    public Task<AppResponse<List<SavingsInterestRunResponse>>> GetInterestRunsAsync() =>
+        apiClient.SendAsync<List<SavingsInterestRunResponse>>(HttpMethod.Get, "api/banking/savings-interest");
+
+    public Task<AppResponse<List<SavingsInterestAllocationResponse>>> GetInterestAllocationsAsync(Guid runId) =>
+        apiClient.SendAsync<List<SavingsInterestAllocationResponse>>(HttpMethod.Get, $"api/banking/savings-interest/{runId}/allocations");
+
+    public Task<AppResponse<Guid>> PrepareInterestAsync(PrepareSavingsInterestRequest request) =>
+        apiClient.SendAsync<Guid>(HttpMethod.Post, "api/banking/savings-interest", request);
+
+    public Task<AppResponse<bool>> ApproveInterestAsync(Guid runId, ApproveSavingsInterestRequest request) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, $"api/banking/savings-interest/{runId}/approve", request);
+
+    public Task<AppResponse<bool>> CancelInterestAsync(Guid runId) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, $"api/banking/savings-interest/{runId}/cancel");
+
+    public Task<AppResponse<bool>> PayInterestAsync(Guid runId) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, $"api/banking/savings-interest/{runId}/pay");
 }

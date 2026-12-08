@@ -59,6 +59,9 @@ public static class BankingPersistenceDI
         services.AddScoped<ISavingsProductRepository, SavingsProductRepository>();
         services.AddScoped<ISavingsAccountRepository, SavingsAccountRepository>();
         services.AddScoped<ISavingsTransactionRepository, SavingsTransactionRepository>();
+        services.AddScoped<ISavingsInterestAccrualRepository, SavingsInterestAccrualRepository>();
+        services.AddScoped<ISavingsInterestRunRepository, SavingsInterestRunRepository>();
+        services.AddScoped<ISavingsInterestAllocationRepository, SavingsInterestAllocationRepository>();
         services.AddScoped<IDepositProductRepository, DepositProductRepository>();
         services.AddScoped<IDepositAccountRepository, DepositAccountRepository>();
         services.AddScoped<IDepositTransactionRepository, DepositTransactionRepository>();

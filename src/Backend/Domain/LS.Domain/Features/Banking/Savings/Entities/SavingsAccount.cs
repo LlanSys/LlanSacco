@@ -5,14 +5,13 @@ namespace LS.Domain.Features.Banking.Savings.Entities;
 public class SavingsAccount : BaseEntity
 {
     public Guid MemberId { get; set; }
-    
+
     public Guid SavingsProductId { get; set; }
     public SavingsProduct Product { get; set; } = null!;
-    
+
     public decimal Balance { get; set; }
-    public DateOnly? LastInterestAccruedOn { get; set; }
     public decimal LockedFunds { get; set; }
-    
+
     public bool IsActive { get; set; } = true;
 
     public static SavingsAccount Create(Guid memberId, Guid savingsProductId, string createdBy)
@@ -30,8 +29,5 @@ public class SavingsAccount : BaseEntity
         };
     }
 
-    public decimal GetAvailableBalance(decimal minimumBalance)
-    {
-        return Balance - minimumBalance - LockedFunds;
-    }
+    public decimal GetAvailableBalance(decimal minimumBalance) => Balance - minimumBalance - LockedFunds;
 }

@@ -18,10 +18,18 @@
            Class="px-0 mb-3">Back To Banking</MudButton>
 <div class="d-flex justify-space-between align-center mb-4">
     <MudText Typo="Typo.h5">Savings Products</MudText>
-    <MudButton Variant="Variant.Filled"
-               Color="Color.Primary"
-               StartIcon="@Icons.Material.Filled.Add"
-               OnClick="OpenCreateDialog">New Product</MudButton>
+    <div class="d-flex gap-2">
+        <AuthorizeView Policy="dividends.view"
+                       Context="interestPermission">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       Href="/banking/savings-interest">Yearly interest</MudButton>
+        </AuthorizeView>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="OpenCreateDialog">New Product</MudButton>
+    </div>
 </div>
 
 <MudPaper Class="poc-panel"
@@ -121,7 +129,9 @@
                        OnClick="SaveSecurityAsync"
                        Disabled="@(_savingSecurity || string.IsNullOrWhiteSpace(_securityEvidence))"
                        StartIcon="@Icons.Material.Filled.Save">Save policy</MudButton>
-            <CancelButton Text="Close" OnClick="@(() => _securityProduct = null)" Disabled="_savingSecurity" />
+            <CancelButton Text="Close"
+                          OnClick="@(() => _securityProduct = null)"
+                          Disabled="_savingSecurity" />
         </MudPaper>
     </AuthorizeView>
 }

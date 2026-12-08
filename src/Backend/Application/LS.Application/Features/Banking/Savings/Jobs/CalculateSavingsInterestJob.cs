@@ -1,15 +1,19 @@
 using LS.Application.Contracts.Interfaces.Common;
-using System.Collections.ObjectModel;
 using LS.Application.Features.Banking.Logging;
 using LS.Domain.Features.Banking.Contracts;
+using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
-using LS.SharedKernel.Features.Banking.Savings.Events;
+using LS.Domain.Shared.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace LS.Application.Features.Banking.Savings.Jobs;
 
+/// <summary>
+/// Records each finished day's estimated interest cost per product, including any days missed since the last run. Members are
+/// paid yearly, through a <see cref="SavingsInterestRun"/>.
+/// </summary>
 public class CalculateSavingsInterestJob(
     IBankingUnitOfWork unitOfWork,
     ILogger<CalculateSavingsInterestJob> logger,
@@ -23,74 +27,75 @@ public class CalculateSavingsInterestJob(
 
         if (tenantId == Guid.Empty)
         {
-            throw new LS.Domain.Shared.Exceptions.TenantNotResolvedException();
+            throw new TenantNotResolvedException();
         }
 
-        var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
-        var accrualDate = DateOnly.FromDateTime(now.UtcDateTime);
-        var processed = 0;
+        var yesterday = SavingsInterestMath.KenyaDate((timeProvider ?? TimeProvider.System).GetUtcNow()).AddDays(-1);
+        var products = await unitOfWork.SavingsProductRepository.ListAsync(
+            q => q.Where(p => p.TenantId == tenantId && p.IsActive && p.InterestRate > 0),
+            cancellationToken)
+            .ConfigureAwait(false);
 
-        while (true)
+        var recorded = 0;
+
+        foreach (var product in products)
         {
-            var count = await unitOfWork.ExecuteInTransactionWithRetryAsync(
-                async () =>
-                {
-                    var products = await unitOfWork.SavingsProductRepository.ListAsync(q => q.Where(p => p.TenantId == tenantId && p.IsActive && p.InterestRate > 0), cancellationToken);
-                    var productIds = products.Select(p => p.Id).ToArray();
-                    var byId = products.ToDictionary(p => p.Id);
-                    var accounts = await unitOfWork.SavingsAccountRepository.ListAsync(
-                    q => q.Where(a => a.TenantId == tenantId && a.IsActive
-                            && productIds.Contains(a.SavingsProductId) && (a.LastInterestAccruedOn == null || a.LastInterestAccruedOn < accrualDate))
-                        .OrderBy(a => a.Id)
-                        .Take(200),
-                    cancellationToken);
+            var last = await unitOfWork.SavingsInterestAccrualRepository.FirstOrDefaultAsync(
+                q => q.Where(a => a.TenantId == tenantId && a.SavingsProductId == product.Id)
+                    .OrderByDescending(a => a.AccruedOn)
+                    .Select(a => (DateOnly?)a.AccruedOn),
+                cancellationToken)
+                .ConfigureAwait(false);
 
-                    var interestByProduct = new Dictionary<Guid, decimal>();
+            // An approved year already has its exact interest, so a late estimate would count twice.
+            var settledYears = await unitOfWork.SavingsInterestRunRepository.ListAsync(
+                q => q.Where(r => r.TenantId == tenantId && r.SavingsProductId == product.Id
+                    && (r.Status == SavingsInterestRunStatus.Approved || r.Status == SavingsInterestRunStatus.Paid))
+                    .Select(r => r.Year),
+                cancellationToken)
+                .ConfigureAwait(false);
 
-                    foreach (var account in accounts)
-                    {
-                        var product = byId[account.SavingsProductId];
-                        var availableBalance = account.GetAvailableBalance(product.MinimumBalance);
-                        var interest = Math.Round(Math.Max(0, availableBalance) * (product.InterestRate / 100m) / 365m, 2);
-                        account.LastInterestAccruedOn = accrualDate;
-
-                        if (interest <= 0)
-                        {
-                            continue;
-                        }
-
-                        account.Balance += interest;
-                        interestByProduct[product.Id] = interestByProduct.GetValueOrDefault(product.Id) + interest;
-                        var transaction = SavingsTransaction.Create(
-                        account.Id,
-                        SavingsTransactionType.Interest,
-                        interest,
-                            $"Daily interest for {accrualDate:yyyy-MM-dd}",
-                        $"INT:{account.Id:N}:{accrualDate:yyyyMMdd}",
-                        ICurrentActorProvider.SystemActor);
-
-                        await unitOfWork.SavingsTransactionRepository.CreateAsync(transaction, cancellationToken);
-                        await publisher.PublishAsync(new SavingsInterestAppliedIntegrationEvent(account.MemberId, account.Id, product.Id, interest) { TenantId = tenantId, TransactionId = transaction.Id, OccurredAt = transaction.CreatedAt }, cancellationToken);
-                    }
-
-                    foreach (var (productId, total) in interestByProduct)
-                    {
-                        await publisher.PublishAsync(
-                            SavingsJournals.Interest(tenantId, byId[productId], Guid.CreateVersion7(), accrualDate, total, now),
-                            cancellationToken);
-                    }
-                    await unitOfWork.SavingsAccountRepository.UpdateRangeAsync(new Collection<SavingsAccount>(accounts), cancellationToken);
-                    return accounts.Count;
-                },
-                cancellationToken: cancellationToken);
-
-            processed += count;
-
-            if (count < 200)
+            for (var date = last?.AddDays(1) ?? yesterday; date <= yesterday; date = date.AddDays(1))
             {
-                break;
+                if (!settledYears.Contains(date.Year))
+                {
+                    await RecordAsync(tenantId, product, date, cancellationToken).ConfigureAwait(false);
+                    recorded++;
+                }
             }
         }
-        BankingInterestLogDefinitions.Completed(logger, "Savings accrual", processed);
+
+        BankingInterestLogDefinitions.Completed(logger, "Savings accrual", recorded);
     }
+
+    private Task<bool> RecordAsync(Guid tenantId, SavingsProduct product, DateOnly date, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteInTransactionWithRetryAsync(
+            async () =>
+            {
+                var balance = await unitOfWork.SavingsTransactionRepository
+                    .GetProductBalanceAsync(product.Id, SavingsInterestMath.EndOfDay(date), cancellationToken)
+                    .ConfigureAwait(false);
+
+                var accrual = new SavingsInterestAccrual
+                {
+                    TenantId = tenantId,
+                    SavingsProductId = product.Id,
+                    AccruedOn = date,
+                    ClosingBalance = balance,
+                    Rate = product.InterestRate,
+                    Amount = Math.Max(0, SavingsInterestMath.Daily(balance, product.InterestRate, date.Year)),
+                    CreatedBy = ICurrentActorProvider.SystemActor
+                };
+
+                await unitOfWork.SavingsInterestAccrualRepository.CreateAsync(accrual, cancellationToken).ConfigureAwait(false);
+
+                if (accrual.Amount > 0)
+                {
+                    await publisher.PublishAsync(SavingsJournals.InterestAccrued(tenantId, product, accrual), cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                return true;
+            },
+            cancellationToken: cancellationToken);
 }

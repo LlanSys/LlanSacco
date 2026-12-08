@@ -79,6 +79,6 @@ internal class CloseTillCommandHandler(
         }
 
         await publisher.PublishAsync(FosaJournals.TillVariance(tenantId, till, balancingRecord), cancellationToken).ConfigureAwait(false);
-        return AppResponses.Success<Guid>($"Till closed with variance of {balancingRecord.Variance}.", balancingRecord.Id);
+        return AppResponses.Success<Guid>(FormattableString.Invariant($"Till closed. Cash was {Math.Abs(balancingRecord.Variance):N2} {(balancingRecord.Variance < 0 ? "short" : "over")}."), balancingRecord.Id);
     }
 }

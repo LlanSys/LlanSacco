@@ -166,6 +166,12 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         services.AddSingleton<TimeProvider>(clock ?? TimeProvider.System);
         services.AddSingleton<ICurrentTenantProvider>(tenant);
         services.AddSingleton<ICurrentActorProvider>(new Actor());
+        var members = Substitute.For<LS.Application.Features.Membership.Contracts.Interfaces.IMemberDirectory>();
+        members.CanPayInAsync(default, default, default).ReturnsForAnyArgs(true);
+        members.GetMembersWhoCanPayInAsync(default!, default, default)
+            .ReturnsForAnyArgs(call => call.Arg<IReadOnlyCollection<Guid>>().ToHashSet());
+
+        services.AddSingleton(members);
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<RunPayrollCommand>());
         services.AddSingleton<IKenyaTaxCalculatorService, KenyaTaxCalculatorService>();
 

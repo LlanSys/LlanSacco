@@ -1,20 +1,32 @@
 using FluentValidation;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.FOSA.Entities;
+using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 
 namespace LS.Application.Features.Banking.FOSA.Commands;
 
 public record OpenFosaAccountCommand(Guid MemberId) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
-internal class OpenFosaAccountCommandHandler(IBankingUnitOfWork unitOfWork) : IRequestHandler<OpenFosaAccountCommand, AppResponse<Guid>>
+internal class OpenFosaAccountCommandHandler(
+    IBankingUnitOfWork unitOfWork,
+    ICurrentTenantProvider tenantProvider,
+    IMemberDirectory members) : IRequestHandler<OpenFosaAccountCommand, AppResponse<Guid>>
 {
     public async Task<AppResponse<Guid>> Handle(OpenFosaAccountCommand request, CancellationToken cancellationToken)
     {
+        var tenantId = tenantProvider.TenantId;
+
+        if (!await members.CanPayInAsync(request.MemberId, tenantId, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<Guid>(BankingErrors.MemberCannotPayIn);
+        }
+
         if (await unitOfWork.FosaAccountRepository.AnyAsync(a => a.MemberId == request.MemberId, cancellationToken).ConfigureAwait(false))
         {
             return AppResponses.Conflict<Guid>("The member already has a FOSA account.");

@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Application.Features.Banking.Shares.Handlers;
 using LS.Application.Features.Banking.Shares.IntegrationEvents;
 using LS.Domain.Features.Banking.Contracts;
@@ -24,7 +25,8 @@ internal partial class PurchaseSharesCommandHandler(
     IContextEventPublisher<IBankingUnitOfWork> publisher,
     ILogger<PurchaseSharesCommandHandler> logger,
     ICurrentTenantProvider tenantProvider,
-    ICurrentActorProvider actorProvider) : IRequestHandler<PurchaseSharesCommand, AppResponse<Guid>>
+    ICurrentActorProvider actorProvider,
+    IMemberDirectory members) : IRequestHandler<PurchaseSharesCommand, AppResponse<Guid>>
 {
     public async Task<AppResponse<Guid>> Handle(PurchaseSharesCommand request, CancellationToken cancellationToken)
     {
@@ -56,6 +58,12 @@ internal partial class PurchaseSharesCommandHandler(
                     : AppResponses.Conflict<Guid>("This reference is already associated with different share purchase details.");
             }
         }
+
+        if (!await members.CanPayInAsync(request.MemberId, tenantId, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<Guid>(BankingErrors.MemberCannotPayIn);
+        }
+
         var product = await unitOfWork.ShareProductRepository.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == request.ShareProductId, cancellationToken);
 
         if (product is null || !product.IsActive || product.PricePerShare <= 0)
@@ -104,14 +112,14 @@ internal partial class PurchaseSharesCommandHandler(
         await unitOfWork.ShareTransactionRepository.CreateAsync(transaction, cancellationToken);
         await publisher.PublishAsync(
             new SharePurchasedIntegrationEvent(
-            tenantId,
-            account.Id,
-            request.MemberId,
+                tenantId,
+                account.Id,
+                request.MemberId,
                 numberOfShares,
-            product.PricePerShare,
-            request.Amount,
-            request.ReferenceNumber,
-            actorId)
+                product.PricePerShare,
+                request.Amount,
+                request.ReferenceNumber,
+                actorId)
             { EventId = transaction.Id, OccurredAt = transaction.TransactionDate },
             cancellationToken);
 

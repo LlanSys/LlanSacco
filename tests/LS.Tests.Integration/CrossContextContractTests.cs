@@ -13,6 +13,7 @@ using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Features.Membership.Contracts;
 using LS.Domain.Features.Membership.Entities;
+using LS.Domain.Features.Membership.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Persistence.Features.Banking.DataContext;
 using LS.Persistence.Features.Loans;
@@ -178,9 +179,12 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
 
         var none = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await targets.ResolveSavingsProductAsync(_tenant.TenantId, "CHK:new:S", CancellationToken.None));
+
         Assert.Equal("Exactly one active checkoff savings product is required.", none.Message);
-        Assert.Equal("Exactly one active checkoff share product is required.", (await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await targets.ResolveShareProductAsync(_tenant.TenantId, "CHK:new:H", CancellationToken.None))).Message);
+        Assert.Equal(
+            "Exactly one active checkoff share product is required.",
+            (await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await targets.ResolveShareProductAsync(_tenant.TenantId, "CHK:new:H", CancellationToken.None))).Message);
 
         var primary = SavingsProduct.Create("Primary", "PRI", 0, 0, true, 0, null, null, true, ActorId);
         var voluntary = SavingsProduct.Create("Voluntary", "VOL", 0, 0, true, 0, null, null, false, ActorId);
@@ -211,8 +215,10 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
         // Two defaults block new deductions, but a replay still posts to the product it used.
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await targets.ResolveSavingsProductAsync(_tenant.TenantId, "CHK:new:S", CancellationToken.None));
+
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await targets.ResolveShareProductAsync(_tenant.TenantId, "CHK:new:H", CancellationToken.None));
+
         Assert.Equal(voluntary.Id, await targets.ResolveSavingsProductAsync(_tenant.TenantId, "CHK:replayed:S", CancellationToken.None));
         Assert.Equal(shares.Id, await targets.ResolveShareProductAsync(_tenant.TenantId, "CHK:replayed:H", CancellationToken.None));
     }
@@ -279,6 +285,23 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
         Assert.True(await directory.ExistsInTenantAsync(ada.Id, _tenant.TenantId, CancellationToken.None));
         Assert.False(await directory.ExistsInTenantAsync(outsider.Id, _tenant.TenantId, CancellationToken.None));
         Assert.False(await directory.ExistsInTenantAsync(ada.Id, otherTenant.TenantId, CancellationToken.None));
+
+        var membership = scope.ServiceProvider.GetRequiredService<IMembershipUnitOfWork>();
+
+        foreach (var status in Enum.GetValues<MemberStatus>())
+        {
+            var member = (await membership.MemberRepository.FindByIdAsync(ada.Id, CancellationToken.None))!;
+            member.Status = status;
+            await membership.MemberRepository.UpdateAsync(member, CancellationToken.None);
+            await membership.CompleteAsync(CancellationToken.None);
+            var expected = status is MemberStatus.Active or MemberStatus.Inactive or MemberStatus.Suspended;
+
+            Assert.Equal(expected, await directory.CanPayInAsync(ada.Id, _tenant.TenantId, CancellationToken.None));
+            Assert.False(await directory.CanPayInAsync(ada.Id, otherTenant.TenantId, CancellationToken.None));
+            Assert.Equal(
+                expected,
+                (await directory.GetMembersWhoCanPayInAsync([ada.Id, ben.Id, outsider.Id], _tenant.TenantId, CancellationToken.None)).Contains(ada.Id));
+        }
     }
 
     // PostgreSQL orders uuids by their bytes, which matches the ordinal order of the canonical string, not Guid.CompareTo.

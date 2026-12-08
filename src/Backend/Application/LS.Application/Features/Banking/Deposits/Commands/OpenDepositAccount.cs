@@ -9,6 +9,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 
 namespace LS.Application.Features.Banking.Deposits.Commands;
 
@@ -16,14 +17,23 @@ public record OpenDepositAccountCommand(OpenDepositAccountRequest Request) : IRe
 
 internal class OpenDepositAccountCommandHandler(
     IBankingUnitOfWork unitOfWork,
-    ICurrentActorProvider actorProvider) 
+    ICurrentActorProvider actorProvider,
+    ICurrentTenantProvider tenantProvider,
+    IMemberDirectory members)
     : IRequestHandler<OpenDepositAccountCommand, AppResponse<DepositAccountResponse>>
 {
     public async Task<AppResponse<DepositAccountResponse>> Handle(OpenDepositAccountCommand command, CancellationToken cancellationToken)
     {
         var request = command.Request;
+        var tenantId = tenantProvider.TenantId;
+
+        if (!await members.CanPayInAsync(request.MemberId, tenantId, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<DepositAccountResponse>(BankingErrors.MemberCannotPayIn);
+        }
 
         var product = await unitOfWork.DepositProductRepository.FindByIdAsync(request.DepositProductId, cancellationToken);
+
         if (product == null)
         {
             return AppResponses.NotFound<DepositAccountResponse>("Deposit product not found.");

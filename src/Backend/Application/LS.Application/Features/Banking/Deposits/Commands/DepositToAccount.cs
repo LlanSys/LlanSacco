@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Deposits.Entities;
 using LS.Domain.Features.Banking.Deposits.Enums;
@@ -16,7 +17,8 @@ internal class DepositToAccountCommandHandler(
     ICurrentActorProvider actorProvider,
     ICurrentTenantProvider tenantProvider,
     IContextEventPublisher<IBankingUnitOfWork> publisher,
-    TimeProvider clock)
+    TimeProvider clock,
+    IMemberDirectory members)
     : IRequestHandler<DepositToAccountCommand, AppResponse<DepositTransactionResponse>>
 {
     public Task<AppResponse<DepositTransactionResponse>> Handle(DepositToAccountCommand command, CancellationToken cancellationToken) =>
@@ -47,6 +49,11 @@ internal class DepositToAccountCommandHandler(
         if (!account.IsActive)
         {
             return AppResponses.Failure<DepositTransactionResponse>("Cannot deposit into an inactive account.");
+        }
+
+        if (!await members.CanPayInAsync(account.MemberId, tenantId, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<DepositTransactionResponse>(BankingErrors.MemberCannotPayIn);
         }
 
         var product = await unitOfWork.DepositProductRepository.FindByIdAsync(account.DepositProductId, cancellationToken)

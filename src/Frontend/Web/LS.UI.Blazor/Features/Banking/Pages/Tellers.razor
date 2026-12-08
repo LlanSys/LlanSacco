@@ -164,12 +164,12 @@
         }
         @if (_form is Form.GiveTillCash or Form.ReturnToVault)
         {
-            <MudSelect T="Guid"
+            <MudSelect T="Guid?"
                        @bind-Value="_vaultId"
                        Label="Vault">
                 @foreach (var vault in _desk.Vaults)
                 {
-                    <MudSelectItem T="Guid"
+                    <MudSelectItem T="Guid?"
                                    Value="@vault.Id">@vault.Name (@vault.CurrentBalance.ToString("N2"))</MudSelectItem>
                 }
             </MudSelect>
@@ -237,7 +237,7 @@
     private bool _dialogOpen;
     private Form _form;
     private TillResponse? _till;
-    private Guid _vaultId;
+    private Guid? _vaultId;
     private Guid _requestId;
     private decimal _amount;
     private string _text = string.Empty;
@@ -250,8 +250,8 @@
     {
         Form.NewVault => HasText,
         Form.CloseTill => true,
-        Form.ReturnToVault => _vaultId != Guid.Empty && Counted > 0,
-        Form.GiveTillCash => _vaultId != Guid.Empty && _amount > 0 && HasText,
+        Form.ReturnToVault => _vaultId is not null && Counted > 0,
+        Form.GiveTillCash => _vaultId is not null && _amount > 0 && HasText,
         _ => _amount > 0 && HasText
     };
 
@@ -291,7 +291,7 @@
     {
         _form = form;
         _till = till;
-        _vaultId = vault?.Id ?? (_desk.Vaults.Count == 1 ? _desk.Vaults[0].Id : Guid.Empty);
+        _vaultId = vault?.Id ?? (_desk.Vaults.Count == 1 ? _desk.Vaults[0].Id : null);
         _requestId = Guid.CreateVersion7();
         _amount = 0;
         _text = string.Empty;
@@ -316,7 +316,7 @@
             Form.CloseTill => await RunAsync(() => BankingOperations.CloseTillAsync(new(
                 _till!.Id, _counts[0], _counts[1], _counts[2], _counts[3], _counts[4], _counts[5], _counts[6], _counts[7], _counts[8], _text))),
             Form.ReturnToVault => await RunAsync(() => BankingOperations.ReturnToVaultAsync(new(
-                _till!.Id, _vaultId, _counts[0], _counts[1], _counts[2], _counts[3], _counts[4], _counts[5], _counts[6], _counts[7], _counts[8],
+                _till!.Id, _vaultId!.Value, _counts[0], _counts[1], _counts[2], _counts[3], _counts[4], _counts[5], _counts[6], _counts[7], _counts[8],
                 _text, _requestId))),
             Form.GiveTillCash => await MoveAsync("VaultToTill"),
             Form.FromBank => await MoveAsync("BankToVault"),
@@ -328,7 +328,7 @@
     }
 
     private Task<bool> MoveAsync(string type) =>
-        RunAsync(() => BankingOperations.MoveCashAsync(new(_requestId, type, _vaultId, _till?.Id, _amount, _text)));
+        RunAsync(() => BankingOperations.MoveCashAsync(new(_requestId, type, _vaultId!.Value, _till?.Id, _amount, _text)));
 
     private async Task<bool> RunAsync<T>(Func<Task<AppResponse<T>>> action)
     {

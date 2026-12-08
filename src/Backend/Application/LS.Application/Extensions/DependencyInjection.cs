@@ -76,6 +76,8 @@ public static class DependencyInjection
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.IPostedJournals, PostedJournals>();
         services.AddScoped<LS.Application.Features.Banking.Ledger.PastTransactions>();
+        services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.Banking.Ledger.BankingSubledgerBalances>();
+        services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.Loans.LoanProducts.LoanSubledgerBalances>();
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, ChartOfAccountsSetup>();
         // Setups run in this order: loan products need the chart of accounts first.
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, LS.Application.Features.Loans.LoanProducts.LoanProductLedgerSetup>();

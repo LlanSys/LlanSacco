@@ -1,0 +1,130 @@
+@page "/accounting/balance-check"
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Shared.Messaging
+@inject IFinanceService FinanceService
+@inject ISnackbar Snackbar
+@attribute [Authorize(Policy = "transactions.view")]
+
+<PageTitle>Balance check</PageTitle>
+
+<MudText Typo="Typo.h5"
+         Class="mb-4">Balance check</MudText>
+
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="d-flex justify-space-between align-center mb-3">
+        <MudText Typo="Typo.body2">Compares the ledger with members' savings, shares, deposits and loans, the interest owed to them, and teller cash.</MudText>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   Disabled="_busy"
+                   OnClick="LoadAsync"
+                   StartIcon="@Icons.Material.Filled.Refresh">Check again</MudButton>
+    </div>
+
+    @if (_busy)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    @if (_check is not null)
+    {
+        @if (_check.Rows.TrueForAll(row => row.Difference == 0))
+        {
+            <MudAlert Severity="Severity.Success"
+                      Dense="true"
+                      Class="mb-3">Everything agrees.</MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Warning"
+                      Dense="true"
+                      Class="mb-3">
+                Some balances do not agree. New transactions can take a minute to reach the ledger, so check again first.
+                @if (_check.FailedPostings > 0)
+                {
+                    <text>Transactions that failed to reach the ledger: @_check.FailedPostings.</text>
+                }
+                <AuthorizeView Policy="accounting-integrations.view"
+                               Context="errorsPermission">
+                    <MudLink Href="/accounting/dlq">Find failed or missing transactions</MudLink>
+                </AuthorizeView>
+            </MudAlert>
+        }
+
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable Items="_check.Rows"
+                      Hover="true"
+                      Dense="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Account</MudTh>
+                    <MudTh>Made up of</MudTh>
+                    <MudTh Style="text-align:right">Records KES</MudTh>
+                    <MudTh Style="text-align:right">Ledger KES</MudTh>
+                    <MudTh Style="text-align:right">Difference KES</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Account">@context.AccountCode @context.AccountName</MudTd>
+                    <MudTd DataLabel="Made up of">
+                        @foreach (var part in context.Parts)
+                        {
+                            <div>@part.Name: @part.Amount.ToString("N2")</div>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Records KES"
+                           Style="text-align:right">@context.RecordsBalance.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Ledger KES"
+                           Style="text-align:right">@context.LedgerBalance.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Difference KES"
+                           Style="text-align:right">
+                        <MudText Color="@(context.Difference == 0 ? Color.Success : Color.Error)">@context.Difference.ToString("N2")</MudText>
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText>No balances yet.</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private BalanceCheckResponse? _check;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+
+        try
+        {
+            var result = await FinanceService.GetBalanceCheckAsync();
+
+            if (result.IsSuccess)
+            {
+                _check = result.Data;
+            }
+            else
+            {
+                Snackbar.Add(UserMessageSanitizer.Normalize(result.Error?.Message, "The balance check could not be loaded."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -6,6 +6,7 @@ using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
+using LS.Domain.Shared.ValueObjects;
 
 namespace LS.Application.Features.Banking.Ledger;
 

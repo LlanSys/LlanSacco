@@ -6,6 +6,7 @@ using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.Exceptions;
+using LS.Domain.Shared.ValueObjects;
 using Microsoft.Extensions.Logging;
 
 namespace LS.Application.Features.Banking.Savings.Jobs;

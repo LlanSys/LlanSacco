@@ -53,6 +53,44 @@ public class FinanceController(ISender sender) : BaseController
     }
 
     /// <summary>
+    /// Gets which financial years are locked or can be.
+    /// </summary>
+    [HttpGet("financial-years")]
+    [RequirePermission("transactions.view")]
+    [ProducesResponseType(typeof(AppResponse<FinancialYearsResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetFinancialYears()
+    {
+        var result = await sender.Send(new GetFinancialYearsQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Locks a finished financial year, so nothing more can be posted in it.
+    /// </summary>
+    [HttpPost("financial-years/lock")]
+    [RequirePermission("financial-years.close")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> LockFinancialYear([FromBody] FinancialYearLockRequest request)
+    {
+        var result = await sender.Send(new LockFinancialYearCommand(request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Reopens the most recent locked financial year.
+    /// </summary>
+    [HttpPost("financial-years/reopen")]
+    [RequirePermission("financial-years.close")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ReopenFinancialYear([FromBody] FinancialYearLockRequest request)
+    {
+        var result = await sender.Send(new ReopenFinancialYearCommand(request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
     /// Gets the dashboard statistics for the accounting module.
     /// </summary>
     [HttpGet("dashboard-stats")]

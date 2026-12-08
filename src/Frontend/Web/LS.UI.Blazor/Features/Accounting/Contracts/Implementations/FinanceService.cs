@@ -30,6 +30,15 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
     public Task<AppResponse<BalanceCheckResponse>> GetBalanceCheckAsync() =>
         apiClient.SendAsync<BalanceCheckResponse>(HttpMethod.Get, "api/v1.0/finance/balance-check");
 
+    public Task<AppResponse<FinancialYearsResponse>> GetFinancialYearsAsync() =>
+        apiClient.SendAsync<FinancialYearsResponse>(HttpMethod.Get, "api/v1.0/finance/financial-years");
+
+    public Task<AppResponse<bool>> LockFinancialYearAsync(FinancialYearLockRequest request) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, "api/v1.0/finance/financial-years/lock", request);
+
+    public Task<AppResponse<bool>> ReopenFinancialYearAsync(FinancialYearLockRequest request) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, "api/v1.0/finance/financial-years/reopen", request);
+
     public Task<AppResponse<IncomeStatementResponse>> GetIncomeStatementAsync(DateTimeOffset? startDate, DateTimeOffset? endDate)
     {
         var url = "api/v1.0/finance/income-statement";

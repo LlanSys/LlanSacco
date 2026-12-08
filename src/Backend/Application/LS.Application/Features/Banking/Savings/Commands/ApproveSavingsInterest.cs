@@ -1,8 +1,10 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
+using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
 using MediatR;
@@ -17,6 +19,7 @@ internal sealed class ApproveSavingsInterestCommandHandler(
     IBankingUnitOfWork unitOfWork,
     IContextEventPublisher<IBankingUnitOfWork> publisher,
     ICurrentActorProvider actorProvider,
+    ILedgerLocks ledgerLocks,
     TimeProvider timeProvider) : IRequestHandler<ApproveSavingsInterestCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(ApproveSavingsInterestCommand command, CancellationToken cancellationToken)
@@ -52,6 +55,13 @@ internal sealed class ApproveSavingsInterestCommandHandler(
 
         var settings = await unitOfWork.BankingSettingsRepository.GetOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var year = new FinancialYear(run.Year, settings.FinancialYearEndMonth);
+
+        if (year.End <= await ledgerLocks.GetLockedThroughAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<bool>(
+                AppError.BusinessRule($"The {run.Year} financial year is locked. Reopen it before approving its interest."));
+        }
+
         var firstDay = year.Start;
         var lastDay = year.End;
         var estimates = await unitOfWork.SavingsInterestAccrualRepository.ListAsync(

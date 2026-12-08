@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.Savings.Enums;
+using LS.Domain.Shared.ValueObjects;
 
 namespace LS.Domain.Features.Banking.Savings;
 
@@ -11,8 +12,6 @@ public static class SavingsInterestMath
     /// <summary>Reference prefix of the daily interest credited before interest became yearly.</summary>
     public const string DailyCreditPrefix = "INT:";
 
-    private static readonly TimeSpan KenyaOffset = TimeSpan.FromHours(3);
-
     /// <summary>The transaction types that lower a balance; all others raise it.</summary>
     public static IReadOnlyList<SavingsTransactionType> Reductions { get; } =
     [
@@ -22,11 +21,11 @@ public static class SavingsInterestMath
         SavingsTransactionType.WithholdingTax
     ];
 
-    public static DateOnly KenyaDate(DateTimeOffset moment) => DateOnly.FromDateTime(moment.ToOffset(KenyaOffset).DateTime);
+    public static DateOnly KenyaDate(DateTimeOffset moment) => KenyaTime.DateOf(moment);
 
     /// <summary>The first moment after <paramref name="date"/> ends in Kenya, in UTC.</summary>
     public static DateTimeOffset EndOfDay(DateOnly date) =>
-        new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), KenyaOffset).ToUniversalTime();
+        new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), KenyaTime.Offset).ToUniversalTime();
 
     public static decimal Daily(decimal closingBalance, decimal rate, int daysInYear) => Round(closingBalance * rate / 100m / daysInYear);
 

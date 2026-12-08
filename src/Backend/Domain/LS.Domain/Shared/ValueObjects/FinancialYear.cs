@@ -1,4 +1,4 @@
-namespace LS.Domain.Features.Banking.Savings;
+namespace LS.Domain.Shared.ValueObjects;
 
 /// <summary>Twelve months ending in <paramref name="EndMonth"/> of <paramref name="Year"/>; named after the year it ends in.</summary>
 public readonly record struct FinancialYear(int Year, int EndMonth)

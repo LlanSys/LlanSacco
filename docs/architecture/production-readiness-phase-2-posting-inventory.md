@@ -61,6 +61,14 @@ The panel on `/accounting/dlq` finds savings, share, fixed deposit and teller tr
 
 Cash is compared only once a till or vault exists. Loan interest and penalties are left out because they reach the ledger only when paid. Nothing is corrected automatically.
 
+### Locked financial years
+
+A finished year is locked at `/accounting/financial-years` (permission `financial-years.close`). Nothing can then be posted in that year or before it, whether by hand or from another context; a refused automatic posting goes to the dead-letter queue. `LedgerService` enforces this, and a database lock keeps a posting and a change of lock from overlapping.
+
+A year cannot be locked while postings have failed or its savings interest is waiting for approval. Approving interest posts on the year's last day, so it is refused once the year is locked. The newest locked year can be reopened, with a reason. `LedgerLock` keeps every change. The year end comes from Banking settings through `IFinancialCalendar`, and cannot move once a year has been locked.
+
+No closing entry moves the year's surplus to retained earnings: the balance sheet works it out from all income and expenses to date.
+
 ## Inventory
 
 | Operation (command / job) | Context | Event published | Accounting consumer | Mapping code | Ledger result |

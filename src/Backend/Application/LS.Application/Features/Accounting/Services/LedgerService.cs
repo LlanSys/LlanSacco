@@ -3,6 +3,7 @@ using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Shared.Contracts.Common;
+using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Accounting.Dtos;
 
@@ -123,8 +124,22 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
         }
 
         journal.Status = JournalStatus.Posted;
+        return await uow.ExecuteInTransactionAsync(() => SaveAsync(journal, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<AppResponse<Guid>> SaveAsync(Journal journal, CancellationToken cancellationToken)
+    {
+        // Held until the journal is saved, so a year cannot be locked between this check and the save.
+        await uow.LedgerLockRepository.HoldForPostingAsync(cancellationToken).ConfigureAwait(false);
+        var lockedThrough = await uow.LedgerLockRepository.GetLockedThroughAsync(cancellationToken).ConfigureAwait(false);
+
+        if (KenyaTime.DateOf(journal.TransactionDate) <= lockedThrough)
+        {
+            return AppResponses.Failure<Guid>(AppError.BusinessRule(
+                $"The books are locked up to {lockedThrough:d MMMM yyyy}. Use a later date, or reopen the financial year."));
+        }
+
         await uow.JournalRepository.CreateAsync(journal, cancellationToken).ConfigureAwait(false);
-        await uow.CompleteAsync(cancellationToken).ConfigureAwait(false);
         return AppResponses.Success(journal.Id);
     }
 

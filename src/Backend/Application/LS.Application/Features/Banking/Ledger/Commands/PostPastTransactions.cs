@@ -1,6 +1,8 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Shared.Contracts.Common;
+using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 
@@ -13,7 +15,8 @@ internal sealed class PostPastTransactionsCommandHandler(
     IBankingUnitOfWork unitOfWork,
     PastTransactions pastTransactions,
     IContextEventPublisher<IBankingUnitOfWork> publisher,
-    ICurrentTenantProvider tenantProvider) : IRequestHandler<PostPastTransactionsCommand, AppResponse<int>>
+    ICurrentTenantProvider tenantProvider,
+    ILedgerLocks ledgerLocks) : IRequestHandler<PostPastTransactionsCommand, AppResponse<int>>
 {
     private const int BatchSize = 200;
 
@@ -24,6 +27,14 @@ internal sealed class PostPastTransactionsCommandHandler(
         if (tenantId == Guid.Empty)
         {
             return AppResponses.Failure<int>(AppError.Forbidden("A tenant is required."));
+        }
+
+        var lockedThrough = await ledgerLocks.GetLockedThroughAsync(cancellationToken).ConfigureAwait(false);
+
+        if (KenyaTime.DateOf(command.From) <= lockedThrough)
+        {
+            return AppResponses.Failure<int>(
+                AppError.BusinessRule($"The books are locked up to {lockedThrough:d MMMM yyyy}. Choose a later day."));
         }
 
         var missing = await pastTransactions.FindAsync(tenantId, command.From, cancellationToken).ConfigureAwait(false);

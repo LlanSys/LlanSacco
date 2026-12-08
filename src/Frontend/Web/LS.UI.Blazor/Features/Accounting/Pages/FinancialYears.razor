@@ -1,0 +1,186 @@
+@page "/accounting/financial-years"
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Shared.Messaging
+@inject IFinanceService FinanceService
+@inject ISnackbar Snackbar
+@attribute [Authorize(Policy = "transactions.view")]
+
+<PageTitle>Financial years</PageTitle>
+
+<MudText Typo="Typo.h5"
+         Class="mb-4">Financial years</MudText>
+
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+
+@if (_years is null)
+{
+    <MudProgressLinear Indeterminate="@_busy"
+                       Color="Color.Primary" />
+}
+else
+{
+    <MudPaper Class="poc-panel mb-4"
+              Elevation="0">
+        <MudText Typo="Typo.h6">@(_years.LockedThrough is { } day ? $"Locked up to {day:d MMMM yyyy}" : "No year is locked")</MudText>
+        <MudText Typo="Typo.body2"
+                 Class="mb-3">Once a year is locked, nothing more can be added to it or to any year before it.</MudText>
+        @if (_years.NewestLockedYear is { } locked)
+        {
+            <AuthorizeView Policy="financial-years.close"
+                           Context="reopenPermission">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Warning"
+                           Disabled="_busy"
+                           OnClick="@(() => Open(locked, reopening: true))">Reopen @locked</MudButton>
+            </AuthorizeView>
+        }
+    </MudPaper>
+
+    @foreach (var year in _years.OpenYears)
+    {
+        <MudPaper Class="poc-panel mb-4"
+                  Elevation="0">
+            <MudText Typo="Typo.h6"
+                     Class="mb-2">@year.Year, ended @year.EndsOn.ToString("d MMMM yyyy")</MudText>
+            @foreach (var blocker in year.Blockers)
+            {
+                <MudAlert Severity="Severity.Error"
+                          Dense="true"
+                          Class="mb-2">@blocker Resolve this before locking.</MudAlert>
+            }
+            @foreach (var warning in year.Warnings)
+            {
+                <MudAlert Severity="Severity.Warning"
+                          Dense="true"
+                          Class="mb-2">@warning</MudAlert>
+            }
+            <AuthorizeView Policy="financial-years.close"
+                           Context="lockPermission">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Success"
+                           Disabled="@(_busy || year.Blockers.Count > 0)"
+                           OnClick="@(() => Open(year.Year, reopening: false))">Lock @year.Year</MudButton>
+            </AuthorizeView>
+            <MudButton Variant="Variant.Text"
+                       Color="Color.Primary"
+                       Href="/accounting/balance-check">Check balances first</MudButton>
+        </MudPaper>
+    }
+
+    @if (_years.History.Count > 0)
+    {
+        <MudPaper Class="poc-panel"
+                  Elevation="0">
+            <MudText Typo="Typo.h6"
+                     Class="mb-2">History</MudText>
+            <MudSimpleTable Dense="true">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Year</th>
+                        <th>Change</th>
+                        <th>Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var change in _years.History)
+                    {
+                        <tr>
+                            <td>@change.ChangedAt.ToOffset(TimeSpan.FromHours(3)).ToString("d MMM yyyy, HH:mm")</td>
+                            <td>@change.Year</td>
+                            <td>@(change.IsReopening ? "Reopened" : "Locked")</td>
+                            <td>@change.Reason</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    }
+}
+
+<MudDialog @bind-Visible="_dialogOpen"
+           Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_reopening ? "Reopen" : "Lock") @_year</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3">@(_reopening ? "Entries can be added to this year again, so reports already shared may change." : "Nothing more can be added to this year or any year before it.")</MudText>
+        <MudTextField @bind-Value="_reason"
+                      Label="@(_reopening ? "Reason" : "Note (optional)")"
+                      Required="_reopening"
+                      MaxLength="500"
+                      Immediate="true" />
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => _dialogOpen = false)" />
+        <MudButton Variant="Variant.Filled"
+                   Color="@(_reopening ? Color.Warning : Color.Success)"
+                   Disabled="@(_busy || (_reopening && string.IsNullOrWhiteSpace(_reason)))"
+                   OnClick="SaveAsync">@(_reopening ? "Reopen" : "Lock")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+    private FinancialYearsResponse? _years;
+    private bool _busy;
+    private bool _dialogOpen;
+    private bool _reopening;
+    private int _year;
+    private string? _reason;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        var result = await FinanceService.GetFinancialYearsAsync();
+        _busy = false;
+
+        if (result.IsSuccess)
+        {
+            _years = result.Data;
+        }
+        else
+        {
+            ShowError(result.Error?.Message, "The financial years could not be loaded.");
+        }
+    }
+
+    private void Open(int year, bool reopening)
+    {
+        _year = year;
+        _reopening = reopening;
+        _reason = null;
+        _dialogOpen = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        var request = new FinancialYearLockRequest(_year, _reason);
+        var result = _reopening
+            ? await FinanceService.ReopenFinancialYearAsync(request)
+            : await FinanceService.LockFinancialYearAsync(request);
+
+        _busy = false;
+
+        if (!result.IsSuccess)
+        {
+            ShowError(result.Error?.Message, "The change could not be saved.");
+            return;
+        }
+
+        _dialogOpen = false;
+        Snackbar.Add(_reopening ? $"{_year} reopened." : $"{_year} locked.", Severity.Success);
+        await LoadAsync();
+    }
+
+    private void ShowError(string? message, string fallback) =>
+        Snackbar.Add(UserMessageSanitizer.Normalize(message, fallback), Severity.Error);
+}

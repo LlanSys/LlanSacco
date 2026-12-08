@@ -12,6 +12,7 @@ public class AccountingUnitOfWork(AccountingDBContext context,
     IJournalRepository journalRepository,
     ITransactionTypeGlMappingRepository transactionTypeGlMappingRepository,
     ILedgerAccountMappingRepository ledgerAccountMappingRepository,
+    ILedgerLockRepository ledgerLockRepository,
     IAccountingIntegrationErrorRepository accountingIntegrationErrorRepository,
     IPublisher publisher,
     ILogger<AccountingUnitOfWork> logger) : BaseUnitOfWork<AccountingDBContext>(context, publisher, logger), IAccountingUnitOfWork
@@ -20,5 +21,6 @@ public class AccountingUnitOfWork(AccountingDBContext context,
     public IJournalRepository JournalRepository { get; } = journalRepository;
     public ITransactionTypeGlMappingRepository TransactionTypeGlMappingRepository { get; } = transactionTypeGlMappingRepository;
     public ILedgerAccountMappingRepository LedgerAccountMappingRepository { get; } = ledgerAccountMappingRepository;
+    public ILedgerLockRepository LedgerLockRepository { get; } = ledgerLockRepository;
     public IAccountingIntegrationErrorRepository AccountingIntegrationErrorRepository { get; } = accountingIntegrationErrorRepository;
 }

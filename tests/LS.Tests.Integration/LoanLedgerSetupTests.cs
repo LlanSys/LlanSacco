@@ -47,6 +47,17 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
     public async Task DisposeAsync() => await _services.DisposeAsync();
 
     [Fact]
+    public async Task Loan_products_can_be_chosen_when_mapping_accounts()
+    {
+        var product = await AddProductAsync("Emergency Loan");
+        await using var scope = _services.CreateAsyncScope();
+        var subjects = (await scope.ServiceProvider.GetRequiredService<ISender>().Send(new GetLedgerSubjectsQuery())).Data!;
+
+        Assert.Equal(product, Assert.Single(subjects.Single(subject => subject.Code == LoanLedgerSubjects.LoanProduct).Items).Id);
+        Assert.Contains(subjects, subject => subject.Code == LedgerAccountSubjects.DefaultPaymentChannel);
+    }
+
+    [Fact]
     public async Task Disbursement_and_repayment_post_to_the_linked_accounts()
     {
         var product = await AddProductAsync("Emergency Loan");
@@ -104,7 +115,7 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
             db.Add(new LedgerAccountMapping
             {
                 TenantId = _tenantId,
-                Subject = LedgerAccountSubjects.LoanProduct,
+                Subject = LoanLedgerSubjects.LoanProduct,
                 SubjectId = product,
                 ControlGlAccountId = chosen.Id,
                 CreatedBy = ActorId
@@ -226,6 +237,9 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         services.AddScoped<ILedgerAccountLinks, LedgerAccountLinks>();
         services.AddScoped<ISubledgerBalances, LoanSubledgerBalances>();
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<LedgerSubjectCatalog>();
+        services.AddSingleton<ILedgerSubjects, LoanLedgerSubjects>();
+        services.AddScoped<ILedgerSubjectItems, LoanLedgerSubjectItems>();
         services.AddSingleton<IStartingAccounts, BankingStartingAccounts>();
         services.AddSingleton<IStartingAccounts, LoanStartingAccounts>();
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();

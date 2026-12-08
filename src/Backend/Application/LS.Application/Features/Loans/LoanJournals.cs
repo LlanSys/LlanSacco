@@ -1,3 +1,4 @@
+using LS.Application.Features.Loans.LoanProducts;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
@@ -48,7 +49,7 @@ internal static class LoanJournals
         if (repayment.InterestComponent > 0)
         {
             lines.Add(new JournalPostingLine(
-                LedgerAccountSubjects.LoanProduct,
+                LoanLedgerSubjects.LoanProduct,
                 loan.LoanProductId,
                 null,
                 0,
@@ -100,7 +101,7 @@ internal static class LoanJournals
 
     // No standard account: a loan product is never posted to a guessed account.
     private static JournalPostingLine Principal(LoanApplication loan, decimal debit, decimal credit, string description) =>
-        new(LedgerAccountSubjects.LoanProduct, loan.LoanProductId, null, debit, credit, description);
+        new(LoanLedgerSubjects.LoanProduct, loan.LoanProductId, null, debit, credit, description);
 
     private static JournalPostingLine Channel(decimal debit, decimal credit, string description, Guid? accountId) =>
         new(

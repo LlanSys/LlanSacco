@@ -59,68 +59,74 @@
 
 @if (ReportData != null)
 {
-    <MudTable Items="ReportData.Incomes.Concat(ReportData.Expenses)"
-              Hover="true"
-              Breakpoint="Breakpoint.Sm"
-              Loading="@IsLoading"
-              Dense="true"
-              Elevation="1">
-        <HeaderContent>
-            <MudTh>Account Code</MudTh>
-            <MudTh>Account Name</MudTh>
-            <MudTh>Type</MudTh>
-            <MudTh Style="text-align:right">Balance</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Account Code">@context.AccountCode</MudTd>
-            <MudTd DataLabel="Account Name">@context.AccountName</MudTd>
-            <MudTd DataLabel="Type">
-                @(ReportData.Incomes.Contains(context) ? "Revenue" : "Expense")
-            </MudTd>
-            <MudTd DataLabel="Balance"
-                   Style="text-align:right">@context.Balance.ToString("N2")</MudTd>
-        </RowTemplate>
-        <FooterContent>
-            <MudTFootRow>
-                <MudTd>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable Items="ReportData.Incomes.Concat(ReportData.Expenses)"
+                  Hover="true"
+                  Breakpoint="Breakpoint.None"
+                  CustomFooter="true"
+                  Loading="@IsLoading"
+                  Dense="true"
+                  Elevation="1">
+            <HeaderContent>
+                <MudTh>Account Code</MudTh>
+                <MudTh>Account Name</MudTh>
+                <MudTh>Type</MudTh>
+                <MudTh Style="text-align:right">Balance</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Account Code">@context.AccountCode</MudTd>
+                <MudTd DataLabel="Account Name">@context.AccountName</MudTd>
+                <MudTd DataLabel="Type">
+                    @(ReportData.Incomes.Contains(context) ? "Revenue" : "Expense")
                 </MudTd>
-                <MudTd>
-                </MudTd>
-                <MudTd>
-                    <strong>Total Revenue</strong>
-                </MudTd>
-                <MudTd Style="text-align:right">
-                    <strong>@ReportData.TotalIncome.ToString("N2")</strong>
-                </MudTd>
-            </MudTFootRow>
-            <MudTFootRow>
-                <MudTd>
-                </MudTd>
-                <MudTd>
-                </MudTd>
-                <MudTd>
-                    <strong>Total Expense</strong>
-                </MudTd>
-                <MudTd Style="text-align:right">
-                    <strong>@ReportData.TotalExpense.ToString("N2")</strong>
-                </MudTd>
-            </MudTFootRow>
-            <MudTFootRow>
-                <MudTd>
-                </MudTd>
-                <MudTd>
-                </MudTd>
-                <MudTd>
-                    <strong>Net Surplus</strong>
-                </MudTd>
-                <MudTd Style="text-align:right">
-                    <strong style="color: @(ReportData.NetSurplus >= 0 ? "green" : "red")">
-                        @ReportData.NetSurplus.ToString("N2")
-                    </strong>
-                </MudTd>
-            </MudTFootRow>
-        </FooterContent>
-    </MudTable>
+                <MudTd DataLabel="Balance"
+                       Style="text-align:right">@context.Balance.ToString("N2")</MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText>No income or expenses in this period.</MudText>
+            </NoRecordsContent>
+            <FooterContent>
+                <MudTFootRow>
+                    <MudTd>
+                    </MudTd>
+                    <MudTd>
+                    </MudTd>
+                    <MudTd>
+                        <strong>Total Revenue</strong>
+                    </MudTd>
+                    <MudTd Style="text-align:right">
+                        <strong>@ReportData.TotalIncome.ToString("N2")</strong>
+                    </MudTd>
+                </MudTFootRow>
+                <MudTFootRow>
+                    <MudTd>
+                    </MudTd>
+                    <MudTd>
+                    </MudTd>
+                    <MudTd>
+                        <strong>Total Expense</strong>
+                    </MudTd>
+                    <MudTd Style="text-align:right">
+                        <strong>@ReportData.TotalExpense.ToString("N2")</strong>
+                    </MudTd>
+                </MudTFootRow>
+                <MudTFootRow>
+                    <MudTd>
+                    </MudTd>
+                    <MudTd>
+                    </MudTd>
+                    <MudTd>
+                        <strong>Net Surplus</strong>
+                    </MudTd>
+                    <MudTd Style="text-align:right">
+                        <strong style="color: @(ReportData.NetSurplus >= 0 ? "green" : "red")">
+                            @ReportData.NetSurplus.ToString("N2")
+                        </strong>
+                    </MudTd>
+                </MudTFootRow>
+            </FooterContent>
+        </MudTable>
+    </div>
 }
 
 @code {
@@ -164,8 +170,3 @@
         }
     }
 }
-
-
-
-
-

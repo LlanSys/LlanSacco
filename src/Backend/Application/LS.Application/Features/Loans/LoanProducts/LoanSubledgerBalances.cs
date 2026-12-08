@@ -1,5 +1,4 @@
 using LS.Application.Features.Accounting.Contracts.Interfaces;
-using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Shared.Contracts.Common;
@@ -35,7 +34,7 @@ public sealed class LoanSubledgerBalances(ILoansUnitOfWork unitOfWork, ICurrentT
         return
         [
             .. products.Select(product => new SubledgerBalance(
-                LedgerAccountSubjects.LoanProduct,
+                LoanLedgerSubjects.LoanProduct,
                 product.Id,
                 LoanProductLedgerSetup.PrincipalAccount(product.ProductName),
                 product.ProductName,

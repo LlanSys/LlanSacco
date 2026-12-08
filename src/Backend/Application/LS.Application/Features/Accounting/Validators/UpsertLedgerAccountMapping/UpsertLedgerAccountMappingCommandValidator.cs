@@ -1,12 +1,12 @@
 using FluentValidation;
 using LS.Application.Features.Accounting.Commands;
-using LS.Domain.Features.Accounting.Entities;
+using LS.Application.Features.Accounting.Services;
 
 namespace LS.Application.Features.Accounting.Validators.UpsertLedgerAccountMapping;
 
 internal sealed class UpsertLedgerAccountMappingCommandValidator : AbstractValidator<UpsertLedgerAccountMappingCommand>
 {
-    public UpsertLedgerAccountMappingCommandValidator()
+    public UpsertLedgerAccountMappingCommandValidator(LedgerSubjectCatalog catalog)
     {
         RuleFor(x => x.Request).NotNull();
 
@@ -15,19 +15,19 @@ internal sealed class UpsertLedgerAccountMappingCommandValidator : AbstractValid
             () =>
             {
                 RuleFor(x => x.Request.Subject)
-                    .Must(LedgerAccountSubjects.IsSupported)
+                    .Must(code => catalog.Find(code) is not null)
                     .WithName("Subject")
-                    .WithMessage($"Subject must be one of {string.Join(", ", LedgerAccountSubjects.All)}.");
+                    .WithMessage($"Subject must be one of {string.Join(", ", catalog.All.Select(subject => subject.Code))}.");
 
                 RuleFor(x => x.Request.SubjectId)
                     .Must(id => id.HasValue && id.Value != Guid.Empty)
-                    .When(x => LedgerAccountSubjects.IsSupported(x.Request.Subject) && !LedgerAccountSubjects.IsTenantWide(x.Request.Subject))
+                    .When(x => catalog.Find(x.Request.Subject) is { IsTenantWide: false })
                     .WithName("SubjectId")
                     .WithMessage("A product mapping requires the product identity.");
 
                 RuleFor(x => x.Request.SubjectId)
                     .Must(id => !id.HasValue || id.Value == Guid.Empty)
-                    .When(x => LedgerAccountSubjects.IsTenantWide(x.Request.Subject))
+                    .When(x => catalog.Find(x.Request.Subject) is { IsTenantWide: true })
                     .WithName("SubjectId")
                     .WithMessage("This subject applies to the whole tenant and takes no subject identity.");
 
@@ -35,7 +35,7 @@ internal sealed class UpsertLedgerAccountMappingCommandValidator : AbstractValid
 
                 RuleFor(x => x.Request.InterestGlAccountId)
                     .Null()
-                    .When(x => LedgerAccountSubjects.IsSupported(x.Request.Subject) && LedgerAccountSubjects.InterestAccountType(x.Request.Subject) is null)
+                    .When(x => catalog.Find(x.Request.Subject) is { InterestType: null })
                     .WithName("InterestGlAccountId")
                     .WithMessage("This subject has no interest ledger account.");
 

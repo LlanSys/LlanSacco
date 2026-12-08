@@ -39,7 +39,7 @@ public class FinanceController(ISender sender) : BaseController
     }
 
     /// <summary>
-    /// Compares the ledger with the records behind it, such as members' balances.
+    /// Compares the ledger with the records behind it, such as customer balances.
     /// </summary>
     [HttpGet("balance-check")]
     [RequirePermission("transactions.view")]
@@ -201,6 +201,18 @@ public class FinanceController(ISender sender) : BaseController
     public async Task<IActionResult> GetLedgerAccountMappings()
     {
         var result = await sender.Send(new GetLedgerAccountMappingsQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Lists what ledger accounts can be mapped to, such as each product.
+    /// </summary>
+    [HttpGet("ledger-subjects")]
+    [RequirePermission("gl-mappings.view")]
+    [ProducesResponseType(typeof(AppResponse<System.Collections.Generic.IReadOnlyList<LedgerSubjectResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetLedgerSubjects()
+    {
+        var result = await sender.Send(new GetLedgerSubjectsQuery()).ConfigureAwait(false);
         return HandleResponse(result);
     }
 

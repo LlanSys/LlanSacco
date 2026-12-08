@@ -1,5 +1,6 @@
+using LS.Application.Features.Loans.LoanProducts;
+using LS.Application.Features.Banking.Ledger;
 using LS.Application.Features.Cutover.OpeningBalances.Services;
-using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Cutover.Entities;
 using LS.Domain.Features.Cutover.Enums;
 
@@ -17,6 +18,7 @@ public class OpeningBalanceDryRunTests
     private readonly Guid _depositProduct = Guid.CreateVersion7();
     private readonly Guid _shareProduct = Guid.CreateVersion7();
     private readonly Guid _loanProduct = Guid.CreateVersion7();
+
     private readonly Dictionary<string, OpeningBalanceGlAccount> _gl = new(StringComparer.OrdinalIgnoreCase)
     {
         ["BANK"] = Gl("BANK", "Asset"),
@@ -42,6 +44,7 @@ public class OpeningBalanceDryRunTests
         Assert.Equal(
             new[] { ("LOAN_PRINCIPAL", 300000m), ("MEMBER_DEPOSITS", 400000m), ("MEMBER_SAVINGS", 250000m), ("SHARE_CAPITAL", 100000m) },
             result.Report.Controls.Select(c => (c.AccountCode, c.SubledgerTotal)));
+
         Assert.All(result.Report.Controls, c => Assert.Equal(0, c.Difference));
     }
 
@@ -83,16 +86,33 @@ public class OpeningBalanceDryRunTests
     {
         var (batch, rows) = ReferenceBook();
         var row = rows.Single(r => r.SourceRowId == sourceRowId);
+
         switch (fault)
         {
-            case "member": row.MemberNumber = "UNKNOWN"; break;
-            case "product": row.ProductCode = "NOPE"; break;
-            case "amount": row.Amount = 0; break;
-            case "account": row.AccountCode = "NOPE"; break;
-            case "both-sides": row.Credit = 1; break;
-            case "matured": row.MaturityDate = Cutoff.AddDays(-1); break;
-            case "due-before-cutoff": row.NextDueDate = Cutoff; break;
-            case "over-original": row.Amount = row.OriginalPrincipal + 1; break;
+            case "member":
+                row.MemberNumber = "UNKNOWN";
+                break;
+            case "product":
+                row.ProductCode = "NOPE";
+                break;
+            case "amount":
+                row.Amount = 0;
+                break;
+            case "account":
+                row.AccountCode = "NOPE";
+                break;
+            case "both-sides":
+                row.Credit = 1;
+                break;
+            case "matured":
+                row.MaturityDate = Cutoff.AddDays(-1);
+                break;
+            case "due-before-cutoff":
+                row.NextDueDate = Cutoff;
+                break;
+            case "over-original":
+                row.Amount = row.OriginalPrincipal + 1;
+                break;
         }
 
         var result = OpeningBalanceDryRun.Run(batch, rows, Lookups());
@@ -110,8 +130,10 @@ public class OpeningBalanceDryRunTests
 
         var result = OpeningBalanceDryRun.Run(batch, rows, lookups);
 
-        Assert.All(rows.Where(r => r.Kind == OpeningBalanceRowKind.Savings),
+        Assert.All(
+            rows.Where(r => r.Kind == OpeningBalanceRowKind.Savings),
             r => Assert.Contains("no ledger control account mapping", r.ExceptionReason, StringComparison.Ordinal));
+
         Assert.Equal(3, result.ExceptionCount);
     }
 
@@ -122,8 +144,13 @@ public class OpeningBalanceDryRunTests
         rows.Add(Member(rows.Count + 1, "SAV-M01-DUP", OpeningBalanceRowKind.Savings, "M01", "SAV", 1));
         var loan = rows.Single(r => r.SourceRowId == "LN-M01");
         var copy = Member(rows.Count + 1, "LN-M01-DUP", OpeningBalanceRowKind.Loan, "M02", "LOAN", 1);
-        copy.LoanNumber = loan.LoanNumber; copy.OriginalPrincipal = 10; copy.InterestRate = 12; copy.OriginalTermMonths = 12;
-        copy.RemainingTermMonths = 6; copy.DisbursementDate = Cutoff.AddMonths(-6); copy.NextDueDate = Cutoff.AddDays(10);
+        copy.LoanNumber = loan.LoanNumber;
+        copy.OriginalPrincipal = 10;
+        copy.InterestRate = 12;
+        copy.OriginalTermMonths = 12;
+        copy.RemainingTermMonths = 6;
+        copy.DisbursementDate = Cutoff.AddMonths(-6);
+        copy.NextDueDate = Cutoff.AddDays(10);
         rows.Add(copy);
 
         var result = OpeningBalanceDryRun.Run(batch, rows, Lookups());
@@ -146,7 +173,12 @@ public class OpeningBalanceDryRunTests
     {
         var batch = new OpeningBalanceBatch { Cutoff = Cutoff, MappingVersion = "JAMII-1", PreparedBy = "maker", CreatedBy = "maker" };
         var rows = new List<OpeningBalanceRow>();
-        void Add(OpeningBalanceRow row) { row.RowNumber = rows.Count + 1; row.BatchId = batch.Id; rows.Add(row); }
+        void Add(OpeningBalanceRow row)
+        {
+            row.RowNumber = rows.Count + 1;
+            row.BatchId = batch.Id;
+            rows.Add(row);
+        }
 
         foreach (var (member, savings, deposits, shares, loan) in new[]
                  {
@@ -164,22 +196,36 @@ public class OpeningBalanceDryRunTests
             holding.NumberOfShares = (int)(shares / 100);
             Add(holding);
             var l = Member(0, $"LN-{member}", OpeningBalanceRowKind.Loan, member, "LOAN", loan);
-            l.LoanNumber = $"L-{member}"; l.OriginalPrincipal = loan * 1.5m; l.InterestRate = 12; l.OriginalTermMonths = 24;
-            l.RemainingTermMonths = 12; l.DisbursementDate = Cutoff.AddMonths(-12); l.NextDueDate = Cutoff.AddDays(5); l.InterestArrears = 0;
+            l.LoanNumber = $"L-{member}";
+            l.OriginalPrincipal = loan * 1.5m;
+            l.InterestRate = 12;
+            l.OriginalTermMonths = 24;
+            l.RemainingTermMonths = 12;
+            l.DisbursementDate = Cutoff.AddMonths(-12);
+            l.NextDueDate = Cutoff.AddDays(5);
+            l.InterestArrears = 0;
             Add(l);
         }
 
         foreach (var (code, debit, credit) in new[]
                  {
-                     ("BANK", 500000m, 0m), ("CASH", 20000m, 0m), ("LOAN_PRINCIPAL", 300000m, 0m),
-                     ("MEMBER_SAVINGS", 0m, 250000m), ("MEMBER_DEPOSITS", 0m, 400000m), ("SHARE_CAPITAL", 0m, 100000m), ("RETAINED_SURPLUS", 0m, 70000m)
+                     ("BANK", 500000m, 0m),
+                     ("CASH", 20000m, 0m),
+                     ("LOAN_PRINCIPAL", 300000m, 0m),
+                     ("MEMBER_SAVINGS", 0m, 250000m),
+                     ("MEMBER_DEPOSITS", 0m, 400000m),
+                     ("SHARE_CAPITAL", 0m, 100000m),
+                     ("RETAINED_SURPLUS", 0m, 70000m)
                  })
         {
             Add(new OpeningBalanceRow
             {
                 SourceRowId = $"TB-{code}".Replace("_PRINCIPAL", string.Empty, StringComparison.Ordinal).Replace("MEMBER_", string.Empty, StringComparison.Ordinal),
-                Kind = OpeningBalanceRowKind.LedgerLine, AccountCode = code,
-                Debit = debit == 0 ? null : debit, Credit = credit == 0 ? null : credit, CreatedBy = "maker"
+                Kind = OpeningBalanceRowKind.LedgerLine,
+                AccountCode = code,
+                Debit = debit == 0 ? null : debit,
+                Credit = credit == 0 ? null : credit,
+                CreatedBy = "maker"
             });
         }
 
@@ -189,26 +235,35 @@ public class OpeningBalanceDryRunTests
 
     private static OpeningBalanceRow Member(int number, string id, OpeningBalanceRowKind kind, string member, string product, decimal amount) => new()
     {
-        RowNumber = number, SourceRowId = id, Kind = kind, MemberNumber = member, ProductCode = product, Amount = amount, CreatedBy = "maker"
+        RowNumber = number,
+        SourceRowId = id,
+        Kind = kind,
+        MemberNumber = member,
+        ProductCode = product,
+        Amount = amount,
+        CreatedBy = "maker"
     };
 
     private OpeningBalanceLookups Lookups(bool withoutSavingsMapping = false)
     {
         var controls = new Dictionary<(string, Guid), Guid>
         {
-            [(LedgerAccountSubjects.DepositProduct, _depositProduct)] = _gl["MEMBER_DEPOSITS"].Id,
-            [(LedgerAccountSubjects.ShareProduct, _shareProduct)] = _gl["SHARE_CAPITAL"].Id,
-            [(LedgerAccountSubjects.LoanProduct, _loanProduct)] = _gl["LOAN_PRINCIPAL"].Id
+            [(BankingLedgerSubjects.DepositProduct, _depositProduct)] = _gl["MEMBER_DEPOSITS"].Id,
+            [(BankingLedgerSubjects.ShareProduct, _shareProduct)] = _gl["SHARE_CAPITAL"].Id,
+            [(LoanLedgerSubjects.LoanProduct, _loanProduct)] = _gl["LOAN_PRINCIPAL"].Id
         };
+
         if (!withoutSavingsMapping)
         {
-            controls[(LedgerAccountSubjects.SavingsProduct, _savingsProduct)] = _gl["MEMBER_SAVINGS"].Id;
+            controls[(BankingLedgerSubjects.SavingsProduct, _savingsProduct)] = _gl["MEMBER_SAVINGS"].Id;
         }
 
         return new OpeningBalanceLookups(
             new Dictionary<string, OpeningBalanceMember>(StringComparer.OrdinalIgnoreCase)
             {
-                ["M01"] = new(Guid.CreateVersion7(), "Active"), ["M02"] = new(Guid.CreateVersion7(), "Active"), ["M03"] = new(Guid.CreateVersion7(), "Active")
+                ["M01"] = new(Guid.CreateVersion7(), "Active"),
+                ["M02"] = new(Guid.CreateVersion7(), "Active"),
+                ["M03"] = new(Guid.CreateVersion7(), "Active")
             },
             new Dictionary<(OpeningBalanceRowKind, string), Guid>
             {

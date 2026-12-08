@@ -114,7 +114,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     [Fact]
     public async Task The_balance_check_shows_what_has_not_reached_the_ledger()
     {
-        await MapAsync(LedgerAccountSubjects.SavingsProduct, _savings.Id, "2100");
+        await MapAsync(BankingLedgerSubjects.SavingsProduct, _savings.Id, "2100");
         await DepositAsync(_savings, 1000);
         await PurchaseSharesAsync(300, "SH-1");
         var missing = await DifferencesAsync();
@@ -249,7 +249,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     [Fact]
     public async Task Mapped_accounts_replace_the_standard_ones()
     {
-        await MapAsync(LedgerAccountSubjects.SavingsProduct, _savings.Id, "2020");
+        await MapAsync(BankingLedgerSubjects.SavingsProduct, _savings.Id, "2020");
         await MapAsync(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, "1020");
         await MapAsync(LedgerAccountSubjects.FeeIncome, Guid.Empty, "4300");
         await DepositAsync(_savings, 1000);
@@ -679,7 +679,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     [InlineData(false)]
     public async Task Interest_uses_the_mapped_interest_account_when_there_is_one(bool hasInterestAccount)
     {
-        await MapAsync(LedgerAccountSubjects.SavingsProduct, _savings.Id, "2020", hasInterestAccount ? "5100" : null);
+        await MapAsync(BankingLedgerSubjects.SavingsProduct, _savings.Id, "2020", hasInterestAccount ? "5100" : null);
         await SetInterestRateAsync(36.5m);
         await DepositAsync(_savings, 1000, on: new DateOnly(2025, 3, 1));
         await RunInterestAsync(new DateOnly(2025, 3, 2));
@@ -739,7 +739,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     [Fact]
     public async Task A_mapped_share_product_and_channel_replace_the_standard_accounts()
     {
-        await MapAsync(LedgerAccountSubjects.ShareProduct, _shares.Id, "3200");
+        await MapAsync(BankingLedgerSubjects.ShareProduct, _shares.Id, "3200");
         await MapAsync(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, "1020");
         await PurchaseSharesAsync(500, null);
         await DeliverAllAsync();
@@ -1101,6 +1101,9 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var members = Substitute.For<IMemberDirectory>();
         members.CanPayInAsync(default, default, default).ReturnsForAnyArgs(_ => _canPayIn);
         services.AddSingleton(members);
+        services.AddSingleton<LedgerSubjectCatalog>();
+        services.AddSingleton<ILedgerSubjects, BankingLedgerSubjects>();
+        services.AddScoped<ILedgerSubjectItems, BankingLedgerSubjectItems>();
         services.AddSingleton<IStartingAccounts, BankingStartingAccounts>();
         services.AddSingleton<IStartingAccounts, LoanStartingAccounts>();
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();

@@ -1,3 +1,6 @@
+using LS.Application.Features.Accounting.Services;
+using LS.Application.Features.Loans.LoanProducts;
+using LS.Application.Features.Banking.Ledger;
 using LS.Application.Features.Accounting.Commands;
 using LS.Application.Features.Accounting.Validators.UpsertLedgerAccountMapping;
 using LS.Domain.Features.Accounting.Contracts;
@@ -17,18 +20,22 @@ public class UpsertLedgerAccountMappingTests
     private readonly IAccountingUnitOfWork _uow = Substitute.For<IAccountingUnitOfWork>();
     private readonly ICurrentTenantProvider _tenantProvider = Substitute.For<ICurrentTenantProvider>();
     private readonly ICurrentActorProvider _actorProvider = Substitute.For<ICurrentActorProvider>();
-    private readonly UpsertLedgerAccountMappingCommandValidator _validator = new();
+    private readonly LedgerSubjectCatalog _catalog;
+    private readonly UpsertLedgerAccountMappingCommandValidator _validator;
 
     public UpsertLedgerAccountMappingTests()
     {
         _tenantProvider.TenantId.Returns(_tenantId);
         _actorProvider.ActorId.Returns("finance-user");
+        _catalog = new LedgerSubjectCatalog([new LoanLedgerSubjects(), new BankingLedgerSubjects()]);
+
+        _validator = new(_catalog);
     }
 
     [Fact]
     public void Product_mapping_requires_the_product_identity()
     {
-        var request = new UpsertLedgerAccountMappingRequest { Subject = LedgerAccountSubjects.LoanProduct, ControlGlAccountId = Guid.CreateVersion7() };
+        var request = new UpsertLedgerAccountMappingRequest { Subject = LoanLedgerSubjects.LoanProduct, ControlGlAccountId = Guid.CreateVersion7() };
 
         Assert.False(_validator.Validate(new UpsertLedgerAccountMappingCommand(request)).IsValid);
     }
@@ -38,7 +45,9 @@ public class UpsertLedgerAccountMappingTests
     {
         var request = new UpsertLedgerAccountMappingRequest
         {
-            Subject = LedgerAccountSubjects.DefaultPaymentChannel, SubjectId = Guid.CreateVersion7(), ControlGlAccountId = Guid.CreateVersion7()
+            Subject = LedgerAccountSubjects.DefaultPaymentChannel,
+            SubjectId = Guid.CreateVersion7(),
+            ControlGlAccountId = Guid.CreateVersion7()
         };
 
         Assert.False(_validator.Validate(new UpsertLedgerAccountMappingCommand(request)).IsValid);
@@ -60,8 +69,10 @@ public class UpsertLedgerAccountMappingTests
     {
         var request = new UpsertLedgerAccountMappingRequest
         {
-            Subject = LedgerAccountSubjects.ShareProduct, SubjectId = Guid.CreateVersion7(),
-            ControlGlAccountId = Guid.CreateVersion7(), InterestGlAccountId = Guid.CreateVersion7()
+            Subject = BankingLedgerSubjects.ShareProduct,
+            SubjectId = Guid.CreateVersion7(),
+            ControlGlAccountId = Guid.CreateVersion7(),
+            InterestGlAccountId = Guid.CreateVersion7()
         };
 
         Assert.False(_validator.Validate(new UpsertLedgerAccountMappingCommand(request)).IsValid);
@@ -75,13 +86,14 @@ public class UpsertLedgerAccountMappingTests
         Accounts(asset, revenue);
         var productId = Guid.CreateVersion7();
 
-        var result = await Handle(LedgerAccountSubjects.LoanProduct, productId, asset.Id, revenue.Id);
+        var result = await Handle(LoanLedgerSubjects.LoanProduct, productId, asset.Id, revenue.Id);
 
         Assert.True(result.IsSuccess);
         await _uow.LedgerAccountMappingRepository.Received(1).CreateAsync(
-            Arg.Is<LedgerAccountMapping>(m => m.Subject == LedgerAccountSubjects.LoanProduct && m.SubjectId == productId
+            Arg.Is<LedgerAccountMapping>(m => m.Subject == LoanLedgerSubjects.LoanProduct && m.SubjectId == productId
                 && m.ControlGlAccountId == asset.Id && m.InterestGlAccountId == revenue.Id && m.TenantId == _tenantId),
             Arg.Any<CancellationToken>());
+
         await _uow.Received(1).CompleteAsync(Arg.Any<CancellationToken>());
     }
 
@@ -109,7 +121,7 @@ public class UpsertLedgerAccountMappingTests
         var account = Account(wrongType);
         Accounts(account);
 
-        var result = await Handle(subject, LedgerAccountSubjects.IsTenantWide(subject) ? null : Guid.CreateVersion7(), account.Id, null);
+        var result = await Handle(subject, _catalog.Get(subject).IsTenantWide ? null : Guid.CreateVersion7(), account.Id, null);
 
         Assert.False(result.IsSuccess);
         await AssertNothingWritten();
@@ -122,7 +134,7 @@ public class UpsertLedgerAccountMappingTests
         var expense = Account(AccountType.Expense);
         Accounts(asset, expense);
 
-        var result = await Handle(LedgerAccountSubjects.LoanProduct, Guid.CreateVersion7(), asset.Id, expense.Id);
+        var result = await Handle(LoanLedgerSubjects.LoanProduct, Guid.CreateVersion7(), asset.Id, expense.Id);
 
         Assert.False(result.IsSuccess);
         await AssertNothingWritten();
@@ -135,8 +147,8 @@ public class UpsertLedgerAccountMappingTests
         inactive.IsActive = false;
         Accounts(inactive);
 
-        Assert.False((await Handle(LedgerAccountSubjects.LoanProduct, Guid.CreateVersion7(), inactive.Id, null)).IsSuccess);
-        Assert.False((await Handle(LedgerAccountSubjects.LoanProduct, Guid.CreateVersion7(), Guid.CreateVersion7(), null)).IsSuccess);
+        Assert.False((await Handle(LoanLedgerSubjects.LoanProduct, Guid.CreateVersion7(), inactive.Id, null)).IsSuccess);
+        Assert.False((await Handle(LoanLedgerSubjects.LoanProduct, Guid.CreateVersion7(), Guid.CreateVersion7(), null)).IsSuccess);
         await AssertNothingWritten();
     }
 
@@ -147,9 +159,13 @@ public class UpsertLedgerAccountMappingTests
         Accounts(asset);
         var existing = new LedgerAccountMapping
         {
-            TenantId = _tenantId, Subject = LedgerAccountSubjects.DefaultPaymentChannel, SubjectId = Guid.Empty,
-            ControlGlAccountId = Guid.CreateVersion7(), CreatedBy = "seed"
+            TenantId = _tenantId,
+            Subject = LedgerAccountSubjects.DefaultPaymentChannel,
+            SubjectId = Guid.Empty,
+            ControlGlAccountId = Guid.CreateVersion7(),
+            CreatedBy = "seed"
         };
+
         _uow.LedgerAccountMappingRepository
             .FirstOrDefaultAsync(Arg.Any<Expression<Func<LedgerAccountMapping, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(existing);
@@ -163,11 +179,17 @@ public class UpsertLedgerAccountMappingTests
         await _uow.LedgerAccountMappingRepository.DidNotReceive().CreateAsync(Arg.Any<LedgerAccountMapping>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public void No_two_subjects_share_a_code() => Assert.Equal(_catalog.All.Count, _catalog.All.Select(subject => subject.Code).Distinct(StringComparer.Ordinal).Count());
+
     private Task<AppResponse<Guid>> Handle(string subject, Guid? subjectId, Guid controlId, Guid? interestId) =>
-        new UpsertLedgerAccountMappingCommandHandler(_uow, _tenantProvider, _actorProvider).Handle(
+        new UpsertLedgerAccountMappingCommandHandler(_uow, _catalog, _tenantProvider, _actorProvider).Handle(
             new UpsertLedgerAccountMappingCommand(new UpsertLedgerAccountMappingRequest
             {
-                Subject = subject, SubjectId = subjectId, ControlGlAccountId = controlId, InterestGlAccountId = interestId
+                Subject = subject,
+                SubjectId = subjectId,
+                ControlGlAccountId = controlId,
+                InterestGlAccountId = interestId
             }),
             CancellationToken.None);
 

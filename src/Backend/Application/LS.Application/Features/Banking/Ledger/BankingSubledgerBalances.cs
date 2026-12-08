@@ -40,7 +40,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
             .ToDictionary(t => t.Id, t => t.Total);
 
         return products.Select(p => new SubledgerBalance(
-            LedgerAccountSubjects.SavingsProduct,
+            BankingLedgerSubjects.SavingsProduct,
             p.Id,
             SavingsJournals.MemberAccountCode(p),
             p.Name,
@@ -62,7 +62,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
             .ToDictionary(t => t.Id, t => t.Total);
 
         return products.Select(p => new SubledgerBalance(
-            LedgerAccountSubjects.ShareProduct,
+            BankingLedgerSubjects.ShareProduct,
             p.Id,
             BankingStartingAccounts.ShareCapital,
             p.Name,
@@ -84,7 +84,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
             .ToDictionary(t => t.Id, t => t.Total);
 
         return products.Select(p => new SubledgerBalance(
-            LedgerAccountSubjects.DepositProduct,
+            BankingLedgerSubjects.DepositProduct,
             p.Id,
             BankingStartingAccounts.FixedDeposits,
             p.Name,
@@ -100,7 +100,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
         return
         [
             new SubledgerBalance(
-                LedgerAccountSubjects.CurrentAccounts,
+                BankingLedgerSubjects.CurrentAccounts,
                 Guid.Empty,
                 BankingStartingAccounts.MemberSavings,
                 "FOSA accounts",
@@ -145,7 +145,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
         return [Owed("Savings interest", estimated + unpaid.Sum()), Owed("Fixed deposit interest", fixedDeposits.Sum())];
 
         static SubledgerBalance Owed(string name, decimal amount) =>
-            new(LedgerAccountSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, name, amount);
+            new(BankingLedgerSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, name, amount);
     }
 
     // A SACCO that has set up no tills or vaults keeps its cash outside the app, so there is nothing to compare.

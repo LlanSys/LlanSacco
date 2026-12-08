@@ -123,7 +123,7 @@ internal static class SavingsJournals
 
     private static JournalPostingLine InterestExpense(SavingsProduct product, decimal debit, decimal credit) =>
         new(
-            LedgerAccountSubjects.SavingsProduct,
+            BankingLedgerSubjects.SavingsProduct,
             product.Id,
             StandardChartOfAccounts.FinancialExpenses,
             debit,
@@ -132,14 +132,14 @@ internal static class SavingsJournals
             UsesInterestAccount: true);
 
     private static JournalPostingLine InterestPayable(decimal debit, decimal credit, string description) =>
-        new(LedgerAccountSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, debit, credit, description);
+        new(BankingLedgerSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, debit, credit, description);
 
     private static JournalPostingLine Channel(decimal debit, decimal credit, string description) =>
         new(LedgerAccountSubjects.DefaultPaymentChannel, Guid.Empty, StandardChartOfAccounts.Bank, debit, credit, description);
 
     public static JournalPostingLine MemberSavings(SavingsProduct product, decimal debit, decimal credit, string description) =>
         new(
-            LedgerAccountSubjects.SavingsProduct,
+            BankingLedgerSubjects.SavingsProduct,
             product.Id,
             MemberAccountCode(product),
             debit,

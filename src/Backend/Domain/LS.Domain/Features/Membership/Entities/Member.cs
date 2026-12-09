@@ -17,6 +17,10 @@ public class Member : BaseEntity
     public MemberStatus Status { get; set; }
     public KycStatus KycStatus { get; set; } = KycStatus.Pending;
     public MembershipType MembershipType { get; set; }
+
+    /// <summary>Not resident in Kenya for tax, so interest and dividends are taxed at the non-resident rates.</summary>
+    public bool IsNonResident { get; set; }
+
     public DateTimeOffset JoinedAt { get; set; }
     public Guid? AppUserId { get; set; }
 
@@ -58,8 +62,10 @@ public class Member : BaseEntity
     public void Suspend(string actorId)
     {
         if (Status == MemberStatus.Closed || Status == MemberStatus.Rejected)
+        {
             throw new InvalidOperationException($"Cannot suspend member from status {Status}");
-            
+        }
+
         Status = MemberStatus.Suspended;
         UpdatedBy = actorId;
         UpdatedAt = DateTimeOffset.UtcNow;
@@ -68,8 +74,10 @@ public class Member : BaseEntity
     public void Close(string actorId)
     {
         if (Status == MemberStatus.Closed || Status == MemberStatus.Rejected)
+        {
             throw new InvalidOperationException($"Cannot close member from status {Status}");
-            
+        }
+
         Status = MemberStatus.Closed;
         UpdatedBy = actorId;
         UpdatedAt = DateTimeOffset.UtcNow;

@@ -262,6 +262,7 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
             await db.Database.EnsureCreatedAsync();
             ada = Member.Create(_tenant.TenantId, "M-1", "Ada", "Achieng", "ada@example.test", "+254700000001", "ID1", new DateOnly(1990, 1, 1), default, ActorId);
             ben = Member.Create(_tenant.TenantId, "M-2", "Ben", "Otieno", "ben@example.test", "+254700000002", "ID2", new DateOnly(1991, 1, 1), default, ActorId);
+            ben.IsNonResident = true;
             db.AddRange(ada, ben);
             await db.SaveChangesAsync();
         }
@@ -269,6 +270,7 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
         await using (var db = Membership(otherTenant))
         {
             outsider = Member.Create(otherTenant.TenantId, "M-1", "Cy", "Wanjiru", "cy@example.test", "+254700000003", "ID3", new DateOnly(1992, 1, 1), default, ActorId);
+            outsider.IsNonResident = true;
             db.Add(outsider);
             await db.SaveChangesAsync();
         }
@@ -285,6 +287,8 @@ public abstract class CrossContextContractTests<TFixture>(TFixture fixture) : IC
         Assert.True(await directory.ExistsInTenantAsync(ada.Id, _tenant.TenantId, CancellationToken.None));
         Assert.False(await directory.ExistsInTenantAsync(outsider.Id, _tenant.TenantId, CancellationToken.None));
         Assert.False(await directory.ExistsInTenantAsync(ada.Id, otherTenant.TenantId, CancellationToken.None));
+
+        Assert.Equal([ben.Id], await directory.GetNonResidentsAsync(_tenant.TenantId, CancellationToken.None));
 
         var membership = scope.ServiceProvider.GetRequiredService<IMembershipUnitOfWork>();
 

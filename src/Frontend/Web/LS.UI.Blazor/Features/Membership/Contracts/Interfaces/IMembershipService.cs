@@ -21,6 +21,7 @@ internal interface IMembershipService
     // New endpoints
     Task<AppResponse<bool>> VerifyMemberKycAsync(Guid memberId);
     Task<AppResponse<bool>> GrantPortalAccessAsync(Guid memberId);
+    Task<AppResponse<bool>> SetTaxResidencyAsync(Guid memberId, bool isNonResident);
     Task<AppResponse<bool>> SuspendMemberAsync(Guid memberId, string reason);
     Task<AppResponse<bool>> CloseMemberAsync(Guid memberId, string reason);
     Task<AppResponse<List<BeneficiaryResponse>>> GetMemberBeneficiariesAsync(Guid memberId);

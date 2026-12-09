@@ -1,5 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.Accounting.Contracts.Interfaces;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Dividends;
 using LS.Domain.Features.Banking.Dividends.Entities;
@@ -19,7 +19,8 @@ internal sealed class PrepareDividendCommandHandler(
     IBankingUnitOfWork unitOfWork,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider,
-    ILedgerSurplus ledgerSurplus,
+    DividendRules dividendRules,
+    IMemberDirectory members,
     TimeProvider timeProvider) : IRequestHandler<PrepareDividendCommand, AppResponse<Guid>>
 {
     public async Task<AppResponse<Guid>> Handle(PrepareDividendCommand command, CancellationToken cancellationToken)
@@ -65,7 +66,12 @@ internal sealed class PrepareDividendCommandHandler(
                 $"{unreconciled} share account(s) have a value that differs from their transactions. Correct them before working out a dividend."));
         }
 
-        var due = DividendMath.ForYear(movements, year, request.Rate, settings.DividendTaxRate);
+        var nonResidents = await members.GetNonResidentsAsync(tenantId, cancellationToken).ConfigureAwait(false);
+        var due = DividendMath.ForYear(
+            movements,
+            year,
+            request.Rate,
+            memberId => nonResidents.Contains(memberId) ? settings.NonResidentDividendTaxRate : settings.DividendTaxRate);
 
         if (due.Count == 0)
         {
@@ -74,7 +80,9 @@ internal sealed class PrepareDividendCommandHandler(
 
         var total = due.Sum(d => d.Dividend);
 
-        if (await DividendRules.CheckSurplusAsync(ledgerSurplus, year, total, cancellationToken).ConfigureAwait(false) is { } problem)
+        var requirements = await dividendRules.GetAsync(year, settings, total, cancellationToken).ConfigureAwait(false);
+
+        if (requirements.CheckSurplus(total) is { } problem)
         {
             return AppResponses.Failure<Guid>(problem);
         }

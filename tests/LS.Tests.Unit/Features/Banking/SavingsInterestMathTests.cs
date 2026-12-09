@@ -15,7 +15,7 @@ public sealed class SavingsInterestMathTests
     [InlineData("2024-02-29", 100000, 2024, 10, 8387.98)] // 307 of 366 days
     public void Interest_follows_the_daily_closing_balance(string date, decimal amount, int year, decimal rate, decimal expected)
     {
-        var due = Assert.Single(SavingsInterestMath.ForYear([Move(SavingsTransactionType.Deposit, amount, date + "T09:00:00Z")], new FinancialYear(year, 12), rate, 0));
+        var due = Assert.Single(SavingsInterestMath.ForYear([Move(SavingsTransactionType.Deposit, amount, date + "T09:00:00Z")], new FinancialYear(year, 12), rate, _ => 0));
         Assert.Equal(expected, due.Interest);
     }
 
@@ -30,7 +30,7 @@ public sealed class SavingsInterestMathTests
             ],
             new FinancialYear(2025, 12),
             10,
-            15));
+            _ => 15));
 
         Assert.Equal(100m, due.Interest);
         Assert.Equal(15m, due.WithholdingTax);
@@ -47,7 +47,7 @@ public sealed class SavingsInterestMathTests
             ],
             new FinancialYear(2025, 12),
             10,
-            0));
+            _ => 0));
 
         Assert.Equal(970m, due.Interest);
     }
@@ -69,7 +69,7 @@ public sealed class SavingsInterestMathTests
             ],
             year,
             10,
-            15));
+            _ => 15));
 
         Assert.Equal(1810m, due.Interest);
     }

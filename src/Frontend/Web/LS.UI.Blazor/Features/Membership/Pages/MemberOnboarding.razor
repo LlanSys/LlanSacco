@@ -71,6 +71,10 @@
                 <MudSelectItem Value="@("Corporate")">Corporate</MudSelectItem>
             </MudSelect>
         </MudItem>
+        <MudItem xs="12">
+            <MudCheckBox @bind-Value="IsNonResident"
+                         Label="Not resident in Kenya for tax" />
+        </MudItem>
     </MudGrid>
 
     <MudButton Variant="Variant.Filled"
@@ -100,6 +104,7 @@
     private string IdentificationNumber { get; set; } = string.Empty;
     private DateTime? DateOfBirth { get; set; }
     private string SelectedMembershipType { get; set; } = "Individual";
+    private bool IsNonResident { get; set; }
     private bool IsSubmitting { get; set; }
 
     private async Task Submit()
@@ -126,7 +131,8 @@
                 PhoneNumber,
                 IdentificationNumber,
                 DateOnly.FromDateTime(DateOfBirth.Value),
-                SelectedMembershipType);
+                SelectedMembershipType,
+                IsNonResident);
 
             var response = await MembershipService.OnboardMemberAsync(request);
             if (response.IsSuccess)

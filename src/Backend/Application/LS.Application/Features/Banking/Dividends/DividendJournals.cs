@@ -63,6 +63,31 @@ internal static class DividendJournals
         return new(run.TenantId, batchId, $"DIV-PAY-{batchId:N}", $"Dividend paid for {run.Year}", lines) { OccurredAt = occurredAt };
     }
 
+    /// <summary>Dated the day it is recorded, because the year it comes from is already locked.</summary>
+    public static JournalPostingRequestedIntegrationEvent Reserved(ReserveTransfer transfer, DateTimeOffset occurredAt) =>
+        new(
+            transfer.TenantId,
+            transfer.Id,
+            transfer.JournalReference,
+            $"Statutory reserve for {transfer.Year}",
+            [
+                new JournalPostingLine(
+                    LedgerAccountSubjects.RetainedEarnings,
+                    Guid.Empty,
+                    StandardChartOfAccounts.RetainedEarnings,
+                    transfer.Amount,
+                    0,
+                    "Moved to the statutory reserve"),
+                new JournalPostingLine(
+                    BankingLedgerSubjects.StatutoryReserve,
+                    Guid.Empty,
+                    BankingStartingAccounts.StatutoryReserve,
+                    0,
+                    transfer.Amount,
+                    "Set aside from the surplus")
+            ])
+        { OccurredAt = occurredAt };
+
     private static JournalPostingLine DividendsPayable(decimal debit, decimal credit, string description) =>
         new(BankingLedgerSubjects.DividendsPayable, Guid.Empty, BankingStartingAccounts.DividendsPayable, debit, credit, description);
 }

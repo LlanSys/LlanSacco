@@ -8,13 +8,13 @@ using MediatR;
 
 namespace LS.Application.Features.Banking.Dividends.Queries;
 
-/// <summary>What a year's dividend can come from.</summary>
-public sealed record GetDividendSurplusQuery(int Year) : IRequest<AppResponse<DividendSurplusResponse>>, IUncachedQuery
+/// <summary>What a year's dividend can come from, and how the SACCO's capital would stand after it.</summary>
+public sealed record GetDividendSurplusQuery(int Year, decimal Dividend = 0) : IRequest<AppResponse<DividendSurplusResponse>>, IUncachedQuery
 {
     string IUncachedQuery.CacheBypassReason => "The surplus must be current when a dividend is approved.";
 }
 
-internal sealed class GetDividendSurplusQueryHandler(IBankingUnitOfWork unitOfWork, ILedgerSurplus ledgerSurplus, ILedgerLocks ledgerLocks)
+internal sealed class GetDividendSurplusQueryHandler(IBankingUnitOfWork unitOfWork, DividendRules dividendRules, ILedgerLocks ledgerLocks)
     : IRequestHandler<GetDividendSurplusQuery, AppResponse<DividendSurplusResponse>>
 {
     public async Task<AppResponse<DividendSurplusResponse>> Handle(GetDividendSurplusQuery query, CancellationToken cancellationToken)
@@ -26,8 +26,15 @@ internal sealed class GetDividendSurplusQueryHandler(IBankingUnitOfWork unitOfWo
 
         var settings = await unitOfWork.BankingSettingsRepository.GetOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var year = new FinancialYear(query.Year, settings.FinancialYearEndMonth);
-        var surplus = await ledgerSurplus.GetAsync(year, cancellationToken).ConfigureAwait(false);
+        var requirements = await dividendRules.GetAsync(year, settings, Math.Max(0, query.Dividend), cancellationToken).ConfigureAwait(false);
         var lockedThrough = await ledgerLocks.GetLockedThroughAsync(cancellationToken).ConfigureAwait(false);
-        return AppResponses.Success(new DividendSurplusResponse(surplus.ForYear, Math.Max(0, surplus.Undistributed), lockedThrough >= year.End));
+        return AppResponses.Success(new DividendSurplusResponse(
+            requirements.Surplus.ForYear,
+            requirements.LeftToShare,
+            lockedThrough >= year.End,
+            requirements.ReserveRequired,
+            requirements.ReserveRecorded,
+            requirements.IsReserveSetAside,
+            [.. requirements.Capital.Select(c => new CapitalCheckResponse(c.Name, c.Actual, c.Minimum, c.IsPercentage, c.IsMet))]));
     }
 }

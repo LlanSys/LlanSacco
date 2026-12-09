@@ -15,6 +15,11 @@
     "Reason": "A year's dividend run is the approval and payment evidence; cancelled runs are kept."
   },
   {
+    "Entity": "LS.Domain.Features.Banking.Dividends.Entities.ReserveTransfer",
+    "Mode": "FinancialHistory",
+    "Reason": "A year's transfer to the statutory reserve is the evidence that a dividend was allowed."
+  },
+  {
     "Entity": "LS.Domain.Features.Banking.GuarantorReservations.Entities.GuarantorReservation",
     "Mode": "FinancialHistory",
     "Reason": "The retained reservation identity, lifecycle, remaining encumbrance and revision support replay, release and recovery reconciliation."

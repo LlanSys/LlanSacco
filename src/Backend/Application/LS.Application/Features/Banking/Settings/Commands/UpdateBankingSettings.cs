@@ -60,6 +60,15 @@ internal sealed class UpdateBankingSettingsCommandHandler(
 
         settings.InterestTaxRate = command.Settings.InterestTaxRate;
         settings.DividendTaxRate = command.Settings.DividendTaxRate;
+        settings.NonResidentInterestTaxRate = command.Settings.NonResidentInterestTaxRate;
+        settings.NonResidentDividendTaxRate = command.Settings.NonResidentDividendTaxRate;
+        settings.ReserveTransferRate = command.Settings.ReserveTransferRate;
+        settings.MinimumCoreCapital = command.Settings.MinimumCoreCapital;
+        settings.MinimumCoreToAssets = command.Settings.MinimumCoreToAssets;
+        settings.MinimumCoreToDeposits = command.Settings.MinimumCoreToDeposits;
+        settings.MinimumInstitutionalToAssets = command.Settings.MinimumInstitutionalToAssets;
+        settings.MinimumInstitutionalToCore = command.Settings.MinimumInstitutionalToCore;
+        settings.CapitalDeductions = command.Settings.CapitalDeductions;
         settings.FinancialYearEndMonth = command.Settings.FinancialYearEndMonth;
 
         if (saved is null)

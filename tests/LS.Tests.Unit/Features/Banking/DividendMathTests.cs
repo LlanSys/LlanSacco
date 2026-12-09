@@ -73,8 +73,24 @@ public sealed class DividendMathTests
         Assert.Equal(1, DividendMath.CountUnreconciled([new(Account, Member, 100, null, null, null)]));
     }
 
+    [Fact]
+    public void Each_member_is_taxed_at_their_own_rate()
+    {
+        var abroad = Guid.CreateVersion7();
+        var due = DividendMath.ForYear(
+            [
+                Move(ShareTransactionType.Purchase, 1000, "2024-06-01"),
+                Move(ShareTransactionType.Purchase, 1000, "2024-06-01") with { MemberId = abroad }
+            ],
+            new FinancialYear(2025, 12),
+            10,
+            member => member == abroad ? 15 : 5);
+
+        Assert.Equal([5m, 15m], due.Select(d => d.WithholdingTax));
+    }
+
     private static IReadOnlyList<DividendDue> Due(int year, params ShareAccountMovement[] movements) =>
-        DividendMath.ForYear(movements, new FinancialYear(year, 12), 10, 5);
+        DividendMath.ForYear(movements, new FinancialYear(year, 12), 10, _ => 5);
 
     private static ShareAccountMovement Move(ShareTransactionType type, decimal amount, string date) =>
         new(Account, Member, 0, type, amount, DateTimeOffset.Parse(date + "T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture));

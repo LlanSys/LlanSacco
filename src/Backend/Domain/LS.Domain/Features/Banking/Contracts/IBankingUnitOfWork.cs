@@ -27,6 +27,7 @@ public interface IBankingUnitOfWork : ITransactionalUnitOfWork
 
     IDividendRunRepository DividendRunRepository { get; }
     IDividendAllocationRepository DividendAllocationRepository { get; }
+    IReserveTransferRepository ReserveTransferRepository { get; }
 
     IDepositProductRepository DepositProductRepository { get; }
     IDepositAccountRepository DepositAccountRepository { get; }

@@ -93,6 +93,14 @@ internal sealed class MembershipService(IBackendApiClient apiClient) : IMembersh
             $"api/v1.0/members/{memberId}/grant-portal-access");
     }
 
+    public Task<AppResponse<bool>> SetTaxResidencyAsync(Guid memberId, bool isNonResident)
+    {
+        return apiClient.SendAsync<bool>(
+            HttpMethod.Put,
+            $"api/v1.0/members/{memberId}/tax-residency",
+            new SetMemberTaxResidencyRequest(isNonResident));
+    }
+
     public Task<AppResponse<bool>> SuspendMemberAsync(Guid memberId, string reason)
     {
         return apiClient.SendAsync<bool>(

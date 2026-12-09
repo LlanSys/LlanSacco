@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Banking.Logging;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Deposits.Entities;
 using LS.Domain.Features.Banking.Deposits.Enums;
@@ -14,6 +15,7 @@ public class ProcessDepositMaturitiesJob(
     ILogger<ProcessDepositMaturitiesJob> logger,
     ICurrentTenantProvider tenantProvider,
     IContextEventPublisher<IBankingUnitOfWork> publisher,
+    IMemberDirectory members,
     TimeProvider? timeProvider = null)
 {
     public async Task ProcessAsync(CancellationToken cancellationToken)
@@ -26,7 +28,8 @@ public class ProcessDepositMaturitiesJob(
         }
 
         var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
-        var taxRate = (await unitOfWork.BankingSettingsRepository.GetOrDefaultAsync(cancellationToken)).InterestTaxRate;
+        var settings = await unitOfWork.BankingSettingsRepository.GetOrDefaultAsync(cancellationToken);
+        var nonResidents = await members.GetNonResidentsAsync(tenantId, cancellationToken);
         var processed = 0;
 
         while (true)
@@ -36,7 +39,7 @@ public class ProcessDepositMaturitiesJob(
                 {
                     var accounts = await unitOfWork.DepositAccountRepository.ListAsync(
                         q => q.Where(a => a.TenantId == tenantId && a.IsActive
-                        && a.MaturityDate <= now && a.AccruedInterest > 0)
+                            && a.MaturityDate <= now && a.AccruedInterest > 0)
                             .OrderBy(a => a.Id)
                             .Take(200),
                         cancellationToken);
@@ -64,17 +67,18 @@ public class ProcessDepositMaturitiesJob(
                         }
 
                         account.Balance += interest;
+                        var taxRate = nonResidents.Contains(account.MemberId) ? settings.NonResidentInterestTaxRate : settings.InterestTaxRate;
                         var tax = Math.Round(interest * taxRate / 100m, 2);
                         var (interestSoFar, taxSoFar) = paid.GetValueOrDefault(productId);
                         paid[productId] = (interestSoFar + interest, taxSoFar + tax);
                         await unitOfWork.DepositTransactionRepository.CreateAsync(
                             DepositTransaction.Create(
                                 account.Id,
-                                    DepositTransactionType.InterestAccrual,
+                                DepositTransactionType.InterestAccrual,
                                 interest,
                                 account.Balance,
                                 "Maturity Interest Capitalization",
-                                    ICurrentActorProvider.SystemActor),
+                                ICurrentActorProvider.SystemActor),
                             cancellationToken);
 
                         if (tax > 0)

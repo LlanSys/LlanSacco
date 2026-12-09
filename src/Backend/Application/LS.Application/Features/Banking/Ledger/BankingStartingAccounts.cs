@@ -13,6 +13,7 @@ public sealed class BankingStartingAccounts : IStartingAccounts
     public const string DividendsPayable = "2400";
     public const string InterestPayable = "2410";
     public const string ShareCapital = "3000";
+    public const string StatutoryReserve = "3200";
 
     public IReadOnlyList<StandardAccount> Accounts { get; } =
     [
@@ -22,7 +23,7 @@ public sealed class BankingStartingAccounts : IStartingAccounts
         new(DividendsPayable, "Dividends Payable", AccountType.Liability, "Declared but unpaid dividends"),
         new(InterestPayable, "Interest Payable to Members", AccountType.Liability, "Savings interest earned by members and not yet paid", IsAddedLater: true),
         new(ShareCapital, "Share Capital", AccountType.Equity, "Core capital contribution per member"),
-        new("3200", "Statutory Reserve Fund", AccountType.Equity, "SASRA required 20% of surplus reserve"),
+        new(StatutoryReserve, "Statutory Reserve Fund", AccountType.Equity, "SASRA required 20% of surplus reserve"),
         new("5010", "Board & Committee Allowances", AccountType.Expense, "Governance costs")
     ];
 }

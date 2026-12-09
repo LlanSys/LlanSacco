@@ -19,7 +19,7 @@ internal class GetPendingMembersQueryHandler(IMembershipUnitOfWork unitOfWork) :
     {
         var pendingMembers = await _unitOfWork.MemberRepository.ListAsync(
             q => q.Where(m => m.Status == MemberStatus.PendingApproval)
-                  .OrderByDescending(m => m.CreatedAt),
+                .OrderByDescending(m => m.CreatedAt),
             cancellationToken);
 
         var dtos = pendingMembers.Select(member => new MemberResponse(
@@ -34,8 +34,10 @@ internal class GetPendingMembersQueryHandler(IMembershipUnitOfWork unitOfWork) :
             member.Status.ToString(),
             member.KycStatus.ToString(),
             member.MembershipType.ToString(),
-            member.JoinedAt
-        )).ToList();
+            member.JoinedAt,
+            member.IsNonResident
+        ))
+            .ToList();
 
         return AppResponses.Success(dtos);
     }

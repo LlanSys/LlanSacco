@@ -9,6 +9,7 @@ public record OnboardMemberRequest(
     string PhoneNumber,
     string IdentificationNumber,
     DateOnly DateOfBirth,
-    string MembershipType);
+    string MembershipType,
+    bool IsNonResident = false);
 
 

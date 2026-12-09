@@ -46,6 +46,7 @@
                      EndIcon="@Icons.Material.Filled.ArrowDropDown"
                      Variant="Variant.Filled"
                      Color="Color.Secondary">
+                <MudMenuItem OnClick="ChangeTaxResidencyAsync">@(_member.IsNonResident ? "Mark as tax resident" : "Mark as non-resident for tax")</MudMenuItem>
                 <MudMenuItem OnClick="SuspendMemberAsync">Suspend Account</MudMenuItem>
                 <MudMenuItem OnClick="CloseMemberAsync">Close Account</MudMenuItem>
             </MudMenu>
@@ -113,6 +114,10 @@ else
                 <div>
                     <dt>Membership Type</dt>
                     <dd>@UiText.Words(_member.MembershipType)</dd>
+                </div>
+                <div>
+                    <dt>Tax Residency</dt>
+                    <dd>@(_member.IsNonResident ? "Non-resident" : "Resident")</dd>
                 </div>
                 <div>
                     <dt>Joined</dt>
@@ -348,6 +353,34 @@ else
         finally
         {
             _isGrantingPortalAccess = false;
+        }
+    }
+
+    private async Task ChangeTaxResidencyAsync()
+    {
+        var isNonResident = !_member!.IsNonResident;
+        var parameters = new DialogParameters
+        {
+            ["Message"] = $"Tax this member's interest and dividends at the {(isNonResident ? "non-resident" : "resident")} rates from now on?",
+            ["ConfirmText"] = "Change"
+        };
+        var dialog = await DialogService.ShowAsync<LS.UI.Blazor.Components.Common.ConfirmDialog>("Tax Residency", parameters);
+
+        if (await dialog.Result is not { Canceled: false })
+        {
+            return;
+        }
+
+        var response = await MembershipService.SetTaxResidencyAsync(Id, isNonResident);
+
+        if (response.IsSuccess)
+        {
+            Snackbar.Add("Tax residency saved.", Severity.Success);
+            await LoadMemberAsync();
+        }
+        else
+        {
+            Snackbar.Add(response.Error?.Message ?? "The tax residency could not be saved.", Severity.Error);
         }
     }
 

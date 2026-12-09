@@ -29,25 +29,39 @@ A closed account earns for the days it held money; staff pay that interest out f
 
 ### Withholding tax on interest
 
-The saved rate (`BankingSettings.InterestTaxRate`) starts at 15% and applies to savings and fixed deposit interest. The [Income Tax Act 2026](https://www.kra.go.ke/images/publications/Income-Tax-Act-2026.pdf), Third Schedule paragraph 5(h)(iii), sets 15% as a final tax on interest paid to resident individuals. Some SACCOs deduct 5% on both, so each SACCO should confirm its rate with a tax adviser. The rate assumes every member is a resident individual.
+The saved rate (`BankingSettings.InterestTaxRate`) starts at 15% and applies to savings and fixed deposit interest. The [Income Tax Act 2026](https://www.kra.go.ke/images/publications/Income-Tax-Act-2026.pdf), Third Schedule paragraph 5(h)(iii), sets 15% as a final tax on interest paid to resident individuals. Some SACCOs deduct 5% on both, so each SACCO should confirm its rate with a tax adviser. Members marked as not resident in Kenya for tax pay `NonResidentInterestTaxRate` instead, which also starts at 15% (paragraph 3(e)).
 
 ### Dividends
 
 Members earn a yearly dividend on the average of each day's closing share value. It covers shares only; savings interest is paid separately.
 
 1. After the year ends, staff prepare the dividend at `/banking/dividends` with the rate and the savings product to pay into. Preparing is refused if any share account's transactions do not add up to its value, or if the dividend is more than the surplus left to share out.
-2. Finance locks the financial year, so its surplus can no longer change.
-3. Someone other than the preparer approves it, recording the AGM reference and confirming that the accounts are audited, the statutory reserve transfer is recorded and the SACCO meets its capital requirements.
+2. Finance locks the financial year, so its surplus can no longer change. Staff then use **Reserve transfer** on the same page to move the required part of the surplus to the statutory reserve.
+3. Someone other than the preparer approves it, recording the AGM reference and confirming that the accounts are audited. Approval is refused until the reserve transfer is in the ledger and the SACCO would still meet every capital minimum after the dividend.
 4. Payment adds the dividend to each member's savings account and takes the tax as a separate transaction. A member without an account in that product gets one. An interrupted payment can be run again.
 
 | Event | Debit | Credit |
 |---|---|---|
+| Reserve transfer, dated the day it is recorded | 3100 Retained Earnings | 3200 Statutory Reserve Fund (or the account mapped to `STATUTORY_RESERVE`) |
 | Approval, dated the day of approval | 3100 Retained Earnings | 2400 Dividends Payable |
 | Payment | 2400 Dividends Payable | Member savings, and 2300 for the tax |
 
-No closing entry moves a year's result into account 3100, so the surplus left to share out (`ILedgerSurplus`) is account 3100 together with all income and expenses to the end of that year. Staff record the transfer to reserves as a manual journal from 3100 to 3200. The app does not calculate that transfer or the capital ratios.
+No closing entry moves a year's result into account 3100, so the surplus left to share out (`ILedgerSurplus`) is account 3100 together with all income and expenses to the end of that year. A reserve transfer posted as a manual journal is not recognised; reverse it and use the button.
 
-The tax rate (`BankingSettings.DividendTaxRate`) starts at 5%, from the Income Tax Act's Third Schedule paragraph 5(e). The [SACCO regulations for non-deposit-taking business, 2020](https://new.kenyalaw.org/akn/ke/act/ln/2020/82/eng@2022-12-31) allow a dividend only from a surplus, after transfers to reserves, when capital requirements are met (regulation on shares, paragraphs 3 and 4), and never from borrowed money (regulation 51). The [2010 rules for deposit-taking SACCOs](https://new.kenyalaw.org/akn/ke/act/ln/2010/95/eng@2022-12-31) say the same (regulation 21(4) and (5)), with higher capital minimums (regulation 9).
+**Reserves and capital.** Each SACCO sets these in Banking Settings. The capital minimums start at the deposit-taking ones; one button switches to the other set, and 0 turns a check off.
+
+| Setting | Deposit-taking (2010, regulation 9) | Non-deposit-taking (2020, regulation 11) |
+|---|---|---|
+| Surplus moved to the statutory reserve | 20% | 20% |
+| Core capital | KES 10 million | KES 5 million |
+| Core capital to total assets | 10% | 8% |
+| Core capital to members' deposits | 8% | 5% |
+| Institutional capital to total assets | 8% | not required |
+| Institutional capital to core capital | not required | 50% |
+
+`DividendRules` works these out from the ledger as it is now. Core capital is all equity accounts, every earlier year's result, half of this year's surplus (or all of a loss), less the dividend and less the "Not counted as capital" setting, where Finance enters revaluation gains and investments in other institutions. Institutional capital is core capital without members' shares. The app does not check liquidity or produce the regulator's returns.
+
+The tax rate (`BankingSettings.DividendTaxRate`) starts at 5%, from the Income Tax Act's Third Schedule paragraph 5(e). Non-residents pay `NonResidentDividendTaxRate`, which starts at 15% (paragraph 3(d)). Whether a member is resident is set at onboarding or on the member's page, and counts when the dividend or interest is prepared. The [SACCO regulations for non-deposit-taking business, 2020](https://new.kenyalaw.org/akn/ke/act/ln/2020/82/eng@2022-12-31) allow a dividend only from a surplus, after transfers to reserves, when capital requirements are met (regulation on shares, paragraphs 3 and 4), and never from borrowed money (regulation 51). The [2010 rules for deposit-taking SACCOs](https://new.kenyalaw.org/akn/ke/act/ln/2010/95/eng@2022-12-31) say the same (regulation 21(4) and (5)), with higher capital minimums (regulation 9).
 
 An opening holding earns from the day after cutover. Dividends for earlier months of that year are not known to the app.
 

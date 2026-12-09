@@ -4,6 +4,7 @@ using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Shared.Contracts;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Features.Banking.Shares.Entities;
+using LS.Domain.Features.Banking.Dividends.Entities;
 using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Deposits.Entities;
 using LS.Domain.Shared.Entities;
@@ -58,6 +59,8 @@ public class BankingDBContext : DbContext, ITenantFilteredDBContext, IDomainEven
     public DbSet<SavingsInterestAccrual> SavingsInterestAccruals { get; set; }
     public DbSet<SavingsInterestRun> SavingsInterestRuns { get; set; }
     public DbSet<SavingsInterestAllocation> SavingsInterestAllocations { get; set; }
+    public DbSet<DividendRun> DividendRuns { get; set; }
+    public DbSet<DividendAllocation> DividendAllocations { get; set; }
     public DbSet<GuarantorReservation> GuarantorReservations { get; set; }
     public DbSet<GuarantorReservationReceipt> GuarantorReservationReceipts { get; set; }
 

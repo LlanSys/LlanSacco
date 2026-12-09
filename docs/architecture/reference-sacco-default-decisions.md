@@ -88,7 +88,7 @@ Approver for every reference item: LlanSacco product owner, acting as the fictio
 
 - Authority: AGM resolution on the board's recommendation.
 - Rates for worked examples: 10% on share capital, 8% interest on deposits. Calculation basis and rounding as in section 6 of the operating profile.
-- Withholding tax placeholder: 5% on both components, held as a separate liability. The tenant's tax advisor must confirm the actual treatment.
+- Withholding tax: 5% on dividends and 15% on interest by default, saved in Banking Settings and held as a separate liability. The tenant's tax advisor must confirm the actual treatment.
 - Destination: credited to the member's deposit account. There are no external payouts in the reference.
 - Unclaimed amounts stay as an aged liability. Transfer under unclaimed-assets law is a tenant compliance decision.
 - No offset against loans.

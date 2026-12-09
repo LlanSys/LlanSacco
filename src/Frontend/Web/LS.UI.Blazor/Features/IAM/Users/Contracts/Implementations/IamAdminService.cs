@@ -184,6 +184,31 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
             timeoutMessage: "The IAM administration service timed out. Please try again.");
     }
 
+    public async Task<AppResponse<IReadOnlyList<PermissionResponse>>> GetActivePermissionsAsync(Guid? departmentId = null)
+    {
+        var permissions = new List<PermissionResponse>();
+        Guid? cursor = null;
+
+        do
+        {
+            var response = await SearchPermissionsAsync(new PermissionSearchRequest(DepartmentId: departmentId, IsActive: true, Cursor: cursor));
+
+            if (!response.IsSuccess || response.Data is null)
+            {
+                return AppResponses.Failure<IReadOnlyList<PermissionResponse>>(response.Message ?? "We could not load permissions.");
+            }
+
+            permissions.AddRange(response.Data.Items);
+            cursor = response.Data.NextCursor == Guid.Empty ? null : response.Data.NextCursor;
+        }
+        while (cursor is not null);
+
+        return AppResponses.Success<IReadOnlyList<PermissionResponse>>(
+            [.. permissions
+                .OrderBy(static permission => permission.Context, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(static permission => permission.Key, StringComparer.OrdinalIgnoreCase)]);
+    }
+
     public Task<AppResponse<IamReferenceDataResponse>> GetReferenceDataAsync()
         => apiClient.SendAsync<IamReferenceDataResponse>(
             HttpMethod.Get,

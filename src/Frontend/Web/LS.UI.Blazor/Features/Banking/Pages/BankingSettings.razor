@@ -27,10 +27,16 @@
                          Format="N2"
                          Min="0M"
                          Max="100M" />
+        <MudNumericField @bind-Value="_dividendTaxRate"
+                         Label="Withholding tax on dividends (%)"
+                         HelperText="Kenya's rate for dividends paid to residents is 5%."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
         <MudSelect T="int"
                    @bind-Value="_endMonth"
                    Label="Financial year ends in"
-                   HelperText="Cannot change once yearly interest has been prepared or a year has been locked.">
+                   HelperText="Cannot change once yearly interest or a dividend has been prepared, or a year has been locked.">
             @for (var month = 1; month <= 12; month++)
             {
                 var value = month;
@@ -53,6 +59,7 @@
     private bool _loaded;
     private bool _saving;
     private decimal _taxRate;
+    private decimal _dividendTaxRate;
     private int _endMonth = 12;
 
     protected override async Task OnInitializedAsync()
@@ -62,6 +69,7 @@
         if (result.IsSuccess && result.Data is { } settings)
         {
             _taxRate = settings.InterestTaxRate;
+            _dividendTaxRate = settings.DividendTaxRate;
             _endMonth = settings.FinancialYearEndMonth;
             _loaded = true;
         }
@@ -74,7 +82,7 @@
     private async Task SaveAsync()
     {
         _saving = true;
-        var result = await BankingOperations.SaveSettingsAsync(new(_taxRate, _endMonth));
+        var result = await BankingOperations.SaveSettingsAsync(new(_taxRate, _endMonth, _dividendTaxRate));
         _saving = false;
 
         Snackbar.Add(

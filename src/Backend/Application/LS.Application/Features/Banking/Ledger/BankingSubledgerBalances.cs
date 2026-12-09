@@ -3,6 +3,7 @@ using LS.Application.Features.Banking.Savings;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Contracts;
+using LS.Domain.Features.Banking.Dividends.Enums;
 using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Shared.Contracts.Common;
@@ -10,7 +11,7 @@ using LS.Domain.Shared.ValueObjects;
 
 namespace LS.Application.Features.Banking.Ledger;
 
-/// <summary>What members hold, the interest owed to them, and the cash in tills and vaults. Closed accounts count too.</summary>
+/// <summary>What members hold, the interest and dividends owed to them, and the cash in tills and vaults. Closed accounts count too.</summary>
 public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICurrentTenantProvider tenantProvider) : ISubledgerBalances
 {
     private Guid TenantId => tenantProvider.TenantId;
@@ -22,6 +23,7 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
         .. await FixedDepositsAsync(cancellationToken).ConfigureAwait(false),
         .. await FosaAsync(cancellationToken).ConfigureAwait(false),
         .. await InterestOwedAsync(cancellationToken).ConfigureAwait(false),
+        .. await DividendsOwedAsync(cancellationToken).ConfigureAwait(false),
         .. await CashAsync(cancellationToken).ConfigureAwait(false)
     ];
 
@@ -146,6 +148,29 @@ public sealed class BankingSubledgerBalances(IBankingUnitOfWork unitOfWork, ICur
 
         static SubledgerBalance Owed(string name, decimal amount) =>
             new(BankingLedgerSubjects.InterestPayable, Guid.Empty, BankingStartingAccounts.InterestPayable, name, amount);
+    }
+
+    private async Task<IEnumerable<SubledgerBalance>> DividendsOwedAsync(CancellationToken cancellationToken)
+    {
+        var approved = await unitOfWork.DividendRunRepository.ListAsync(
+            q => q.Where(r => r.TenantId == TenantId && r.Status == DividendRunStatus.Approved).Select(r => r.Id),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        var unpaid = await unitOfWork.DividendAllocationRepository.ListAsync(
+            q => q.Where(a => a.TenantId == TenantId && a.PaidAt == null && approved.Contains(a.DividendRunId)).Select(a => a.Dividend),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        return
+        [
+            new SubledgerBalance(
+                BankingLedgerSubjects.DividendsPayable,
+                Guid.Empty,
+                BankingStartingAccounts.DividendsPayable,
+                "Dividends",
+                unpaid.Sum())
+        ];
     }
 
     // A SACCO that has set up no tills or vaults keeps its cash outside the app, so there is nothing to compare.

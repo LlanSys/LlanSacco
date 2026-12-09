@@ -11,6 +11,7 @@ public sealed class BankingLedgerSubjects : ILedgerSubjects
     public const string ShareProduct = "SHARE_PRODUCT";
     public const string DepositProduct = "DEPOSIT_PRODUCT";
     public const string InterestPayable = "INTEREST_PAYABLE";
+    public const string DividendsPayable = "DIVIDENDS_PAYABLE";
     public const string CurrentAccounts = "CURRENT_ACCOUNTS";
 
     public IReadOnlyList<LedgerAccountSubject> Subjects { get; } =
@@ -19,6 +20,7 @@ public sealed class BankingLedgerSubjects : ILedgerSubjects
         new(DepositProduct, "Deposit product", AccountType.Liability, InterestType: AccountType.Expense),
         new(ShareProduct, "Share product", AccountType.Equity),
         new(InterestPayable, "Interest payable to members", AccountType.Liability, "All products"),
+        new(DividendsPayable, "Dividends payable to members", AccountType.Liability, "All shares"),
         new(CurrentAccounts, "FOSA accounts", AccountType.Liability, "All FOSA accounts")
     ];
 }

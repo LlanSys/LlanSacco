@@ -12,6 +12,7 @@ internal sealed class BankingSettingsConfiguration : IEntityTypeConfiguration<Ba
         builder.HasKey(x => x.Id);
         builder.Property(x => x.RowVersion).IsRowVersion();
         builder.Property(x => x.InterestTaxRate).HasPrecision(5, 2);
+        builder.Property(x => x.DividendTaxRate).HasPrecision(5, 2);
         builder.HasIndex(x => x.TenantId).IsUnique();
     }
 }

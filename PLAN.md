@@ -14,7 +14,7 @@ LlanSacco is a multi-tenant SaaS platform for Kenyan Savings and Credit Co-opera
 
 The solution is structured as a **Logical Modular Monolith**:
 - **Single Deployable Unit:** Simplifies deployment, operations, and hosting costs while the domain is evolving.
-- **Bounded Contexts:** Clear separation of concerns (Accounting, Banking, CheckOff, ControlPlane, Dividends, HR, IAM, Loans, Membership, Shared) with separate database schemas and DbContexts to prevent cross-context table joins.
+- **Bounded Contexts:** Clear separation of concerns (Accounting, Banking, CheckOff, ControlPlane, HR, IAM, Loans, Membership, Shared) with separate database schemas and DbContexts to prevent cross-context table joins.
 - **Clean Architecture:** Strict inward-pointing dependency directions (Domain & SharedKernel -> Application -> Infrastructure & Persistence -> API & UI Hosts).
 - **Vertical Slice Structure:** Cross-layer feature folders to maximize readability and reduce code scatteredness.
 - **Client Decoupling:** Both Blazor Web and MAUI Hybrid serve as clean HTTP API clients, ensuring the web host requires zero database connectivity or secrets.
@@ -256,7 +256,7 @@ The [production readiness delivery plan](docs/architecture/production-readiness-
 - [x] **FOSA:** Front Office Service Activity — over-the-counter transactions, cash management, teller operations.
 - [x] **Collections:** Loan recovery, arrears tracking, follow-up workflows, collection officer assignment.
 - [x] **Payroll Deductions:** Employer check-off integration, deduction schedules, remittance reconciliation.
-- [ ] **Dividends:** The declaration lifecycle exists. Automated calculation, payout, and reconciliation are pending.
+- [x] **Dividends:** Yearly dividend on shares at `/banking/dividends`: calculation, approval, payment into savings, ledger entries and balance check.
 
 #### Financial Infrastructure
 - [ ] **General Ledger:** Double-entry accounting, chart of accounts, journal entries, trial balance.

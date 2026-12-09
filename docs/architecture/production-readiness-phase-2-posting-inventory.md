@@ -25,11 +25,33 @@ Members earn interest on the average of each day's closing balance, including mo
 3. Someone other than the preparer approves it, recording the AGM reference.
 4. Payment adds the interest to each member's savings account and takes the tax as a separate transaction. An interrupted payment can be run again.
 
-A closed account earns for the days it held money; staff pay that interest out from the member's Savings tab. An opening balance earns from the day after cutover, whenever it was loaded (`SavingsTransaction.EffectiveAt`). When cutover falls mid-year, interest for the earlier months is not known to the app. Interest credited daily by the old job is deducted from that year's interest. The unfinished Dividends feature also holds a deposit interest rate; it must not pay deposit interest as well.
+A closed account earns for the days it held money; staff pay that interest out from the member's Savings tab. An opening balance earns from the day after cutover, whenever it was loaded (`SavingsTransaction.EffectiveAt`). When cutover falls mid-year, interest for the earlier months is not known to the app. Interest credited daily by the old job is deducted from that year's interest.
 
 ### Withholding tax on interest
 
-The saved rate (`BankingSettings.InterestTaxRate`) starts at 15% and applies to savings and fixed deposit interest. The [Income Tax Act 2026](https://www.kra.go.ke/images/publications/Income-Tax-Act-2026.pdf), Third Schedule paragraph 5(h)(iii), sets 15% as a final tax on interest paid to resident individuals. Paragraph 5(e) sets 5% for dividends, which belongs to the unfinished Dividends feature. Some SACCOs deduct 5% on both, so each SACCO should confirm its rate with a tax adviser. The rate assumes every member is a resident individual.
+The saved rate (`BankingSettings.InterestTaxRate`) starts at 15% and applies to savings and fixed deposit interest. The [Income Tax Act 2026](https://www.kra.go.ke/images/publications/Income-Tax-Act-2026.pdf), Third Schedule paragraph 5(h)(iii), sets 15% as a final tax on interest paid to resident individuals. Some SACCOs deduct 5% on both, so each SACCO should confirm its rate with a tax adviser. The rate assumes every member is a resident individual.
+
+### Dividends
+
+Members earn a yearly dividend on the average of each day's closing share value. It covers shares only; savings interest is paid separately.
+
+1. After the year ends, staff prepare the dividend at `/banking/dividends` with the rate and the savings product to pay into. Preparing is refused if any share account's transactions do not add up to its value, or if the dividend is more than the surplus left to share out.
+2. Finance locks the financial year, so its surplus can no longer change.
+3. Someone other than the preparer approves it, recording the AGM reference and confirming that the accounts are audited, the statutory reserve transfer is recorded and the SACCO meets its capital requirements.
+4. Payment adds the dividend to each member's savings account and takes the tax as a separate transaction. A member without an account in that product gets one. An interrupted payment can be run again.
+
+| Event | Debit | Credit |
+|---|---|---|
+| Approval, dated the day of approval | 3100 Retained Earnings | 2400 Dividends Payable |
+| Payment | 2400 Dividends Payable | Member savings, and 2300 for the tax |
+
+No closing entry moves a year's result into account 3100, so the surplus left to share out (`ILedgerSurplus`) is account 3100 together with all income and expenses to the end of that year. Staff record the transfer to reserves as a manual journal from 3100 to 3200. The app does not calculate that transfer or the capital ratios.
+
+The tax rate (`BankingSettings.DividendTaxRate`) starts at 5%, from the Income Tax Act's Third Schedule paragraph 5(e). The [SACCO regulations for non-deposit-taking business, 2020](https://new.kenyalaw.org/akn/ke/act/ln/2020/82/eng@2022-12-31) allow a dividend only from a surplus, after transfers to reserves, when capital requirements are met (regulation on shares, paragraphs 3 and 4), and never from borrowed money (regulation 51). The [2010 rules for deposit-taking SACCOs](https://new.kenyalaw.org/akn/ke/act/ln/2010/95/eng@2022-12-31) say the same (regulation 21(4) and (5)), with higher capital minimums (regulation 9).
+
+An opening holding earns from the day after cutover. Dividends for earlier months of that year are not known to the app.
+
+The old Dividends context was an unfinished outline and has been removed. Its empty tables may remain in existing databases; nothing reads them.
 
 ### Fixed deposits and teller cash
 
@@ -88,7 +110,7 @@ The trial balance, income statement and balance sheet take calendar dates (`Date
 | Till to vault, vault to till (`VaultTransfer`, `MoveCash`) | Banking | Not needed | Not needed | — | No GL effect: tills and vaults share account 1000 |
 | Guarantor reserve/release/commit | Banking | reservation outcome (internal) | — | — | No GL effect expected: holds are not ledger movements |
 | Checkoff batch posting (`MasterCheckoffBatchJob` → `ChildCheckoffChunkJob`) | CheckOff | via `DepositSavings`, `PurchaseShares`, `ProcessRepayment` | inherited | inherited | Inherits gaps A–C; employer remittance clearing is not modelled (gap E) |
-| Dividend payout (`PostDividendDistributions`) | Dividends | **None** (`TODO` enqueue) | — | — | Not implemented; owned by production-readiness Phase 4 |
+| Dividend approval and payment (`ApproveDividend`, `PayDividend`) | Banking | `JournalPostingRequestedIntegrationEvent` | yes | yes | Done; see [Dividends](#dividends) |
 | Payroll run (`RunPayroll`) | HR | **None** | — | — | No GL effect; decide whether staff payroll is in the first SACCO's ledger scope |
 | Manual journal (`CreateJournal`) | Accounting | — | direct | — | Posts directly; correction and approval controls are a later Phase 2 item |
 

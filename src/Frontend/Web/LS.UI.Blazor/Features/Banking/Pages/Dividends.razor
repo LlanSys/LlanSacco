@@ -1,0 +1,412 @@
+@page "/banking/dividends"
+@using LS.SharedKernel.Dtos.Common
+@using LS.SharedKernel.Features.Banking.Dividends.Dtos
+@using LS.SharedKernel.Features.Banking.Savings.Dtos
+@using LS.UI.Blazor.Features.Banking.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Shared.Messaging
+@inject IDividendsService DividendsService
+@inject ISavingsService SavingsService
+@inject IBankingOperationsService BankingOperations
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject TimeProvider Clock
+@attribute [Authorize(Policy = "dividends.view")]
+
+<PageTitle>Dividends</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/banking"
+           Class="px-0 mb-3">Back To Banking</MudButton>
+<div class="d-flex justify-space-between align-center mb-4">
+    <div>
+        <MudText Typo="Typo.h5">Dividends</MudText>
+        <MudText Typo="Typo.body2"
+                 Color="Color.Secondary">Work out a finished year's dividend on members' shares, have someone else approve it, then pay it into their savings.</MudText>
+    </div>
+    <AuthorizeView Policy="dividends.manage"
+                   Context="managePermission">
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="OpenPrepare">Prepare dividend</MudButton>
+    </AuthorizeView>
+</div>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@_runs"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Year</MudTh>
+                <MudTh>Rate (%)</MudTh>
+                <MudTh>Tax (%)</MudTh>
+                <MudTh>Members</MudTh>
+                <MudTh>Dividend</MudTh>
+                <MudTh>Tax</MudTh>
+                <MudTh>Paid to members</MudTh>
+                <MudTh>Paid into</MudTh>
+                <MudTh>Approval</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Year">@context.Year</MudTd>
+                <MudTd DataLabel="Rate">@context.Rate.ToString("N2")</MudTd>
+                <MudTd DataLabel="Tax rate">@context.WithholdingTaxRate.ToString("N2")</MudTd>
+                <MudTd DataLabel="Members">@context.MemberCount</MudTd>
+                <MudTd DataLabel="Dividend">@context.TotalDividend.ToString("N2")</MudTd>
+                <MudTd DataLabel="Tax">@context.TotalTax.ToString("N2")</MudTd>
+                <MudTd DataLabel="Paid to members">@context.TotalNet.ToString("N2")</MudTd>
+                <MudTd DataLabel="Paid into">@context.ProductName</MudTd>
+                <MudTd DataLabel="Approval">@context.ApprovalReference</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@context.Status" />
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    <MudButton Size="Size.Small"
+                               OnClick="@(() => ViewAsync(context))">View</MudButton>
+                    @if (context.Status == "Prepared")
+                    {
+                        <AuthorizeView Policy="dividends.approve"
+                                       Context="approvePermission">
+                            <MudButton Size="Size.Small"
+                                       Color="Color.Success"
+                                       Disabled="_busy"
+                                       OnClick="@(() => OpenApproveAsync(context))">Approve</MudButton>
+                        </AuthorizeView>
+                        <AuthorizeView Policy="dividends.manage"
+                                       Context="cancelPermission">
+                            <MudButton Size="Size.Small"
+                                       Color="Color.Error"
+                                       Disabled="_busy"
+                                       OnClick="@(() => RemoveAsync(context))">Remove</MudButton>
+                        </AuthorizeView>
+                    }
+                    else if (context.Status == "Approved")
+                    {
+                        <AuthorizeView Policy="dividends.approve"
+                                       Context="payPermission">
+                            <MudButton Size="Size.Small"
+                                       Color="Color.Success"
+                                       Disabled="_busy"
+                                       OnClick="@(() => PayAsync(context))">Pay</MudButton>
+                        </AuthorizeView>
+                    }
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading dividends..." : "No dividend has been prepared yet.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@if (_viewed is not null)
+{
+    <MudPaper Class="poc-panel mt-4"
+              Elevation="0">
+        <div class="d-flex justify-space-between align-center pa-3">
+            <MudText Typo="Typo.h6">Dividend for @_viewed.Year</MudText>
+            <CancelButton Text="Close"
+                          OnClick="@(() => _viewed = null)" />
+        </div>
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable @ref="_allocationTable"
+                      Items="@_allocations"
+                      Dense="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="25"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Member</MudTh>
+                    <MudTh>Average shares</MudTh>
+                    <MudTh>Dividend</MudTh>
+                    <MudTh>Tax</MudTh>
+                    <MudTh>Paid to member</MudTh>
+                    <MudTh>Status</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Member">@context.MemberName</MudTd>
+                    <MudTd DataLabel="Average shares">@context.AverageShares.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Dividend">@context.Dividend.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Tax">@context.WithholdingTax.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Paid to member">@context.Net.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Status">@(context.IsPaid ? "Paid" : "Not paid")</MudTd>
+                </RowTemplate>
+                <PagerContent>
+                    <ListTablePager Table="_allocationTable" />
+                </PagerContent>
+            </MudTable>
+        </div>
+    </MudPaper>
+}
+
+<MudDialog @bind-Visible="_prepareOpen"
+           Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">Prepare dividend</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudSelect T="Guid?"
+                   @bind-Value="_productId"
+                   Label="Pay into"
+                   HelperText="Members without this kind of savings account get one when they are paid."
+                   Required="true">
+            @foreach (var product in _products)
+            {
+                <MudSelectItem T="Guid?"
+                               Value="@product.Id">@product.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField @bind-Value="_year"
+                         Label="Year"
+                         HelperText="The calendar year the financial year ended in." />
+        <MudNumericField @bind-Value="_rate"
+                         Label="Approved yearly rate (%)"
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
+        <MudText Typo="Typo.body2"
+                 Class="mt-3">Withholding tax: @_taxRate.ToString("0.##")%, from <MudLink Href="/banking/settings">Banking Settings</MudLink>.</MudText>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => _prepareOpen = false)" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="@(_busy || _productId is null || _rate <= 0)"
+                   OnClick="PrepareAsync">Prepare</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_approveOpen"
+           Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">Approve dividend</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_approving is not null)
+        {
+            <MudText>@_approving.Year: @_approving.TotalDividend.ToString("N2") for @_approving.MemberCount member(s).</MudText>
+        }
+        @if (_surplus is not null)
+        {
+            <MudText Typo="Typo.body2"
+                     Class="mt-2">Surplus for the year: @_surplus.YearSurplus.ToString("N2"). Left to share out: @_surplus.LeftToShare.ToString("N2").</MudText>
+            @if (!_surplus.IsYearLocked)
+            {
+                <MudAlert Severity="Severity.Warning"
+                          Dense="true"
+                          Class="my-2">Lock this financial year in Accounting before approving its dividend.</MudAlert>
+            }
+        }
+        <MudTextField @bind-Value="_approvalReference"
+                      Label="Approval reference"
+                      HelperText="For example, the AGM minute number."
+                      MaxLength="200"
+                      Immediate="true" />
+        <MudCheckBox @bind-Value="_requirementsConfirmed"
+                     Class="mt-2"
+                     Label="The accounts are audited, the transfer to the statutory reserve is recorded, and the SACCO meets its capital requirements." />
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => _approveOpen = false)" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="@(_busy || !_requirementsConfirmed || string.IsNullOrWhiteSpace(_approvalReference))"
+                   OnClick="ApproveAsync">Approve</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+    private MudTable<DividendRunResponse>? _table;
+    private MudTable<DividendAllocationResponse>? _allocationTable;
+    private List<DividendRunResponse> _runs = [];
+    private List<DividendAllocationResponse> _allocations = [];
+    private List<SavingsProductResponse> _products = [];
+    private DividendRunResponse? _viewed;
+    private DividendRunResponse? _approving;
+    private bool _isLoading = true;
+    private bool _busy;
+    private bool _prepareOpen;
+    private bool _approveOpen;
+    private Guid? _productId;
+    private int _year;
+    private decimal _rate;
+    private decimal _taxRate;
+    private string _approvalReference = string.Empty;
+    private bool _requirementsConfirmed;
+    private DividendSurplusResponse? _surplus;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        var result = await DividendsService.GetRunsAsync();
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _runs = result.Data;
+        }
+        else
+        {
+            ShowError(result.Error?.Message, "The dividends could not be loaded.");
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task OpenPrepare()
+    {
+        var products = await SavingsService.GetSavingsProductsAsync();
+
+        if (!products.IsSuccess || products.Data is null)
+        {
+            ShowError(products.Error?.Message, "The savings products could not be loaded.");
+            return;
+        }
+
+        var settings = await BankingOperations.GetSettingsAsync();
+
+        if (!settings.IsSuccess || settings.Data is null)
+        {
+            ShowError(settings.Error?.Message, "The banking settings could not be loaded.");
+            return;
+        }
+
+        _products = products.Data.ToList();
+        _productId = null;
+        var today = Clock.GetUtcNow();
+        _year = today.Month <= settings.Data.FinancialYearEndMonth ? today.Year - 1 : today.Year;
+        _rate = 0;
+        _taxRate = settings.Data.DividendTaxRate;
+        _prepareOpen = true;
+    }
+
+    private async Task PrepareAsync()
+    {
+        if (await RunAsync(() => DividendsService.PrepareAsync(new(_productId!.Value, _year, _rate)), "Dividend prepared for approval."))
+        {
+            _prepareOpen = false;
+        }
+    }
+
+    private async Task OpenApproveAsync(DividendRunResponse run)
+    {
+        var surplus = await DividendsService.GetSurplusAsync(run.Year);
+
+        if (!surplus.IsSuccess || surplus.Data is null)
+        {
+            ShowError(surplus.Error?.Message, "The year's surplus could not be loaded.");
+            return;
+        }
+
+        _approving = run;
+        _surplus = surplus.Data;
+        _requirementsConfirmed = false;
+        _approvalReference = string.Empty;
+        _approveOpen = true;
+    }
+
+    private async Task ApproveAsync()
+    {
+        if (_approving is { } run
+            && await RunAsync(() => DividendsService.ApproveAsync(run.Id, new(_approvalReference, _requirementsConfirmed)), "Dividend approved."))
+        {
+            _approveOpen = false;
+        }
+    }
+
+    private async Task RemoveAsync(DividendRunResponse run)
+    {
+        if (await ConfirmAsync($"Remove the {run.Year} dividend? You can prepare it again.", "Remove"))
+        {
+            await RunAsync(() => DividendsService.CancelAsync(run.Id), "Dividend removed.");
+        }
+    }
+
+    private async Task PayAsync(DividendRunResponse run)
+    {
+        if (await ConfirmAsync($"{run.TotalNet:N2} will be added to members' savings. This cannot be undone.", "Pay"))
+        {
+            await RunAsync(() => DividendsService.PayAsync(run.Id), "Dividend paid to members.");
+        }
+    }
+
+    private async Task ViewAsync(DividendRunResponse run)
+    {
+        var result = await DividendsService.GetAllocationsAsync(run.Id);
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _allocations = result.Data;
+            _viewed = run;
+        }
+        else
+        {
+            ShowError(result.Error?.Message, "The members' dividends could not be loaded.");
+        }
+    }
+
+    private async Task<bool> ConfirmAsync(string message, string confirmText)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Message"] = message,
+            ["ConfirmText"] = confirmText
+        };
+        var dialog = await DialogService.ShowAsync<LS.UI.Blazor.Components.Common.ConfirmDialog>(confirmText, parameters);
+        return await dialog.Result is { Canceled: false };
+    }
+
+    private async Task<bool> RunAsync<T>(Func<Task<AppResponse<T>>> action, string success)
+    {
+        _busy = true;
+
+        try
+        {
+            var result = await action();
+
+            if (!result.IsSuccess)
+            {
+                ShowError(result.Error?.Message, "The change could not be saved.");
+                return false;
+            }
+
+            Snackbar.Add(success, Severity.Success);
+            _viewed = null;
+            await LoadAsync();
+            return true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ShowError(string? message, string fallback) =>
+        Snackbar.Add(UserMessageSanitizer.Normalize(message, fallback), Severity.Error);
+}

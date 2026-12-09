@@ -7,7 +7,6 @@ using LS.Application.Features.Loans.Collections.Commands;
 using LS.Application.Features.Shared.Payments.CommandHandlers.Mpesa;
 using LS.Domain.Features.Banking.Contracts;
 using LS.SharedKernel.Features.Accounting.Dtos;
-using LS.SharedKernel.Features.Dividends.Dtos;
 using LS.SharedKernel.Features.Loans.Dtos;
 using LS.SharedKernel.Features.Shared.Common.Enums;
 using MediatR;
@@ -91,8 +90,6 @@ public sealed class Phase6ValidationTests
         var request = JsonSerializer.Deserialize<CreateJournalRequest>(journal, options);
         Assert.NotNull(request);
         Assert.Equal(100m, Assert.IsType<CreateJournalEntryRequest>(Assert.Single(request.Entries)).Debit);
-        using var dividend = JsonDocument.Parse(JsonSerializer.Serialize(new DividendDeclarationResponse { FinancialYear = "2026" }, options));
-        Assert.Equal("2026", dividend.RootElement.GetProperty("financialYear").GetString());
         var guarantor = JsonSerializer.Deserialize<LoanGuarantorRequest>("""{"guaranteedAmount":500}""", options);
         Assert.Equal(500m, guarantor!.GuaranteedAmount);
     }

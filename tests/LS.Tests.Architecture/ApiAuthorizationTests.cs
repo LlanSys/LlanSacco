@@ -34,8 +34,6 @@ public sealed class ApiAuthorizationTests
 
     private static readonly string[] MemberOwnedActions =
     [
-        "DividendsController.GetPreferences",
-        "DividendsController.SetPreferences",
         "GuarantorsController.NominateGuarantor",
         "GuarantorsController.RespondToGuarantor",
         "LoanApplicationsController.AcceptGuarantor",

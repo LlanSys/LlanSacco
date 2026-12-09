@@ -287,7 +287,7 @@ The product track leads. A platform gate is closed when a product phase depends 
 | Product | 1 – Guarantor reservations | Open: code and automated proofs merged; browser cancellation/settlement/substitution/recovery, recovery GL tie-out, real-book reconciliation, deployed recovery and sign-off outstanding | Product 2 (development work); business gates may stay open |
 | Product | 2 – Books and financial controls | Not started | Product 3 (account mappings and posting controls are reused) |
 | Product | 3 – M-Pesa posting and reconciliation | Not started | Product 4 and 6 (payouts and member payment tracking) |
-| Product | 4 – Automated dividends | Not started | Product 7 |
+| Product | 4 – Automated dividends | Built; tenant acceptance pending | Product 7 |
 | Product | 5 – Member statements | Not started | Product 6 (statements are a self-service journey) |
 | Product | 6 – Member self-service | Not started | Product 7 |
 | Product | 7 – Cutover and release | Not started | Live intake. Requires every platform gate above to be closed |

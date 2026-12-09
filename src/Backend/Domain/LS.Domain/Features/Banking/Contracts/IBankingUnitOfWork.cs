@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.FOSA.Contracts.Repositories;
+using LS.Domain.Features.Banking.Dividends.Contracts.Repositories;
 using LS.Domain.Features.Banking.Deposits.Contracts.Repositories;
 using LS.Domain.Features.Banking.Savings.Contracts.Repositories;
 using LS.Domain.Features.Banking.Settings.Contracts.Repositories;
@@ -23,6 +24,9 @@ public interface IBankingUnitOfWork : ITransactionalUnitOfWork
     ISavingsInterestAccrualRepository SavingsInterestAccrualRepository { get; }
     ISavingsInterestRunRepository SavingsInterestRunRepository { get; }
     ISavingsInterestAllocationRepository SavingsInterestAllocationRepository { get; }
+
+    IDividendRunRepository DividendRunRepository { get; }
+    IDividendAllocationRepository DividendAllocationRepository { get; }
 
     IDepositProductRepository DepositProductRepository { get; }
     IDepositAccountRepository DepositAccountRepository { get; }

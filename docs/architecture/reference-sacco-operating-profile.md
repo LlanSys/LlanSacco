@@ -214,7 +214,7 @@ This is a target design for the six delivery workstreams, not a statement that t
 
 - Keep the operating profile tenant-scoped and product rules versioned with effective dates. Record who proposed and approved a change.
 - Preserve policy snapshots on loan offers, guarantees, dividend runs and relevant financial approvals. A new policy affects new activity unless a separately approved migration explicitly changes existing contracts.
-- Keep business policy in the owning bounded context: Loans for credit, Banking for eligible balances/reservations, Accounting for mappings/close, Dividends for allocation rules, and Membership/IAM for onboarding and ownership. Reuse their existing contracts and Unit of Work flows.
+- Keep business policy in the owning bounded context: Loans for credit, Banking for eligible balances, reservations and dividends, Accounting for mappings/close, and Membership/IAM for onboarding and ownership. Reuse their existing contracts and Unit of Work flows.
 - Keep provider credentials and deployment options in approved host configuration/secrets; keep financial policy changes in auditable business workflows. Do not store credentials in this profile.
 - Start with typed supported choices and reviewed calculations. Avoid an arbitrary formula language or general-purpose rules engine until actual SACCO variations justify one.
 - Make critical integrity controls non-optional: balanced postings, tenant isolation, independent authorization where required, stable transaction identities and preservation of posted history.

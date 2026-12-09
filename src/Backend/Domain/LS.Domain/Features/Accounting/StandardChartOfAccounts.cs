@@ -13,6 +13,7 @@ public static class StandardChartOfAccounts
     public const string AccountsReceivable = "1300";
     public const string UnallocatedFunds = "2200";
     public const string StatutoryDeductionsPayable = "2300";
+    public const string RetainedEarnings = "3100";
     public const string FeeIncome = "4100";
     public const string PenaltyIncome = "4200";
     public const string FinancialExpenses = "5200";

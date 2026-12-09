@@ -6,7 +6,6 @@ using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.CheckOff.Entities;
 using LS.Domain.Features.Cutover.Entities;
 using LS.Persistence.Features.Cutover.DataContext;
-using LS.Domain.Features.Dividends.Entities;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Features.Membership.Entities;
@@ -16,7 +15,6 @@ using LS.Domain.Shared.Entities;
 using LS.Persistence.Features.Accounting.DataContext;
 using LS.Persistence.Features.Banking.DataContext;
 using LS.Persistence.Features.CheckOff.DataContext;
-using LS.Persistence.Features.Dividends.DataContext;
 using LS.Persistence.Features.Loans.DataContext;
 using LS.Persistence.Features.Membership.DataContext;
 using LS.Persistence.Features.Membership.Extensions;
@@ -68,16 +66,12 @@ public abstract class SaccoTenantIsolationTests<TFixture>(TFixture fixture) : IC
             static (options, tenant, actor) => new CutoverDBContext(options, tenant, actor),
             static (tenant, index) => new OpeningBalanceBatch
             {
-                TenantId = tenant, Cutoff = DateTimeOffset.UtcNow, MappingVersion = $"V{index}", PreparedBy = ActorId, CreatedBy = ActorId
+                TenantId = tenant,
+                Cutoff = DateTimeOffset.UtcNow,
+                MappingVersion = $"V{index}",
+                PreparedBy = ActorId,
+                CreatedBy = ActorId
             });
-
-    [Fact]
-    [Trait("TenantIsolation", nameof(DividendsDBContext))]
-    public Task Dividends_QueriesAreScopedToTheCurrentTenant() =>
-        AssertTenantIsolationAsync<DividendsPostgreSqlDBContext, DividendDeclaration>(
-            static (options, tenant, actor) => new DividendsPostgreSqlDBContext(options, tenant, actor),
-            CreateDividendDeclaration,
-            useMigrations: true);
 
     [Fact]
     [Trait("TenantIsolation", nameof(LoansDBContext))]
@@ -208,9 +202,6 @@ public abstract class SaccoTenantIsolationTests<TFixture>(TFixture fixture) : IC
         Assert.Equal(caller.Id, guarantee.GuarantorMemberId);
     }
 
-    private static DividendDeclaration CreateDividendDeclaration(Guid tenant, int _) =>
-        DividendDeclaration.Create(tenant, 2026, 0.1m, 0.05m, createdBy: ActorId);
-
     private static Member CreateMember(Guid tenant, int index) =>
         Member.Create(
             tenant,
@@ -226,8 +217,7 @@ public abstract class SaccoTenantIsolationTests<TFixture>(TFixture fixture) : IC
 
     private async Task AssertTenantIsolationAsync<TContext, TEntity>(
         Func<DbContextOptions<TContext>, ICurrentTenantProvider, ICurrentActorProvider, TContext> createContext,
-        Func<Guid, int, TEntity> createEntity,
-        bool useMigrations = false)
+        Func<Guid, int, TEntity> createEntity)
         where TContext : DbContext
         where TEntity : BaseEntity
     {
@@ -240,15 +230,7 @@ public abstract class SaccoTenantIsolationTests<TFixture>(TFixture fixture) : IC
 
         await using (var firstWriter = createContext(options, firstTenant, actor))
         {
-            if (useMigrations)
-            {
-                await firstWriter.Database.MigrateAsync();
-            }
-            else
-            {
-                await firstWriter.Database.EnsureCreatedAsync();
-            }
-
+            await firstWriter.Database.EnsureCreatedAsync();
             firstWriter.Set<TEntity>().Add(firstRow);
             await firstWriter.SaveChangesAsync();
         }

@@ -2,7 +2,6 @@ using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.CheckOff.Contracts;
 using LS.Domain.Features.ControlPlane.Contracts;
-using LS.Domain.Features.Dividends.Contracts;
 using LS.Domain.Features.HR.Contracts;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.Loans.Contracts;
@@ -13,7 +12,6 @@ using LS.Persistence.Features.Accounting.Extensions;
 using LS.Persistence.Features.Banking.Extensions;
 using LS.Persistence.Features.CheckOff.Extensions;
 using LS.Persistence.Features.ControlPlane.Extensions;
-using LS.Persistence.Features.Dividends.Extensions;
 using LS.Persistence.Features.HR.Extensions;
 using LS.Persistence.Features.IAM.Extensions;
 using LS.Persistence.Features.Loans.Extensions;
@@ -55,7 +53,6 @@ public sealed class UnitOfWorkRegistrationTests
         services.AddBankingPersistence(configuration, isProduction: false);
         services.AddCheckOffPersistence(configuration);
         services.AddControlPlanePersistence(configuration, environment);
-        services.AddDividendsPersistence(configuration);
         services.AddHrPersistence(configuration);
         services.AddIamPersistence(configuration, environment);
         services.AddLoansPersistence(configuration);
@@ -65,7 +62,7 @@ public sealed class UnitOfWorkRegistrationTests
         Type[] contracts =
         [
             typeof(IAccountingUnitOfWork), typeof(IBankingUnitOfWork), typeof(ICheckOffUnitOfWork),
-            typeof(IControlPlaneUnitOfWork), typeof(IDividendsUnitOfWork), typeof(IHrUnitOfWork),
+            typeof(IControlPlaneUnitOfWork), typeof(IHrUnitOfWork),
             typeof(IIamUnitOfWork), typeof(ILoansUnitOfWork), typeof(IMembershipUnitOfWork), typeof(ISharedUnitOfWork)
         ];
 

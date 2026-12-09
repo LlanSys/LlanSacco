@@ -1,7 +1,6 @@
 using LS.Domain.Shared.Contracts.Common;
 
 using LS.Persistence.Features.ControlPlane.DataContext;
-using LS.Persistence.Features.Dividends.DataContext;
 using LS.Persistence.Features.HR.DataContext;
 using LS.Persistence.Features.IAM.DataContext;
 using LS.Persistence.Features.Membership.DataContext;
@@ -35,9 +34,6 @@ public class MigrationGuardrailTests
 
     [Fact]
     public void ControlPlanePostgreSql_ShouldNotHavePendingModelChanges() => AssertNoPendingModelChanges<ControlPlanePostgreSqlDBContext>(options => options.UseNpgsql("Host=localhost;Database=dummy;Username=postgres;Password=postgres"));
-
-    [Fact]
-    public void DividendsPostgreSql_ShouldNotHavePendingModelChanges() => AssertNoPendingModelChanges<DividendsPostgreSqlDBContext>(options => options.UseNpgsql("Host=localhost;Database=dummy;Username=postgres;Password=postgres"));
 
     [Fact]
     public void MembershipPostgreSql_ShouldNotHavePendingModelChanges() => AssertNoPendingModelChanges<MembershipPostgreSqlDBContext>(options => options.UseNpgsql("Host=localhost;Database=dummy;Username=postgres;Password=postgres"));

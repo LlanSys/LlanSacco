@@ -11,6 +11,9 @@ public enum SavingsTransactionType
     /// <summary>Opening balance loaded at cutover; carries no ledger event (the opening journal covers it).</summary>
     Opening,
 
-    /// <summary>Tax taken from interest, owed to the tax authority.</summary>
-    WithholdingTax
+    /// <summary>Tax taken from interest or a dividend, owed to the tax authority.</summary>
+    WithholdingTax,
+
+    /// <summary>The yearly dividend on the member's shares, before tax.</summary>
+    Dividend
 }

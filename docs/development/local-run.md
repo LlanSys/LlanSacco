@@ -56,7 +56,6 @@ dotnet ef database update --context MembershipPostgreSqlDBContext --project src\
 dotnet ef database update --context BankingPostgreSqlDBContext --project src\Backend\Persistence\LS.Persistence\LS.Persistence.csproj --startup-project src\Backend\Api\LS.Api\LS.Api.csproj
 dotnet ef database update --context LoansPostgreSqlDBContext --project src\Backend\Persistence\LS.Persistence\LS.Persistence.csproj --startup-project src\Backend\Api\LS.Api\LS.Api.csproj
 dotnet ef database update --context AccountingPostgreSqlDBContext --project src\Backend\Persistence\LS.Persistence\LS.Persistence.csproj --startup-project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet ef database update --context DividendsPostgreSqlDBContext --project src\Backend\Persistence\LS.Persistence\LS.Persistence.csproj --startup-project src\Backend\Api\LS.Api\LS.Api.csproj
 dotnet ef database update --context CheckOffPostgreSqlDBContext --project src\Backend\Persistence\LS.Persistence\LS.Persistence.csproj --startup-project src\Backend\Api\LS.Api\LS.Api.csproj
 ```
 

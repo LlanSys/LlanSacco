@@ -126,7 +126,7 @@ public sealed class SourceArchitectureTests
     public void Aliased_raw_repository_and_wrong_suffix_are_rejected()
     {
         const string source = """
-            using Raw = LS.Domain.Shared.Contracts.Repositories.IRepository<LS.Domain.Features.Dividends.Entities.DividendDeclaration>;
+            using Raw = LS.Domain.Shared.Contracts.Repositories.IRepository<LS.Domain.Features.Banking.Dividends.Entities.DividendRun>;
             namespace Probe;
             public interface IProbeUnitOfWork { Raw Declarations { get; } }
             """;
@@ -166,10 +166,10 @@ public sealed class SourceArchitectureTests
             using MediatR;
             using LS.SharedKernel.Dtos.Common;
             using LS.Domain.Shared.Contracts.Repositories;
-            using LS.Domain.Features.Dividends.Entities;
+            using LS.Domain.Features.Banking.Dividends.Entities;
             namespace LS.Application.Features.Orders.Orders;
             public record CreateOrderCommand : IRequest<AppResponse<bool>>;
-            internal class CreateOrderCommandHandler(IRepository<DividendDeclaration> repository) : IRequestHandler<CreateOrderCommand, AppResponse<bool>>
+            internal class CreateOrderCommandHandler(IRepository<DividendRun> repository) : IRequestHandler<CreateOrderCommand, AppResponse<bool>>
             {
                 public Task<AppResponse<bool>> Handle(CreateOrderCommand request, CancellationToken ct)
                     => Task.FromResult(new AppResponse<bool> { IsSuccess = false, Message = "Rejected" });

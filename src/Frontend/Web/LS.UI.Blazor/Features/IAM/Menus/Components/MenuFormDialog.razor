@@ -209,14 +209,14 @@
 
     private async Task LoadPermissionsAsync()
     {
-        var response = await IamAdminService.SearchPermissionsAsync(new PermissionSearchRequest(IsActive: true, PageSize: 50));
+        var response = await IamAdminService.GetActivePermissionsAsync();
         if (!response.IsSuccess || response.Data is null)
         {
             Snackbar.Add(response.Message ?? "We could not load permissions.", Severity.Warning);
             return;
         }
 
-        _permissions.AddRange(response.Data.Items.OrderBy(static permission => permission.Key));
+        _permissions.AddRange(response.Data.OrderBy(static permission => permission.Key));
     }
 
     private async Task SaveAsync()

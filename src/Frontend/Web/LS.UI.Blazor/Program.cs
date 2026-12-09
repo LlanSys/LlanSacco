@@ -125,6 +125,7 @@ builder.Services.AddScoped<ICheckOffService, CheckOffService>();
 builder.Services.AddScoped<LS.UI.Blazor.Features.Banking.Contracts.Interfaces.ISharesService, LS.UI.Blazor.Features.Banking.Contracts.Implementations.SharesService>();
 builder.Services.AddScoped<LS.UI.Blazor.Features.Banking.Contracts.Interfaces.IBankingOperationsService, LS.UI.Blazor.Features.Banking.Contracts.Implementations.BankingOperationsService>();
 builder.Services.AddScoped<LS.UI.Blazor.Features.Banking.Contracts.Interfaces.ISavingsService, LS.UI.Blazor.Features.Banking.Contracts.Implementations.SavingsService>();
+builder.Services.AddScoped<LS.UI.Blazor.Features.Banking.Contracts.Interfaces.IDividendsService, LS.UI.Blazor.Features.Banking.Contracts.Implementations.DividendsService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAuthenticatorQrCodeService, AuthenticatorQrCodeService>();
 builder.Services.AddScoped<ITenantService, TenantService>();

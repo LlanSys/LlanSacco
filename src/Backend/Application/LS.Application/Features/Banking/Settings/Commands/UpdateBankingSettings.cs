@@ -1,6 +1,7 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
+using LS.Domain.Features.Banking.Dividends.Enums;
 using LS.Domain.Features.Banking.Savings.Enums;
 using LS.Domain.Features.Banking.Settings.Entities;
 using LS.Domain.Shared.Contracts.Common;
@@ -44,12 +45,21 @@ internal sealed class UpdateBankingSettingsCommandHandler(
         }
 
         if (settings.FinancialYearEndMonth != command.Settings.FinancialYearEndMonth
+            && await unitOfWork.DividendRunRepository
+                .AnyAsync(r => r.TenantId == tenantId && r.Status != DividendRunStatus.Cancelled, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return AppResponses.Failure<bool>(AppError.BusinessRule("The financial year cannot change once a dividend has been prepared."));
+        }
+
+        if (settings.FinancialYearEndMonth != command.Settings.FinancialYearEndMonth
             && await ledgerLocks.GetLockedThroughAsync(cancellationToken).ConfigureAwait(false) is not null)
         {
             return AppResponses.Failure<bool>(AppError.BusinessRule("The financial year cannot change once a year has been locked."));
         }
 
         settings.InterestTaxRate = command.Settings.InterestTaxRate;
+        settings.DividendTaxRate = command.Settings.DividendTaxRate;
         settings.FinancialYearEndMonth = command.Settings.FinancialYearEndMonth;
 
         if (saved is null)

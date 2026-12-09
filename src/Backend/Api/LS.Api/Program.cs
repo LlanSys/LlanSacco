@@ -19,7 +19,6 @@ using LS.Infrastructure.Features.Membership.Extensions;
 using LS.Infrastructure.Features.Loans.Extensions;
 using LS.Infrastructure.Features.CheckOff.Extensions;
 using LS.Infrastructure.Features.Cutover.Extensions;
-using LS.Infrastructure.Features.Dividends.Extensions;
 using LS.Infrastructure.Middleware;
 using LS.Persistence.Features.ControlPlane.Extensions;
 using LS.Persistence.Features.Shared.Extensions;
@@ -157,7 +156,6 @@ try
     builder.Services.AddLoansModule(builder.Configuration);
     builder.Services.AddCheckOffModule(builder.Configuration);
     builder.Services.AddCutoverModule(builder.Configuration);
-    builder.Services.AddDividendsModule(builder.Configuration);
     builder.Services.AddSharedPersistence(builder.Configuration, builder.Environment);
     builder.Services.AddBankingModule(builder.Configuration, builder.Environment.IsProduction());
     builder.Services.AddControlPlanePersistence(builder.Configuration, builder.Environment);
@@ -275,13 +273,15 @@ try
                 // Declare the scheme in components.securitySchemes
                 document.Components ??= new OpenApiComponents();
                 document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-                document.Components.SecuritySchemes.Add(schemeName, new OpenApiSecurityScheme
-                {
-                    Type = SecuritySchemeType.Http,
-                    Scheme = "bearer",
-                    BearerFormat = "JWT",
-                    Description = "Enter your valid JWT token to authenticate globally."
-                });
+                document.Components.SecuritySchemes.Add(
+                    schemeName,
+                    new OpenApiSecurityScheme
+                    {
+                        Type = SecuritySchemeType.Http,
+                        Scheme = "bearer",
+                        BearerFormat = "JWT",
+                        Description = "Enter your valid JWT token to authenticate globally."
+                    });
 
                 // Reference it from the document-level `security` field => applies to ALL operations
                 document.Security ??= [];

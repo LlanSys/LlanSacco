@@ -72,7 +72,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var permissionsResponse = await IamAdminService.SearchPermissionsAsync(new PermissionSearchRequest(IsActive: true, PageSize: 50));
+        var permissionsResponse = await IamAdminService.GetActivePermissionsAsync();
         var userPermissionsResponse = await IamAdminService.GetUserPermissionsAsync(User.Id);
 
         if (!permissionsResponse.IsSuccess || permissionsResponse.Data is null)
@@ -89,7 +89,7 @@
             return;
         }
 
-        _permissions.AddRange(permissionsResponse.Data.Items);
+        _permissions.AddRange(permissionsResponse.Data);
         foreach (var key in userPermissionsResponse.Data.PermissionKeys)
         {
             _selectedKeys.Add(key);

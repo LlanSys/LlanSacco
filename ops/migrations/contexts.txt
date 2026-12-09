@@ -9,6 +9,5 @@ Membership
 Banking
 Loans
 Accounting
-Dividends
 CheckOff
 Cutover

@@ -7,6 +7,8 @@ using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.Accounting.Services;
 using LS.Application.Features.Banking.Deposits.Commands;
 using LS.Application.Features.Banking.Deposits.Jobs;
+using LS.Application.Features.Banking.Dividends.Commands;
+using LS.Application.Features.Banking.Dividends.Queries;
 using LS.Application.Features.Banking.FOSA.Commands;
 using LS.Application.Features.Banking.Ledger;
 using LS.Application.Features.Banking.Ledger.Commands;
@@ -138,8 +140,8 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.False(await PostManuallyAsync("YE", new DateOnly(2025, 12, 31)));
         Assert.True(await PostManuallyAsync("NEW", new DateOnly(2026, 1, 1)));
         Assert.False((await SendAsync(new PostPastTransactionsCommand(At(new DateOnly(2025, 12, 31))))).IsSuccess);
-        Assert.False((await SendAsync(new UpdateBankingSettingsCommand(new(15, 6)))).IsSuccess); // moving the year end
-        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(10, 12)))).IsSuccess);
+        Assert.False((await SendAsync(new UpdateBankingSettingsCommand(new(15, 6, 5)))).IsSuccess); // moving the year end
+        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(10, 12, 5)))).IsSuccess);
 
         Assert.False((await SendAsync(new ReopenFinancialYearCommand(new(2024, "Error")))).IsSuccess); // 2025 comes first
         Assert.True((await SendAsync(new ReopenFinancialYearCommand(new(2025, "Audit correction")))).IsSuccess);
@@ -389,7 +391,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     public async Task Saved_settings_set_the_tax_and_the_year_until_interest_is_prepared()
     {
         await DepositAsync(_savings, 36500, on: new DateOnly(2025, 1, 1));
-        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(5, 6)))).IsSuccess);
+        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(5, 6, 5)))).IsSuccess);
         _now = At(new DateOnly(2025, 6, 30));
         Assert.False((await SendAsync(new PrepareSavingsInterestCommand(new(_savings.Id, 2025, 10)))).IsSuccess); // the year ends today
         _now = At(new DateOnly(2025, 7, 1));
@@ -399,8 +401,8 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await using var scope = _services.CreateAsyncScope();
         var saved = await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsInterestRuns.SingleAsync();
         Assert.Equal((1810m, 90.5m), (saved.TotalInterest, saved.TotalTax)); // 181 days
-        Assert.False((await SendAsync(new UpdateBankingSettingsCommand(new(5, 12)))).IsSuccess);
-        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(15, 6)))).IsSuccess);
+        Assert.False((await SendAsync(new UpdateBankingSettingsCommand(new(5, 12, 5)))).IsSuccess);
+        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(15, 6, 5)))).IsSuccess);
     }
 
     [Fact]
@@ -737,6 +739,88 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     }
 
     [Fact]
+    public async Task An_approved_dividend_comes_out_of_the_surplus_and_is_paid_once_less_tax()
+    {
+        await BuySharesAsync(100000, new DateOnly(2024, 6, 1)); // a member with no savings account yet
+        await PostIncomeAsync("INCOME", 20000, new DateOnly(2025, 6, 1));
+        _now = At(new DateOnly(2026, 2, 1));
+        var before = (await SendAsync(new GetDividendSurplusQuery(2025))).Data!;
+        Assert.Equal((20000m, false), (before.YearSurplus, before.IsYearLocked));
+
+        var prepared = await SendAsync(new PrepareDividendCommand(new(_deposits.Id, 2025, 10)));
+        Assert.True(prepared.IsSuccess, prepared.Error?.Message);
+        Assert.False((await SendAsync(new PrepareDividendCommand(new(_deposits.Id, 2025, 10)))).IsSuccess); // already there
+        var runId = prepared.Data;
+
+        Assert.Contains("Someone other", (await ApproveDividendAsync(runId)).Error!.Message, StringComparison.Ordinal);
+        _actor = "00000000-0000-0000-0000-000000000002";
+        Assert.Contains("Lock the 2025", (await ApproveDividendAsync(runId)).Error!.Message, StringComparison.Ordinal);
+        Assert.False((await SendAsync(new PayDividendCommand(runId))).IsSuccess); // not approved
+        await DeliverAllAsync();
+        Assert.True((await LockAsync(2025)).IsSuccess);
+        Assert.True((await ApproveDividendAsync(runId)).IsSuccess);
+        Assert.False((await SendAsync(new CancelDividendCommand(runId))).IsSuccess);
+        await DeliverAllAsync();
+
+        Assert.Equal(10000m, await NetAsync("3100"));
+        Assert.Equal(-10000m, await NetAsync("2400"));
+        await AssertLedgerAgreesAsync();
+        Assert.Equal(before.LeftToShare - 10000m, (await SendAsync(new GetDividendSurplusQuery(2025))).Data!.LeftToShare);
+
+        Assert.True((await SendAsync(new PayDividendCommand(runId))).IsSuccess);
+        Assert.False((await SendAsync(new PayDividendCommand(runId))).IsSuccess);
+        await DeliverAllAsync();
+        await DeliverAllAsync();
+
+        Assert.Empty(await ErrorsAsync());
+        Assert.Equal(10000m, await NetAsync("3100"));
+        Assert.Equal(0m, await NetAsync("2400"));
+        Assert.Equal(-500m, await NetAsync("2300"));
+        Assert.Equal(-9500m, await NetAsync("2000"));
+        await AssertLedgerAgreesAsync();
+
+        await using var scope = _services.CreateAsyncScope();
+        var account = await scope.ServiceProvider.GetRequiredService<BankingDBContext>().SavingsAccounts.SingleAsync();
+        Assert.Equal((_member, _deposits.Id, 9500m), (account.MemberId, account.SavingsProductId, account.Balance));
+        Assert.Equal(
+            0,
+            SavingsInterestMath.CountUnreconciled(
+                await scope.ServiceProvider.GetRequiredService<IBankingUnitOfWork>().SavingsTransactionRepository.ListMovementsAsync(_deposits.Id, default)));
+    }
+
+    [Fact]
+    public async Task A_dividend_needs_a_finished_year_with_enough_surplus()
+    {
+        await BuySharesAsync(100000, new DateOnly(2024, 6, 1));
+        _now = At(new DateOnly(2025, 12, 31));
+        Assert.Contains("year has ended", (await PrepareDividendAsync(10)).Error!.Message, StringComparison.Ordinal);
+
+        _now = At(new DateOnly(2026, 2, 1));
+        Assert.Contains("no surplus", (await PrepareDividendAsync(10)).Error!.Message, StringComparison.Ordinal);
+
+        await PostIncomeAsync("INCOME", 50, new DateOnly(2025, 6, 1));
+        var left = (await SendAsync(new GetDividendSurplusQuery(2025))).Data!.LeftToShare;
+        await BuySharesAsync(Math.Ceiling(left / 100) * 1000, new DateOnly(2024, 6, 1)); // 10% is now more than is left
+        Assert.Contains("more than", (await PrepareDividendAsync(10)).Error!.Message, StringComparison.Ordinal);
+        Assert.True((await PrepareDividendAsync(0.01m)).IsSuccess);
+    }
+
+    private Task<AppResponse<Guid>> PrepareDividendAsync(decimal rate) =>
+        SendAsync(new PrepareDividendCommand(new(_deposits.Id, 2025, rate)));
+
+    private Task<AppResponse<bool>> ApproveDividendAsync(Guid runId) =>
+        SendAsync(new ApproveDividendCommand(runId, new("AGM 4/2026", true)));
+
+    private async Task BuySharesAsync(decimal amount, DateOnly on)
+    {
+        await PurchaseSharesAsync(amount, null);
+        var made = At(on);
+        await using var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<BankingDBContext>().ShareTransactions
+            .ExecuteUpdateAsync(set => set.SetProperty(transaction => transaction.TransactionDate, made));
+    }
+
+    [Fact]
     public async Task A_mapped_share_product_and_channel_replace_the_standard_accounts()
     {
         await MapAsync(BankingLedgerSubjects.ShareProduct, _shares.Id, "3200");
@@ -830,7 +914,10 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
 
     private Task<bool> PostManuallyAsync(string reference, DateOnly date) => PostManuallyAsync(reference, At(date));
 
-    private async Task<bool> PostManuallyAsync(string reference, DateTimeOffset moment)
+    private async Task PostIncomeAsync(string reference, decimal amount, DateOnly date) =>
+        Assert.True(await PostManuallyAsync(reference, At(date), amount));
+
+    private async Task<bool> PostManuallyAsync(string reference, DateTimeOffset moment, decimal amount = 10)
     {
         Guid[] accounts;
 
@@ -848,7 +935,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
             ReferenceNumber = reference,
             Description = "Manual entry",
             TransactionDate = moment,
-            Entries = [new() { AccountId = accounts[0], Debit = 10 }, new() { AccountId = accounts[1], Credit = 10 }]
+            Entries = [new() { AccountId = accounts[0], Debit = amount }, new() { AccountId = accounts[1], Credit = amount }]
         }))).IsSuccess;
     }
 
@@ -1029,7 +1116,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Set<Journal>()
             .Include(journal => journal.Lines)
-            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-") || journal.ReferenceNumber.StartsWith("SHR-")
+            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-") || journal.ReferenceNumber.StartsWith("DIV-") || journal.ReferenceNumber.StartsWith("SHR-")
                 || journal.ReferenceNumber.StartsWith("DEP-") || journal.ReferenceNumber.StartsWith("FOSA-")
                 || journal.ReferenceNumber.StartsWith("TILL-")
                 || journal.ReferenceNumber.StartsWith("CASH-"))
@@ -1090,6 +1177,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddScoped<PastTransactions>();
+        services.AddScoped<ILedgerSurplus, LedgerSurplusReader>();
         services.AddScoped<LedgerLocks>();
         services.AddScoped<ILedgerLocks>(sp => sp.GetRequiredService<LedgerLocks>());
         services.AddScoped<IFinancialCalendar, BankingFinancialCalendar>();

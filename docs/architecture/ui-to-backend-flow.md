@@ -46,7 +46,7 @@ Check-off uses separate grants for viewing batches, preparing uploads, and posti
 
 IAM role mappings remain tenant-owned. Apply the provider catalog migrations to populate the default tenant's definitions. For other tenants, register the required context, resource and action in the access catalog, create the matching permission, and grant it to the relevant operator roles. Refresh the operator session after granting access. No existing role receives these new grants through the migration.
 
-The member self-service policy requires an authenticated actor. Dividends and guarantor handlers resolve the active membership linked to that actor inside the current tenant and apply ownership checks before returning data or staging a write.
+The member self-service policy requires an authenticated actor. Guarantor handlers resolve the active membership linked to that actor inside the current tenant and apply ownership checks before returning data or staging a write.
 
 ## Startup click gate
 

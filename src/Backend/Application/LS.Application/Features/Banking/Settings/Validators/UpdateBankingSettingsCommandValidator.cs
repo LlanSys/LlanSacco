@@ -8,6 +8,7 @@ internal sealed class UpdateBankingSettingsCommandValidator : AbstractValidator<
     public UpdateBankingSettingsCommandValidator()
     {
         RuleFor(x => x.Settings.InterestTaxRate).InclusiveBetween(0, 100).PrecisionScale(5, 2, ignoreTrailingZeros: true);
+        RuleFor(x => x.Settings.DividendTaxRate).InclusiveBetween(0, 100).PrecisionScale(5, 2, ignoreTrailingZeros: true);
         RuleFor(x => x.Settings.FinancialYearEndMonth).InclusiveBetween(1, 12);
     }
 }

@@ -42,6 +42,9 @@ public interface IIamAdminService
 
     Task<AppResponse<PagedResponse<PermissionResponse, Guid>>> SearchPermissionsAsync(PermissionSearchRequest request);
 
+    /// <summary>Reads every active permission, however many pages the API needs.</summary>
+    Task<AppResponse<IReadOnlyList<PermissionResponse>>> GetActivePermissionsAsync(Guid? departmentId = null);
+
     Task<AppResponse<IamReferenceDataResponse>> GetReferenceDataAsync();
 
     Task<AppResponse<IReadOnlyList<ReferenceCatalogItemResponse>>> GetReferenceCatalogAsync(string catalogType);

@@ -39,7 +39,7 @@ Keep only genuinely generic transport primitives in root shared folders, such as
 
 ## Ownership Rules
 
-- Membership owns member onboarding, accounts, beneficiaries, guarantor relationships, and member number generation. Banking owns shares, savings, deposits, and FOSA. Accounting owns the ledger; Loans owns lending and collections; CheckOff owns employer deductions; Dividends owns declarations/distributions. ControlPlane owns the global tenant/stamp catalog. The complete context registry is bounded-contexts.json.
+- Membership owns member onboarding, accounts, beneficiaries, guarantor relationships, and member number generation. Banking owns shares, dividends, savings, deposits, and FOSA. Accounting owns the ledger; Loans owns lending and collections; CheckOff owns employer deductions. ControlPlane owns the global tenant/stamp catalog. The complete context registry is bounded-contexts.json.
 - HR owns employee business capabilities, including employee entities, employee repositories, employee events, and employee number generation.
 - IAM owns identity and access capabilities, including AppUser services, claims, JWT, sessions, identity resolution, user context, and authentication-oriented SMS composition.
 - Shared owns reusable platform/business-support capabilities such as notifications, email templates, lookups, outbox, failed messages, integration event publishing, caching, encryption, and background jobs.

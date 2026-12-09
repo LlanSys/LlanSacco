@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.FOSA.Contracts.Repositories;
+using LS.Domain.Features.Banking.Dividends.Contracts.Repositories;
 using LS.Domain.Features.Banking.Deposits.Contracts.Repositories;
 using LS.Domain.Features.Banking.Savings.Contracts.Repositories;
 using LS.Domain.Features.Banking.Settings.Contracts.Repositories;
@@ -26,6 +27,8 @@ internal sealed class BankingUnitOfWork(
     ISavingsInterestAccrualRepository savingsInterestAccrualRepository,
     ISavingsInterestRunRepository savingsInterestRunRepository,
     ISavingsInterestAllocationRepository savingsInterestAllocationRepository,
+    IDividendRunRepository dividendRunRepository,
+    IDividendAllocationRepository dividendAllocationRepository,
     IDepositProductRepository depositProductRepository,
     IDepositAccountRepository depositAccountRepository,
     IDepositTransactionRepository depositTransactionRepository,
@@ -54,6 +57,8 @@ internal sealed class BankingUnitOfWork(
     public ISavingsInterestAccrualRepository SavingsInterestAccrualRepository { get; } = savingsInterestAccrualRepository;
     public ISavingsInterestRunRepository SavingsInterestRunRepository { get; } = savingsInterestRunRepository;
     public ISavingsInterestAllocationRepository SavingsInterestAllocationRepository { get; } = savingsInterestAllocationRepository;
+    public IDividendRunRepository DividendRunRepository { get; } = dividendRunRepository;
+    public IDividendAllocationRepository DividendAllocationRepository { get; } = dividendAllocationRepository;
 
     public IDepositProductRepository DepositProductRepository { get; } = depositProductRepository;
     public IDepositAccountRepository DepositAccountRepository { get; } = depositAccountRepository;

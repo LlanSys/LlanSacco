@@ -83,12 +83,35 @@
             <MudCard Elevation="2"
                      Style="border-radius: 12px;">
                 <MudCardContent>
+                    <MudIcon Icon="@Icons.Material.Filled.Payments"
+                             Size="Size.Large"
+                             Color="Color.Primary"
+                             Class="mb-2" />
+                    <MudText Typo="Typo.h6">Dividends</MudText>
+                    <MudText Typo="Typo.body2">Yearly dividend on members' shares.</MudText>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Href="/banking/dividends">Open</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    </AuthorizeView>
+    <AuthorizeView Policy="dividends.view"
+                   Context="cardPermission">
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudCard Elevation="2"
+                     Style="border-radius: 12px;">
+                <MudCardContent>
                     <MudIcon Icon="@Icons.Material.Filled.Settings"
                              Size="Size.Large"
                              Color="Color.Primary"
                              Class="mb-2" />
                     <MudText Typo="Typo.h6">Banking Settings</MudText>
-                    <MudText Typo="Typo.body2">Tax rate and financial year.</MudText>
+                    <MudText Typo="Typo.body2">Tax rates and financial year.</MudText>
                 </MudCardContent>
                 <MudCardActions>
                     <MudButton Variant="Variant.Text"

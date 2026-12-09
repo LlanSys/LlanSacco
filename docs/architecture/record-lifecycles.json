@@ -5,6 +5,16 @@
     "Reason": "Retains the identified old pledge, replacement consent, independent approval, source evidence and authoritative Banking outcome."
   },
   {
+    "Entity": "LS.Domain.Features.Banking.Dividends.Entities.DividendAllocation",
+    "Mode": "FinancialHistory",
+    "Reason": "Each member's calculated dividend and tax is the evidence for what was approved and paid."
+  },
+  {
+    "Entity": "LS.Domain.Features.Banking.Dividends.Entities.DividendRun",
+    "Mode": "FinancialHistory",
+    "Reason": "A year's dividend run is the approval and payment evidence; cancelled runs are kept."
+  },
+  {
     "Entity": "LS.Domain.Features.Banking.GuarantorReservations.Entities.GuarantorReservation",
     "Mode": "FinancialHistory",
     "Reason": "The retained reservation identity, lifecycle, remaining encumbrance and revision support replay, release and recovery reconciliation."
@@ -173,21 +183,6 @@
     "Entity": "LS.Domain.Features.CheckOff.Entities.MemberEmployment",
     "Mode": "BusinessLifecycle",
     "Reason": "Activation governs new deductions. Payroll identity links remain available to instructions and batch review."
-  },
-  {
-    "Entity": "LS.Domain.Features.Dividends.Entities.DividendCalculation",
-    "Mode": "BusinessLifecycle",
-    "Reason": "Per-member calculations and payout status support reconciliation against the declaration."
-  },
-  {
-    "Entity": "LS.Domain.Features.Dividends.Entities.DividendDeclaration",
-    "Mode": "BusinessLifecycle",
-    "Reason": "The financial year and approval/distribution status preserve declaration history."
-  },
-  {
-    "Entity": "LS.Domain.Features.Dividends.Entities.DividendDistributionPreference",
-    "Mode": "BusinessLifecycle",
-    "Reason": "The current member election is replaced in place and has one active record per member."
   },
   {
     "Entity": "LS.Domain.Features.HR.Payroll.Entities.EmployeePayrollComponent",

@@ -1,5 +1,7 @@
 using LS.Persistence.Features.Banking.FOSA.Repositories;
 using LS.Persistence.Features.Banking.Deposits.Repositories;
+using LS.Persistence.Features.Banking.Dividends.Repositories;
+using LS.Domain.Features.Banking.Dividends.Contracts.Repositories;
 using LS.Persistence.Features.Banking.Savings.Repositories;
 using LS.Persistence.Features.Banking.Shares.Repositories;
 using LS.Domain.Features.Banking.FOSA.Contracts.Repositories;
@@ -62,6 +64,8 @@ public static class BankingPersistenceDI
         services.AddScoped<ISavingsInterestAccrualRepository, SavingsInterestAccrualRepository>();
         services.AddScoped<ISavingsInterestRunRepository, SavingsInterestRunRepository>();
         services.AddScoped<ISavingsInterestAllocationRepository, SavingsInterestAllocationRepository>();
+        services.AddScoped<IDividendRunRepository, DividendRunRepository>();
+        services.AddScoped<IDividendAllocationRepository, DividendAllocationRepository>();
         services.AddScoped<IDepositProductRepository, DepositProductRepository>();
         services.AddScoped<IDepositAccountRepository, DepositAccountRepository>();
         services.AddScoped<IDepositTransactionRepository, DepositTransactionRepository>();

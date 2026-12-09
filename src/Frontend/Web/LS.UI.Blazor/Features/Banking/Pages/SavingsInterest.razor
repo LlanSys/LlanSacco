@@ -54,7 +54,7 @@
                 <MudTh>Year</MudTh>
                 <MudTh>Product</MudTh>
                 <MudTh>Rate (%)</MudTh>
-                <MudTh>Tax (%)</MudTh>
+                <MudTh>Resident tax (%)</MudTh>
                 <MudTh>Members</MudTh>
                 <MudTh>Interest</MudTh>
                 <MudTh>Tax</MudTh>
@@ -67,7 +67,7 @@
                 <MudTd DataLabel="Year">@context.Year</MudTd>
                 <MudTd DataLabel="Product">@context.ProductName</MudTd>
                 <MudTd DataLabel="Rate">@context.Rate.ToString("N2")</MudTd>
-                <MudTd DataLabel="Tax rate">@context.WithholdingTaxRate.ToString("N2")</MudTd>
+                <MudTd DataLabel="Resident tax rate">@context.WithholdingTaxRate.ToString("N2")</MudTd>
                 <MudTd DataLabel="Members">@context.AccountCount</MudTd>
                 <MudTd DataLabel="Interest">@context.TotalInterest.ToString("N2")</MudTd>
                 <MudTd DataLabel="Tax">@context.TotalTax.ToString("N2")</MudTd>
@@ -186,7 +186,7 @@
                          Min="0M"
                          Max="100M" />
         <MudText Typo="Typo.body2"
-                 Class="mt-3">Withholding tax: @_taxRate.ToString("0.##")%, from <MudLink Href="/banking/settings">Banking Settings</MudLink>.</MudText>
+                 Class="mt-3">Withholding tax: @_taxRate.ToString("0.##")%, or @_nonResidentTaxRate.ToString("0.##")% for non-residents, from <MudLink Href="/banking/settings">Banking Settings</MudLink>.</MudText>
     </DialogContent>
     <DialogActions>
         <CancelButton OnClick="@(() => _prepareOpen = false)" />
@@ -239,6 +239,7 @@
     private int _year;
     private decimal _rate;
     private decimal _taxRate;
+    private decimal _nonResidentTaxRate;
     private string _approvalReference = string.Empty;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
@@ -284,6 +285,7 @@
         _year = today.Month <= settings.Data.FinancialYearEndMonth ? today.Year - 1 : today.Year;
         _rate = 0;
         _taxRate = settings.Data.InterestTaxRate;
+        _nonResidentTaxRate = settings.Data.NonResidentInterestTaxRate;
         _prepareOpen = true;
     }
 

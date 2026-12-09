@@ -30,6 +30,12 @@ internal sealed class MemberDirectory(IMembershipUnitOfWork unitOfWork) : IMembe
             member => member.Id == memberId && member.TenantId == tenantId && PayingIn.Contains(member.Status),
             cancellationToken);
 
+    public async Task<IReadOnlySet<Guid>> GetNonResidentsAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        (await unitOfWork.MemberRepository
+            .ListAsync(q => q.Where(m => m.TenantId == tenantId && m.IsNonResident).Select(m => m.Id), cancellationToken)
+            .ConfigureAwait(false))
+            .ToHashSet();
+
     public async Task<IReadOnlySet<Guid>> GetMembersWhoCanPayInAsync(
         IReadOnlyCollection<Guid> memberIds,
         Guid tenantId,

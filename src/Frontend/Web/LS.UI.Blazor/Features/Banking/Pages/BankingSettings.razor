@@ -33,6 +33,18 @@
                          Format="N2"
                          Min="0M"
                          Max="100M" />
+        <MudNumericField @bind-Value="_nonResidentInterestTax"
+                         Label="Withholding tax on interest, non-residents (%)"
+                         HelperText="Kenya's rate for interest paid to non-residents is 15%."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
+        <MudNumericField @bind-Value="_nonResidentDividendTax"
+                         Label="Withholding tax on dividends, non-residents (%)"
+                         HelperText="Kenya's rate for dividends paid to non-residents is 15%."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
         <MudSelect T="int"
                    @bind-Value="_endMonth"
                    Label="Financial year ends in"
@@ -44,6 +56,58 @@
                                Value="@value">@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(value)</MudSelectItem>
             }
         </MudSelect>
+        <MudText Typo="Typo.h6"
+                 Class="mt-6 mb-2">Reserves and capital</MudText>
+        <MudText Typo="Typo.body2"
+                 Class="mb-2">A dividend cannot be approved until these are met. Enter 0 to skip a check.</MudText>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <MudButton Variant="Variant.Outlined"
+                       Size="Size.Small"
+                       OnClick="@(() => UseMinimums(10_000_000, 10, 8, 8, 0))">Use deposit-taking minimums</MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Size="Size.Small"
+                       OnClick="@(() => UseMinimums(5_000_000, 8, 5, 0, 50))">Use non-deposit-taking minimums</MudButton>
+        </div>
+        <MudNumericField @bind-Value="_reserveRate"
+                         Label="Surplus moved to statutory reserve (%)"
+                         HelperText="Normally 20% of each year's surplus."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
+        <MudNumericField @bind-Value="_minimumCore"
+                         Label="Minimum core capital (KES)"
+                         HelperText="Members' shares, reserves and retained earnings."
+                         Format="N2"
+                         Min="0M" />
+        <MudNumericField @bind-Value="_coreToAssets"
+                         Label="Core capital to total assets (%)"
+                         HelperText="The least allowed."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
+        <MudNumericField @bind-Value="_coreToDeposits"
+                         Label="Core capital to members' deposits (%)"
+                         HelperText="The least allowed."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
+        <MudNumericField @bind-Value="_institutionalToAssets"
+                         Label="Institutional capital to total assets (%)"
+                         HelperText="The least allowed. Institutional capital is core capital without members' shares."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
+        <MudNumericField @bind-Value="_institutionalToCore"
+                         Label="Institutional capital to core capital (%)"
+                         HelperText="The least allowed."
+                         Format="N2"
+                         Min="0M"
+                         Max="100M" />
+        <MudNumericField @bind-Value="_deductions"
+                         Label="Not counted as capital (KES)"
+                         HelperText="Such as property revaluation gains and investments in other institutions."
+                         Format="N2"
+                         Min="0M" />
         <AuthorizeView Policy="dividends.manage"
                        Context="managePermission">
             <MudButton Variant="Variant.Filled"
@@ -61,6 +125,15 @@
     private decimal _taxRate;
     private decimal _dividendTaxRate;
     private int _endMonth = 12;
+    private decimal _nonResidentInterestTax;
+    private decimal _nonResidentDividendTax;
+    private decimal _reserveRate;
+    private decimal _minimumCore;
+    private decimal _coreToAssets;
+    private decimal _coreToDeposits;
+    private decimal _institutionalToAssets;
+    private decimal _institutionalToCore;
+    private decimal _deductions;
 
     protected override async Task OnInitializedAsync()
     {
@@ -71,6 +144,15 @@
             _taxRate = settings.InterestTaxRate;
             _dividendTaxRate = settings.DividendTaxRate;
             _endMonth = settings.FinancialYearEndMonth;
+            _nonResidentInterestTax = settings.NonResidentInterestTaxRate;
+            _nonResidentDividendTax = settings.NonResidentDividendTaxRate;
+            _reserveRate = settings.ReserveTransferRate;
+            _minimumCore = settings.MinimumCoreCapital;
+            _coreToAssets = settings.MinimumCoreToAssets;
+            _coreToDeposits = settings.MinimumCoreToDeposits;
+            _institutionalToAssets = settings.MinimumInstitutionalToAssets;
+            _institutionalToCore = settings.MinimumInstitutionalToCore;
+            _deductions = settings.CapitalDeductions;
             _loaded = true;
         }
         else
@@ -79,10 +161,30 @@
         }
     }
 
+    private void UseMinimums(decimal core, decimal coreToAssets, decimal coreToDeposits, decimal institutionalToAssets, decimal institutionalToCore)
+    {
+        _minimumCore = core;
+        _coreToAssets = coreToAssets;
+        _coreToDeposits = coreToDeposits;
+        _institutionalToAssets = institutionalToAssets;
+        _institutionalToCore = institutionalToCore;
+    }
+
     private async Task SaveAsync()
     {
         _saving = true;
-        var result = await BankingOperations.SaveSettingsAsync(new(_taxRate, _endMonth, _dividendTaxRate));
+        var result = await BankingOperations.SaveSettingsAsync(new(_taxRate, _endMonth, _dividendTaxRate)
+        {
+            NonResidentInterestTaxRate = _nonResidentInterestTax,
+            NonResidentDividendTaxRate = _nonResidentDividendTax,
+            ReserveTransferRate = _reserveRate,
+            MinimumCoreCapital = _minimumCore,
+            MinimumCoreToAssets = _coreToAssets,
+            MinimumCoreToDeposits = _coreToDeposits,
+            MinimumInstitutionalToAssets = _institutionalToAssets,
+            MinimumInstitutionalToCore = _institutionalToCore,
+            CapitalDeductions = _deductions
+        });
         _saving = false;
 
         Snackbar.Add(

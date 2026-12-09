@@ -17,6 +17,17 @@ internal sealed class GetBankingSettingsQueryHandler(IBankingUnitOfWork unitOfWo
     public async Task<AppResponse<BankingSettingsDto>> Handle(GetBankingSettingsQuery query, CancellationToken cancellationToken)
     {
         var settings = await unitOfWork.BankingSettingsRepository.GetOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return AppResponses.Success(new BankingSettingsDto(settings.InterestTaxRate, settings.FinancialYearEndMonth, settings.DividendTaxRate));
+        return AppResponses.Success(new BankingSettingsDto(settings.InterestTaxRate, settings.FinancialYearEndMonth, settings.DividendTaxRate)
+        {
+            NonResidentInterestTaxRate = settings.NonResidentInterestTaxRate,
+            NonResidentDividendTaxRate = settings.NonResidentDividendTaxRate,
+            ReserveTransferRate = settings.ReserveTransferRate,
+            MinimumCoreCapital = settings.MinimumCoreCapital,
+            MinimumCoreToAssets = settings.MinimumCoreToAssets,
+            MinimumCoreToDeposits = settings.MinimumCoreToDeposits,
+            MinimumInstitutionalToAssets = settings.MinimumInstitutionalToAssets,
+            MinimumInstitutionalToCore = settings.MinimumInstitutionalToCore,
+            CapitalDeductions = settings.CapitalDeductions
+        });
     }
 }

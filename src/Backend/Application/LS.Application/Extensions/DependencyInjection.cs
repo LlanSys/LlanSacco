@@ -77,6 +77,8 @@ public static class DependencyInjection
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.IPostedJournals, PostedJournals>();
         services.AddScoped<LS.Application.Features.Banking.Ledger.PastTransactions>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSurplus, LedgerSurplusReader>();
+        services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerPosition, LedgerPositionReader>();
+        services.AddScoped<LS.Application.Features.Banking.Dividends.DividendRules>();
         services.AddScoped<LedgerLocks>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerLocks>(sp => sp.GetRequiredService<LedgerLocks>());
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.IFinancialCalendar, LS.Application.Features.Banking.Ledger.BankingFinancialCalendar>();

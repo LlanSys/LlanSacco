@@ -37,7 +37,7 @@ public static class SavingsInterestMath
         IEnumerable<SavingsAccountMovement> movements,
         FinancialYear year,
         decimal rate,
-        decimal withholdingTaxRate)
+        Func<Guid, decimal> withholdingTaxRate)
     {
         var days = year.Days;
         var due = new List<SavingsInterestDue>();
@@ -83,7 +83,7 @@ public static class SavingsInterestMath
                     account.First().MemberId,
                     Round(balanceDays / days),
                     interest,
-                    Round(interest * withholdingTaxRate / 100m)));
+                    Round(interest * withholdingTaxRate(account.First().MemberId) / 100m)));
             }
         }
 

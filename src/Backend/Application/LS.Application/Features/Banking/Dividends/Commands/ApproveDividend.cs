@@ -18,7 +18,7 @@ internal sealed class ApproveDividendCommandHandler(
     IContextEventPublisher<IBankingUnitOfWork> publisher,
     ICurrentActorProvider actorProvider,
     ILedgerLocks ledgerLocks,
-    ILedgerSurplus ledgerSurplus,
+    DividendRules dividendRules,
     TimeProvider timeProvider) : IRequestHandler<ApproveDividendCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(ApproveDividendCommand command, CancellationToken cancellationToken)
@@ -53,7 +53,9 @@ internal sealed class ApproveDividendCommandHandler(
                 AppError.BusinessRule($"Lock the {run.Year} financial year before approving its dividend."));
         }
 
-        if (await DividendRules.CheckSurplusAsync(ledgerSurplus, year, run.TotalDividend, cancellationToken).ConfigureAwait(false) is { } problem)
+        var requirements = await dividendRules.GetAsync(year, settings, run.TotalDividend, cancellationToken).ConfigureAwait(false);
+
+        if (requirements.CheckApproval(run.TotalDividend) is { } problem)
         {
             return AppResponses.Failure<bool>(problem);
         }

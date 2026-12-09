@@ -11,6 +11,9 @@ public interface IMemberDirectory
     /// <summary>Whether the SACCO may take the member's money: approved, and not closed. Suspended members can still pay in.</summary>
     Task<bool> CanPayInAsync(Guid memberId, Guid tenantId, CancellationToken cancellationToken);
 
+    /// <summary>Every member who is not resident in Kenya for tax.</summary>
+    Task<IReadOnlySet<Guid>> GetNonResidentsAsync(Guid tenantId, CancellationToken cancellationToken);
+
     /// <summary>Those of the given members for whom <see cref="CanPayInAsync"/> is true.</summary>
     Task<IReadOnlySet<Guid>> GetMembersWhoCanPayInAsync(
         IReadOnlyCollection<Guid> memberIds,

@@ -14,7 +14,8 @@ public record MemberResponse(
     string Status,
     string KycStatus,
     string MembershipType,
-    DateTimeOffset JoinedAt);
+    DateTimeOffset JoinedAt,
+    bool IsNonResident);
 
 
 

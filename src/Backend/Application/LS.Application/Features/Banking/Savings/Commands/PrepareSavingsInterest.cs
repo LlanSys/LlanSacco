@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Entities;
@@ -18,6 +19,7 @@ internal sealed class PrepareSavingsInterestCommandHandler(
     IBankingUnitOfWork unitOfWork,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider,
+    IMemberDirectory members,
     TimeProvider timeProvider) : IRequestHandler<PrepareSavingsInterestCommand, AppResponse<Guid>>
 {
     public async Task<AppResponse<Guid>> Handle(PrepareSavingsInterestCommand command, CancellationToken cancellationToken)
@@ -68,7 +70,13 @@ internal sealed class PrepareSavingsInterestCommandHandler(
                 $"{unreconciled} account(s) have a balance that differs from their transactions. Correct them before working out interest."));
         }
 
-        var due = SavingsInterestMath.ForYear(movements, year, request.Rate, taxRate);
+        var nonResidentTaxRate = request.WithholdingTaxRate ?? settings.NonResidentInterestTaxRate;
+        var nonResidents = await members.GetNonResidentsAsync(tenantId, cancellationToken).ConfigureAwait(false);
+        var due = SavingsInterestMath.ForYear(
+            movements,
+            year,
+            request.Rate,
+            memberId => nonResidents.Contains(memberId) ? nonResidentTaxRate : taxRate);
 
         if (due.Count == 0)
         {

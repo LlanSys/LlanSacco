@@ -10,6 +10,6 @@ internal sealed class ApproveDividendCommandValidator : AbstractValidator<Approv
         RuleFor(x => x.RunId).NotEmpty();
         RuleFor(x => x.Request.ApprovalReference).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Request.RequirementsConfirmed).Equal(true)
-            .WithMessage("Confirm that the accounts are audited, reserves are set aside and capital requirements are met.");
+            .WithMessage("Confirm that the accounts are audited and members approved the dividend.");
     }
 }

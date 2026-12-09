@@ -7,6 +7,7 @@ using LS.Application.Features.Accounting.Queries;
 using LS.Application.Features.Accounting.Services;
 using LS.Application.Features.Banking.Deposits.Commands;
 using LS.Application.Features.Banking.Deposits.Jobs;
+using LS.Application.Features.Banking.Dividends;
 using LS.Application.Features.Banking.Dividends.Commands;
 using LS.Application.Features.Banking.Dividends.Queries;
 using LS.Application.Features.Banking.FOSA.Commands;
@@ -71,6 +72,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private string _actor = ActorId;
     private bool _hasLoan;
     private bool _canPayIn = true;
+    private readonly HashSet<Guid> _nonResidents = [];
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
 
     private const string ActorId = "00000000-0000-0000-0000-000000000001";
@@ -757,12 +759,27 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Contains("Lock the 2025", (await ApproveDividendAsync(runId)).Error!.Message, StringComparison.Ordinal);
         Assert.False((await SendAsync(new PayDividendCommand(runId))).IsSuccess); // not approved
         await DeliverAllAsync();
+        Assert.Contains("Lock the 2025", (await ReserveAsync()).Error!.Message, StringComparison.Ordinal);
         Assert.True((await LockAsync(2025)).IsSuccess);
+
+        Assert.Contains("Move 4,000.00", (await ApproveDividendAsync(runId)).Error!.Message, StringComparison.Ordinal);
+        Assert.True((await ReserveAsync()).IsSuccess);
+        Assert.Contains("already recorded", (await ReserveAsync()).Error!.Message, StringComparison.Ordinal);
+        Assert.Contains("not reached", (await ApproveDividendAsync(runId)).Error!.Message, StringComparison.Ordinal);
+        await DeliverAllAsync();
+        Assert.Equal(-4000m, await NetAsync("3200"));
+        Assert.Equal(4000m, await NetAsync("3100"));
+        Assert.Equal(before.LeftToShare, (await SendAsync(new GetDividendSurplusQuery(2025))).Data!.LeftToShare);
+
+        Assert.Contains("enough capital", (await ApproveDividendAsync(runId)).Error!.Message, StringComparison.Ordinal);
+        await SetMinimumCoreCapitalAsync(await CoreCapitalAfterAsync(10000) + 0.01m); // the dividend itself counts
+        Assert.Contains("enough capital: Core capital.", (await ApproveDividendAsync(runId)).Error!.Message.Replace(" after this dividend", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        await SetMinimumCoreCapitalAsync(await CoreCapitalAfterAsync(10000));
         Assert.True((await ApproveDividendAsync(runId)).IsSuccess);
         Assert.False((await SendAsync(new CancelDividendCommand(runId))).IsSuccess);
         await DeliverAllAsync();
 
-        Assert.Equal(10000m, await NetAsync("3100"));
+        Assert.Equal(14000m, await NetAsync("3100"));
         Assert.Equal(-10000m, await NetAsync("2400"));
         await AssertLedgerAgreesAsync();
         Assert.Equal(before.LeftToShare - 10000m, (await SendAsync(new GetDividendSurplusQuery(2025))).Data!.LeftToShare);
@@ -773,7 +790,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await DeliverAllAsync();
 
         Assert.Empty(await ErrorsAsync());
-        Assert.Equal(10000m, await NetAsync("3100"));
+        Assert.Equal(14000m, await NetAsync("3100"));
         Assert.Equal(0m, await NetAsync("2400"));
         Assert.Equal(-500m, await NetAsync("2300"));
         Assert.Equal(-9500m, await NetAsync("2000"));
@@ -804,6 +821,51 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Contains("more than", (await PrepareDividendAsync(10)).Error!.Message, StringComparison.Ordinal);
         Assert.True((await PrepareDividendAsync(0.01m)).IsSuccess);
     }
+
+    [Fact]
+    public async Task Non_residents_are_taxed_at_their_own_rates()
+    {
+        _nonResidents.Add(_member);
+        var settings = new UpdateBankingSettingsCommand(new(15, 12, 5) { NonResidentInterestTaxRate = 20, NonResidentDividendTaxRate = 25 });
+        Assert.True((await SendAsync(settings)).IsSuccess);
+        await BuySharesAsync(100000, new DateOnly(2024, 6, 1));
+        await DepositAsync(_savings, 10000, on: new DateOnly(2024, 6, 1));
+        await PostIncomeAsync("INCOME", 20000, new DateOnly(2025, 6, 1));
+        var product = new DepositProduct { Name = "Fixed", Code = "FIX", CreatedBy = ActorId, InterestRate = 36.5m, Type = DepositType.Recurring };
+        var maturity = _now.AddDays(10);
+        await MoveDepositAsync(await OpenFixedDepositAsync(product, maturity), 10000);
+        await RunDepositJobsAsync(_now);
+        await RunDepositJobsAsync(maturity);
+
+        _now = At(new DateOnly(2026, 2, 1));
+        Assert.True((await PrepareDividendAsync(10)).IsSuccess);
+        Assert.True((await SendAsync(new PrepareSavingsInterestCommand(new(_savings.Id, 2025, 10)))).IsSuccess);
+
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BankingDBContext>();
+        var dividend = await db.DividendRuns.SingleAsync();
+        Assert.Equal((10000m, 2500m), (dividend.TotalDividend, dividend.TotalTax));
+        var interest = await db.SavingsInterestRuns.SingleAsync();
+        Assert.Equal((1000m, 200m), (interest.TotalInterest, interest.TotalTax));
+        var matured = await db.DepositTransactions.ToListAsync();
+        Assert.Equal(
+            matured.Single(t => t.Type == DepositTransactionType.InterestAccrual).Amount / 5,
+            matured.Single(t => t.Type == DepositTransactionType.WithholdingTax).Amount);
+    }
+
+    private Task<AppResponse<bool>> ReserveAsync() => SendAsync(new RecordReserveTransferCommand(new(2025)));
+
+    private async Task<decimal> CoreCapitalAfterAsync(decimal dividend) =>
+        (await SendAsync(new GetDividendSurplusQuery(2025, dividend))).Data!.Capital.Single(check => check.Name == "Core capital").Actual;
+
+    private async Task SetMinimumCoreCapitalAsync(decimal minimum) =>
+        Assert.True((await SendAsync(new UpdateBankingSettingsCommand(new(15, 12, 5)
+        {
+            MinimumCoreCapital = minimum,
+            MinimumCoreToAssets = 0,
+            MinimumCoreToDeposits = 0,
+            MinimumInstitutionalToAssets = 0
+        }))).IsSuccess);
 
     private Task<AppResponse<Guid>> PrepareDividendAsync(decimal rate) =>
         SendAsync(new PrepareDividendCommand(new(_deposits.Id, 2025, rate)));
@@ -1116,7 +1178,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Set<Journal>()
             .Include(journal => journal.Lines)
-            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-") || journal.ReferenceNumber.StartsWith("DIV-") || journal.ReferenceNumber.StartsWith("SHR-")
+            .Where(journal => journal.ReferenceNumber.StartsWith("SAV-") || journal.ReferenceNumber.StartsWith("DIV-") || journal.ReferenceNumber.StartsWith("RES-") || journal.ReferenceNumber.StartsWith("SHR-")
                 || journal.ReferenceNumber.StartsWith("DEP-") || journal.ReferenceNumber.StartsWith("FOSA-")
                 || journal.ReferenceNumber.StartsWith("TILL-")
                 || journal.ReferenceNumber.StartsWith("CASH-"))
@@ -1178,6 +1240,8 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddScoped<PastTransactions>();
         services.AddScoped<ILedgerSurplus, LedgerSurplusReader>();
+        services.AddScoped<ILedgerPosition, LedgerPositionReader>();
+        services.AddScoped<DividendRules>();
         services.AddScoped<LedgerLocks>();
         services.AddScoped<ILedgerLocks>(sp => sp.GetRequiredService<LedgerLocks>());
         services.AddScoped<IFinancialCalendar, BankingFinancialCalendar>();
@@ -1188,6 +1252,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddSingleton(loans);
         var members = Substitute.For<IMemberDirectory>();
         members.CanPayInAsync(default, default, default).ReturnsForAnyArgs(_ => _canPayIn);
+        members.GetNonResidentsAsync(default, default).ReturnsForAnyArgs(_ => _nonResidents);
         services.AddSingleton(members);
         services.AddSingleton<LedgerSubjectCatalog>();
         services.AddSingleton<ILedgerSubjects, BankingLedgerSubjects>();

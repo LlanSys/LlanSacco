@@ -19,7 +19,7 @@ public static class DividendMath
         IEnumerable<ShareAccountMovement> movements,
         FinancialYear year,
         decimal rate,
-        decimal withholdingTaxRate)
+        Func<Guid, decimal> withholdingTaxRate)
     {
         var due = new List<DividendDue>();
 
@@ -30,7 +30,7 @@ public static class DividendMath
 
             if (dividend > 0)
             {
-                due.Add(new DividendDue(member.Key, Round(valueDays / year.Days), dividend, Round(dividend * withholdingTaxRate / 100m)));
+                due.Add(new DividendDue(member.Key, Round(valueDays / year.Days), dividend, Round(dividend * withholdingTaxRate(member.Key) / 100m)));
             }
         }
 

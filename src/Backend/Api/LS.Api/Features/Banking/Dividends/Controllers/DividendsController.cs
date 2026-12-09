@@ -21,8 +21,14 @@ public class DividendsController(IMediator mediator) : BaseController
 
     [HttpGet("surplus/{year:int}")]
     [RequirePermission("dividends.view")]
-    public async Task<IActionResult> GetSurplus(int year, CancellationToken ct) =>
-        HandleResponse(await mediator.Send(new GetDividendSurplusQuery(year), ct));
+    public async Task<IActionResult> GetSurplus(int year, [FromQuery] decimal dividend, CancellationToken ct) =>
+        HandleResponse(await mediator.Send(new GetDividendSurplusQuery(year, dividend), ct));
+
+    /// <summary>Moves the required part of a locked year's surplus to the statutory reserve.</summary>
+    [HttpPost("reserve")]
+    [RequirePermission("dividends.manage")]
+    public async Task<IActionResult> RecordReserveTransfer(RecordReserveTransferRequest request, CancellationToken ct) =>
+        HandleResponse(await mediator.Send(new RecordReserveTransferCommand(request), ct));
 
     [HttpGet("{id:guid}/allocations")]
     [RequirePermission("dividends.view")]

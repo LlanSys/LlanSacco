@@ -29,6 +29,7 @@ internal sealed class BankingUnitOfWork(
     ISavingsInterestAllocationRepository savingsInterestAllocationRepository,
     IDividendRunRepository dividendRunRepository,
     IDividendAllocationRepository dividendAllocationRepository,
+    IReserveTransferRepository reserveTransferRepository,
     IDepositProductRepository depositProductRepository,
     IDepositAccountRepository depositAccountRepository,
     IDepositTransactionRepository depositTransactionRepository,
@@ -59,6 +60,7 @@ internal sealed class BankingUnitOfWork(
     public ISavingsInterestAllocationRepository SavingsInterestAllocationRepository { get; } = savingsInterestAllocationRepository;
     public IDividendRunRepository DividendRunRepository { get; } = dividendRunRepository;
     public IDividendAllocationRepository DividendAllocationRepository { get; } = dividendAllocationRepository;
+    public IReserveTransferRepository ReserveTransferRepository { get; } = reserveTransferRepository;
 
     public IDepositProductRepository DepositProductRepository { get; } = depositProductRepository;
     public IDepositAccountRepository DepositAccountRepository { get; } = depositAccountRepository;

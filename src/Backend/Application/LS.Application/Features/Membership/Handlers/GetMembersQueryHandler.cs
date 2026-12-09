@@ -29,8 +29,10 @@ internal class GetMembersQueryHandler(IMembershipUnitOfWork unitOfWork) : IReque
             m.Status.ToString(),
             m.KycStatus.ToString(),
             m.MembershipType.ToString(),
-            m.JoinedAt
-        )).ToList();
+            m.JoinedAt,
+            m.IsNonResident
+        ))
+            .ToList();
 
         return AppResponses.Success(dtos);
     }

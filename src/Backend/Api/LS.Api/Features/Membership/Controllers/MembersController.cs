@@ -143,6 +143,18 @@ public class MembersController(ISender sender) : BaseController
     }
 
     /// <summary>
+    /// Sets whether a member is resident in Kenya for tax.
+    /// </summary>
+    [HttpPut("{id:guid}/tax-residency")]
+    [RequirePermission("members.edit")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetTaxResidency(Guid id, [FromBody] SetMemberTaxResidencyRequest request)
+    {
+        var result = await sender.Send(new SetMemberTaxResidencyCommand(id, request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
     /// Suspends a member.
     /// </summary>
     [HttpPost("{id}/suspend")]

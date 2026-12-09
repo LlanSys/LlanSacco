@@ -15,6 +15,7 @@ internal class GetMemberQueryHandler(IMembershipUnitOfWork unitOfWork) : IReques
     public async Task<AppResponse<MemberResponse>> Handle(GetMemberQuery request, CancellationToken cancellationToken)
     {
         var member = await _unitOfWork.MemberRepository.FindByIdAsync(request.MemberId, cancellationToken);
+
         if (member == null)
         {
             return AppResponses.Failure<MemberResponse>(AppError.NotFound("Member not found."));
@@ -32,7 +33,8 @@ internal class GetMemberQueryHandler(IMembershipUnitOfWork unitOfWork) : IReques
             member.Status.ToString(),
             member.KycStatus.ToString(),
             member.MembershipType.ToString(),
-            member.JoinedAt
+            member.JoinedAt,
+            member.IsNonResident
         );
 
         return AppResponses.Success(dto);

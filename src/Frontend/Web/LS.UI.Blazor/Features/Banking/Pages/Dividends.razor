@@ -27,10 +27,16 @@
     </div>
     <AuthorizeView Policy="dividends.manage"
                    Context="managePermission">
-        <MudButton Variant="Variant.Filled"
-                   Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Add"
-                   OnClick="OpenPrepare">Prepare dividend</MudButton>
+        <div class="d-flex gap-2">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Savings"
+                       OnClick="OpenReserveAsync">Reserve transfer</MudButton>
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenPrepare">Prepare dividend</MudButton>
+        </div>
     </AuthorizeView>
 </div>
 
@@ -55,7 +61,7 @@
             <HeaderContent>
                 <MudTh>Year</MudTh>
                 <MudTh>Rate (%)</MudTh>
-                <MudTh>Tax (%)</MudTh>
+                <MudTh>Resident tax (%)</MudTh>
                 <MudTh>Members</MudTh>
                 <MudTh>Dividend</MudTh>
                 <MudTh>Tax</MudTh>
@@ -68,7 +74,7 @@
             <RowTemplate>
                 <MudTd DataLabel="Year">@context.Year</MudTd>
                 <MudTd DataLabel="Rate">@context.Rate.ToString("N2")</MudTd>
-                <MudTd DataLabel="Tax rate">@context.WithholdingTaxRate.ToString("N2")</MudTd>
+                <MudTd DataLabel="Resident tax rate">@context.WithholdingTaxRate.ToString("N2")</MudTd>
                 <MudTd DataLabel="Members">@context.MemberCount</MudTd>
                 <MudTd DataLabel="Dividend">@context.TotalDividend.ToString("N2")</MudTd>
                 <MudTd DataLabel="Tax">@context.TotalTax.ToString("N2")</MudTd>
@@ -189,7 +195,7 @@
                          Min="0M"
                          Max="100M" />
         <MudText Typo="Typo.body2"
-                 Class="mt-3">Withholding tax: @_taxRate.ToString("0.##")%, from <MudLink Href="/banking/settings">Banking Settings</MudLink>.</MudText>
+                 Class="mt-3">Withholding tax: @_taxRate.ToString("0.##")%, or @_nonResidentTaxRate.ToString("0.##")% for non-residents, from <MudLink Href="/banking/settings">Banking Settings</MudLink>.</MudText>
     </DialogContent>
     <DialogActions>
         <CancelButton OnClick="@(() => _prepareOpen = false)" />
@@ -220,6 +226,43 @@
                           Dense="true"
                           Class="my-2">Lock this financial year in Accounting before approving its dividend.</MudAlert>
             }
+            <MudSimpleTable Dense="true"
+                            Elevation="0"
+                            Class="my-2">
+                <thead>
+                    <tr>
+                        <th>Requirement</th>
+                        <th>Now</th>
+                        <th>Minimum</th>
+                        <th>Met</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Moved to statutory reserve</td>
+                        <td>@_surplus.ReserveRecorded.ToString("N2")</td>
+                        <td>@_surplus.ReserveRequired.ToString("N2")</td>
+                        <td>@(_surplus.IsReserveSetAside ? "Yes" : "No")</td>
+                    </tr>
+                    @foreach (var check in _surplus.Capital)
+                    {
+                        <tr>
+                            <td>@check.Name</td>
+                            <td>@Show(check.Actual, check.IsPercentage)</td>
+                            <td>@Show(check.Minimum, check.IsPercentage)</td>
+                            <td>@(check.IsMet ? "Yes" : "No")</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudText Typo="Typo.caption">Capital is shown as it would be after this dividend. The minimums are in <MudLink Href="/banking/settings"
+                                                                                                                           Typo="Typo.caption">Banking Settings</MudLink>.</MudText>
+            @if (!RequirementsMet)
+            {
+                <MudAlert Severity="Severity.Warning"
+                          Dense="true"
+                          Class="my-2">This dividend cannot be approved until every requirement is met.</MudAlert>
+            }
         }
         <MudTextField @bind-Value="_approvalReference"
                       Label="Approval reference"
@@ -228,14 +271,54 @@
                       Immediate="true" />
         <MudCheckBox @bind-Value="_requirementsConfirmed"
                      Class="mt-2"
-                     Label="The accounts are audited, the transfer to the statutory reserve is recorded, and the SACCO meets its capital requirements." />
+                     Label="The accounts are audited and members approved this dividend." />
     </DialogContent>
     <DialogActions>
         <CancelButton OnClick="@(() => _approveOpen = false)" />
         <MudButton Variant="Variant.Filled"
                    Color="Color.Success"
-                   Disabled="@(_busy || !_requirementsConfirmed || string.IsNullOrWhiteSpace(_approvalReference))"
+                   Disabled="@(_busy || !RequirementsMet || !_requirementsConfirmed || string.IsNullOrWhiteSpace(_approvalReference))"
                    OnClick="ApproveAsync">Approve</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_reserveOpen"
+           Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">Reserve transfer</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2"
+                 Class="mb-2">SACCO rules require part of each year's surplus to be set aside before a dividend is paid.</MudText>
+        <MudNumericField T="int"
+                         Value="_reserveYear"
+                         ValueChanged="LoadReserveAsync"
+                         Label="Year"
+                         Min="2000"
+                         Max="2100"
+                         HelperText="The calendar year the financial year ended in." />
+        @if (_reserve is not null)
+        {
+            <MudText Class="mt-3">Surplus for the year: @_reserve.YearSurplus.ToString("N2")</MudText>
+            <MudText>Must be set aside: @_reserve.ReserveRequired.ToString("N2")</MudText>
+            <MudText>Already set aside: @_reserve.ReserveRecorded.ToString("N2")</MudText>
+            <MudText>
+                <b>To move now: @ReserveDue.ToString("N2")</b>
+            </MudText>
+            @if (!_reserve.IsYearLocked)
+            {
+                <MudAlert Severity="Severity.Warning"
+                          Dense="true"
+                          Class="my-2">Lock this financial year in Accounting first.</MudAlert>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => _reserveOpen = false)" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="@(_busy || _reserve is not { IsYearLocked: true } || ReserveDue <= 0)"
+                   OnClick="RecordReserveAsync">Move to reserve</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -256,9 +339,19 @@
     private int _year;
     private decimal _rate;
     private decimal _taxRate;
+    private decimal _nonResidentTaxRate;
+    private bool _reserveOpen;
+    private int _reserveYear;
+    private DividendSurplusResponse? _reserve;
     private string _approvalReference = string.Empty;
     private bool _requirementsConfirmed;
     private DividendSurplusResponse? _surplus;
+
+    private bool RequirementsMet => _surplus is { IsYearLocked: true, IsReserveSetAside: true } && _surplus.Capital.All(check => check.IsMet);
+
+    private decimal ReserveDue => _reserve is null ? 0 : Math.Max(0, _reserve.ReserveRequired - _reserve.ReserveRecorded);
+
+    private static string Show(decimal value, bool isPercentage) => isPercentage ? $"{value:0.##}%" : value.ToString("N2");
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -303,6 +396,7 @@
         _year = today.Month <= settings.Data.FinancialYearEndMonth ? today.Year - 1 : today.Year;
         _rate = 0;
         _taxRate = settings.Data.DividendTaxRate;
+        _nonResidentTaxRate = settings.Data.NonResidentDividendTaxRate;
         _prepareOpen = true;
     }
 
@@ -314,9 +408,53 @@
         }
     }
 
+    private async Task OpenReserveAsync()
+    {
+        var settings = await BankingOperations.GetSettingsAsync();
+
+        if (!settings.IsSuccess || settings.Data is null)
+        {
+            ShowError(settings.Error?.Message, "The banking settings could not be loaded.");
+            return;
+        }
+
+        var today = Clock.GetUtcNow();
+        _reserveOpen = true;
+        await LoadReserveAsync(today.Month <= settings.Data.FinancialYearEndMonth ? today.Year - 1 : today.Year);
+    }
+
+    private async Task LoadReserveAsync(int year)
+    {
+        _reserveYear = year;
+        _reserve = null;
+        var result = await DividendsService.GetSurplusAsync(year);
+
+        if (year != _reserveYear)
+        {
+            return; // another year was chosen meanwhile
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _reserve = result.Data;
+        }
+        else
+        {
+            ShowError(result.Error?.Message, "The year's surplus could not be loaded.");
+        }
+    }
+
+    private async Task RecordReserveAsync()
+    {
+        if (await RunAsync(() => DividendsService.RecordReserveTransferAsync(new(_reserveYear)), "Moved to the statutory reserve."))
+        {
+            _reserveOpen = false;
+        }
+    }
+
     private async Task OpenApproveAsync(DividendRunResponse run)
     {
-        var surplus = await DividendsService.GetSurplusAsync(run.Year);
+        var surplus = await DividendsService.GetSurplusAsync(run.Year, run.TotalDividend);
 
         if (!surplus.IsSuccess || surplus.Data is null)
         {

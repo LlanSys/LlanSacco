@@ -61,6 +61,7 @@ public class BankingDBContext : DbContext, ITenantFilteredDBContext, IDomainEven
     public DbSet<SavingsInterestAllocation> SavingsInterestAllocations { get; set; }
     public DbSet<DividendRun> DividendRuns { get; set; }
     public DbSet<DividendAllocation> DividendAllocations { get; set; }
+    public DbSet<ReserveTransfer> ReserveTransfers { get; set; }
     public DbSet<GuarantorReservation> GuarantorReservations { get; set; }
     public DbSet<GuarantorReservationReceipt> GuarantorReservationReceipts { get; set; }
 

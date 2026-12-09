@@ -37,6 +37,7 @@ internal class OnboardMemberCommandHandler(
     public async Task<AppResponse<Guid>> Handle(OnboardMemberCommand request, CancellationToken cancellationToken)
     {
         var tenantId = _tenantProvider.TenantId;
+
         if (tenantId == Guid.Empty)
         {
             return AppResponses.Failure<Guid>(AppError.Forbidden("No active tenant in context."));
@@ -58,7 +59,10 @@ internal class OnboardMemberCommandHandler(
             _actorProvider.ActorId.ToString()
         );
 
+        member.IsNonResident = request.Request.IsNonResident;
+
         var existingUserId = await _identityResolutionService.FindByNationalIdAsync(request.Request.IdentificationNumber);
+
         if (existingUserId.HasValue)
         {
             member.AppUserId = existingUserId.Value;
@@ -69,9 +73,9 @@ internal class OnboardMemberCommandHandler(
 
         // Execute KYC Orchestration
         var kycResult = await _kycOrchestrator.RunFullKycAsync(
-            request.Request.IdentificationNumber, 
-            request.Request.Email, 
-            request.Request.PhoneNumber, 
+            request.Request.IdentificationNumber,
+            request.Request.Email,
+            request.Request.PhoneNumber,
             cancellationToken);
 
         if (kycResult.IsSuccess)

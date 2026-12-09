@@ -13,8 +13,11 @@ internal sealed class DividendsService(IBackendApiClient apiClient) : IDividends
     public Task<AppResponse<List<DividendAllocationResponse>>> GetAllocationsAsync(Guid runId) =>
         apiClient.SendAsync<List<DividendAllocationResponse>>(HttpMethod.Get, $"api/banking/dividends/{runId}/allocations");
 
-    public Task<AppResponse<DividendSurplusResponse>> GetSurplusAsync(int year) =>
-        apiClient.SendAsync<DividendSurplusResponse>(HttpMethod.Get, $"api/banking/dividends/surplus/{year}");
+    public Task<AppResponse<DividendSurplusResponse>> GetSurplusAsync(int year, decimal dividend = 0) =>
+        apiClient.SendAsync<DividendSurplusResponse>(HttpMethod.Get, FormattableString.Invariant($"api/banking/dividends/surplus/{year}?dividend={dividend}"));
+
+    public Task<AppResponse<bool>> RecordReserveTransferAsync(RecordReserveTransferRequest request) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, "api/banking/dividends/reserve", request);
 
     public Task<AppResponse<Guid>> PrepareAsync(PrepareDividendRequest request) =>
         apiClient.SendAsync<Guid>(HttpMethod.Post, "api/banking/dividends", request);

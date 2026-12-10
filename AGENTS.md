@@ -166,6 +166,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Preserve user changes. Do not revert unrelated work.
 - Use the main LlanSacco checkout for phase work. Switch branches in that checkout and keep local Compose configuration in place.
 - Architecture debt is recorded exactly in `docs/architecture/architecture-debt.json`, with rule, file, symbol, evidence, and owning remediation phase. CI rejects new violations and stale entries. Never regenerate or expand the register to hide a regression; remove resolved entries in the fixing PR. See `docs/architecture/architecture-guardrails.md`.
+- Never edit a test just to turn a failing run green: no loosened assertions, changed expected values, skips, deletions or retries. A failing test is evidence. Find out why it fails, then fix the code or the environment it runs in. Change a test only when the behaviour it checks is wrong or has deliberately changed, and say so in the PR.
 - Prefer small, focused commits with clear messages.
 - When adding or modifying constructor dependencies for core abstractions (like `DbContext`), ensure the dependency injection configurations in the integration tests are also updated to provide those services.
 - Before opening or updating a PR, run:

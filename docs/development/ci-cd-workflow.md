@@ -109,6 +109,18 @@ Run `./scripts/verify-baseline.ps1 -BaseRef origin/main` in PowerShell 7 from th
 
 The optional pre-push hook calls the same entry point for Debug API and architecture feedback. The hosted required gate adds the Gitleaks history scan and publishes test diagnostics. Request independent review when an eligible reviewer is available. The active solo-maintainer policy retains the required check and resolved review conversations.
 
+## Testcontainers Cloud
+
+Integration tests start their own PostgreSQL containers through Testcontainers. Testcontainers Cloud can run those containers on remote workers instead of the GitHub runner or a developer workstation.
+
+- **CI is opt-in.** `backend-ci.yml` and the `Build & Test` job in `deploy-azure.yml` use the local action `.github/actions/testcontainers-runtime` just before the integration tests. They use it only when the repository variable `TESTCONTAINERS_CLOUD_ENABLED` is `true` and the secret `TC_CLOUD_TOKEN` is set. Otherwise, as on fork pull requests, the tests use the runner's own Docker. `full-solution-ci.yml` passes the secret to `backend-ci.yml` with `secrets: inherit`. Service containers declared under `services:` always run on the runner.
+- **Fallback.** The action starts the Testcontainers Cloud agent and runs a probe container through it. If the probe fails, for example because the account has no Cloud Runtime minutes left, it stops the agent and the tests run on the runner's Docker. The job then shows a "Testcontainers Cloud unavailable" warning and the agent's log, and the job summary names the runtime used.
+- **Cost.** In StarterTemplate, Testcontainers Cloud ran no faster than the runner: one measured integration-test run took about 24 minutes on it, against 10 to 11 minutes on the runner's Docker. Each run also uses Cloud Runtime minutes. Leave the variable unset or `false` unless runner Docker becomes the bottleneck.
+- **Secret.** Create a service-account token in Testcontainers Cloud and store it as the repository (or organization) Actions secret `TC_CLOUD_TOKEN`. Never commit it.
+- **Workstation.** Install and sign in to the Testcontainers Desktop app, then choose its cloud runtime. Testcontainers uses it with no code or configuration change. When the account has no Cloud Runtime minutes left, switch Testcontainers Desktop back to its local runtime: unlike CI, a workstation has no automatic fallback. Docker Desktop stays necessary for the local platform; only test containers move to the cloud.
+
+The action is shared with StarterTemplate. Port changes to it in both repositories.
+
 ## Workflow Naming Convention
 
 Name workflow files by the boundary they protect.

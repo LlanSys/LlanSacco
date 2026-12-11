@@ -23,6 +23,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.Azure.StackExchangeRedis" />
+    <!-- Microsoft.IdentityModel.Tokens 8.x (JWT/OpenID Connect, Twilio) brings vulnerable Microsoft.Bcl.Cryptography 10.0.2; remove once it depends on 10.0.16 or later. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />

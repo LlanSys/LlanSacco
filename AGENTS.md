@@ -164,6 +164,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Run `./scripts/Format-Code.ps1 -Include <changed path>` for C# and Razor formatting, or add `-Check` to verify the result. See [package management and formatting](docs/development/package-management-and-formatting.md) for the workflow.
 
 - Preserve user changes. Do not revert unrelated work.
+- Never edit a test just to turn a failing run green: no loosened assertions, changed expected values, skips, deletions or retries. A failing test is evidence. Find out why it fails, then fix the code or the environment it runs in. Change a test only when the behaviour it checks is wrong or has deliberately changed, and say so in the PR.
 - Use the main LlanSacco checkout for phase work. Switch branches in that checkout and keep local Compose configuration in place.
 - Architecture debt is recorded exactly in `docs/architecture/architecture-debt.json`, with rule, file, symbol, evidence, and owning remediation phase. CI rejects new violations and stale entries. Never regenerate or expand the register to hide a regression; remove resolved entries in the fixing PR. See `docs/architecture/architecture-guardrails.md`.
 - Prefer small, focused commits with clear messages.

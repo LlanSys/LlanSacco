@@ -153,7 +153,7 @@ internal sealed class CreateAppUser(
                     if (!identityResult.Succeeded)
                     {
                         var error = identityResult.Errors.First().Description;
-                        ServiceLogDefinitions.LogAppUserCreationWarning(logger, req.Email, error);
+                        ServiceLogDefinitions.LogAppUserCreationWarning(logger, error);
                         return AppResponses.Failure<AppUserResponse>(error);
                     }
 
@@ -191,13 +191,13 @@ internal sealed class CreateAppUser(
 
             if (result.IsSuccess)
             {
-                ServiceLogDefinitions.LogAppUserCreated(logger, createdUser!.Id, createdUser.Email ?? string.Empty);
+                ServiceLogDefinitions.LogAppUserCreated(logger, createdUser!.Id);
             }
             return result;
         }
         catch (Exception ex)
         {
-            ServiceLogDefinitions.LogAppUserCreationFailed(logger, req.Email, ex);
+            ServiceLogDefinitions.LogAppUserCreationFailed(logger, ex);
 
             throw;
         }

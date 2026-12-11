@@ -58,7 +58,7 @@ internal sealed class ForgotPassword(
 
             if (!otpResponse.IsSuccess)
             {
-                ServiceLogDefinitions.LogFailedToSendEmail(logger, user.Email, otpResponse.Message ?? "Password recovery OTP could not be sent.");
+                ServiceLogDefinitions.LogFailedToSendEmail(logger, user.Id, otpResponse.Message ?? "Password recovery OTP could not be sent.");
             }
 
             return AppResponses.Success(GenericMessage, response);
@@ -86,7 +86,7 @@ internal sealed class ForgotPassword(
 
         if (!emailResponse.IsSuccess)
         {
-            ServiceLogDefinitions.LogFailedToSendEmail(logger, user.Email, emailResponse.Message ?? "Password recovery link could not be sent.");
+            ServiceLogDefinitions.LogFailedToSendEmail(logger, user.Id, emailResponse.Message ?? "Password recovery link could not be sent.");
         }
 
         return AppResponses.Success(GenericMessage, response);

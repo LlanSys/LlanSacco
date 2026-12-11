@@ -10,6 +10,9 @@ internal sealed class PayrollPeriodConfiguration : IEntityTypeConfiguration<Payr
     {
         builder.ToTable("Hr_PayrollPeriods");
         builder.Property(x => x.ProcessedAt).IsConcurrencyToken();
+
+        // A run and a close of the same period race on both tokens, so only one of them commits.
+        builder.Property(x => x.ClosedAt).IsConcurrencyToken();
         builder.HasKey(x => x.Id);
     }
 }

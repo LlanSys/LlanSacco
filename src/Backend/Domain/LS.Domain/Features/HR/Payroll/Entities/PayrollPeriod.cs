@@ -11,8 +11,12 @@ public class PayrollPeriod : BaseEntity
     public PayrollPeriodStatus Status { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
     public string? ProcessedBy { get; private set; }
+    public DateTimeOffset? ClosedAt { get; private set; }
+    public string? ClosedBy { get; private set; }
 
-    private PayrollPeriod() { }
+    private PayrollPeriod()
+    {
+    }
 
     public static PayrollPeriod Create(int year, int month, string createdBy)
     {
@@ -29,13 +33,25 @@ public class PayrollPeriod : BaseEntity
     public void RecordPayrollRun(string actorId)
     {
         if (Status != PayrollPeriodStatus.Open || ProcessedAt is not null)
+        {
             throw new InvalidOperationException("Payroll cannot be generated again for this period.");
+        }
+
         ProcessedAt = DateTimeOffset.UtcNow;
         ProcessedBy = actorId;
         SetUpdatedInfo(actorId);
     }
 
-    public void Close(string processedBy)
+    /// <summary>
+    /// Whether <paramref name="actorId"/> ran this period's payroll, and so may not close it.
+    /// </summary>
+    public bool WasRunBy(string actorId) =>
+        ProcessedAt is not null && string.Equals(ProcessedBy, actorId, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Closes the period. The run's actor stays in <see cref="ProcessedBy"/>; the closer is recorded separately.
+    /// </summary>
+    public void Close(string closedBy)
     {
         if (Status == PayrollPeriodStatus.Closed)
         {
@@ -43,8 +59,8 @@ public class PayrollPeriod : BaseEntity
         }
 
         Status = PayrollPeriodStatus.Closed;
-        ProcessedAt = DateTimeOffset.UtcNow;
-        ProcessedBy = processedBy;
-        SetUpdatedInfo(processedBy);
+        ClosedAt = DateTimeOffset.UtcNow;
+        ClosedBy = closedBy;
+        SetUpdatedInfo(closedBy);
     }
 }

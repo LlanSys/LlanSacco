@@ -17,11 +17,21 @@ internal sealed class ClosePayrollPeriodCommandHandler(
     public async Task<AppResponse<bool>> Handle(ClosePayrollPeriodCommand request, CancellationToken cancellationToken)
     {
         var period = await unitOfWork.PayrollPeriodRepository.FindByIdAsync(request.PayrollPeriodId, cancellationToken);
+
         if (period is null)
+        {
             return AppResponses.NotFound<bool>("Payroll period not found.");
+        }
 
         if (period.Status == PayrollPeriodStatus.Closed)
+        {
             return AppResponses.Conflict<bool>("Payroll period is already closed.");
+        }
+
+        if (period.WasRunBy(currentActorProvider.ActorId))
+        {
+            return AppResponses.Failure<bool>(AppError.Forbidden("The payroll period requires an independent approver to close it."));
+        }
 
         period.Close(currentActorProvider.ActorId);
         await unitOfWork.PayrollPeriodRepository.UpdateAsync(period, cancellationToken);

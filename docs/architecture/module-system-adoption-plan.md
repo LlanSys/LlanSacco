@@ -1,0 +1,313 @@
+# Plan: move LlanSacco onto the template's module system
+
+Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. No code has changed.
+
+## Why
+
+StarterTemplate is LlanSacco's baseline. A product deviates from it only where the template cannot give it what it needs. Module handling is not such a case: the template already has a complete module system, and LlanSacco has an older, weaker one.
+
+What LlanSacco's modules do today:
+
+| Behaviour | LlanSacco today | Template |
+|---|---|---|
+| Menus of a disabled module are hidden | Only for IAM and Showcase. Every SACCO menu requires `Core`, so disabling Banking or HR hides nothing. | Yes, by the module that owns the page. |
+| API calls into a disabled module are refused | No. Only permission claims are checked. | Yes. `PermissionAuthorizationHandler` asks `IEffectiveModulePolicy`; `[RequireModule]` returns 403. |
+| An expired module stops working | No. `ExpiresAt` is stored but never read. | Yes. |
+| A module whose dependency is missing stops working | No dependencies are recorded. | Yes. `DependencyKeys`, resolved by `ModuleDependencyGraph`. |
+| A role cannot hold a disabled module's permissions | No. | Yes, through `UpdateRolePermissions`, `UpdateUserPermissions` and `IamDelegation.CanChangeRolesAsync`. |
+| Enabling a module gives the workspace administrator its permissions | Not needed today: administrators hold System Administrator, which passes every check. | Yes. `IWorkspaceAdministratorAccess` grants them, and a worker retries every 5 minutes. |
+| Operators manage modules, pages and permissions in the Control Panel | Only per-tenant on/off, from a hard-coded list (IAM, HR, Banking, Shared). | Yes. Module definitions, catalogue, feature flags, and per-tenant assignment. |
+
+With the template's system, selling LlanSacco as one package or module by module is only a matter of which modules a workspace gets. Nothing else changes.
+
+## Target
+
+LlanSacco uses the template's module system unchanged: entities, policy, enforcement, Control Panel pages, and workspace administrator access. LlanSacco supplies only its own data:
+
+- its modules and their dependencies;
+- the pages each module owns (`DeployedModuleManifest`);
+- which module owns each permission and menu;
+- its role templates.
+
+Where LlanSacco must differ from the template, the difference goes in `AGENTS.md` with the reason.
+
+## Proposed modules
+
+These follow the feature folders and the dependencies the code already has. `Core` and `IAM` are essential, as in the template: every workspace has them and they cannot be disabled.
+
+| Module key | Covers (permission contexts / folders) | Depends on | Notes |
+|---|---|---|---|
+| `core` | Dashboard, organisation settings, departments | — | Essential. |
+| `iam` | IAM, `menus.*` (Platform context) | — | Essential. See decision D3 on its link to HR. |
+| `accounting` | Accounting (8 permissions), financial years, ledger | — | Depends on no other product area. |
+| `membership` | Membership (4) | — | Uses only IAM. |
+| `banking` | Banking (7), Dividends (3), Savings, Shares, Deposits, FOSA, guarantor reservations | `accounting`, `membership` | Posts journals to Accounting (39 references). |
+| `loans` | Loans (9) | `accounting`, `banking`, `membership` | Uses Banking for guarantor reservations and savings. |
+| `checkoff` | CheckOff (3) | `banking`, `loans`, `membership` | Posts to savings, shares and loan repayments. |
+| `hr` | HR (14), payroll | — | See D3. |
+| `cutover` | Cutover (3), data take-on | `accounting`, `banking`, `loans`, `membership` | See D4. |
+| `payments` | Shared context, `payments.*` (3) | — | Same key as the template. Replaces the "Shared" choice in today's dialog. |
+| `showcase` | Template showcase page | — | Template module. Today it is switched on globally by `ShowcaseSettings`. |
+
+`ControlPlane` permissions (`control_plane.*`) belong to no module. They are platform permissions, as in the template.
+
+Code references between product areas must follow the dependency direction above. One does not today:
+- **Banking ↔ Loans.** Banking has 8 references to Loans (guarantor DTOs and events), and Loans has 6 to Banking.
+- The template refuses circular module dependencies (`ModuleDependencyGraph.IsAcyclic`), so this cycle must go. See D7.
+
+Phase 2 checks every other direction.
+
+## Decisions
+
+D1–D5 and D7 are accepted as recommended. D6 was changed: the SACCO role templates are part of this work, not a later one. D6a and D8 follow from it.
+
+**D1. Existing workspaces.** Today, every workspace can use every module. After the move, a workspace can use only the modules it is assigned.
+- Recommended: on migration, assign every existing workspace every module it has data or menus for. In practice that is all modules, so nobody loses access. Operators then remove modules deliberately.
+- New workspaces get the essential modules plus whatever the operator picks. Today they get none.
+
+**D2. Workspace administrators.** LlanSacco invites workspace administrators as System Administrator, which passes every permission check without any claims. The template has no such bypass: everyone, System Administrator included, needs the permission claim and an available module.
+- Recommended: adopt the template's model. A workspace's administrator gets the **Tenant Administrator** role (template key `iam-administrator`), which holds every available permission as claims. System Administrator stays only as the bootstrap role.
+- The migration must give each existing workspace a Tenant Administrator role holding all available permissions, and move its current System Administrators to it. Otherwise every administrator loses access on deployment. This is the largest risk in the plan.
+
+**D3. IAM and HR.** IAM's infrastructure uses HR employees (granting system access to an employee). If HR can be disabled, that path must still work, or HR must be essential.
+- Options: make `hr` essential, or have IAM tolerate a missing HR module (employee access only offered when `hr` is available).
+- Recommended: make HR optional and hide employee-based access when HR is off. Not every SACCO runs payroll in LlanSacco.
+
+**D4. Cutover.** Is Cutover a module operators sell and switch, or an onboarding tool every new workspace needs for a while?
+- Recommended: a normal module, enabled for a workspace while it migrates its data in.
+
+**D5. Showcase.** Keep the global `ShowcaseSettings` switch, or manage Showcase per workspace like the template?
+- Recommended: per workspace, as in the template. Drop the global switch.
+
+**D6. SACCO role templates (decided: in scope).** LlanSacco creates 17 SACCO roles per workspace, all without permissions. Teller, Credit Officer and Accountant are examples. This work defines a role template for every job role and implements them in full. The roles are in "Appendix: SACCO role templates".
+- Each template is a catalogue `RoleTemplate` entry with a version. Workspace administrators apply it from IAM, as in the template (`ApplyRoleTemplateHandler`). Applying it creates the role, or adds the template's missing permissions to an existing role, and records the version.
+- **New workspaces:** provisioning applies the templates of their enabled modules automatically. Enabling a module later applies that module's templates too.
+- **Existing workspaces:** their 17 roles are linked to the templates by name (`TemplateKey`), but the permissions are **not** added automatically. Adding them would give access to everyone who holds those roles today. Each workspace administrator reviews and applies them. The Control Panel shows which workspaces have not applied them yet.
+- **Segregation of duties:** whoever prepares or creates does not approve, in every template. Tests enforce this (phase 7).
+- The appendix follows a review against SACCO practice, which changed several roles:
+  - **Customer** is retired from staff roles. Members are owners, not staff. A Member role, limited to the member's own records, comes later with a member portal.
+  - **New roles:** HR Officer, Payroll Officer and Payroll Approver. Whoever maintains employees does not run payroll, and whoever runs payroll does not approve it.
+  - **Finance Manager (new)** makes the staff finance approvals: journals, opening balances and closing financial years. The **Treasurer**, often an elected board official in SACCOs, gets read-only oversight.
+  - **Branch Manager** approves standard member applications. The Compliance Officer gets read access. Sending high-risk applications to Compliance needs a workflow LlanSacco does not have yet: politically exposed persons, watch-list or sanctions hits, corporate members. That is a follow-up feature, outside this plan.
+  - **Duplicate payroll permissions:** `payroll.view` and `payroll.manage` are retired in favour of `hr.payroll.view/run/close/settings`.
+  - Permission keys keep LlanSacco's `resource.action` form. Nothing is renamed, only de-duplicated.
+- The `Roles` enum changes to match: remove `Customer`, and add `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`.
+
+**D6a. Roles that span modules (decided: option B, in StarterTemplate first).** Several SACCO job roles cross optional modules:
+- a Teller takes savings deposits (`banking`) and loan repayments (`loans`) in one visit at the window;
+- an Auditor reads every module.
+
+Splitting these jobs into per-module roles ("Teller" plus "Loan Cashier") would make staff switch roles in the middle of serving a member. Instead, a role template gets **optional permissions**: permissions from modules outside its own module and dependencies, used only while their module is enabled.
+
+What already works in the template: every request checks both the permission claim and its module (`PermissionAuthorizationHandler` with `IEffectiveModulePolicy`). A user's effective permissions are therefore already their role permissions limited to enabled modules, and switching Loans off hides a Teller's repayment permission at once.
+
+What changes in StarterTemplate:
+1. `ModuleCatalogueEntry` for a `RoleTemplate` gets `OptionalPermissionKeys`. `SaveCatalogueEntryHandler` accepts optional keys from any module, but never `control_plane.*`.
+2. `ApplyRoleTemplateHandler` grants the required permissions (failing if any is unavailable, as now) plus the optional permissions that are available. Enabling a module later tops up roles created from such a template, on the same path as `IWorkspaceAdministratorAccess` (on enable, and from the five-minute worker). It only adds, as today.
+3. `IamDelegation.CanChangeRolesAsync` and `UpdateRolePermissions` stop refusing a template role because it holds an unavailable permission, as long as the template lists that permission as optional. Other unavailable permissions are still refused, as now.
+
+This ships in StarterTemplate with its tests, then LlanSacco ports it in phase 2.
+
+**D7. Banking and Loans.** Guarantor reservations pass between the two in both directions.
+- Recommended: Loans depends on Banking, as in the table. The guarantor contracts Banking uses (DTOs and integration events) move to a shared contracts namespace that both may reference. Banking then reacts to loan events without referencing the Loans feature.
+- Alternative: one `lending` module covering Banking and Loans. Simpler, but a SACCO could not then buy savings without loans.
+
+**D8. Approval independence in the approval code (decided).** Role templates keep duties in separate roles, but one person may hold two roles. The control that matters is in each approval: the approver must not be the person who prepared the item.
+
+LlanSacco already refuses self-approval in:
+- `ApproveMember` and `RejectMember`;
+- `ApproveLoan`;
+- `ApproveDividend`;
+- `ApproveSavingsInterest`;
+- `ApproveOpeningBalanceBatch`.
+
+It does not yet in:
+- **`DisburseLoan`.** The disburser must differ from the loan's approver and its creator.
+- **`ClosePayrollPeriod`.** The closer must differ from whoever ran the period. This needs the runner recorded on the period.
+- **`PostCheckoffBatch`.** The poster must differ from the preparer.
+- **Journal approval (`transactions.approve`).** The handler was not found during planning; it must be located and checked.
+
+These checks go in their own pull request before phase 1, because they do not depend on modules (phase 0).
+
+## Phases
+
+Each phase is one pull request that leaves `main` working. Phases 1–3 change no behaviour: everything stays allowed until phase 4 switches enforcement on.
+
+### Phase 0: prerequisites
+- Merge LlanSys/LlanSacco#100 (patched packages) and #99 (Testcontainers fallback).
+- StarterTemplate: build optional role-template permissions (D6a), with tests, and merge them.
+- LlanSacco: add the missing self-approval checks (D8), each with a test, in their own PR.
+- If D7 keeps Banking and Loans separate, remove the Banking → Loans references first, in their own PR, with no change in behaviour.
+- Read the template's `docs/architecture/module-rollout.md` and the files listed under "Template sources".
+
+### Phase 1: data model
+- ControlPlane: add `ModuleDefinition` (with `DependencyKeys`, `IsRetired`), `ModuleCatalogueEntry` and `ModuleFeatureFlag`, with their configurations, as in the template.
+- IAM: add `Permission.ModuleKey`, `AppRole.ModuleKey`, `AppRole.TemplateKey`, `AppRole.TemplateVersion`, and `NavigationOverrides`.
+- Write new LlanSacco PostgreSQL migrations for these. Do not copy the template's migrations: the starting schemas differ.
+- Put new migrations in one folder per context. Today IAM and CheckOff migrations are split across two folders. Note this in the PR, without moving the old ones.
+
+### Phase 2: registries and seed data
+- Add `DeployedModuleManifest` with the modules above, and the page→module map for every LlanSacco page.
+- Port `ModuleImplementations`, `ModulePageBindings` and `ModuleDependencyGraph` unchanged, together with the optional role-template permissions from D6a.
+- Seed `ModuleDefinitions` with the table above, including dependencies.
+- Set `Permission.ModuleKey` for all 86 permissions from their context, using the mapping above. `control_plane.*` gets none.
+- Change every menu's `RequiredModule` from `core` to its real module.
+- Derive the catalogue from `MenuItemSeed` and `PermissionSeed`, as the template's `ModuleCatalogueSeed` does, and add the `iam-administrator` role template.
+- Seed the SACCO role templates from the appendix, each under its owner module, with version 1.
+- Retire the duplicate payroll permissions:
+  - Move existing `payroll.view` claims to `hr.payroll.view`.
+  - Move `payroll.manage` claims to `hr.payroll.run` only. The old permission also covered closing, which is now a separate person's job, so the migration lists the roles and users it changed for workspace administrators to review.
+  - Then deactivate both old permissions.
+- `Roles` enum: remove `Customer`, and add `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`. Before removing `Customer` from a workspace, the migration reports any users who hold it, and leaves the role in place for them.
+- Use lowercase module keys everywhere new. Matching stays case-insensitive, as in the template.
+- Add Membership to the IAM permission-context reference data; it is missing today.
+- Check the code dependencies between product areas against the table, and record any mismatch.
+
+### Phase 3: policy, without enforcement
+- Port `IEffectiveModulePolicy`, `EffectiveModuleAccess` and `EffectiveModulePolicy` unchanged. Expiry and dependency resolution come with them.
+- Make `TenantModuleResolver` wrap the policy, as in the template.
+- Data migration for existing workspaces, as decided in D1 and D2:
+  - assign modules;
+  - create the Tenant Administrator role with the available permissions;
+  - move existing workspace System Administrators to it.
+- Log, without refusing, any request that would be refused once enforcement is on. Run this way in development and staging until the log is empty for normal use.
+
+### Phase 4: enforcement
+- `PermissionAuthorizationHandler`: require an available permission plus its claim, as in the template. Remove the System Administrator bypass for workspace permissions (D2).
+- Add `[RequireModule]` and `ModuleAvailabilityMiddleware` to module controllers.
+- Navigation: `GetNavigationMenus`, `MenuVisibilityValidation` and `CreateMenu` use the policy.
+- Permission writes: `UpdateRolePermissions`, `UpdateUserPermissions`, `Create/Update/DeletePermission` and `IamDelegation.CanChangeRolesAsync` reject unavailable permissions.
+- `GetCurrentUser` returns only available permissions and pages. In Blazor, build page and module policies from the manifest.
+
+### Phase 5: workspace provisioning and administrator access
+- Port `TenantWorkspaceProvisioner`, `IWorkspaceAdministratorAccess`, `WorkspaceAdministratorAccess` and `WorkspaceAdministratorAccessWorker`, together with `RoleAccessRules`.
+- New workspaces get the essential modules and the Tenant Administrator role.
+- `InviteTenantAdministratorCommandHandler` assigns Tenant Administrator instead of System Administrator.
+- Provisioning applies the SACCO role templates of the enabled modules. Enabling a module applies its templates.
+- `TenantRoleProvisioner` stops creating 17 empty roles. Roles come from templates; existing roles are linked to them by name (D6).
+- Port the IAM "apply role template" endpoint and `RoleTemplateDialog`. Show workspace administrators when a newer template version is available.
+- Replace `AddTenantModuleCommandHandler` with the template's: it checks the manifest, the definition and dependencies, renews expired assignments, and grants the administrator the module's permissions.
+- `RemoveTenantModuleCommandHandler`: keep LlanSacco's session revocation on removal, and refuse to remove a module that another enabled module depends on.
+
+### Phase 6: Control Panel
+- Port the Modules and Module Catalogue pages and the `ModulesController`.
+- Replace the hard-coded list in `TenantModulesDialog` with the module definitions, showing dependencies and expiry.
+- Add the platform permissions for viewing and managing modules to the matching platform staff profiles.
+
+### Phase 7: tests and documentation
+- Port the template's tests and adapt them to LlanSacco modules:
+  - `PermissionAuthorizationHandlerTests`, `ModuleHierarchyTests`, `ModuleLifecycleTests`, `MenuVisibilityTests`;
+  - `ModuleRolloutTests`, `ModulePolicyMatrixTests`.
+- Add LlanSacco tests:
+  - for each module, a disabled module hides its menus and refuses its API with 403;
+  - Banking stops when Accounting or Membership is removed;
+  - an expired module stops;
+  - the existing-workspace migration keeps every current user's access (run it against a copy of the demo data);
+  - Checkoff stops when Loans is removed.
+  - Every SACCO role template uses only existing permissions of its module and dependencies, plus its optional permissions under D6a B.
+  - No template holds both halves of a maker-checker pair, counting its optional permissions. The pairs:
+    - `members.create` / `members.approve`
+    - `applications.create` / `applications.approve`
+    - `applications.approve` / `applications.disburse`
+    - `transactions.create` / `transactions.approve`
+    - `opening-balances.prepare` / `opening-balances.approve`
+    - `checkoff.prepare` / `checkoff.post`
+    - `dividends.manage` / `dividends.approve`
+    - `hr.payroll.run` / `hr.payroll.close`
+    - `employees.create` or `employees.edit` / `hr.payroll.run`
+  - The pairs live in one list in the test, so adding a pair is one line.
+  - Each D8 approval refuses the preparer.
+  - With Loans off, a Teller cannot record repayments. After switching Loans back on, the Teller can again, without anyone re-applying the role.
+  - Applying a template to an existing role only adds permissions.
+- Update the existing tests that assume System Administrator passes everything, or that menus need only `core`, and say why in each PR.
+- Add `docs/architecture/module-rollout.md` for LlanSacco, link it from `AGENTS.md`, and record any deviation from the template there.
+
+## Verification before each merge
+
+Run the repository's CI checks locally:
+- the build;
+- unit, architecture and integration tests;
+- `scripts/check-package-policy.ps1`.
+
+From phase 3 on, also sign in on the local stack as:
+- a platform operator;
+- a workspace administrator;
+- a teller-type user.
+
+Then confirm their menus and the API for each case:
+- every module on;
+- Banking off;
+- an expired module.
+
+## Risks
+
+- **Optional permissions widening a role unexpectedly.** Enabling a module adds its optional permissions to existing template roles. Mitigation: the Control Panel's module dialog lists the roles that will gain permissions before the operator confirms.
+- **Role templates granting too much.** A wrong draft gives staff access they should not have. Mitigation: review the appendix against SACCO practice, the segregation tests, and no automatic application to existing workspaces.
+
+- **Administrators losing access on deployment (D2).** Mitigation: the phase 3 migration, the log-only period, and the phase 7 migration test against real-shaped data.
+- **Wrong dependencies.** A module could end up switched off because of a dependency that isn't real. Mitigation: the dependency check in phase 2, and the "would be refused" log in phase 3.
+- **Size.** In the template, the module system is about 84 source files (about 3,100 lines), plus migrations and about 790 lines of tests. LlanSacco needs most of it, plus its data migration. Expect ten pull requests:
+  - one in StarterTemplate (D6a);
+  - two LlanSacco preparation PRs (D8, and D7's Banking → Loans references);
+  - seven phases.
+- **Data clean slate later.** LlanSacco keeps one demo tenant until it is verified. The data migration must handle that tenant correctly, and also any further tenants created before the move.
+
+## Template sources
+
+Paths in `E:\Repos\StarterTemplate`:
+- Entities: `src/Backend/Domain/ST.Domain/Features/ControlPlane/Modules/Entities/`.
+- Registries: `src/Shared/ST.SharedKernel/Features/ControlPlane/Modules/DeployedModuleManifest.cs`, `src/Backend/Application/ST.Application/Features/ControlPlane/Modules/`.
+- Policy: `src/Backend/Infrastructure/ST.Infrastructure/Features/ControlPlane/Modules/EffectiveModulePolicy.cs`.
+- Enforcement: `src/Backend/Api/ST.Api/Common/Authorization/PermissionAuthorizationHandler.cs`, `src/Backend/Api/ST.Api/Middleware/ModuleAvailabilityMiddleware.cs`.
+- Administrator access: `src/Backend/Infrastructure/ST.Infrastructure/Features/ControlPlane/Provisioning/`, `src/Backend/Application/ST.Application/Features/IAM/Users/RoleAccessRules.cs`, `src/Backend/Infrastructure/ST.Infrastructure/Features/IAM/Authorization/IamDelegation.cs`.
+- Seeds: `src/Backend/Persistence/ST.Persistence/Features/ControlPlane/EntityConfigurations/ModuleCatalogueSeed.cs`, `ModuleDefinitionConfiguration.cs`.
+- Control Panel: `src/Backend/Api/ST.Api/Features/ControlPlane/Modules/Controllers/ModulesController.cs`, `src/Frontend/Web/ST.UI.Blazor/Features/ControlPlane/Modules/Pages/`.
+- Docs: `docs/architecture/module-rollout.md`.
+- Tests: `tests/ST.Tests.Unit/` (module, menu and authorization tests), `tests/ST.Tests.Integration/ControlPlane/ModuleRolloutTests.cs`, `ModulePolicyMatrixTests.cs`.
+
+## Appendix: SACCO role templates
+
+Agreed draft, to be seeded in phase 2. Permissions are LlanSacco's existing keys.
+
+How to read the table:
+- **Owner module:** the module the template belongs to. Its required permissions come from that module and its dependencies.
+- **Optional:** used only while their module is enabled (D6a).
+- **Checks:** where the role approves someone else's work. D8 makes sure that someone is never the approver themself.
+
+Prefix → module, for the less obvious keys:
+- `checkoff.` → `checkoff`
+- `opening-balances.` → `cutover`
+- `dividends.`, `banking-`, `teller-tills.`, `vault-transfers.` → `banking`
+- `products.`, `applications.`, `collections.`, `repayments.` → `loans`
+- `departments.`, `employees.`, `hr.payroll.` → `hr`
+- `transactions.`, `gl-mappings.`, `accounting-integrations.`, `financial-years.` → `accounting`
+
+| Role | Owner module | Permissions | Optional | Checks |
+|---|---|---|---|---|
+| Tenant Administrator (`iam-administrator`) | `iam` | Every available workspace permission (template behaviour). Exempt from the segregation test. Give it only to the administrator. | — | — |
+| Employee | `core` | None: signs in and sees the dashboard. | — | — |
+| Membership Officer | `membership` | `members.view`, `members.create`, `members.edit` | — | — |
+| Branch Manager | `banking` | `members.view`, `members.approve`, `banking-accounts.view`, `banking-products.view`, `teller-tills.manage`, `vault-transfers.create`, `transactions.view` | `applications.view`, `collections.view` | Approves standard member applications. |
+| Compliance Officer | `membership` | `members.view` | `banking-accounts.view`, `applications.view`, `transactions.view` | Read access now. Escalated approvals come with the follow-up workflow. |
+| Teller | `banking` | `members.view`, `banking-accounts.view`, `banking-transactions.post` | `repayments.create` | — |
+| FOSA Officer | `banking` | `members.view`, `banking-products.view`, `banking-accounts.view`, `banking-accounts.open`, `banking-transactions.post` | — | — |
+| Operations Manager | `banking` | `members.view`, `banking-products.view`, `banking-products.manage`, `banking-accounts.view`, `teller-tills.manage` | `products.view`, `products.manage` | — |
+| Credit Officer | `loans` | `members.view`, `products.view`, `applications.view`, `applications.create`, `collections.view`, `banking-accounts.view` | — | — |
+| Credit Committee | `loans` | `members.view`, `products.view`, `applications.view`, `applications.approve` | — | Approves loans. |
+| Loan Disbursement Officer | `loans` | `applications.view`, `applications.disburse`, `banking-accounts.view` | — | Releases approved loans (never their own approval). |
+| Collections Officer | `loans` | `members.view`, `applications.view`, `collections.view`, `collections.manage`, `repayments.create` | — | — |
+| Accountant | `accounting` | `transactions.view`, `transactions.create`, `gl-mappings.view`, `gl-mappings.manage`, `accounting-integrations.view`, `accounting-integrations.retry` | `checkoff.view`, `checkoff.prepare`, `opening-balances.view`, `opening-balances.prepare`, `dividends.view`, `dividends.manage` | — |
+| Finance Manager (new) | `accounting` | `transactions.view`, `transactions.approve`, `financial-years.close`, `gl-mappings.view`, `accounting-integrations.view` | `opening-balances.view`, `opening-balances.approve`, `checkoff.view`, `checkoff.post`, `dividends.view`, `hr.payroll.view` | Approves journals and opening balances, posts checkoff, closes the year. |
+| Treasurer | `banking` | `transactions.view`, `dividends.view`, `banking-accounts.view` | `applications.view`, `collections.view`, `checkoff.view` | Board oversight, read-only. |
+| Board Member | `banking` | `dividends.view`, `dividends.approve`, `transactions.view` | `applications.view` | Approves dividends. |
+| Auditor | `accounting` | `transactions.view`, `gl-mappings.view`, `accounting-integrations.view` | `members.view`, `banking-products.view`, `banking-accounts.view`, `dividends.view`, `products.view`, `applications.view`, `collections.view`, `checkoff.view`, `opening-balances.view`, `employees.view`, `hr.payroll.view` | Read-only everywhere. |
+| HR Officer (new) | `hr` | `departments.view`, `departments.create`, `departments.edit`, `departments.delete`, `employees.view`, `employees.create`, `employees.edit`, `employees.delete` | — | — |
+| Payroll Officer (new) | `hr` | `employees.view`, `hr.payroll.view`, `hr.payroll.run` | — | — |
+| Payroll Approver (new) | `hr` | `employees.view`, `hr.payroll.view`, `hr.payroll.close`, `hr.payroll.settings` | — | Approves and closes payroll. |
+
+Where salary payments go: paying salaries and posting them to the ledger stay in Accounting. The Accountant records them, and the Finance Manager approves.
+
+Out of scope here, to follow:
+- **Compliance escalation.** Route high-risk member applications to Compliance instead of the branch: politically exposed persons, watch-list or sanctions hits, corporate members.
+- **Member self-service.** A Member role limited to the member's own records, with a member portal.
+- **Employee self-service.** Own payslips and leave. LlanSacco has no permission for this yet.

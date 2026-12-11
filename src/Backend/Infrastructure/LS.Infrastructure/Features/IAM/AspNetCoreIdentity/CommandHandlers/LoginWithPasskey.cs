@@ -119,7 +119,7 @@ internal sealed class LoginWithPasskey(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                ServiceLogDefinitions.LogPasskeyAssertionException(logger, user.UserName ?? "username", ex);
+                ServiceLogDefinitions.LogPasskeyAssertionException(logger, user.Id, ex);
                 return AppResponses.Failure<LoginResponse>("Passkey validation failed.");
             }
 

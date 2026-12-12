@@ -2,7 +2,7 @@ using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.GuarantorReservations.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
-using LS.SharedKernel.Features.Loans.Guarantors.Events;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Events;
 using MediatR;
 using LS.Application.Contracts.Interfaces.Common;
 

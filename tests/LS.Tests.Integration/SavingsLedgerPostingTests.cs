@@ -16,7 +16,9 @@ using LS.Application.Features.Banking.Ledger.Commands;
 using LS.Application.Features.Banking.Ledger.Queries;
 using LS.Application.Features.Banking.Savings.Commands;
 using LS.Application.Features.Banking.Settings.Commands;
+using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Application.Features.Loans.Contracts.Interfaces;
+using LS.Application.Features.Loans.Contracts.Implementations;
 using LS.Application.Features.Loans.LoanProducts;
 using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.SharedKernel.Dtos.Common;
@@ -1250,6 +1252,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var loans = Substitute.For<ILoanOwnershipQueries>();
         loans.HasOpenLoanAsync(default, default, default).ReturnsForAnyArgs(_ => _hasLoan);
         services.AddSingleton(loans);
+        services.AddScoped<ISavingsClosureCheck, OpenLoanSavingsClosureCheck>();
         var members = Substitute.For<IMemberDirectory>();
         members.CanPayInAsync(default, default, default).ReturnsForAnyArgs(_ => _canPayIn);
         members.GetNonResidentsAsync(default, default).ReturnsForAnyArgs(_ => _nonResidents);

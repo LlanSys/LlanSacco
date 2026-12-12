@@ -1,5 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.Loans.Contracts.Interfaces;
+using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings.Entities;
 using LS.Domain.Features.Banking.Savings.Enums;
@@ -20,7 +20,7 @@ public sealed record CloseSavingsAccountCommand(Guid AccountId, CloseSavingsAcco
 
 internal sealed class CloseSavingsAccountCommandHandler(
     IBankingUnitOfWork unitOfWork,
-    ILoanOwnershipQueries loans,
+    IEnumerable<ISavingsClosureCheck> closureChecks,
     IContextEventPublisher<IBankingUnitOfWork> publisher,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider) : IRequestHandler<CloseSavingsAccountCommand, AppResponse<decimal>>
@@ -63,9 +63,14 @@ internal sealed class CloseSavingsAccountCommandHandler(
                 AppError.BusinessRule("Part of the balance guarantees a loan. Release the guarantee before closing the account."));
         }
 
-        if (await loans.HasOpenLoanAsync(tenantId, account.MemberId, cancellationToken).ConfigureAwait(false))
+        foreach (var check in closureChecks)
         {
-            return AppResponses.Failure<decimal>(AppError.BusinessRule("The member has a loan that is not fully repaid."));
+            var blocker = await check.FindBlockerAsync(tenantId, account.MemberId, cancellationToken).ConfigureAwait(false);
+
+            if (blocker is not null)
+            {
+                return AppResponses.Failure<decimal>(AppError.BusinessRule(blocker));
+            }
         }
 
         var product = await unitOfWork.SavingsProductRepository

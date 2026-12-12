@@ -1,7 +1,7 @@
 using LS.Application.Features.Banking.GuarantorReservations.Commands;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Contracts.Implementations.Common;
-using LS.SharedKernel.Features.Loans.Guarantors.Events;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Events;
 using MassTransit;
 using MediatR;
 using Microsoft.Extensions.Logging;

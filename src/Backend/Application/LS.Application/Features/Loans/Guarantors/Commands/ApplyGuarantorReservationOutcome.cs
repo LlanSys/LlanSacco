@@ -6,7 +6,7 @@ using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
-using LS.SharedKernel.Features.Loans.Guarantors.Events;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Events;
 using MediatR;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;

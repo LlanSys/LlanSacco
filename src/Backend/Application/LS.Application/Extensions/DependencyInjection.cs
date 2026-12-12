@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<IMemberFundsQueries, MemberFundsQueries>();
         services.AddScoped<ICheckoffDepositTargets, CheckoffDepositTargets>();
         services.AddScoped<ILoanOwnershipQueries, LoanOwnershipQueries>();
+        services.AddScoped<LS.Application.Features.Banking.Contracts.Interfaces.ISavingsClosureCheck, LS.Application.Features.Loans.Contracts.Implementations.OpenLoanSavingsClosureCheck>();
         services.AddScoped<IServiceManager, ServiceManager>();
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.IPostedJournals, PostedJournals>();

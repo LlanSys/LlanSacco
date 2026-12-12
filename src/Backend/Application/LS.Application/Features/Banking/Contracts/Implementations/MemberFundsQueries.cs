@@ -3,7 +3,7 @@ using LS.Application.Features.Banking.Contracts.Dtos;
 using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Application.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Contracts;
-using LS.SharedKernel.Features.Loans.Dtos;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Dtos;
 
 namespace LS.Application.Features.Banking.Contracts.Implementations;
 

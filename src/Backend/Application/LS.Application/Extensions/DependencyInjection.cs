@@ -8,6 +8,8 @@ using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.Services;
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Contracts.Implementations.Common;
+using LS.Application.Features.HR.Departments.Contracts.Implementations;
+using LS.Application.Features.HR.Departments.Contracts.Interfaces;
 using LS.Application.Features.HR.Employees.Contracts.Implementations;
 using LS.Application.Features.HR.Employees.Contracts.Interfaces;
 using LS.Application.Features.Membership.Contracts.Interfaces;
@@ -66,6 +68,7 @@ public static class DependencyInjection
 
 
         services.AddScoped<IEmployeeNumberGenerator, EmployeeNumberGenerator>();
+        services.AddScoped<IDepartmentDirectory, DepartmentDirectory>();
         services.AddScoped<IMemberNumberGenerator, MemberNumberGenerator>();
         services.AddScoped<ICurrentMemberResolver, CurrentMemberResolver>();
         services.AddScoped<IMemberDirectory, MemberDirectory>();

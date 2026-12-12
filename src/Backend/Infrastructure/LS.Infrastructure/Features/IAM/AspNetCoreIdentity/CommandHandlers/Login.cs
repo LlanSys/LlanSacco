@@ -45,6 +45,9 @@ internal sealed class Login(
     // email is personal data and is never logged.
     private const string NoAccount = "none";
 
+    // One answer for an unknown account and a wrong password, so the response does not tell which one it was.
+    private const string InvalidCredentials = "Invalid user name, email or password.";
+
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
     private readonly MfaSettings _mfaSettings = mfaSettings.Value;
 
@@ -56,14 +59,12 @@ internal sealed class Login(
 
         try
         {
-            user = await userManager.Users
-                .FirstOrDefaultAsync(u => u.UserName == loginRequest.UserName, cancellationToken)
-                .ConfigureAwait(false);
+            user = await FindAccountAsync(loginRequest.UserName, cancellationToken).ConfigureAwait(false);
 
             if (user == null)
             {
                 ServiceLogDefinitions.LogSignInUnknownAccount(logger);
-                return AppResponses.Failure<LoginResponse>("Invalid User Name or password.");
+                return AppResponses.Failure<LoginResponse>(InvalidCredentials);
             }
 
             if (!user.IsActive || user.IsDeleted)
@@ -80,7 +81,8 @@ internal sealed class Login(
                 return AppResponses.Failure<LoginResponse>("Please confirm your email before logging in.");
             }
 
-            // Check credentials without issuing a cookie before persistence commits.
+            // Check credentials without issuing a cookie before persistence commits. The check, lockout and
+            // failed-attempt count apply to the account found above, whether a user name or an email was typed.
             var signInResult = await signInManager
                 .CheckPasswordSignInAsync(user, loginRequest.Password, true)
                 .ConfigureAwait(false);
@@ -100,7 +102,7 @@ internal sealed class Login(
             if (!signInResult.Succeeded && !signInResult.RequiresTwoFactor)
             {
                 ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "wrong password");
-                return AppResponses.Failure<LoginResponse>("Invalid login attempt.");
+                return AppResponses.Failure<LoginResponse>(InvalidCredentials);
             }
 
             var twoFactorEnabled = await userManager.GetTwoFactorEnabledAsync(user).ConfigureAwait(false);
@@ -294,6 +296,40 @@ internal sealed class Login(
             ServiceLogDefinitions.LogLoginError(logger, user?.Id ?? NoAccount, ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Finds the account for what was typed in "Username or email": an exact user name first (ignoring case),
+    /// otherwise an email (ignoring case). The workspace query filter still applies. If the email belongs to more
+    /// than one visible account, no account is returned, so the sign-in fails rather than reach the wrong account.
+    /// </summary>
+    private async Task<AppUser?> FindAccountAsync(string? typed, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(typed))
+        {
+            return null;
+        }
+
+        var normalizedName = userManager.NormalizeName(typed.Trim());
+        var byUserName = await userManager.Users
+            .Where(u => u.NormalizedUserName == normalizedName)
+            .Take(2)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (byUserName.Count > 0)
+        {
+            return byUserName.Count == 1 ? byUserName[0] : null;
+        }
+
+        var normalizedEmail = userManager.NormalizeEmail(typed.Trim());
+        var byEmail = await userManager.Users
+            .Where(u => u.NormalizedEmail == normalizedEmail)
+            .Take(2)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return byEmail.Count == 1 ? byEmail[0] : null;
     }
 
     private bool IsMfaEnrollmentRequired(bool twoFactorEnabled, IEnumerable<string> roles)

@@ -60,10 +60,11 @@
                       FixedHeader="true"
                       RowsPerPage="50"
                       Height="calc(100vh - 25rem)"
-                      Style="min-width: 900px;"
+                      Style="min-width: 1040px;"
                       Breakpoint="Breakpoint.None">
                 <HeaderContent>
                     <MudTh Style="width: 15rem;">Name</MudTh>
+                    <MudTh>Customer Reference</MudTh>
                     <MudTh>Hostname</MudTh>
                     <MudTh>Stamp</MudTh>
                     <MudTh Style="width: 10rem;">Status</MudTh>
@@ -71,6 +72,7 @@
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Name">@context.DisplayName</MudTd>
+                    <MudTd DataLabel="Customer Reference">@(context.CustomerReference ?? "-")</MudTd>
                     <MudTd DataLabel="Hostname">@context.HostName</MudTd>
                     <MudTd DataLabel="Stamp">@context.DeploymentStampId</MudTd>
                     <MudTd DataLabel="Status">

@@ -9,4 +9,12 @@ namespace LS.Persistence.Features.ControlPlane.Tenants.Repositories;
 
 public class TenantRepository(ControlPlaneDBContext context) : Repository<Tenant>(context), ITenantRepository
 {
+    private readonly ControlPlaneDBContext _context = context;
+
+    public async Task<long> NextCustomerNumberAsync(CancellationToken cancellationToken)
+    {
+        var numbers = await _context.Database.SqlQueryRaw<long>("SELECT nextval('\"CustomerNumbers\"') AS \"Value\"").ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return numbers.Single();
+    }
 }

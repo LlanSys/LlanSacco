@@ -61,6 +61,7 @@ public class RemoveTenantModuleCommandHandler(
             DisplayName = tenant.DisplayName,
             HostName = tenant.HostName,
             ContactEmail = tenant.ContactEmail,
+            CustomerReference = tenant.CustomerReference,
             MaxUsers = tenant.MaxUsers,
             SubscriptionTier = tenant.SubscriptionTier.ToDisplayString(),
             Status = tenant.Status.ToDisplayString(),

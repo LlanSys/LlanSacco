@@ -30,6 +30,7 @@ LlanSacco should separate SaaS control-plane concerns from product data-plane co
 The control plane owns tenant and deployment metadata:
 
 - Tenant ID, display name, hostnames, status, and isolation tier.
+- Customer reference: the vendor's own number for the customer (one per legal entity). Enter the same reference on that customer's workspaces in every product to match records and invoices. Every customer workspace has one: it is generated for a new customer, or entered for a customer who already uses another product. It reads as product, year joined, number and check digits (`LS02-26-00042-92`): the product is the one the customer first joined, written as its product code: the namespace prefix and a two-digit number from the [product list](../development/product-codes.md) that is never reused. The number comes from a database sequence and is never reused. The same customer keeps its reference in other products, so it may repeat within a product, and never grants access. Only platform staff see or edit it. The platform host workspace has none.
 - Deployment stamp ID and target resource group.
 - Database provider and connection resolution strategy.
 - Key Vault URI and storage/cache/messaging provider choices.

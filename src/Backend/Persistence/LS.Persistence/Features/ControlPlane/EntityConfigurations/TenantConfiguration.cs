@@ -28,6 +28,9 @@ internal class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(x => x.ContactEmail)
             .HasMaxLength(256);
 
+        builder.Property(x => x.CustomerReference)
+            .HasMaxLength(64);
+
         builder.Property(x => x.DedicatedFrontendOrigin)
             .HasMaxLength(512);
 
@@ -73,7 +76,7 @@ internal class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         // Seed default tenant using the DefaultTenantId
         builder.HasData(new Tenant
         {
-            Id = Guid.Parse("0194f700-0000-7000-8000-000000000001"),
+            Id = Tenant.PlatformTenantId,
             Identifier = "default",
             DisplayName = "Default Tenant",
             HostName = "localhost",

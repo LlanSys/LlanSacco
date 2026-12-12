@@ -1,7 +1,7 @@
+using LS.Application.Features.HR.Departments.Contracts.Interfaces;
 using LS.Application.Features.IAM.Users.Queries;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Persistence.Features.IAM.DataContext;
-using LS.Persistence.Features.HR.DataContext;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using MediatR;
@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.QueryHandlers;
 
-internal sealed class GetAdminRoles(RoleManager<AppRole> roleManager, IamDBContext context, HrDBContext hrContext)
+internal sealed class GetAdminRoles(RoleManager<AppRole> roleManager, IamDBContext context, IDepartmentDirectory departmentDirectory)
     : IRequestHandler<GetAdminRolesQuery, AppResponse<IReadOnlyList<AdminRoleListResponse>>>
 {
     public async Task<AppResponse<IReadOnlyList<AdminRoleListResponse>>> Handle(GetAdminRolesQuery request, CancellationToken cancellationToken)
@@ -34,11 +34,7 @@ internal sealed class GetAdminRoles(RoleManager<AppRole> roleManager, IamDBConte
             .Distinct()
             .ToList();
 
-        var departments = await hrContext.Departments
-            .AsNoTracking()
-            .Where(department => departmentIds.Contains(department.Id))
-            .ToDictionaryAsync(static department => department.Id, static department => department.Name, cancellationToken)
-            .ConfigureAwait(false);
+        var departments = await departmentDirectory.GetNamesAsync(departmentIds, cancellationToken).ConfigureAwait(false);
 
         var result = roles
             .Select(role => new AdminRoleListResponse(

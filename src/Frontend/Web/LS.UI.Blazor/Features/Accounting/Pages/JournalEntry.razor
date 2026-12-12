@@ -9,37 +9,65 @@
 
 <PageTitle>New Journal Entry</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-4">New Journal Entry</MudText>
+<MudText Typo="Typo.h5"
+         Class="mb-4">New Journal Entry</MudText>
 
-<MudButton Variant="Variant.Text" Href="/accounting" Class="px-0 mb-3" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
 
-<MudPaper Class="pa-4 mb-4" Elevation="1">
+<MudPaper Class="pa-4 mb-4"
+          Elevation="1">
     <MudGrid>
-        <MudItem xs="12" md="4">
-            <MudTextField @bind-Value="ReferenceNumber" Label="Reference Number" Required="true" />
+        <MudItem xs="12"
+                 md="4">
+            <MudTextField @bind-Value="ReferenceNumber"
+                          Label="Reference Number"
+                          Required="true" />
         </MudItem>
-        <MudItem xs="12" md="4">
-            <MudDatePicker Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Date="TransactionDate" Label="Transaction Date" Required="true" />
+        <MudItem xs="12"
+                 md="4">
+            <MudDatePicker Margin="Margin.Dense"
+                           Variant="Variant.Outlined"
+                           @bind-Date="TransactionDate"
+                           Label="Transaction Date"
+                           Required="true" />
         </MudItem>
-        <MudItem xs="12" md="4">
-            <MudTextField @bind-Value="Description" Label="Description" Required="true" />
+        <MudItem xs="12"
+                 md="4">
+            <MudTextField @bind-Value="Description"
+                          Label="Description"
+                          Required="true" />
         </MudItem>
     </MudGrid>
 </MudPaper>
 
-<MudText Typo="Typo.h6" Class="mb-4">Lines</MudText>
+<MudText Typo="Typo.h6"
+         Class="mb-4">Lines</MudText>
 
-<MudTable Items="Entries" Hover="true" Breakpoint="Breakpoint.Sm" Dense="true" Elevation="1">
+<MudTable Items="Entries"
+          Hover="true"
+          Breakpoint="Breakpoint.Sm"
+          Dense="true"
+          Elevation="1">
     <HeaderContent>
         <MudTh>Account</MudTh>
         <MudTh>Debit</MudTh>
         <MudTh>Credit</MudTh>
         <MudTh>Description</MudTh>
-        <MudTh></MudTh>
+        <MudTh>
+        </MudTh>
     </HeaderContent>
     <RowTemplate>
         <MudTd DataLabel="Account">
-            <MudSelect Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Value="context.AccountId" Placeholder="Select Account" Strict="true" Required="true">
+            <MudSelect Margin="Margin.Dense"
+                       Variant="Variant.Outlined"
+                       @bind-Value="context.AccountId"
+                       Placeholder="Select Account"
+                       Strict="true"
+                       Required="true">
                 @if (Accounts != null)
                 {
                     @foreach (var acc in Accounts)
@@ -50,40 +78,68 @@
             </MudSelect>
         </MudTd>
         <MudTd DataLabel="Debit">
-            <MudNumericField Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Value="context.Debit" Min="0" HideSpinButtons="true" />
+            <MudNumericField Margin="Margin.Dense"
+                             Variant="Variant.Outlined"
+                             @bind-Value="context.Debit"
+                             Min="0"
+                             HideSpinButtons="true" />
         </MudTd>
         <MudTd DataLabel="Credit">
-            <MudNumericField Margin="Margin.Dense" Variant="Variant.Outlined" @bind-Value="context.Credit" Min="0" HideSpinButtons="true" />
+            <MudNumericField Margin="Margin.Dense"
+                             Variant="Variant.Outlined"
+                             @bind-Value="context.Credit"
+                             Min="0"
+                             HideSpinButtons="true" />
         </MudTd>
         <MudTd DataLabel="Description">
             <MudTextField @bind-Value="context.Description" />
         </MudTd>
         <MudTd>
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => RemoveLine(context))" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                           Color="Color.Error"
+                           OnClick="@(() => RemoveLine(context))" />
         </MudTd>
     </RowTemplate>
     <FooterContent>
         <MudTFootRow>
-            <MudTd><strong>Totals</strong></MudTd>
-            <MudTd><strong>@TotalDebit.ToString("N2")</strong></MudTd>
-            <MudTd><strong>@TotalCredit.ToString("N2")</strong></MudTd>
-            <MudTd></MudTd>
-            <MudTd></MudTd>
+            <MudTd>
+                <strong>Totals</strong>
+            </MudTd>
+            <MudTd>
+                <strong>@TotalDebit.ToString("N2")</strong>
+            </MudTd>
+            <MudTd>
+                <strong>@TotalCredit.ToString("N2")</strong>
+            </MudTd>
+            <MudTd>
+            </MudTd>
+            <MudTd>
+            </MudTd>
         </MudTFootRow>
     </FooterContent>
 </MudTable>
 
-<MudButton Variant="Variant.Outlined" Class="mt-4 me-2" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddLine">Add Line</MudButton>
+<MudButton Variant="Variant.Outlined"
+           Class="mt-4 me-2"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.Add"
+           OnClick="AddLine">Add Line</MudButton>
 
-<MudButton Variant="Variant.Outlined" Class="mt-4" Color="Color.Primary" OnClick="Submit" Disabled="@(IsSubmitting || TotalDebit != TotalCredit || TotalDebit == 0 || string.IsNullOrWhiteSpace(ReferenceNumber))" StartIcon="@Icons.Material.Filled.Publish">
+<MudButton Variant="Variant.Filled"
+           Class="mt-4"
+           Color="Color.Success"
+           OnClick="Submit"
+           Disabled="@(IsSubmitting || TotalDebit != TotalCredit || TotalDebit == 0 || string.IsNullOrWhiteSpace(ReferenceNumber))"
+           StartIcon="@Icons.Material.Filled.Publish">
     @if (IsSubmitting)
     {
-        <MudProgressCircular Class="ms-n1" Indeterminate="true"/>
-        <MudText Class="ms-2">Posting...</MudText>
+        <MudProgressCircular Class="ms-n1"
+                             Indeterminate="true" />
+        <MudText Class="ms-2">Submitting...</MudText>
     }
     else
     {
-        <MudText>Post Journal</MudText>
+        <MudText>Submit For Approval</MudText>
     }
 </MudButton>
 
@@ -142,11 +198,11 @@
         
         var confirm = await Swal.FireAsync(new SweetAlertOptions
         {
-            Title = "Post Journal?",
-            Text = $"Are you sure you want to post this journal entry for {TotalDebit:N2}?",
-            Icon = SweetAlertIcon.Warning,
+            Title = "Submit Journal?",
+            Text = $"This journal for {TotalDebit.ToKes()} will wait for another user to approve it before it is posted.",
+            Icon = SweetAlertIcon.Question,
             ShowCancelButton = true,
-            ConfirmButtonText = "Yes, post it!",
+            ConfirmButtonText = "Submit for approval",
             CancelButtonText = "Cancel"
         });
 
@@ -172,15 +228,15 @@
                 }).ToList()
             };
 
-            var response = await FinanceService.PostJournalAsync(request);
+            var response = await FinanceService.SubmitJournalAsync(request);
             if (response.IsSuccess)
             {
-                Snackbar.Add("Journal posted successfully!", Severity.Success);
-                NavigationManager.NavigateTo("/accounting/trial-balance");
+                Snackbar.Add("Journal submitted. It will be posted once another user approves it.", Severity.Success);
+                NavigationManager.NavigateTo("/accounting");
             }
             else
             {
-                Snackbar.Add(response.Error?.Message ?? "Failed to post journal", Severity.Error);
+                Snackbar.Add(response.Error?.Message ?? "The journal could not be submitted.", Severity.Error);
             }
         }
         catch (Exception ex)

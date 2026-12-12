@@ -11,13 +11,39 @@ namespace LS.Application.Features.Accounting.Services;
 
 public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider tenantProvider) : ILedgerService
 {
-    public async Task<AppResponse<Guid>> PostJournalAsync(
+    public Task<AppResponse<Guid>> PostJournalAsync(
         string referenceNumber,
         string description,
         DateTimeOffset transactionDate,
         IEnumerable<CreateJournalEntryRequest> entries,
         string createdBy,
         CancellationToken cancellationToken = default)
+        => SaveJournalAsync(
+            referenceNumber, description, transactionDate, entries, createdBy, JournalStatus.Posted, cancellationToken);
+
+    public Task<AppResponse<Guid>> SubmitJournalAsync(
+        string referenceNumber,
+        string description,
+        DateTimeOffset transactionDate,
+        IEnumerable<CreateJournalEntryRequest> entries,
+        string createdBy,
+        CancellationToken cancellationToken = default)
+        => SaveJournalAsync(
+            referenceNumber, description, transactionDate, entries, createdBy, JournalStatus.PendingApproval, cancellationToken);
+
+    /// <summary>The message given when a journal is dated on or before the last locked day.</summary>
+    public static AppResponse<T> BooksLocked<T>(DateOnly lockedThrough)
+        => AppResponses.Failure<T>(AppError.BusinessRule(
+            $"The books are locked up to {lockedThrough:d MMMM yyyy}. Use a later date, or reopen the financial year."));
+
+    private async Task<AppResponse<Guid>> SaveJournalAsync(
+        string referenceNumber,
+        string description,
+        DateTimeOffset transactionDate,
+        IEnumerable<CreateJournalEntryRequest> entries,
+        string createdBy,
+        JournalStatus status,
+        CancellationToken cancellationToken)
     {
         var tenantId = tenantProvider.TenantId;
 
@@ -57,10 +83,16 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
 
         if (existing is not null)
         {
+            if (existing.Status == JournalStatus.Rejected)
+            {
+                return AppResponses.Conflict<Guid>("A rejected journal has this reference. Enter the corrected journal under a new reference.");
+            }
+
             var expected = lines.Select(e => (e.AccountId, e.BranchId, e.CostCenterId, e.Debit, e.Credit)).Order().ToArray();
             var actual = existing.Lines.Select(e => (e.AccountId, e.BranchId, e.CostCenterId, e.Debit, e.Credit)).Order().ToArray();
 
-            if (existing.Status != JournalStatus.Posted
+            // A repeat of the same entry returns the journal already there, posted or still awaiting approval.
+            if (!(existing.Status == status || (status == JournalStatus.PendingApproval && existing.Status == JournalStatus.Posted))
                 || existing.TransactionDate.UtcTicks / TimeSpan.TicksPerMicrosecond != transactionDate.UtcTicks / TimeSpan.TicksPerMicrosecond
                 || !actual.SequenceEqual(expected))
             {
@@ -123,7 +155,7 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
                 entry.CostCenterId));
         }
 
-        journal.Status = JournalStatus.Posted;
+        journal.Status = status;
         return await uow.ExecuteInTransactionAsync(() => SaveAsync(journal, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
@@ -133,10 +165,9 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
         await uow.LedgerLockRepository.HoldForPostingAsync(cancellationToken).ConfigureAwait(false);
         var lockedThrough = await uow.LedgerLockRepository.GetLockedThroughAsync(cancellationToken).ConfigureAwait(false);
 
-        if (KenyaTime.DateOf(journal.TransactionDate) <= lockedThrough)
+        if (lockedThrough is { } day && KenyaTime.DateOf(journal.TransactionDate) <= day)
         {
-            return AppResponses.Failure<Guid>(AppError.BusinessRule(
-                $"The books are locked up to {lockedThrough:d MMMM yyyy}. Use a later date, or reopen the financial year."));
+            return BooksLocked<Guid>(day);
         }
 
         await uow.JournalRepository.CreateAsync(journal, cancellationToken).ConfigureAwait(false);

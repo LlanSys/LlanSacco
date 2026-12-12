@@ -71,8 +71,9 @@
                              md="3">
                         <DashboardTile Icon="@Icons.Material.Filled.ReceiptLong"
                                        Value="@Stats.PendingTransactions.ToString("N0")"
-                                       Label="Pending Transactions"
-                                       Theme="warning" />
+                                       Label="Journals Awaiting Approval"
+                                       Theme="warning"
+                                       Href="@(AuthSession.HasPermission("transactions.approve") ? "/accounting/journals/pending" : null)" />
                     </MudItem>
                     <MudItem xs="12"
                              md="12">

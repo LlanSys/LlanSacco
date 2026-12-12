@@ -146,10 +146,10 @@ public class FinanceController(ISender sender) : BaseController
     }
 
     /// <summary>
-    /// Posts a new journal entry.
+    /// Submits a journal entry for approval. It is posted only when another user approves it.
     /// </summary>
     /// <param name="request">The journal entry details.</param>
-    /// <returns>The ID of the posted journal.</returns>
+    /// <returns>The ID of the journal awaiting approval.</returns>
     [HttpPost("journals")]
     [RequirePermission("transactions.create")]
     [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status200OK)]
@@ -158,6 +158,46 @@ public class FinanceController(ISender sender) : BaseController
     {
         var command = new CreateJournalCommand(request);
         var result = await sender.Send(command).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Gets the journals awaiting approval, oldest first.
+    /// </summary>
+    [HttpGet("journals/pending")]
+    [RequirePermission("transactions.approve")]
+    [ProducesResponseType(typeof(AppResponse<System.Collections.Generic.IReadOnlyList<PendingJournalResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPendingJournals()
+    {
+        var result = await sender.Send(new GetPendingJournalsQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Approves and posts a journal. The approver must not be the person who prepared it.
+    /// </summary>
+    [HttpPost("journals/{id:guid}/approve")]
+    [RequirePermission("transactions.approve")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ApproveJournal(Guid id)
+    {
+        var result = await sender.Send(new ApproveJournalCommand(id)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Rejects a journal awaiting approval, with a reason. The reviewer must not be the person who prepared it.
+    /// </summary>
+    [HttpPost("journals/{id:guid}/reject")]
+    [RequirePermission("transactions.approve")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RejectJournal(Guid id, [FromBody] RejectJournalRequest request)
+    {
+        var result = await sender.Send(new RejectJournalCommand(id, request.Reason)).ConfigureAwait(false);
         return HandleResponse(result);
     }
     /// <summary>

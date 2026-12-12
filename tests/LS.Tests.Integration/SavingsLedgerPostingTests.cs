@@ -26,6 +26,7 @@ using LS.Application.Features.Banking.Savings.Jobs;
 using LS.Application.Features.Banking.Shares.Commands;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
+using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Deposits.Entities;
 using LS.Domain.Features.Banking.Deposits.Enums;
@@ -47,6 +48,7 @@ using LS.Persistence.Features.Banking.DataContext;
 using LS.SharedKernel.Features.Accounting.Dtos;
 using LS.SharedKernel.Features.Banking.Deposits.Dtos;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
+using LS.SharedKernel.Features.Shared.Common.Enums;
 using LS.Tests.Integration.TestFixtures;
 using MassTransit;
 using MediatR;
@@ -78,6 +80,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
 
     private const string ActorId = "00000000-0000-0000-0000-000000000001";
+    private const string Approver = "00000000-0000-0000-0000-000000000003";
 
     public async Task InitializeAsync()
     {
@@ -161,6 +164,89 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(2025, years.NewestLockedYear);
         Assert.Empty(years.OpenYears);
         Assert.Equal([false, true, false], years.History.Select(change => change.IsReopening));
+    }
+
+    [Fact]
+    public async Task A_manual_journal_reaches_the_books_only_when_someone_else_approves_it()
+    {
+        var day = new DateOnly(2025, 6, 30);
+        var before = await ReportedCashAsync(day);
+        var submitted = await SubmitManuallyAsync("JV-APPROVE", At(day), 250);
+        Assert.True(submitted.IsSuccess, submitted.Error?.Message);
+        Assert.Equal(before, await ReportedCashAsync(day)); // awaiting approval: not in the books
+
+        var pending = Assert.Single((await SendAsync(new GetPendingJournalsQuery())).Data!);
+        Assert.Equal((submitted.Data, 250m, ActorId, true), (pending.Id, pending.Amount, pending.PreparedBy, pending.PreparedByYou));
+        Assert.Equal(["1010", "4300"], pending.Lines.Select(line => line.AccountCode));
+
+        var refused = await SendAsync(new ApproveJournalCommand(submitted.Data));
+        Assert.Equal(ErrorType.Forbidden, refused.Error?.Type);
+        Assert.Equal(JournalStatus.PendingApproval, await JournalStatusAsync(submitted.Data));
+
+        _actor = Approver;
+        Assert.False(Assert.Single((await SendAsync(new GetPendingJournalsQuery())).Data!).PreparedByYou);
+        var approved = await SendAsync(new ApproveJournalCommand(submitted.Data));
+        Assert.True(approved.IsSuccess, approved.Error?.Message);
+
+        Assert.Equal((before.Trial + 250, before.Sheet + 250), await ReportedCashAsync(day));
+        Assert.Empty((await SendAsync(new GetPendingJournalsQuery())).Data!);
+        Assert.Equal(ErrorType.Conflict, (await SendAsync(new ApproveJournalCommand(submitted.Data))).Error?.Type);
+
+        await using var scope = _services.CreateAsyncScope();
+        var journal = await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Journals.SingleAsync(j => j.Id == submitted.Data);
+        Assert.Equal((ActorId, Approver), (journal.CreatedBy, journal.ReviewedBy));
+    }
+
+    [Fact]
+    public async Task A_rejected_journal_keeps_its_reason_and_never_reaches_the_books()
+    {
+        var day = new DateOnly(2025, 6, 30);
+        var before = await ReportedCashAsync(day);
+        var submitted = await SubmitManuallyAsync("JV-REJECT", At(day), 400);
+
+        Assert.Equal(ErrorType.Forbidden, (await SendAsync(new RejectJournalCommand(submitted.Data, "My own mistake"))).Error?.Type);
+
+        _actor = Approver;
+        var rejected = await SendAsync(new RejectJournalCommand(submitted.Data, "Posted to the wrong income account."));
+        Assert.True(rejected.IsSuccess, rejected.Error?.Message);
+        Assert.Equal(ErrorType.Conflict, (await SendAsync(new ApproveJournalCommand(submitted.Data))).Error?.Type);
+
+        Assert.Equal(before, await ReportedCashAsync(day));
+        Assert.Empty((await SendAsync(new GetPendingJournalsQuery())).Data!);
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var journal = await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Journals.SingleAsync(j => j.Id == submitted.Data);
+            Assert.Equal(
+                (JournalStatus.Rejected, Approver, "Posted to the wrong income account."),
+                (journal.Status, journal.ReviewedBy, journal.RejectionReason));
+        }
+
+        _actor = ActorId;
+        Assert.Equal(ErrorType.Conflict, (await SubmitManuallyAsync("JV-REJECT", At(day), 400)).Error?.Type); // a new reference is needed
+    }
+
+    [Fact]
+    public async Task A_journal_awaiting_approval_holds_up_the_year_lock_and_is_refused_once_the_year_is_locked()
+    {
+        _now = At(new DateOnly(2026, 2, 1));
+        var submitted = await SubmitManuallyAsync("JV-LATE", At(new DateOnly(2025, 12, 31)));
+        Assert.True(submitted.IsSuccess, submitted.Error?.Message);
+        Assert.Contains("awaiting approval", (await LockAsync(2025)).Error!.Message, StringComparison.Ordinal);
+
+        // Locked all the same, as if the lock had been taken while the journal was being submitted.
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var accounting = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+            accounting.Add(new LedgerLock { TenantId = _tenantId, Year = 2025, LockedThrough = new DateOnly(2025, 12, 31), CreatedBy = ActorId });
+            await accounting.SaveChangesAsync();
+        }
+
+        _actor = Approver;
+        var refused = await SendAsync(new ApproveJournalCommand(submitted.Data));
+        Assert.Equal(ErrorType.BusinessRule, refused.Error?.Type);
+        Assert.Contains("locked", refused.Error!.Message, StringComparison.Ordinal);
+        Assert.Equal(JournalStatus.PendingApproval, await JournalStatusAsync(submitted.Data));
     }
 
     [Fact]
@@ -981,7 +1067,38 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private async Task PostIncomeAsync(string reference, decimal amount, DateOnly date) =>
         Assert.True(await PostManuallyAsync(reference, At(date), amount));
 
+    /// <summary>
+    /// A manual journal as staff enter it: one user submits it and another approves it. A repeat of a journal already
+    /// posted counts as posted.
+    /// </summary>
     private async Task<bool> PostManuallyAsync(string reference, DateTimeOffset moment, decimal amount = 10)
+    {
+        var submitted = await SubmitManuallyAsync(reference, moment, amount);
+
+        if (!submitted.IsSuccess)
+        {
+            return false;
+        }
+
+        if (await JournalStatusAsync(submitted.Data) == JournalStatus.Posted)
+        {
+            return true;
+        }
+
+        var preparer = _actor;
+        _actor = Approver;
+
+        try
+        {
+            return (await SendAsync(new ApproveJournalCommand(submitted.Data))).IsSuccess;
+        }
+        finally
+        {
+            _actor = preparer;
+        }
+    }
+
+    private async Task<AppResponse<Guid>> SubmitManuallyAsync(string reference, DateTimeOffset moment, decimal amount = 10)
     {
         Guid[] accounts;
 
@@ -994,13 +1111,22 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
                 .ToArrayAsync();
         }
 
-        return (await SendAsync(new CreateJournalCommand(new CreateJournalRequest
+        return await SendAsync(new CreateJournalCommand(new CreateJournalRequest
         {
             ReferenceNumber = reference,
             Description = "Manual entry",
             TransactionDate = moment,
             Entries = [new() { AccountId = accounts[0], Debit = amount }, new() { AccountId = accounts[1], Credit = amount }]
-        }))).IsSuccess;
+        }));
+    }
+
+    private async Task<JournalStatus> JournalStatusAsync(Guid journalId)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Journals
+            .Where(journal => journal.Id == journalId)
+            .Select(journal => journal.Status)
+            .SingleAsync();
     }
 
     /// <summary>Nothing the test did left the ledger different from members' balances.</summary>

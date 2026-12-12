@@ -16,7 +16,11 @@ internal interface IFinanceService
     Task<AppResponse<bool>> ReopenFinancialYearAsync(FinancialYearLockRequest request);
     Task<AppResponse<AccountingDashboardStatsResponse>> GetDashboardStatsAsync();
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<AccountResponse>>> GetAccountsAsync();
-    Task<AppResponse<Guid>> PostJournalAsync(CreateJournalRequest request);
+    /// <summary>Submits a journal; it is posted only when another user approves it.</summary>
+    Task<AppResponse<Guid>> SubmitJournalAsync(CreateJournalRequest request);
+    Task<AppResponse<System.Collections.Generic.IReadOnlyList<PendingJournalResponse>>> GetPendingJournalsAsync();
+    Task<AppResponse<bool>> ApproveJournalAsync(Guid journalId);
+    Task<AppResponse<bool>> RejectJournalAsync(Guid journalId, RejectJournalRequest request);
     Task<AppResponse<System.Collections.Generic.IEnumerable<AccountingIntegrationErrorResponse>>> GetIntegrationErrorsAsync(string? status = null);
     Task<AppResponse<bool>> RetryIntegrationEventAsync(Guid errorId);
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<LedgerAccountMappingResponse>>> GetLedgerAccountMappingsAsync();

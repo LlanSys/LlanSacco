@@ -17,7 +17,7 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -618,6 +618,17 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -653,6 +664,8 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.HasIndex("TenantId", "SourceBatchId")
                         .IsUnique()
                         .HasFilter("\"SourceBatchId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Status");
 
                     b.ToTable("Journals", "accounting");
 

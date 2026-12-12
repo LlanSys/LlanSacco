@@ -19,6 +19,14 @@ public class Journal : BaseEntity, IRetainedFinancialRecord
     /// <summary>The cutover batch that produced an opening journal; null for every other journal.</summary>
     public Guid? SourceBatchId { get; set; }
 
+    /// <summary>Who approved or rejected a journal entered by staff; null for system postings and pending journals.</summary>
+    public string? ReviewedBy { get; set; }
+
+    public DateTimeOffset? ReviewedAt { get; set; }
+
+    /// <summary>Why the reviewer rejected the journal; null unless it was rejected.</summary>
+    public string? RejectionReason { get; set; }
+
     public ICollection<JournalLine> Lines { get; set; } = new List<JournalLine>();
 
     public static Journal Create(

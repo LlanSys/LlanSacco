@@ -1,6 +1,7 @@
 using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
+using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Shared.ValueObjects;
 
 namespace LS.Application.Features.Accounting.Services;
@@ -42,6 +43,19 @@ public sealed class LedgerLocks(
         if (failed > 0)
         {
             problems.Add(new($"Transactions that failed to reach the ledger: {failed}.", Blocks: true));
+        }
+
+        // Once locked they could never be approved, so they are approved or rejected first.
+        var yearEnd = KenyaTime.EndOf(year.End);
+        var awaiting = await unitOfWork.JournalRepository
+            .CountAsync(
+                journal => journal.Status == JournalStatus.PendingApproval && journal.TransactionDate <= yearEnd,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (awaiting > 0)
+        {
+            problems.Add(new($"Journals awaiting approval in this year or before it: {awaiting}.", Blocks: true));
         }
 
         foreach (var check in checks)

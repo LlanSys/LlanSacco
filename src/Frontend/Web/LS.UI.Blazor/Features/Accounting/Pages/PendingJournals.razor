@@ -1,0 +1,293 @@
+@page "/accounting/journals/pending"
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@using CurrieTechnologies.Razor.SweetAlert2
+@inject IFinanceService FinanceService
+@inject ISnackbar Snackbar
+@inject SweetAlertService Swal
+@attribute [Authorize]
+
+<PageTitle>Journals Awaiting Approval</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h6">Journals Awaiting Approval</MudText>
+    @if (Journals != null)
+    {
+        <MudChip Variant="Variant.Outlined"
+                 T="string"
+                 Color="Color.Info">@Journals.Count</MudChip>
+    }
+</div>
+
+<MudAlert Severity="Severity.Info"
+          Dense="true"
+          Class="mb-4">
+    A journal reaches the books only when someone other than its preparer approves it.
+</MudAlert>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by reference or description..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@(Journals ?? [])"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<PendingJournalResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Reference</MudTh>
+                <MudTh>Description</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh Style="text-align: right">Amount</MudTh>
+                <MudTh>Submitted</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Reference">@context.ReferenceNumber</MudTd>
+                <MudTd DataLabel="Description">@context.Description</MudTd>
+                <MudTd DataLabel="Date">@context.TransactionDate.ToLocalTime().ToString("dd MMM yyyy")</MudTd>
+                <MudTd DataLabel="Amount"
+                       Style="text-align: right">@context.Amount.ToKes()</MudTd>
+                <MudTd DataLabel="Submitted">@context.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Status">
+                    @if (context.PreparedByYou)
+                    {
+                        <MudTooltip Text="You prepared this journal, so another user must approve or reject it.">
+                            <StatusChip Status="PendingApproval" />
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <StatusChip Status="PendingApproval" />
+                    }
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions CanView="true"
+                                     CanEdit="false"
+                                     CanDelete="false"
+                                     OnView="@(() => ToggleLines(context))"
+                                     ExtraActions="@(IsProcessing || context.PreparedByYou ? [] : ReviewActions)"
+                                     OnExtraAction="@(action => HandleActionAsync(context, action))" />
+                </MudTd>
+            </RowTemplate>
+            <ChildRowContent>
+                @if (_expanded.Contains(context.Id))
+                {
+                    <MudTr>
+                        <td colspan="7">
+                            <MudSimpleTable Dense="true"
+                                            Elevation="0"
+                                            Class="ma-2">
+                                <thead>
+                                    <tr>
+                                        <th>Account</th>
+                                        <th>Line Description</th>
+                                        <th style="text-align: right">Debit</th>
+                                        <th style="text-align: right">Credit</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var line in context.Lines)
+                                    {
+                                        <tr>
+                                            <td>@line.AccountCode @line.AccountName</td>
+                                            <td>@line.Description</td>
+                                            <td style="text-align: right">@(line.Debit == 0 ? "" : line.Debit.ToKes())</td>
+                                            <td style="text-align: right">@(line.Credit == 0 ? "" : line.Credit.ToKes())</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        </td>
+                    </MudTr>
+                }
+            </ChildRowContent>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(IsLoading ? "Loading journals..." : "No journals are awaiting approval.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="IsLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@code {
+    private const string ApproveAction = "Approve and post";
+    private const string RejectAction = "Reject";
+    private static readonly IReadOnlyList<string> ReviewActions = [ApproveAction, RejectAction];
+
+    private readonly HashSet<Guid> _expanded = [];
+    private MudTable<PendingJournalResponse>? _table;
+    private string _searchString = "";
+
+    private List<PendingJournalResponse>? Journals { get; set; }
+    private bool IsLoading { get; set; } = true;
+    private bool IsProcessing { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var response = await FinanceService.GetPendingJournalsAsync();
+            if (response.IsSuccess && response.Data != null)
+            {
+                Journals = [.. response.Data];
+            }
+            else
+            {
+                Snackbar.Add(response.Error?.Message ?? "The journals awaiting approval could not be loaded.", Severity.Error);
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private bool FilterFunc(PendingJournalResponse journal)
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return journal.ReferenceNumber.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || journal.Description.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ToggleLines(PendingJournalResponse journal)
+    {
+        if (!_expanded.Remove(journal.Id))
+        {
+            _expanded.Add(journal.Id);
+        }
+    }
+
+    private Task HandleActionAsync(PendingJournalResponse journal, string action)
+    {
+        return action switch
+        {
+            ApproveAction => ApproveAsync(journal),
+            RejectAction => RejectAsync(journal),
+            _ => Task.CompletedTask
+        };
+    }
+
+    private async Task ApproveAsync(PendingJournalResponse journal)
+    {
+        var result = await Swal.FireAsync(new SweetAlertOptions
+        {
+            Title = "Approve Journal?",
+            Text = $"Journal {journal.ReferenceNumber} for {journal.Amount.ToKes()} will be posted to the books.",
+            Icon = SweetAlertIcon.Question,
+            ShowCancelButton = true,
+            ConfirmButtonText = "Approve and post",
+            CancelButtonText = "Cancel"
+        });
+
+        if (!result.IsConfirmed)
+        {
+            return;
+        }
+
+        IsProcessing = true;
+        try
+        {
+            var response = await FinanceService.ApproveJournalAsync(journal.Id);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add($"Journal {journal.ReferenceNumber} approved and posted.", Severity.Success);
+                await LoadAsync();
+            }
+            else
+            {
+                Snackbar.Add(response.Error?.Message ?? "The journal could not be approved.", Severity.Error);
+            }
+        }
+        finally
+        {
+            IsProcessing = false;
+        }
+    }
+
+    private async Task RejectAsync(PendingJournalResponse journal)
+    {
+        var result = await Swal.FireAsync(new SweetAlertOptions
+        {
+            Title = $"Reject Journal {journal.ReferenceNumber}?",
+            Input = SweetAlertInputType.Textarea,
+            InputLabel = "Reason for rejection",
+            InputPlaceholder = "Tell the preparer what to correct...",
+            ShowCancelButton = true,
+            ConfirmButtonText = "Reject",
+            CancelButtonText = "Cancel",
+            ConfirmButtonColor = "#d32f2f"
+        });
+
+        if (!result.IsConfirmed)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(result.Value))
+        {
+            Snackbar.Add("Enter a reason for the rejection.", Severity.Warning);
+            return;
+        }
+
+        IsProcessing = true;
+        try
+        {
+            var response = await FinanceService.RejectJournalAsync(journal.Id, new RejectJournalRequest(result.Value.Trim()));
+            if (response.IsSuccess)
+            {
+                Snackbar.Add($"Journal {journal.ReferenceNumber} rejected.", Severity.Warning);
+                await LoadAsync();
+            }
+            else
+            {
+                Snackbar.Add(response.Error?.Message ?? "The journal could not be rejected.", Severity.Error);
+            }
+        }
+        finally
+        {
+            IsProcessing = false;
+        }
+    }
+}

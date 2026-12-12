@@ -125,7 +125,7 @@ It does not yet in:
 - **`DisburseLoan`.** The disburser must differ from the loan's approver and its creator.
 - **`ClosePayrollPeriod`.** The closer must differ from whoever ran the period. This needs the runner recorded on the period.
 - **`PostCheckoffBatch`.** The poster must differ from the preparer.
-- **Journal approval (`transactions.approve`).** The handler was not found during planning; it must be located and checked.
+- **Journal approval (`transactions.approve`).** There was no approval: manual journals posted at once. Journals entered by staff now wait for approval by someone other than the preparer (`ApproveJournal`, `RejectJournal`); system postings still post directly.
 
 These checks go in their own pull request before phase 1, because they do not depend on modules (phase 0).
 

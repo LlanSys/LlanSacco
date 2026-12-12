@@ -1,6 +1,7 @@
 using LS.Application.Features.Accounting.Services;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
+using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Accounting.Dtos;
@@ -59,6 +60,41 @@ public class LedgerServiceTests
         Assert.NotEqual(Guid.Empty, result.Data);
         await _uow.JournalRepository.Received(1).CreateAsync(Arg.Any<Journal>(), Arg.Any<CancellationToken>());
         await _uow.ReceivedWithAnyArgs(1).ExecuteInTransactionAsync<AppResponse<Guid>>(default!, default);
+    }
+
+    [Fact]
+    public async Task A_journal_entered_by_staff_waits_for_approval()
+    {
+        _uow.AccountRepository.CountAsync(Arg.Any<Expression<Func<Account, bool>>>(), Arg.Any<CancellationToken>()).Returns(2);
+
+        var result = await new LedgerService(_uow, _tenantProvider).SubmitJournalAsync(
+            "JV-001",
+            "Accrued audit fee",
+            DateTimeOffset.UtcNow,
+            [new() { AccountId = Guid.CreateVersion7(), Debit = 100 }, new() { AccountId = Guid.CreateVersion7(), Credit = 100 }],
+            "accountant");
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        await _uow.JournalRepository.Received(1).CreateAsync(
+            Arg.Is<Journal>(j => j.Status == JournalStatus.PendingApproval && j.CreatedBy == "accountant"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_system_posting_reaches_the_books_at_once()
+    {
+        _uow.AccountRepository.CountAsync(Arg.Any<Expression<Func<Account, bool>>>(), Arg.Any<CancellationToken>()).Returns(2);
+
+        await new LedgerService(_uow, _tenantProvider).PostJournalAsync(
+            "SAV-001",
+            "Deposit",
+            DateTimeOffset.UtcNow,
+            [new() { AccountId = Guid.CreateVersion7(), Debit = 100 }, new() { AccountId = Guid.CreateVersion7(), Credit = 100 }],
+            ICurrentActorProvider.SystemActor);
+
+        await _uow.JournalRepository.Received(1).CreateAsync(
+            Arg.Is<Journal>(j => j.Status == JournalStatus.Posted),
+            Arg.Any<CancellationToken>());
     }
 
     [Theory]

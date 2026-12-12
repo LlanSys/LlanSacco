@@ -261,7 +261,7 @@ try
                     Contact = new()
                     {
                         Name = "LlanSacco Support",
-                        Email = "aamodhiambo@gmail.com",
+                        Email = "support@llansacco.local",
                     }
                 };
 

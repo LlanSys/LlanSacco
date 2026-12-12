@@ -185,7 +185,7 @@ Profile image storage URI is saved on the IAM user:
 ```sql
 select Id, Email, ProfilePictureUrl
 from AspNetUsers
-where Email = 'aamodhiambo@gmail.com';
+where Email = 'sysadmin@llansacco.local';
 ```
 
 It is not saved in `AppUserProfiles`. `AppUserProfiles` is for additional profile/contact metadata.
@@ -249,7 +249,7 @@ Accounts flagged `RequirePasswordChange` (activated accounts and admin-set passw
 Seeded admin:
 
 ```text
-aamodhiambo@gmail.com
+sysadmin@llansacco.local
 ```
 
 The seeded admin password comes from `DevelopmentSeed:AdminPassword`.

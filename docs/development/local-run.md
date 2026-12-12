@@ -65,7 +65,7 @@ The bounded contexts share the same local database, but each context has its own
 
 When `LS.Api` starts in Development, it seeds Identity roles and this local admin user:
 
-- Username: `aamodhiambo@gmail.com`
+- Username: `sysadmin@llansacco.local`
 - Password: `Admin@12345`
 - Role: `System Administrator`
 

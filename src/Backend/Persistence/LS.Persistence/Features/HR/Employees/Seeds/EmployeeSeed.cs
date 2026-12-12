@@ -39,7 +39,7 @@ public static class EmployeeSeed
 
     private static readonly (Guid Id, string Number, string Email, string FirstName, string LastName, string IdNumber, string PhoneNationalNumber, Guid DepartmentId, Guid ManagerId)[] Blueprints =
     [
-        (IdHrManager, "EMP-001", "aamodhiambo@gmail.com", "Alex", "Odhiambo", "14042262", "798980115", IdDeptHr, Guid.Empty),
+        (IdHrManager, "EMP-001", "sysadmin@llansacco.local", "Alex", "Odhiambo", "14042262", "798980115", IdDeptHr, Guid.Empty),
         (IdFinanceClerk, "EMP-002", "allan.alex0803@gmail.com", "Allan", "Alex", "67532424", "700057578", IdDeptFinance, IdHrManager),
         (IdItAdmin, "EMP-003", "omitolaura469@gmail.com", "Laura", "Omito", "76945774", "719423686", IdDeptIt, IdHrManager)
     ];

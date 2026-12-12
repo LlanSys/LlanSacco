@@ -8,6 +8,7 @@ This file is the canonical source of truth and working contract for AI coding to
 2. Read `PLAN.md` and `PLAN_EXECUTION_STRATEGY.md` before phase or architecture work.
 3. Read the closest relevant docs before changing code:
    - `docs/architecture/feature-folder-convention.md`
+   - `docs/architecture/journal-controls-programme.md` (journal withdrawal, reversals, approval limits, branches)
    - `docs/architecture/persistence-standards.md`
    - `docs/architecture/saas-multitenancy-strategy.md`
    - `docs/architecture/ui-to-backend-flow.md`

@@ -1,0 +1,257 @@
+# Journal controls programme
+
+Status: agreed 2026-12-12. No phase started.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Branches (Shared) | Not started |
+| 2 | Withdrawing a submitted journal | Not started |
+| 3 | Reversing manual journals | Not started |
+| 4 | Approval policy and limits | Not started |
+| 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Not started |
+| 6 | Reversals in Loans | Not started |
+| 7 | Reversals in CheckOff | Not started |
+
+Update this table, and the phase's own section, in each phase's PR.
+
+## Why
+
+LlanSys/LlanSacco#105 and #106 gave manual journals an independent approver. Whoever prepares a journal cannot post it, approval re-checks the year lock, and two reviewers acting at once cannot both succeed. A rejected journal keeps its reference, and its correction is linked through `SupersedesJournalId`. Preparers follow their journals at `/accounting/journals/mine`.
+
+What a production SACCO ledger still needs:
+- **Withdrawal.** A preparer who spots a mistake can recall a journal, instead of asking an approver to reject it.
+- **Reversals.** A posted journal is never edited. It is corrected by a linked reversal that goes through approval. This also applies to system postings, such as deposits, disbursements and checkoff, which only the area that owns the money movement may reverse.
+- **Approval limits.** Board-approved bands by amount, a senior tier, per-user ceilings and branch scope, so large journals need more authority.
+
+Nothing here is deferred because it is large. If a phase finds a missing prerequisite, add it to this document and build it in that phase or the next one.
+
+## Decisions (product owner, 2026-12-12)
+
+1. **Branches live in the Shared context.** Staff are linked to branches by IAM user ID, so branch scope works with HR switched off (D3 of the [module-system adoption plan](module-system-adoption-plan.md)).
+2. **System-posting reversals are included**, built in Banking, Loans and CheckOff.
+3. **Amount bands are set by each SACCO**, starting from the default seeded for every workspace (phase 4).
+4. **Above the standard band, a senior approver is required.** A senior approver holds `transactions.approve.senior` or has a per-user ceiling covering the amount. Two standard approvers are not enough.
+5. **Reversing needs its own permission**, `transactions.reverse`, held by the Accountant and not by every user with `transactions.create`.
+
+## What was found in the code
+
+- **There are no branches.** There is no branch entity and no staff assignment. `JournalLine.BranchId` and `LoanApplication.BranchId` are bare GUIDs, and the journal entry page has no branch picker.
+- **There are no reversals.** Banking, Loans and CheckOff have none. `JournalStatus.Reversed` exists but is never set.
+- **Ledger balances count `Posted` journals only** (`AccountRepository.GetAccountBalancesAsync`). A reversed original must therefore **stay `Posted`**. Setting it to `Reversed` would drop it from the books, and the reversal would then double the correction. "Reversed" is worked out from the link between the two journals.
+- **The application layer cannot ask whether an actor holds a permission.** Permissions are checked only at the API (`RequirePermission`), and `LiveAuthorityMiddleware` re-reads authority on each request. Senior checks need an IAM-owned contract (phase 4).
+- **System postings are built in:**
+  - `Banking/Savings/SavingsJournals`: Deposit, Withdrawal, InterestAccrued, InterestAdjusted, InterestPaid.
+  - `Banking/Deposits/DepositJournals`: Deposit, Withdrawal, InterestChanged, InterestPaid.
+  - `Banking/Shares/ShareJournals`: Purchase.
+  - `Banking/FOSA/FosaJournals`: Cash, Bank, TillVariance.
+  - `Banking/Dividends/DividendJournals`: Approved, Paid, Reserved.
+  - `Loans/LoanJournals`: Disbursement, Repayment, Recovery.
+  - CheckOff: `PostCheckoffBatch`.
+
+## What to reuse
+
+- `IJournalRepository.TryReviewAsync`: a status change in one statement, made only while the journal is pending.
+- `ILedgerService.SubmitJournalAsync`, `LedgerService.BooksLocked`, and the posting lock (`LedgerLockRepository.HoldForPostingAsync`).
+- `Journal.SupersedesJournalId` and the "Correct and resubmit" action on `MySubmittedJournals.razor`.
+- `LedgerLocks.FindProblemsAsync`, for anything that should block locking a year.
+- `IWorkspaceSetup` for per-workspace defaults. `WorkspaceSetupJob` runs it for every active workspace every five minutes, so it must be repeatable.
+- `PermissionSeed` and `MenuItemSeed`, each change with an IAM migration in `Migrations/IamPostgreSqlDB`.
+- `PendingJournals.razor` and `MySubmittedJournals.razor` as the pattern for list pages.
+
+## Rules for every phase
+
+- **Segregation of duties.** Whoever prepares an item never approves it, at any step. Compare actor IDs with `StringComparison.OrdinalIgnoreCase`. Refuse with `AppError.Forbidden`.
+- **One winner.** Every status change is conditional: an update that applies only from the expected status, or a row lock where approvals accumulate. Concurrent actions cannot both succeed, and the loser gets Conflict.
+- **Locked years.** Every posting date is checked against the year lock when it is posted, not only when it is entered.
+- **Corrections, not edits.** Posted journals and posted member transactions are never edited or deleted. They are corrected by reversals.
+- **References.** References are unique. The reference of a rejected or withdrawn journal is never reused.
+- **Context boundaries.** Each context uses only its own persistence. Other contexts are reached through their contracts (`AGENTS.md`). Accounting stays free of SACCO rules.
+- **Permissions and menus.** New permissions go in `PermissionSeed`, and new pages in `MenuItemSeed`, each with an IAM migration. The role-template appendix of the [module-system adoption plan](module-system-adoption-plan.md) already lists this programme's permissions, and its segregation list already has the new pairs. Change both in the same PR if a phase's design changes them.
+- **Tests.** Unit tests, plus integration tests against PostgreSQL (Testcontainers). A concurrency test is checked by removing its guard once and showing that it fails.
+- **Before the PR.** Build the API and the UI. Run the unit, architecture and integration tests. Run `scripts/Format-Code.ps1` on the changed files. Check the pages in the browser. List all of this in the PR body.
+- **One PR per phase**, each leaving `main` working.
+
+## Phase 1: Branches (Shared context)
+
+**Model** (`Features/Shared/Branches` in every layer):
+- `Branch`: `Code` (unique per workspace), `Name`, `IsHeadOffice` (exactly one per workspace), `IsActive`. Retired by deactivation, never deleted.
+- `StaffBranchAssignment`: `UserId` (the IAM user ID, an identity reference only), `BranchId`, `IsPrimary` (at most one per user). Removal is a soft delete. Every change is audited.
+
+**Contract** `IBranchDirectory` (`Features/Shared/Branches/Contracts/Interfaces`):
+- list active branches;
+- whether a branch exists and is active;
+- the branches a user is assigned to;
+- the head office.
+
+Every other context uses this contract and never the Shared persistence.
+
+**Defaults.** An `IWorkspaceSetup` creates a "Head Office" branch (code `HQ`) in every workspace that has none, and leaves existing branches alone.
+
+**Permissions.** `branches.view` and `branches.manage`, in a new `branches` permission resource in the Shared context. `branches.manage` is held by the Tenant Administrator (every permission). `branches.view` is held by the Branch Manager, the Finance Manager and the Auditor.
+
+**API and pages:**
+- branch list and form (`branches.view`, `branches.manage`);
+- assigning staff to branches from the staff user's page. IAM's page calls the Shared endpoint, so IAM itself holds nothing about branches;
+- menu entries.
+
+**Journal entry.** An optional branch picker on each journal line. `LedgerService` checks the branch through `IBranchDirectory` when a journal is submitted or posted, so system postings with a branch are checked too.
+
+**Tests:**
+- tenant isolation;
+- one head office per workspace;
+- the default is created again for a new workspace;
+- deactivated branches are refused on new journal lines;
+- assignment audit;
+- Shared persistence rules (architecture tests).
+
+## Phase 2: Withdrawing a submitted journal
+
+- **New status.** `JournalStatus.Withdrawn = 6`, a final state.
+- **`WithdrawJournalCommand(JournalId, Reason)`**, at `POST /finance/journals/{id}/withdraw` (`transactions.create`):
+  - only the preparer may withdraw (Forbidden otherwise);
+  - only while the journal is `PendingApproval` (Conflict otherwise);
+  - a reason of up to 500 characters is required;
+  - it records who withdrew, when and why. Use new columns (`WithdrawnAt`, `WithdrawalReason`) unless the review columns fit without ambiguity;
+  - it uses the same one-statement change as `TryReviewAsync`, generalised to a transition from `PendingApproval` to a target status.
+- **Effects:**
+  - The journal leaves the approval queue and no longer blocks locking a year (`LedgerLocks`).
+  - "My Submitted Journals" shows it as Withdrawn, with the reason.
+  - "Correct and resubmit", and the `SupersedesJournalId` check in `LedgerService`, accept `Withdrawn` as well as `Rejected`.
+  - Its reference is used up.
+- **Pages.** A Withdraw action on the user's own pending journals, with a reason prompt.
+- **Tests:**
+  - another user cannot withdraw;
+  - a withdrawal and an approval at the same moment: only one succeeds (with the guard check);
+  - a withdrawn journal no longer blocks the year lock;
+  - correcting a withdrawn journal;
+  - its reference cannot be submitted again.
+
+## Phase 3: Reversing manual journals (Accounting)
+
+- **Permission.** `transactions.reverse`.
+- **`ReverseJournalCommand(JournalId, ReferenceNumber, TransactionDate, Reason)`**, at `POST /finance/journals/{id}/reverse`:
+  - The original must be `Posted` and entered by staff. Today that means `ReviewedBy` is set. Phase 4 changes it to "has at least one `JournalApproval`".
+  - System postings are refused with a message naming the area that owns them.
+  - It builds a journal with the same lines, debits and credits swapped, and `ReversalOfJournalId` set. The reference defaults to `<original>-REV` and must be unique. The description says "Reversal of <reference>: <reason>".
+  - The date defaults to today. A date inside a locked year is refused. Reversing into the original's own date is allowed only while that year is open.
+  - It is submitted as `PendingApproval` through `SubmitJournalAsync`, so it goes through approval, and limits once phase 4 exists. The reverser can never approve it.
+- **Persistence:**
+  - `Journal.ReversalOfJournalId`, a self-referencing foreign key (`OnDelete Restrict`);
+  - a unique index on `(TenantId, ReversalOfJournalId)`, filtered to exclude rejected and withdrawn reversals. A journal therefore has at most one reversal pending or posted, and a refused reversal can be tried again;
+  - one Accounting migration.
+- **The original stays `Posted`.** "Reversed by …" is worked out from the link. Remove `JournalStatus.Reversed` if no data uses it (check every workspace with a migration query), or document it as never set.
+- **Journals register.** A new page at `/accounting/journals` (`transactions.view`), with a menu entry:
+  - posted journals, paged on the server (`GlobalTablePager`);
+  - filters for date range, reference, kind (manual, system, opening, reversal) and branch;
+  - each journal can be opened to see its lines, preparer, approvers, "Reversal of" and "Reversed by";
+  - a Reverse action, with a dialog for the reference, date and reason, shown with `transactions.reverse`.
+- **Tests:**
+  - reversing a system posting is refused;
+  - a second reversal is refused while one is pending or posted, and allowed after one is rejected;
+  - after the reversal is approved, every balance and report returns to its previous figures;
+  - a reversal into a locked year is refused;
+  - the reverser cannot approve the reversal;
+  - the register's paging and filters.
+
+## Phase 4: Approval policy and limits
+
+**Permissions:**
+- `transactions.approve.senior`, which counts as a senior approval;
+- `journal-approval-policy.manage`, to change the policy and the ceilings.
+
+**IAM contract.** `IActorPermissions.HasPermissionAsync(actorId, permissionKey, ct)`, owned by IAM under `Features/IAM/.../Contracts/Interfaces`. It is implemented in Infrastructure on the same live-authority path as `LiveAuthorityMiddleware` (roles and direct grants, current workspace). IAM stays independent of product features; only product features call it.
+
+**Model (Accounting):**
+- `JournalApprovalPolicyVersion`: `Version`, `EffectiveFrom`, `Reason`, `CreatedBy`, `BranchScoped`. Never edited: a change creates a new version, and the newest version in effect applies.
+- `JournalApprovalBand` (belongs to a version): `UpTo` (null for the top band), `RequiredApprovals`, `RequiredSeniorApprovals`. Bands are ordered and cover every amount. Validation refuses gaps and overlaps, and refuses `RequiredSeniorApprovals > RequiredApprovals`.
+- `ApproverCeiling`: `UserId`, `MaxAmount`, `Reason`, `EffectiveFrom`, `RevokedAt`, `RevokedBy`. While in effect, it lets a standard approver count as senior for journals up to `MaxAmount`. It may not exceed the upper limit of the highest band below the top one. Every grant and revocation is kept.
+- Per-journal snapshot, taken on submission: `PolicyVersionId`, `RequiredApprovals`, `RequiredSeniorApprovals`. The amount is the total debit. A later change of policy never changes a pending journal.
+- `JournalApproval`: `JournalId`, `ApproverId`, `CountedAsSenior`, `ApprovedAt`. Unique on `(JournalId, ApproverId)`.
+
+**Default policy.** Seeded for every workspace by an `IWorkspaceSetup`; each SACCO then sets its own:
+
+| Band | Amount (KES) | Approvals | Of which senior |
+|---|---|---|---|
+| Standard | up to 100,000 | 1 | 0 |
+| Elevated | above 100,000, up to 500,000 | 1 | 1 |
+| High Value | above 500,000 | 2 | 1 |
+
+`BranchScoped` is off by default.
+
+**Approving.** `ApproveJournalCommand` becomes one step of possibly several. Inside the transaction it:
+- takes a row lock on the journal (`SELECT … FOR UPDATE`, as an `IJournalRepository` method);
+- refuses the preparer, and anyone who has already approved this journal (Forbidden);
+- when `BranchScoped` is on, refuses an approver who is not assigned to every branch on the journal's lines. A journal with lines in several branches, or in the head office, needs an approver assigned to the head office;
+- works out whether this approval counts as senior, from `transactions.approve.senior` or a ceiling in effect that covers the amount;
+- when the journal still needs a senior approval and this one isn't senior, refuses it unless enough non-senior places remain;
+- records the `JournalApproval`;
+- posts the journal only when both counts are met, re-checking the year lock at that moment;
+- otherwise returns "approval recorded, n of m".
+
+`RejectJournalCommand` may be used by any eligible approver at any step. It ends the journal as `Rejected` and keeps the approvals already recorded. Phase 2's withdrawal stays allowed until the journal is posted.
+
+**Applies to** manual journals, corrections and reversals. System postings are not affected.
+
+**Pages:**
+- **Approval Policy** (`journal-approval-policy.manage`): the current version and its history, a band editor (saving creates a new version with a reason), branch scope, and the ceilings with grant, revoke and history;
+- **Journal Approvals:** progress ("1 of 2, senior needed"), and the approvers so far;
+- **My Submitted Journals:** the same progress.
+
+**Tests:**
+- each band's boundaries, including exactly 100,000 and 500,000;
+- senior through the permission and through a ceiling;
+- a ceiling below the amount does not count;
+- a revoked ceiling does not count;
+- two standard approvers refused in the High Value band;
+- preparer, first approver and second approver must all differ;
+- branch scope, including several branches and the head office;
+- a policy change while a journal waits;
+- two concurrent final approvals (checked by removing the row lock once);
+- a reversal goes through limits;
+- band validation.
+
+## Phases 5 to 7: Reversals where the money moved
+
+Common pattern. Each area that owns a posting reverses its own record, never Accounting:
+- A **reversal request** records the original transaction, the reason and the preparer. A second user with the area's approval permission approves it. The preparer can never approve.
+- On approval, in **one commit**, the area:
+  - reverses its own record (member balance, account transaction, loan schedule);
+  - publishes the offsetting `JournalPostingRequestedIntegrationEvent`, with lines swapped and the deterministic reference `<original reference>-REV`. Accounting posts it directly as a system posting.
+- **Year lock.** The reversal is dated today. If the original's year is locked, the reversal still posts today, in the open year. That is standard practice and needs no reopening. State this in each area's PR.
+- **Once only.** A transaction can be reversed at most once (a unique link plus a status check). A reversal is never itself reversed; the original is entered again instead.
+- **Permissions**, one pair per area, added to the role-template appendix:
+  - Banking: `banking-transactions.reverse` and `banking-transactions.reverse.approve`;
+  - Loans: `loans-transactions.reverse` and `loans-transactions.reverse.approve`;
+  - CheckOff: `checkoff.reverse` and `checkoff.reverse.approve`.
+- **Pages.** In each area: a Reverse action on the transaction, and a list of reversal requests to approve.
+
+### Phase 5: Banking
+
+- **Teller savings deposits and withdrawals** (`SavingsJournals.Deposit`, `Withdrawal`). Refused if reversing a deposit would take the balance below zero or into locked funds (guarantees, holds). A reversed withdrawal returns the money to the account.
+- **Fixed and recurring deposit transactions** (`DepositJournals.Deposit`, `Withdrawal`). Refused after maturity processing has used the transaction; that is corrected through maturity instead.
+- **Share purchases** (`ShareJournals.Purchase`). Refused if the member's shares would fall below the product minimum, or if the shares have since been transferred.
+- **FOSA cash and bank postings and till variances** (`FosaJournals`). A till's variance can be reversed only while the till day is open; otherwise it is corrected by a new variance.
+- **Corrected by their own runs, not by reversal:** interest accruals and payments (`InterestAccrued`, `InterestAdjusted`, `InterestPaid`, `InterestChanged`) and dividends (`DividendJournals`). Their runs already have prepare-and-approve steps. The register shows them as not reversible, with that reason.
+
+### Phase 6: Loans
+
+- **Disbursement** (`LoanJournals.Disbursement`). Allowed only while no repayment has been received. It cancels the schedule, returns the application to `Approved`, and releases guarantor reservations through the existing Banking contract.
+- **Repayment** (`Repayment`). Reverses the allocation (penalty, interest, principal, in the original order), restores the schedule and arrears, and recalculates the loan's status.
+- **Recovery** (`Recovery`). Restores the guarantor's or member's account through Banking's contract, and the loan balance.
+
+### Phase 7: CheckOff
+
+- **A posted batch, or one line of it** (`PostCheckoffBatch`). Each reversed line reverses the member postings it produced (savings, shares, loan repayments) through the owning areas' reversal paths from phases 5 and 6, and the employer receivable.
+- A partly reversed batch shows which lines were reversed.
+
+## Related, with its own plan
+
+- **Loan-approval limits** for the credit committee (amount bands per product and committee level) are a Loans policy feature. They reuse phase 4's policy pattern, but belong in their own document.
+
+## Order and dependencies
+
+- 1 → 2 → 3 → 4, in that order:
+  - Phase 4's branch scope needs phase 1.
+  - Phase 4 changes how phase 3 recognises staff journals.
+- 5, 6 and 7 follow phase 3. Phase 7 needs 5 and 6.
+- Each phase updates the status table at the top of this document.

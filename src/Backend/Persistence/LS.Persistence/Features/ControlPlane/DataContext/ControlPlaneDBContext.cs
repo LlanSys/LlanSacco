@@ -47,6 +47,8 @@ public class ControlPlaneDBContext : DbContext
         ArgumentNullException.ThrowIfNull(modelBuilder);
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.HasSequence<long>("CustomerNumbers").StartsAt(1).IncrementsBy(1);
+
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(ControlPlaneDBContext).Assembly,
             type => type.Namespace?.StartsWith("LS.Persistence.Features.ControlPlane", StringComparison.Ordinal) == true &&

@@ -31,6 +31,39 @@
                 @if (ExistingTenant is null)
                 {
                     <MudItem xs="12">
+                        <MudRadioGroup T="bool?"
+                                       @bind-Value="_model.IsExistingCustomer"
+                                       aria-label="Customer">
+                            <MudRadio T="bool?"
+                                      Value="false"
+                                      Dense="true"
+                                      Color="Color.Primary">New customer</MudRadio>
+                            <MudRadio T="bool?"
+                                      Value="true"
+                                      Dense="true"
+                                      Color="Color.Primary">Existing customer</MudRadio>
+                        </MudRadioGroup>
+                        @if (_model.IsExistingCustomer == false)
+                        {
+                            <MudText Typo="Typo.caption">A customer reference is created when you save.</MudText>
+                        }
+                    </MudItem>
+                }
+                @if (ShowCustomerReference)
+                {
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="_model.CustomerReference"
+                                      Label="Customer Reference"
+                                      Margin="Margin.Dense"
+                                      Variant="Variant.Outlined"
+                                      MaxLength="64"
+                                      Required
+                                      HelperText="Use the same reference for this customer in every product." />
+                    </MudItem>
+                }
+                @if (ExistingTenant is null)
+                {
+                    <MudItem xs="12">
                         <MudSelect Margin="Margin.Dense"
                                    T="string"
                                    @bind-Value="_model.SubscriptionTier"
@@ -88,6 +121,10 @@
 
     private string SaveLabel => ExistingTenant is null ? "Create" : "Update";
 
+    private bool IsCustomerWorkspace => ExistingTenant?.Identifier != "default";
+
+    private bool ShowCustomerReference => ExistingTenant is null ? _model.IsExistingCustomer == true : IsCustomerWorkspace;
+
     protected override async Task OnInitializedAsync()
     {
         _model = ExistingTenant is null
@@ -120,6 +157,18 @@
             return;
         }
 
+        if (ExistingTenant is null && _model.IsExistingCustomer is null)
+        {
+            Snackbar.Add("Choose whether this is a new or existing customer.", Severity.Warning);
+            return;
+        }
+
+        if (ShowCustomerReference && string.IsNullOrWhiteSpace(_model.CustomerReference))
+        {
+            Snackbar.Add("Customer Reference is required.", Severity.Warning);
+            return;
+        }
+
         _isSaving = true;
         var response = ExistingTenant is null
             ? await TenantService.CreateAsync(_model.ToCreateRequest())
@@ -132,7 +181,7 @@
             return;
         }
 
-        Snackbar.Add(ExistingTenant is null ? "Tenant created." : "Tenant updated.", Severity.Success);
+        Snackbar.Add(ExistingTenant is null ? $"Tenant created. Customer reference: {response.Data?.CustomerReference}" : "Tenant updated.", Severity.Success);
         MudDialog.Close(DialogResult.Ok(response.Data));
     }
 
@@ -143,6 +192,10 @@
         public Guid Id { get; set; }
         public string DisplayName { get; set; } = string.Empty;
         public string HostName { get; set; } = string.Empty;
+        public bool? IsExistingCustomer { get; set; }
+        public string? CustomerReference { get; set; }
+        public string? ContactEmail { get; set; }
+        public int MaxUsers { get; set; }
         public string SubscriptionTier { get; set; } = "Basic";
         public string Identifier { get; set; } = string.Empty;
         public Guid? DeploymentStampId { get; set; }
@@ -154,6 +207,9 @@
                 Id = tenant.Id,
                 DisplayName = tenant.DisplayName,
                 HostName = tenant.HostName,
+                CustomerReference = tenant.CustomerReference,
+                ContactEmail = tenant.ContactEmail,
+                MaxUsers = tenant.MaxUsers,
                 SubscriptionTier = tenant.SubscriptionTier,
                 Identifier = tenant.Identifier
             };
@@ -163,6 +219,7 @@
             {
                 DisplayName = DisplayName,
                 HostName = HostName,
+                CustomerReference = IsExistingCustomer == true ? CustomerReference : null,
                 SubscriptionTier = SubscriptionTier,
                 Identifier = Identifier,
                 DeploymentStampId = DeploymentStampId.GetValueOrDefault()
@@ -173,6 +230,9 @@
             {
                 DisplayName = DisplayName,
                 HostName = HostName,
+                CustomerReference = CustomerReference,
+                ContactEmail = ContactEmail,
+                MaxUsers = MaxUsers,
                 SubscriptionTier = SubscriptionTier
             };
     }

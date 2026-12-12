@@ -9,6 +9,9 @@ namespace LS.Domain.Features.ControlPlane.Tenants.Entities;
 
 public class Tenant : IAuditable, IHasDomainEvents
 {
+    /// <summary>The seeded host workspace the vendor runs the platform from. It is not a customer workspace.</summary>
+    public static readonly Guid PlatformTenantId = Guid.Parse("0194f700-0000-7000-8000-000000000001");
+
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public required string Identifier { get; set; } // URL-safe slug
     public required string DisplayName { get; set; }
@@ -20,6 +23,28 @@ public class Tenant : IAuditable, IHasDomainEvents
     /// </summary>
     public string? DedicatedFrontendOrigin { get; set; }
     public string? ContactEmail { get; set; }
+
+    /// <summary>
+    /// The vendor's number for the customer that owns this workspace, the same in every product the customer uses.
+    /// Every customer workspace has one. It is a label for matching records and never grants access.
+    /// One customer may own several workspaces.
+    /// </summary>
+    public string? CustomerReference { get; private set; }
+
+    /// <summary>True for every workspace except the platform's own host workspace.</summary>
+    public bool IsCustomerWorkspace => Id != PlatformTenantId;
+
+    public void SetCustomerReference(string reference)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+
+        if (!IsCustomerWorkspace)
+        {
+            throw new InvalidOperationException("Only customer workspaces can have a customer reference.");
+        }
+
+        CustomerReference = reference.Trim().ToUpperInvariant();
+    }
     public int MaxUsers { get; set; }
     public SubscriptionTier SubscriptionTier { get; set; }
     public TenantStatus Status { get; set; } = TenantStatus.PendingKYC;

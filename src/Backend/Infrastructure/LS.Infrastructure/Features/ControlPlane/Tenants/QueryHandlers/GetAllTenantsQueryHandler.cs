@@ -31,6 +31,7 @@ public class GetAllTenantsQueryHandler(IControlPlaneUnitOfWork unitOfWork) : IRe
                 DisplayName = t.DisplayName,
                 HostName = t.HostName,
                 ContactEmail = t.ContactEmail,
+                CustomerReference = t.CustomerReference,
                 MaxUsers = t.MaxUsers,
                 SubscriptionTier = t.SubscriptionTier.ToDisplayString(),
                 Status = t.Status.ToDisplayString(),

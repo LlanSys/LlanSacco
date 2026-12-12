@@ -15,6 +15,7 @@ A pooled tenant shares compute, database, and caching infrastructure with other 
    - An administrator logs into the LlanSacco Control Panel.
    - Navigates to **Tenants** -> **Add Tenant**.
    - Fills in the tenant details (e.g., Name, Domain).
+   - Chooses **New customer** (a customer reference is generated) or **Existing customer** (enters the reference the customer already has in another product).
    - Selects the existing **Pooled Deployment Stamp** (e.g., `default-pooled-stamp`).
    - Saves the tenant.
 
@@ -48,6 +49,7 @@ An isolated tenant receives their own dedicated physical infrastructure. They do
 4. **Register the Tenant (Control Panel):**
    - The administrator navigates to **Tenants** -> **Add Tenant**.
    - Fills in the tenant details (e.g., Name, Domain).
+   - Chooses **New customer** (a customer reference is generated) or **Existing customer** (enters the reference the customer already has in another product).
    - Links the tenant to the **newly created Isolated Deployment Stamp** from Step 3.
    - Saves the tenant.
 

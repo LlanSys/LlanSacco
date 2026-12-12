@@ -87,6 +87,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Every `catch` block must log or deliberately translate the error into an expected result.
 - Every query needs an explicit policy through the existing cache contracts. Use IUncachedQuery with a reason for always-fresh or sensitive reads. Cached reads use ICachableRequest with an explicit scope, discriminator and TTL. Every command implements exactly one marker: `ICacheInvalidatorRequest` with the actual invalidation keys, or `INoCacheInvalidation` when no cached read depends on its data (add a short comment beside the marker when the reason is not obvious). There is no central register; architecture rule CACHE002 enforces it. Invalidation follows successful commit. Failed results stay out of the cache. Verify behaviour ordering, tenant/user impact, and non-MediatR writers.
 - Keep cache keys tenant-aware where data is tenant-scoped.
+- `Tenant.CustomerReference` is a vendor-owned label that matches one customer across separate products. Every customer workspace has one (`CustomerReferenceFormat`, numbered from the `CustomerNumbers` sequence for new customers, product code `LS02` from `ProductIdentity`); the platform host workspace (`Tenant.PlatformTenantId`) has none. It is not unique and never resolves a tenant or grants authority; keep it out of tenant-facing and public responses.
 
 ## IAM And Security
 

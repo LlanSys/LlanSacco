@@ -17,7 +17,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -356,6 +356,46 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
                             Title = "Journal Entry",
                             Url = "/accounting/journal-entry"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26899-de31-742e-b9f4-60fe10421f16"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Follow the journals you submitted for approval.",
+                            DisplayOrder = 22,
+                            Icon = "Outbox",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "accounting-my-journals",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10601"),
+                            Placement = "Accounting",
+                            RequiredModule = "core",
+                            RequiredPermissionKey = "transactions.create",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "My Submitted Journals",
+                            Url = "/accounting/journals/mine"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26899-de32-7500-88fe-9cfa74abad79"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject journals entered by others.",
+                            DisplayOrder = 24,
+                            Icon = "Approval",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "accounting-journal-approvals",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10601"),
+                            Placement = "Accounting",
+                            RequiredModule = "core",
+                            RequiredPermissionKey = "transactions.approve",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Journal Approvals",
+                            Url = "/accounting/journals/pending"
                         },
                         new
                         {

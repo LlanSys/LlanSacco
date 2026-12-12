@@ -1,0 +1,203 @@
+@page "/accounting/journals/mine"
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@inject IFinanceService FinanceService
+@inject ISnackbar Snackbar
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>My Submitted Journals</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Href="/accounting/journal-entry"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Journal Entry</MudButton>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h6">My Submitted Journals</MudText>
+    @if (Journals != null)
+    {
+        <MudChip Variant="Variant.Outlined"
+                 T="string"
+                 Color="Color.Info">@Journals.Count</MudChip>
+    }
+</div>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_searchString"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by reference, description or status..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="@(Journals ?? [])"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<SubmittedJournalResponse, bool>(FilterFunc)">
+            <HeaderContent>
+                <MudTh>Reference</MudTh>
+                <MudTh>Description</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh Style="text-align: right">Amount</MudTh>
+                <MudTh>Submitted</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Reviewed</MudTh>
+                <MudTh>Rejection Reason</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Reference">
+                    @context.ReferenceNumber
+                    @if (context.CorrectsReference is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">Corrects @context.CorrectsReference</MudText>
+                    }
+                    @if (context.CorrectedByReference is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">Corrected by @context.CorrectedByReference</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Description">@context.Description</MudTd>
+                <MudTd DataLabel="Date">@context.TransactionDate.ToLocalTime().ToString("dd MMM yyyy")</MudTd>
+                <MudTd DataLabel="Amount"
+                       Style="text-align: right">@context.Amount.ToKes()</MudTd>
+                <MudTd DataLabel="Submitted">@context.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@context.Status" />
+                </MudTd>
+                <MudTd DataLabel="Reviewed">@(context.ReviewedAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "")</MudTd>
+                <MudTd DataLabel="Rejection Reason"
+                       Style="white-space: normal; min-width: 200px">@context.RejectionReason</MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions CanView="true"
+                                     CanEdit="false"
+                                     CanDelete="false"
+                                     OnView="@(() => ToggleLines(context))"
+                                     ExtraActions="@(CanCorrect(context) ? CorrectActions : [])"
+                                     OnExtraAction="@(_ => Correct(context))" />
+                </MudTd>
+            </RowTemplate>
+            <ChildRowContent>
+                @if (_expanded.Contains(context.Id))
+                {
+                    <MudTr>
+                        <td colspan="9">
+                            <MudSimpleTable Dense="true"
+                                            Elevation="0"
+                                            Class="ma-2">
+                                <thead>
+                                    <tr>
+                                        <th>Account</th>
+                                        <th>Line Description</th>
+                                        <th style="text-align: right">Debit</th>
+                                        <th style="text-align: right">Credit</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var line in context.Lines)
+                                    {
+                                        <tr>
+                                            <td>@line.AccountCode @line.AccountName</td>
+                                            <td>@line.Description</td>
+                                            <td style="text-align: right">@(line.Debit == 0 ? "" : line.Debit.ToKes())</td>
+                                            <td style="text-align: right">@(line.Credit == 0 ? "" : line.Credit.ToKes())</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        </td>
+                    </MudTr>
+                }
+            </ChildRowContent>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(IsLoading ? "Loading journals..." : "You have not submitted any journals.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="IsLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@code {
+    private const string CorrectAction = "Correct and resubmit";
+    private static readonly IReadOnlyList<string> CorrectActions = [CorrectAction];
+
+    private readonly HashSet<Guid> _expanded = [];
+    private MudTable<SubmittedJournalResponse>? _table;
+    private string _searchString = "";
+
+    private List<SubmittedJournalResponse>? Journals { get; set; }
+    private bool IsLoading { get; set; } = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var response = await FinanceService.GetMySubmittedJournalsAsync();
+            if (response.IsSuccess && response.Data != null)
+            {
+                Journals = [.. response.Data];
+            }
+            else
+            {
+                Snackbar.Add(response.Error?.Message ?? "Your submitted journals could not be loaded.", Severity.Error);
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private bool FilterFunc(SubmittedJournalResponse journal)
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return true;
+        }
+
+        return journal.ReferenceNumber.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || journal.Description.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+            || UiText.Words(journal.Status).Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool CanCorrect(SubmittedJournalResponse journal) =>
+        string.Equals(journal.Status, "Rejected", StringComparison.Ordinal) && journal.CorrectedByReference is null;
+
+    private void ToggleLines(SubmittedJournalResponse journal)
+    {
+        if (!_expanded.Remove(journal.Id))
+        {
+            _expanded.Add(journal.Id);
+        }
+    }
+
+    private void Correct(SubmittedJournalResponse journal)
+    {
+        NavigationManager.NavigateTo($"/accounting/journal-entry?correct={journal.Id}");
+    }
+}

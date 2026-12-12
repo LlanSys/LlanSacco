@@ -11,13 +11,48 @@ namespace LS.Application.Features.Accounting.Services;
 
 public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider tenantProvider) : ILedgerService
 {
-    public async Task<AppResponse<Guid>> PostJournalAsync(
+    public Task<AppResponse<Guid>> PostJournalAsync(
         string referenceNumber,
         string description,
         DateTimeOffset transactionDate,
         IEnumerable<CreateJournalEntryRequest> entries,
         string createdBy,
         CancellationToken cancellationToken = default)
+        => SaveJournalAsync(
+            referenceNumber, description, transactionDate, entries, createdBy, JournalStatus.Posted, null, cancellationToken);
+
+    public Task<AppResponse<Guid>> SubmitJournalAsync(
+        string referenceNumber,
+        string description,
+        DateTimeOffset transactionDate,
+        IEnumerable<CreateJournalEntryRequest> entries,
+        string createdBy,
+        Guid? supersedesJournalId = null,
+        CancellationToken cancellationToken = default)
+        => SaveJournalAsync(
+            referenceNumber,
+            description,
+            transactionDate,
+            entries,
+            createdBy,
+            JournalStatus.PendingApproval,
+            supersedesJournalId,
+            cancellationToken);
+
+    /// <summary>The message given when a journal is dated on or before the last locked day.</summary>
+    public static AppResponse<T> BooksLocked<T>(DateOnly lockedThrough)
+        => AppResponses.Failure<T>(AppError.BusinessRule(
+            $"The books are locked up to {lockedThrough:d MMMM yyyy}. Use a later date, or reopen the financial year."));
+
+    private async Task<AppResponse<Guid>> SaveJournalAsync(
+        string referenceNumber,
+        string description,
+        DateTimeOffset transactionDate,
+        IEnumerable<CreateJournalEntryRequest> entries,
+        string createdBy,
+        JournalStatus status,
+        Guid? supersedesJournalId,
+        CancellationToken cancellationToken)
     {
         var tenantId = tenantProvider.TenantId;
 
@@ -57,10 +92,16 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
 
         if (existing is not null)
         {
+            if (existing.Status == JournalStatus.Rejected)
+            {
+                return AppResponses.Conflict<Guid>("A rejected journal has this reference. Enter the corrected journal under a new reference.");
+            }
+
             var expected = lines.Select(e => (e.AccountId, e.BranchId, e.CostCenterId, e.Debit, e.Credit)).Order().ToArray();
             var actual = existing.Lines.Select(e => (e.AccountId, e.BranchId, e.CostCenterId, e.Debit, e.Credit)).Order().ToArray();
 
-            if (existing.Status != JournalStatus.Posted
+            // A repeat of the same entry returns the journal already there, posted or still awaiting approval.
+            if (!(existing.Status == status || (status == JournalStatus.PendingApproval && existing.Status == JournalStatus.Posted))
                 || existing.TransactionDate.UtcTicks / TimeSpan.TicksPerMicrosecond != transactionDate.UtcTicks / TimeSpan.TicksPerMicrosecond
                 || !actual.SequenceEqual(expected))
             {
@@ -108,6 +149,7 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
         }
 
         var journal = Journal.Create(tenantId, referenceNumber, description, transactionDate, createdBy);
+        journal.SupersedesJournalId = supersedesJournalId;
 
         foreach (var entry in lines)
         {
@@ -123,20 +165,42 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
                 entry.CostCenterId));
         }
 
-        journal.Status = JournalStatus.Posted;
+        journal.Status = status;
         return await uow.ExecuteInTransactionAsync(() => SaveAsync(journal, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<AppResponse<Guid>> SaveAsync(Journal journal, CancellationToken cancellationToken)
     {
+        if (journal.SupersedesJournalId is { } supersededId)
+        {
+            var superseded = await uow.JournalRepository.FirstOrDefaultAsync(
+                q => q.Where(j => j.Id == supersededId).Select(j => (JournalStatus?)j.Status),
+                cancellationToken)
+                .ConfigureAwait(false);
+
+            if (superseded is null)
+            {
+                return AppResponses.NotFound<Guid>("The journal being corrected could not be found.");
+            }
+
+            if (superseded != JournalStatus.Rejected)
+            {
+                return AppResponses.Conflict<Guid>("Only a rejected journal can be corrected.");
+            }
+
+            if (await uow.JournalRepository.AnyAsync(j => j.SupersedesJournalId == supersededId, cancellationToken).ConfigureAwait(false))
+            {
+                return AppResponses.Conflict<Guid>("The rejected journal has already been corrected.");
+            }
+        }
+
         // Held until the journal is saved, so a year cannot be locked between this check and the save.
         await uow.LedgerLockRepository.HoldForPostingAsync(cancellationToken).ConfigureAwait(false);
         var lockedThrough = await uow.LedgerLockRepository.GetLockedThroughAsync(cancellationToken).ConfigureAwait(false);
 
-        if (KenyaTime.DateOf(journal.TransactionDate) <= lockedThrough)
+        if (lockedThrough is { } day && KenyaTime.DateOf(journal.TransactionDate) <= day)
         {
-            return AppResponses.Failure<Guid>(AppError.BusinessRule(
-                $"The books are locked up to {lockedThrough:d MMMM yyyy}. Use a later date, or reopen the financial year."));
+            return BooksLocked<Guid>(day);
         }
 
         await uow.JournalRepository.CreateAsync(journal, cancellationToken).ConfigureAwait(false);

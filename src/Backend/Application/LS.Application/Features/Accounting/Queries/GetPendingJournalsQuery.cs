@@ -1,0 +1,49 @@
+using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Utilities;
+using LS.Domain.Features.Accounting.Contracts;
+using LS.Domain.Features.Accounting.Enums;
+using LS.Domain.Shared.Contracts.Common;
+using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.Accounting.Dtos;
+using MediatR;
+
+namespace LS.Application.Features.Accounting.Queries;
+
+/// <summary>Journals entered by staff that wait for approval, oldest first.</summary>
+public sealed record GetPendingJournalsQuery : IRequest<AppResponse<IReadOnlyList<PendingJournalResponse>>>, IUncachedQuery
+{
+    string IUncachedQuery.CacheBypassReason => "The approval queue changes with every submission, approval and rejection.";
+}
+
+internal sealed class GetPendingJournalsQueryHandler(IAccountingUnitOfWork unitOfWork, ICurrentActorProvider actorProvider)
+    : IRequestHandler<GetPendingJournalsQuery, AppResponse<IReadOnlyList<PendingJournalResponse>>>
+{
+    public async Task<AppResponse<IReadOnlyList<PendingJournalResponse>>> Handle(
+        GetPendingJournalsQuery request,
+        CancellationToken cancellationToken)
+    {
+        var actor = actorProvider.ActorId;
+        var rows = await JournalReviewRows.ListAsync(
+            unitOfWork,
+            q => q.Where(j => j.Status == JournalStatus.PendingApproval).OrderBy(j => j.CreatedAt).ThenBy(j => j.Id),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        var corrects = await JournalReviewRows.CorrectedReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+
+        return AppResponses.Success<IReadOnlyList<PendingJournalResponse>>(
+        [
+            .. rows.Select(row => new PendingJournalResponse(
+                row.Id,
+                row.ReferenceNumber,
+                row.Description,
+                row.TransactionDate,
+                row.Amount,
+                row.CreatedBy,
+                row.CreatedAt,
+                string.Equals(row.CreatedBy, actor, StringComparison.OrdinalIgnoreCase),
+                row.SupersedesJournalId is { } id ? corrects.GetValueOrDefault(id) : null,
+                row.Lines))
+        ]);
+    }
+}

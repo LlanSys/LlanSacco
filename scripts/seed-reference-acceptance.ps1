@@ -26,7 +26,7 @@
       - PowerShell 7+.
       - The API running in Development (default http://localhost:8090) with
         PostgreSQL, messaging and migrations applied, and the development
-        identity seed enabled (admin aamodhiambo@gmail.com, "System Administrator").
+        identity seed enabled (admin sysadmin@llansacco.local, "System Administrator").
       - The admin password (pass as SecureString; it is never printed or stored).
       - If the admin has TOTP enabled, a current 6-digit code (-AdminTotpCode or prompt).
         If MFA enrollment is enforced and the admin has NOT enrolled, every admin
@@ -60,7 +60,7 @@
 param(
     [string] $ApiBaseUrl = 'http://localhost:8090',
     [Guid]   $TenantId = '0194f700-0000-7000-8000-000000000001',
-    [string] $AdminUserName = 'aamodhiambo@gmail.com',
+    [string] $AdminUserName = 'sysadmin@llansacco.local',
     [Parameter(Mandatory)] [SecureString] $AdminPassword,
     [string] $AdminTotpCode,
     [switch] $ActivateUsersInLocalDatabase,

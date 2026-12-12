@@ -262,7 +262,7 @@ namespace LS.Persistence.Migrations.HrPostgreSqlDB
                             CreatedAt = new DateTimeOffset(new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
                             DepartmentId = new Guid("0194f800-0000-7000-8000-000000000100"),
-                            Email = "aamodhiambo@gmail.com",
+                            Email = "sysadmin@llansacco.local",
                             FirstName = "Alex",
                             IdNumber = "14042262",
                             IsDeleted = false,

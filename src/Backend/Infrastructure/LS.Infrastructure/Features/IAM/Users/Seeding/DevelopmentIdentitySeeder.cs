@@ -28,7 +28,7 @@ internal sealed class DevelopmentIdentitySeeder(
 
     private static readonly DevelopmentEmployeeUser[] DevelopmentEmployeeUsers =
     [
-        new(EmployeeAlexId, "aamodhiambo@gmail.com", "Alex", "Odhiambo", "14042262", "+254798980115", IsBootstrapAdmin: true),
+        new(EmployeeAlexId, "sysadmin@llansacco.local", "Alex", "Odhiambo", "14042262", "+254798980115", IsBootstrapAdmin: true),
         new(EmployeeAllanId, "allan.alex0803@gmail.com", "Allan", "Alex", "67532424", "+254700057578", IsBootstrapAdmin: false),
         new(EmployeeLauraId, "omitolaura469@gmail.com", "Laura", "Omito", "76945774", "+254719423686", IsBootstrapAdmin: false),
     ];

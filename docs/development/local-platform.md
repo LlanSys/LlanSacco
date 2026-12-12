@@ -75,7 +75,7 @@ From the repository root:
 
 The app containers (API on 8090, Blazor on 8091) connect to the Compose PostgreSQL service at `Host=postgres;Port=5432`, database `llansacco`, using the `POSTGRES_USER`/`POSTGRES_PASSWORD` values in ignored `ops/local/.env`.
 
-The PostgreSQL password is not the LlanSacco sign-in password. The development admin user is seeded from `DevelopmentSeed:AdminEmail` and `DevelopmentSeed:AdminPassword`; by default that is `aamodhiambo@gmail.com` / `Admin@12345`.
+The PostgreSQL password is not the LlanSacco sign-in password. The development admin user is seeded from `DevelopmentSeed:AdminEmail` and `DevelopmentSeed:AdminPassword`; by default that is `sysadmin@llansacco.local` / `Admin@12345`.
 
 The app deployment overlay:
 

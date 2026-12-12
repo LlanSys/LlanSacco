@@ -9,11 +9,11 @@ public sealed class DevelopmentSeedSettings
     public bool Enabled { get; init; }
 
     [Required]
-    public string AdminUserName { get; init; } = "aamodhiambo@gmail.com";
+    public string AdminUserName { get; init; } = "sysadmin@llansacco.local";
 
     [Required]
     [EmailAddress]
-    public string AdminEmail { get; init; } = "aamodhiambo@gmail.com";
+    public string AdminEmail { get; init; } = "sysadmin@llansacco.local";
 
     [Required]
     public string AdminPassword { get; init; } = "Admin@12345";

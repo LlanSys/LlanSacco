@@ -129,6 +129,8 @@ It does not yet in:
 
 These checks go in their own pull request before phase 1, because they do not depend on modules (phase 0).
 
+Journal approval was added in LlanSys/LlanSacco#105 and #106. Withdrawal, reversals (including reversals of system postings where the money moved), approval limits and branches follow in the [journal controls programme](journal-controls-programme.md). Its permissions are already in the appendix below.
+
 ## Phases
 
 Each phase is one pull request that leaves `main` working. Phases 1–3 change no behaviour: everything stays allowed until phase 4 switches enforcement on.
@@ -210,6 +212,11 @@ Each phase is one pull request that leaves `main` working. Phases 1–3 change n
     - `applications.create` / `applications.approve`
     - `applications.approve` / `applications.disburse`
     - `transactions.create` / `transactions.approve`
+    - `transactions.create` / `transactions.approve.senior`
+    - `transactions.reverse` / `transactions.approve` and `transactions.approve.senior`
+    - `banking-transactions.reverse` / `banking-transactions.reverse.approve`
+    - `loans-transactions.reverse` / `loans-transactions.reverse.approve`
+    - `checkoff.reverse` / `checkoff.reverse.approve`
     - `opening-balances.prepare` / `opening-balances.approve`
     - `checkoff.prepare` / `checkoff.post`
     - `dividends.manage` / `dividends.approve`
@@ -278,29 +285,30 @@ Prefix → module, for the less obvious keys:
 - `checkoff.` → `checkoff`
 - `opening-balances.` → `cutover`
 - `dividends.`, `banking-`, `teller-tills.`, `vault-transfers.` → `banking`
-- `products.`, `applications.`, `collections.`, `repayments.` → `loans`
+- `products.`, `applications.`, `collections.`, `repayments.`, `loans-transactions.` → `loans`
 - `departments.`, `employees.`, `hr.payroll.` → `hr`
-- `transactions.`, `gl-mappings.`, `accounting-integrations.`, `financial-years.` → `accounting`
+- `transactions.`, `gl-mappings.`, `accounting-integrations.`, `financial-years.`, `journal-approval-policy.` → `accounting`
+- `branches.` → `core` (Shared context; see the [journal controls programme](journal-controls-programme.md), phase 1)
 
 | Role | Owner module | Permissions | Optional | Checks |
 |---|---|---|---|---|
 | Tenant Administrator (`iam-administrator`) | `iam` | Every available workspace permission (template behaviour). Exempt from the segregation test. Give it only to the administrator. | — | — |
 | Employee | `core` | None: signs in and sees the dashboard. | — | — |
 | Membership Officer | `membership` | `members.view`, `members.create`, `members.edit` | — | — |
-| Branch Manager | `banking` | `members.view`, `members.approve`, `banking-accounts.view`, `banking-products.view`, `teller-tills.manage`, `vault-transfers.create`, `transactions.view` | `applications.view`, `collections.view` | Approves standard member applications. |
+| Branch Manager | `banking` | `members.view`, `members.approve`, `banking-accounts.view`, `banking-products.view`, `teller-tills.manage`, `vault-transfers.create`, `transactions.view`, `branches.view`, `banking-transactions.reverse.approve` | `applications.view`, `collections.view` | Approves standard member applications and banking reversals. |
 | Compliance Officer | `membership` | `members.view` | `banking-accounts.view`, `applications.view`, `transactions.view` | Read access now. Escalated approvals come with the follow-up workflow. |
-| Teller | `banking` | `members.view`, `banking-accounts.view`, `banking-transactions.post` | `repayments.create` | — |
-| FOSA Officer | `banking` | `members.view`, `banking-products.view`, `banking-accounts.view`, `banking-accounts.open`, `banking-transactions.post` | — | — |
-| Operations Manager | `banking` | `members.view`, `banking-products.view`, `banking-products.manage`, `banking-accounts.view`, `teller-tills.manage` | `products.view`, `products.manage` | — |
+| Teller | `banking` | `members.view`, `banking-accounts.view`, `banking-transactions.post`, `banking-transactions.reverse` | `repayments.create` | — |
+| FOSA Officer | `banking` | `members.view`, `banking-products.view`, `banking-accounts.view`, `banking-accounts.open`, `banking-transactions.post`, `banking-transactions.reverse` | — | — |
+| Operations Manager | `banking` | `members.view`, `banking-products.view`, `banking-products.manage`, `banking-accounts.view`, `teller-tills.manage`, `banking-transactions.reverse.approve` | `products.view`, `products.manage` | Approves banking reversals. |
 | Credit Officer | `loans` | `members.view`, `products.view`, `applications.view`, `applications.create`, `collections.view`, `banking-accounts.view` | — | — |
 | Credit Committee | `loans` | `members.view`, `products.view`, `applications.view`, `applications.approve` | — | Approves loans. |
-| Loan Disbursement Officer | `loans` | `applications.view`, `applications.disburse`, `banking-accounts.view` | — | Releases approved loans (never their own approval). |
-| Collections Officer | `loans` | `members.view`, `applications.view`, `collections.view`, `collections.manage`, `repayments.create` | — | — |
-| Accountant | `accounting` | `transactions.view`, `transactions.create`, `gl-mappings.view`, `gl-mappings.manage`, `accounting-integrations.view`, `accounting-integrations.retry` | `checkoff.view`, `checkoff.prepare`, `opening-balances.view`, `opening-balances.prepare`, `dividends.view`, `dividends.manage` | — |
-| Finance Manager (new) | `accounting` | `transactions.view`, `transactions.approve`, `financial-years.close`, `gl-mappings.view`, `accounting-integrations.view` | `opening-balances.view`, `opening-balances.approve`, `checkoff.view`, `checkoff.post`, `dividends.view`, `hr.payroll.view` | Approves journals and opening balances, posts checkoff, closes the year. |
+| Loan Disbursement Officer | `loans` | `applications.view`, `applications.disburse`, `banking-accounts.view`, `loans-transactions.reverse` | — | Releases approved loans (never their own approval). |
+| Collections Officer | `loans` | `members.view`, `applications.view`, `collections.view`, `collections.manage`, `repayments.create`, `loans-transactions.reverse` | — | — |
+| Accountant | `accounting` | `transactions.view`, `transactions.create`, `gl-mappings.view`, `gl-mappings.manage`, `accounting-integrations.view`, `accounting-integrations.retry`, `transactions.reverse` | `checkoff.view`, `checkoff.prepare`, `checkoff.reverse`, `opening-balances.view`, `opening-balances.prepare`, `dividends.view`, `dividends.manage` | — |
+| Finance Manager (new) | `accounting` | `transactions.view`, `transactions.approve`, `transactions.approve.senior`, `journal-approval-policy.manage`, `financial-years.close`, `gl-mappings.view`, `accounting-integrations.view`, `branches.view` | `opening-balances.view`, `opening-balances.approve`, `checkoff.view`, `checkoff.post`, `checkoff.reverse.approve`, `loans-transactions.reverse.approve`, `dividends.view`, `hr.payroll.view` | Approves journals (senior tier) and opening balances, sets journal approval limits, posts checkoff, approves loan and checkoff reversals, closes the year. |
 | Treasurer | `banking` | `transactions.view`, `dividends.view`, `banking-accounts.view` | `applications.view`, `collections.view`, `checkoff.view` | Board oversight, read-only. |
 | Board Member | `banking` | `dividends.view`, `dividends.approve`, `transactions.view` | `applications.view` | Approves dividends. |
-| Auditor | `accounting` | `transactions.view`, `gl-mappings.view`, `accounting-integrations.view` | `members.view`, `banking-products.view`, `banking-accounts.view`, `dividends.view`, `products.view`, `applications.view`, `collections.view`, `checkoff.view`, `opening-balances.view`, `employees.view`, `hr.payroll.view` | Read-only everywhere. |
+| Auditor | `accounting` | `transactions.view`, `gl-mappings.view`, `accounting-integrations.view`, `branches.view` | `members.view`, `banking-products.view`, `banking-accounts.view`, `dividends.view`, `products.view`, `applications.view`, `collections.view`, `checkoff.view`, `opening-balances.view`, `employees.view`, `hr.payroll.view` | Read-only everywhere. |
 | HR Officer (new) | `hr` | `departments.view`, `departments.create`, `departments.edit`, `departments.delete`, `employees.view`, `employees.create`, `employees.edit`, `employees.delete` | — | — |
 | Payroll Officer (new) | `hr` | `employees.view`, `hr.payroll.view`, `hr.payroll.run` | — | — |
 | Payroll Approver (new) | `hr` | `employees.view`, `hr.payroll.view`, `hr.payroll.close`, `hr.payroll.settings` | — | Approves and closes payroll. |

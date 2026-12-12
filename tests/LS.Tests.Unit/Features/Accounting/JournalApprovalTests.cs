@@ -27,6 +27,10 @@ public class JournalApprovalTests
 
         _journal.Status = JournalStatus.PendingApproval;
         _uow.JournalRepository.FindByIdAsync(_journal.Id, Arg.Any<CancellationToken>()).Returns(_journal);
+        _uow.JournalRepository
+            .TryReviewAsync(default, default, default!, default, default, default)
+            .ReturnsForAnyArgs(true);
+
         _uow.ExecuteInTransactionAsync(Arg.Any<Func<Task<AppResponse<bool>>>>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Func<Task<AppResponse<bool>>>>()());
     }
@@ -41,9 +45,7 @@ public class JournalApprovalTests
         var result = await ApproveAsync();
 
         Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
-        Assert.Equal(JournalStatus.PendingApproval, _journal.Status);
-        Assert.Null(_journal.ReviewedBy);
-        await _uow.JournalRepository.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default);
+        await AssertNotReviewedAsync();
     }
 
     [Fact]
@@ -54,8 +56,7 @@ public class JournalApprovalTests
         var result = await RejectAsync("Wrong account");
 
         Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
-        Assert.Equal(JournalStatus.PendingApproval, _journal.Status);
-        await _uow.DidNotReceiveWithAnyArgs().CompleteAsync(default);
+        await AssertNotReviewedAsync();
     }
 
     [Fact]
@@ -66,11 +67,9 @@ public class JournalApprovalTests
         var result = await ApproveAsync();
 
         Assert.True(result.IsSuccess, result.Error?.Message);
-        Assert.Equal(JournalStatus.Posted, _journal.Status);
-        Assert.Equal("finance-manager", _journal.ReviewedBy);
-        Assert.NotNull(_journal.ReviewedAt);
         await _uow.LedgerLockRepository.Received(1).HoldForPostingAsync(Arg.Any<CancellationToken>());
-        await _uow.JournalRepository.Received(1).UpdateAsync(_journal, Arg.Any<CancellationToken>());
+        await _uow.JournalRepository.Received(1).TryReviewAsync(
+            _journal.Id, JournalStatus.Posted, "finance-manager", Arg.Any<DateTimeOffset>(), null, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -85,12 +84,12 @@ public class JournalApprovalTests
         var result = await ApproveAsync();
 
         Assert.Equal(posted, result.IsSuccess);
-        Assert.Equal(posted ? JournalStatus.Posted : JournalStatus.PendingApproval, _journal.Status);
 
         if (!posted)
         {
             Assert.Equal(ErrorType.BusinessRule, result.Error?.Type);
             Assert.Contains("locked", result.Error!.Message, StringComparison.Ordinal);
+            await AssertNotReviewedAsync();
         }
     }
 
@@ -104,7 +103,19 @@ public class JournalApprovalTests
 
         Assert.Equal(ErrorType.Conflict, (await ApproveAsync()).Error?.Type);
         Assert.Equal(ErrorType.Conflict, (await RejectAsync("Duplicate")).Error?.Type);
-        Assert.Equal(status, _journal.Status);
+        await AssertNotReviewedAsync();
+    }
+
+    [Fact]
+    public async Task A_review_that_loses_to_another_reviewer_is_a_conflict()
+    {
+        _actor.ActorId.Returns("finance-manager");
+        _uow.JournalRepository
+            .TryReviewAsync(default, default, default!, default, default, default)
+            .ReturnsForAnyArgs(false);
+
+        Assert.Equal(ErrorType.Conflict, (await ApproveAsync()).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, (await RejectAsync("Duplicate")).Error?.Type);
     }
 
     [Fact]
@@ -115,11 +126,17 @@ public class JournalApprovalTests
         var result = await RejectAsync("  Posted to the wrong expense account.  ");
 
         Assert.True(result.IsSuccess, result.Error?.Message);
-        Assert.Equal(JournalStatus.Rejected, _journal.Status);
-        Assert.Equal("finance-manager", _journal.ReviewedBy);
-        Assert.Equal("Posted to the wrong expense account.", _journal.RejectionReason);
-        await _uow.Received(1).CompleteAsync(Arg.Any<CancellationToken>());
+        await _uow.JournalRepository.Received(1).TryReviewAsync(
+            _journal.Id,
+            JournalStatus.Rejected,
+            "finance-manager",
+            Arg.Any<DateTimeOffset>(),
+            "Posted to the wrong expense account.",
+            Arg.Any<CancellationToken>());
     }
+
+    private Task AssertNotReviewedAsync() =>
+        _uow.JournalRepository.DidNotReceiveWithAnyArgs().TryReviewAsync(default, default, default!, default, default, default);
 
     private Task<AppResponse<bool>> ApproveAsync() =>
         new ApproveJournalCommandHandler(_uow, _actor, TimeProvider.System)

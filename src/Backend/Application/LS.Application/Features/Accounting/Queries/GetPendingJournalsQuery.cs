@@ -23,38 +23,27 @@ internal sealed class GetPendingJournalsQueryHandler(IAccountingUnitOfWork unitO
         CancellationToken cancellationToken)
     {
         var actor = actorProvider.ActorId;
-        var journals = await unitOfWork.JournalRepository.ListAsync(
-            q => q.Where(j => j.Status == JournalStatus.PendingApproval)
-                .OrderBy(j => j.CreatedAt)
-                .ThenBy(j => j.Id)
-                .Select(j => new PendingJournalResponse(
-                    j.Id,
-                    j.ReferenceNumber,
-                    j.Description,
-                    j.TransactionDate,
-                    j.Lines.Sum(l => l.Debit),
-                    j.CreatedBy,
-                    j.CreatedAt,
-                    false,
-                    j.Lines
-                        .OrderByDescending(l => l.Debit)
-                        .ThenBy(l => l.Account.AccountCode)
-                        .Select(l => new PendingJournalLineResponse(
-                            l.Account.AccountCode,
-                            l.Account.AccountName,
-                            l.Description,
-                            l.Debit,
-                            l.Credit))
-                        .ToList())),
+        var rows = await JournalReviewRows.ListAsync(
+            unitOfWork,
+            q => q.Where(j => j.Status == JournalStatus.PendingApproval).OrderBy(j => j.CreatedAt).ThenBy(j => j.Id),
             cancellationToken)
             .ConfigureAwait(false);
 
+        var corrects = await JournalReviewRows.CorrectedReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+
         return AppResponses.Success<IReadOnlyList<PendingJournalResponse>>(
         [
-            .. journals.Select(j => j with
-                {
-                    PreparedByYou = string.Equals(j.PreparedBy, actor, StringComparison.OrdinalIgnoreCase)
-                })
+            .. rows.Select(row => new PendingJournalResponse(
+                row.Id,
+                row.ReferenceNumber,
+                row.Description,
+                row.TransactionDate,
+                row.Amount,
+                row.CreatedBy,
+                row.CreatedAt,
+                string.Equals(row.CreatedBy, actor, StringComparison.OrdinalIgnoreCase),
+                row.SupersedesJournalId is { } id ? corrects.GetValueOrDefault(id) : null,
+                row.Lines))
         ]);
     }
 }

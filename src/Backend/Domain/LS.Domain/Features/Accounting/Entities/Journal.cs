@@ -27,6 +27,9 @@ public class Journal : BaseEntity, IRetainedFinancialRecord
     /// <summary>Why the reviewer rejected the journal; null unless it was rejected.</summary>
     public string? RejectionReason { get; set; }
 
+    /// <summary>The rejected journal this one corrects; null for every other journal.</summary>
+    public Guid? SupersedesJournalId { get; set; }
+
     public ICollection<JournalLine> Lines { get; set; } = new List<JournalLine>();
 
     public static Journal Create(

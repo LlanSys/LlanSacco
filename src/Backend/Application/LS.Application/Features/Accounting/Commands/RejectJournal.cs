@@ -18,7 +18,10 @@ internal sealed class RejectJournalCommandHandler(
     ICurrentActorProvider actorProvider,
     TimeProvider clock) : IRequestHandler<RejectJournalCommand, AppResponse<bool>>
 {
-    public async Task<AppResponse<bool>> Handle(RejectJournalCommand command, CancellationToken cancellationToken)
+    public Task<AppResponse<bool>> Handle(RejectJournalCommand command, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteInTransactionAsync(() => RejectAsync(command, cancellationToken), cancellationToken);
+
+    private async Task<AppResponse<bool>> RejectAsync(RejectJournalCommand command, CancellationToken cancellationToken)
     {
         var journal = await unitOfWork.JournalRepository.FindByIdAsync(command.JournalId, cancellationToken).ConfigureAwait(false);
 
@@ -40,12 +43,12 @@ internal sealed class RejectJournalCommandHandler(
             return AppResponses.Conflict<bool>("Only a journal awaiting approval can be rejected.");
         }
 
-        journal.Status = JournalStatus.Rejected;
-        journal.ReviewedBy = actor;
-        journal.ReviewedAt = clock.GetUtcNow();
-        journal.RejectionReason = command.Reason.Trim();
-        await unitOfWork.JournalRepository.UpdateAsync(journal, cancellationToken).ConfigureAwait(false);
-        await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-        return AppResponses.Success("Journal rejected.", true);
+        var rejected = await unitOfWork.JournalRepository
+            .TryReviewAsync(journal.Id, JournalStatus.Rejected, actor, clock.GetUtcNow(), command.Reason.Trim(), cancellationToken)
+            .ConfigureAwait(false);
+
+        return rejected
+            ? AppResponses.Success("Journal rejected.", true)
+            : AppResponses.Conflict<bool>("Someone else reviewed the journal first.");
     }
 }

@@ -24,5 +24,6 @@ internal class CreateJournalCommandHandler(ILedgerService ledgerService, ICurren
             request.Request.TransactionDate,
             request.Request.Entries,
             actorProvider.ActorId,
+            request.Request.SupersedesJournalId,
             cancellationToken);
 }

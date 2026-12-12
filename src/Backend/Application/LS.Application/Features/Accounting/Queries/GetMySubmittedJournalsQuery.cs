@@ -1,0 +1,65 @@
+using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Utilities;
+using LS.Domain.Features.Accounting.Contracts;
+using LS.Domain.Features.Accounting.Enums;
+using LS.Domain.Shared.Contracts.Common;
+using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.Accounting.Dtos;
+using MediatR;
+
+namespace LS.Application.Features.Accounting.Queries;
+
+/// <summary>
+/// The journals the signed-in user entered for approval, newest first: awaiting approval, rejected with the reason,
+/// or posted. System postings made in the user's name are not included.
+/// </summary>
+public sealed record GetMySubmittedJournalsQuery : IRequest<AppResponse<IReadOnlyList<SubmittedJournalResponse>>>, IUncachedQuery
+{
+    /// <summary>The most journals returned; the oldest beyond it are left out.</summary>
+    public const int Limit = 500;
+
+    string IUncachedQuery.CacheBypassReason => "A preparer checks for approvals and rejections as they happen.";
+}
+
+internal sealed class GetMySubmittedJournalsQueryHandler(IAccountingUnitOfWork unitOfWork, ICurrentActorProvider actorProvider)
+    : IRequestHandler<GetMySubmittedJournalsQuery, AppResponse<IReadOnlyList<SubmittedJournalResponse>>>
+{
+    public async Task<AppResponse<IReadOnlyList<SubmittedJournalResponse>>> Handle(
+        GetMySubmittedJournalsQuery request,
+        CancellationToken cancellationToken)
+    {
+        var actor = actorProvider.ActorId;
+
+        // A journal entered for approval is pending or rejected, or was posted by a reviewer. System postings are posted
+        // without one.
+        var rows = await JournalReviewRows.ListAsync(
+            unitOfWork,
+            q => q.Where(j => j.CreatedBy == actor
+                && (j.Status == JournalStatus.PendingApproval || j.Status == JournalStatus.Rejected || j.ReviewedBy != null))
+                .OrderByDescending(j => j.CreatedAt)
+                .ThenByDescending(j => j.Id)
+                .Take(GetMySubmittedJournalsQuery.Limit),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        var corrects = await JournalReviewRows.CorrectedReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+        var correctedBy = await JournalReviewRows.CorrectionReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+
+        return AppResponses.Success<IReadOnlyList<SubmittedJournalResponse>>(
+        [
+            .. rows.Select(row => new SubmittedJournalResponse(
+                row.Id,
+                row.ReferenceNumber,
+                row.Description,
+                row.TransactionDate,
+                row.Amount,
+                row.Status.ToString(),
+                row.CreatedAt,
+                row.ReviewedAt,
+                row.RejectionReason,
+                row.SupersedesJournalId is { } id ? corrects.GetValueOrDefault(id) : null,
+                correctedBy.GetValueOrDefault(row.Id),
+                row.Lines))
+        ]);
+    }
+}

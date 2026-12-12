@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 {
     [DbContext(typeof(AccountingPostgreSqlDBContext))]
-    [Migration("20261212032906_AddJournalApproval")]
+    [Migration("20261212042710_AddJournalApproval")]
     partial class AddJournalApproval
     {
         /// <inheritdoc />
@@ -647,6 +647,9 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<Guid?>("SupersedesJournalId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -661,6 +664,8 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SupersedesJournalId");
+
                     b.HasIndex("TenantId", "ReferenceNumber")
                         .IsUnique();
 
@@ -669,6 +674,10 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         .HasFilter("\"SourceBatchId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "SupersedesJournalId")
+                        .IsUnique()
+                        .HasFilter("\"SupersedesJournalId\" IS NOT NULL");
 
                     b.ToTable("Journals", "accounting");
 
@@ -1067,6 +1076,14 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.HasIndex("Created");
 
                     b.ToTable("OutboxState", "accounting");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.Journal", b =>
+                {
+                    b.HasOne("LS.Domain.Features.Accounting.Entities.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("SupersedesJournalId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalLine", b =>

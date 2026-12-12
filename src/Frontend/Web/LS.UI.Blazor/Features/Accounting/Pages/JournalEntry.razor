@@ -12,11 +12,27 @@
 <MudText Typo="Typo.h5"
          Class="mb-4">New Journal Entry</MudText>
 
-<MudButton Variant="Variant.Text"
-           Href="/accounting"
-           Class="px-0 mb-3"
-           Color="Color.Primary"
-           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+<div class="d-flex align-center justify-space-between mb-3">
+    <MudButton Variant="Variant.Text"
+               Href="/accounting"
+               Class="px-0"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+    <MudButton Variant="Variant.Outlined"
+               Href="/accounting/journals/mine"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.FactCheck">My Submitted Journals</MudButton>
+</div>
+
+@if (Correcting is not null)
+{
+    <MudAlert Severity="Severity.Warning"
+              Dense="true"
+              Class="mb-4">
+        Correcting rejected journal @Correcting.ReferenceNumber. Reason given: @Correcting.RejectionReason
+        Enter a new reference; the corrected journal is linked to the rejected one.
+    </MudAlert>
+}
 
 <MudPaper Class="pa-4 mb-4"
           Elevation="1">
@@ -149,6 +165,12 @@
     private DateTime? TransactionDate { get; set; } = DateTime.Today;
     private bool IsSubmitting { get; set; }
 
+    /// <summary>A rejected journal of the signed-in user, to correct and submit again.</summary>
+    [SupplyParameterFromQuery(Name = "correct")]
+    public Guid? CorrectJournalId { get; set; }
+
+    private SubmittedJournalResponse? Correcting { get; set; }
+
     private List<JournalEntryLineViewModel> Entries { get; set; } = new();
     private IReadOnlyList<AccountResponse>? Accounts { get; set; }
 
@@ -158,8 +180,41 @@
     protected override async Task OnInitializedAsync()
     {
         await LoadAccounts();
+
+        if (CorrectJournalId is { } id && await LoadCorrectionAsync(id))
+        {
+            return;
+        }
+
         AddLine();
         AddLine();
+    }
+
+    private async Task<bool> LoadCorrectionAsync(Guid id)
+    {
+        var response = await FinanceService.GetMySubmittedJournalsAsync();
+        var journal = response.Data?.FirstOrDefault(j => j.Id == id);
+
+        if (journal is null || !string.Equals(journal.Status, "Rejected", StringComparison.Ordinal) || journal.CorrectedByReference is not null)
+        {
+            Snackbar.Add("Only a rejected journal of yours that has not been corrected can be corrected.", Severity.Warning);
+            return false;
+        }
+
+        Correcting = journal;
+        Description = journal.Description;
+        TransactionDate = journal.TransactionDate.Date;
+        Entries =
+        [
+            .. journal.Lines.Select(line => new JournalEntryLineViewModel
+            {
+                AccountId = line.AccountId,
+                Debit = line.Debit,
+                Credit = line.Credit,
+                Description = line.Description
+            })
+        ];
+        return true;
     }
 
     private async Task LoadAccounts()
@@ -217,6 +272,7 @@
             var request = new CreateJournalRequest
             {
                 ReferenceNumber = ReferenceNumber,
+                SupersedesJournalId = Correcting?.Id,
                 Description = Description,
                 TransactionDate = TransactionDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(TransactionDate.Value, DateTimeKind.Utc)) : DateTimeOffset.UtcNow,
                 Entries = Entries.Select(e => new CreateJournalEntryRequest
@@ -232,7 +288,7 @@
             if (response.IsSuccess)
             {
                 Snackbar.Add("Journal submitted. It will be posted once another user approves it.", Severity.Success);
-                NavigationManager.NavigateTo("/accounting");
+                NavigationManager.NavigateTo("/accounting/journals/mine");
             }
             else
             {

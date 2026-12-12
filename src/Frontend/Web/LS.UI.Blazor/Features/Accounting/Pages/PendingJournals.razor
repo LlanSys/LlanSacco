@@ -70,7 +70,14 @@
                 <MudTh>Actions</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd DataLabel="Reference">@context.ReferenceNumber</MudTd>
+                <MudTd DataLabel="Reference">
+                    @context.ReferenceNumber
+                    @if (context.CorrectsReference is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">Corrects @context.CorrectsReference</MudText>
+                    }
+                </MudTd>
                 <MudTd DataLabel="Description">@context.Description</MudTd>
                 <MudTd DataLabel="Date">@context.TransactionDate.ToLocalTime().ToString("dd MMM yyyy")</MudTd>
                 <MudTd DataLabel="Amount"

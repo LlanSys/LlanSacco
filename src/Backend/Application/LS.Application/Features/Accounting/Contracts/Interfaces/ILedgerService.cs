@@ -23,7 +23,7 @@ public interface ILedgerService
 
     /// <summary>
     /// Checks a journal entered by staff as <see cref="PostJournalAsync"/> does, and saves it awaiting approval.
-    /// It reaches the books only when another user approves it.
+    /// It reaches the books only when another user approves it. A correction names the rejected journal it replaces.
     /// </summary>
     Task<AppResponse<Guid>> SubmitJournalAsync(
         string referenceNumber,
@@ -31,5 +31,6 @@ public interface ILedgerService
         DateTimeOffset transactionDate,
         IEnumerable<CreateJournalEntryRequest> entries,
         string createdBy,
+        Guid? supersedesJournalId = null,
         CancellationToken cancellationToken = default);
 }

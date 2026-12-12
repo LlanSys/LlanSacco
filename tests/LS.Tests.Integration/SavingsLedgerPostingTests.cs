@@ -250,6 +250,83 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     }
 
     [Fact]
+    public async Task Two_reviewers_acting_at_once_cannot_both_succeed()
+    {
+        var submitted = await SubmitManuallyAsync("JV-RACE", At(new DateOnly(2025, 6, 30)), 75);
+        _actor = Approver;
+
+        var results = await Task.WhenAll(
+            SendAsync(new ApproveJournalCommand(submitted.Data)),
+            SendAsync(new RejectJournalCommand(submitted.Data, "Duplicate of JV-RACE-0")));
+
+        var winner = Assert.Single(results, result => result.IsSuccess);
+        Assert.Equal(ErrorType.Conflict, Assert.Single(results, result => !result.IsSuccess).Error?.Type);
+        Assert.Equal(
+            winner == results[0] ? JournalStatus.Posted : JournalStatus.Rejected,
+            await JournalStatusAsync(submitted.Data));
+    }
+
+    [Fact]
+    public async Task A_correction_is_linked_to_the_rejected_journal_it_replaces()
+    {
+        var day = At(new DateOnly(2025, 6, 30));
+        var original = await SubmitManuallyAsync("JV-ORIG", day, 400);
+        Assert.Equal(ErrorType.Conflict, (await SubmitManuallyAsync("JV-EARLY", day, 400, original.Data)).Error?.Type); // not rejected yet
+
+        _actor = Approver;
+        Assert.True((await SendAsync(new RejectJournalCommand(original.Data, "Wrong income account."))).IsSuccess);
+
+        _actor = ActorId;
+        var correction = await SubmitManuallyAsync("JV-ORIG-2", day, 400, original.Data);
+        Assert.True(correction.IsSuccess, correction.Error?.Message);
+        Assert.Equal(ErrorType.Conflict, (await SubmitManuallyAsync("JV-ORIG-3", day, 400, original.Data)).Error?.Type); // corrected once
+        Assert.Equal(ErrorType.NotFound, (await SubmitManuallyAsync("JV-NONE", day, 400, Guid.CreateVersion7())).Error?.Type);
+
+        Assert.Equal("JV-ORIG", Assert.Single((await SendAsync(new GetPendingJournalsQuery())).Data!).CorrectsReference);
+        var mine = (await SendAsync(new GetMySubmittedJournalsQuery())).Data!;
+        Assert.Equal(["JV-ORIG-2", "JV-ORIG"], mine.Select(journal => journal.ReferenceNumber));
+        Assert.Equal(("JV-ORIG", (string?)null), (mine[0].CorrectsReference, mine[0].CorrectedByReference));
+        Assert.Equal(("Rejected", "Wrong income account.", "JV-ORIG-2"), (mine[1].Status, mine[1].RejectionReason, mine[1].CorrectedByReference));
+    }
+
+    [Fact]
+    public async Task A_preparer_sees_only_the_journals_they_submitted()
+    {
+        var day = At(new DateOnly(2025, 6, 30));
+        Assert.True(await PostManuallyAsync("JV-POSTED", day));
+        var rejected = await SubmitManuallyAsync("JV-REJECTED", day);
+        Assert.True((await SubmitManuallyAsync("JV-PENDING", day)).IsSuccess);
+        _actor = Approver;
+        Assert.True((await SendAsync(new RejectJournalCommand(rejected.Data, "Not supported by a voucher."))).IsSuccess);
+        Assert.True((await SubmitManuallyAsync("JV-SOMEONE-ELSE", day)).IsSuccess);
+
+        // A system posting made in the preparer's name is not a submitted journal.
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var accounts = await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Accounts
+                .Where(account => account.AccountCode == "1010" || account.AccountCode == "4300")
+                .OrderBy(account => account.AccountCode)
+                .Select(account => account.Id)
+                .ToArrayAsync();
+
+            Assert.True((await scope.ServiceProvider.GetRequiredService<ILedgerService>().PostJournalAsync(
+                "SYS-001",
+                "Teller deposit",
+                day,
+                [new() { AccountId = accounts[0], Debit = 5 }, new() { AccountId = accounts[1], Credit = 5 }],
+                ActorId)).IsSuccess);
+        }
+
+        _actor = ActorId;
+        var mine = (await SendAsync(new GetMySubmittedJournalsQuery())).Data!;
+        Assert.Equal(
+            [("JV-PENDING", "PendingApproval"), ("JV-REJECTED", "Rejected"), ("JV-POSTED", "Posted")],
+            mine.Select(journal => (journal.ReferenceNumber, journal.Status)));
+
+        Assert.Equal("Not supported by a voucher.", mine[1].RejectionReason);
+    }
+
+    [Fact]
     public async Task Reports_cover_whole_days_in_Kenya()
     {
         var day = new DateOnly(2025, 12, 31);
@@ -1098,7 +1175,11 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         }
     }
 
-    private async Task<AppResponse<Guid>> SubmitManuallyAsync(string reference, DateTimeOffset moment, decimal amount = 10)
+    private async Task<AppResponse<Guid>> SubmitManuallyAsync(
+        string reference,
+        DateTimeOffset moment,
+        decimal amount = 10,
+        Guid? corrects = null)
     {
         Guid[] accounts;
 
@@ -1116,7 +1197,8 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
             ReferenceNumber = reference,
             Description = "Manual entry",
             TransactionDate = moment,
-            Entries = [new() { AccountId = accounts[0], Debit = amount }, new() { AccountId = accounts[1], Credit = amount }]
+            Entries = [new() { AccountId = accounts[0], Debit = amount }, new() { AccountId = accounts[1], Credit = amount }],
+            SupersedesJournalId = corrects
         }));
     }
 

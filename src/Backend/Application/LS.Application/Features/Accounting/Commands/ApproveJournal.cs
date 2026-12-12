@@ -53,10 +53,12 @@ internal sealed class ApproveJournalCommandHandler(
             return LedgerService.BooksLocked<bool>(lockedThrough);
         }
 
-        journal.Status = JournalStatus.Posted;
-        journal.ReviewedBy = actor;
-        journal.ReviewedAt = clock.GetUtcNow();
-        await unitOfWork.JournalRepository.UpdateAsync(journal, cancellationToken).ConfigureAwait(false);
-        return AppResponses.Success("Journal approved and posted.", true);
+        var approved = await unitOfWork.JournalRepository
+            .TryReviewAsync(journal.Id, JournalStatus.Posted, actor, clock.GetUtcNow(), null, cancellationToken)
+            .ConfigureAwait(false);
+
+        return approved
+            ? AppResponses.Success("Journal approved and posted.", true)
+            : AppResponses.Conflict<bool>("Someone else reviewed the journal first.");
     }
 }

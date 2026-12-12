@@ -106,6 +106,11 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
             HttpMethod.Get,
             "api/v1.0/finance/journals/pending");
 
+    public Task<AppResponse<System.Collections.Generic.IReadOnlyList<SubmittedJournalResponse>>> GetMySubmittedJournalsAsync() =>
+        apiClient.SendAsync<System.Collections.Generic.IReadOnlyList<SubmittedJournalResponse>>(
+            HttpMethod.Get,
+            "api/v1.0/finance/journals/mine");
+
     public Task<AppResponse<bool>> ApproveJournalAsync(Guid journalId) =>
         apiClient.SendAsync<bool>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/approve");
 

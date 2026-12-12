@@ -162,6 +162,18 @@ public class FinanceController(ISender sender) : BaseController
     }
 
     /// <summary>
+    /// Gets the journals the signed-in user submitted for approval, newest first, with where each stands.
+    /// </summary>
+    [HttpGet("journals/mine")]
+    [RequirePermission("transactions.create")]
+    [ProducesResponseType(typeof(AppResponse<System.Collections.Generic.IReadOnlyList<SubmittedJournalResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMySubmittedJournals()
+    {
+        var result = await sender.Send(new GetMySubmittedJournalsQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
     /// Gets the journals awaiting approval, oldest first.
     /// </summary>
     [HttpGet("journals/pending")]

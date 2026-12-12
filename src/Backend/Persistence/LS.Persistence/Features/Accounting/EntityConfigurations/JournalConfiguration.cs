@@ -29,6 +29,13 @@ internal sealed class JournalConfiguration : IEntityTypeConfiguration<Journal>
         // The approval queue reads journals awaiting approval.
         builder.HasIndex(e => new { e.TenantId, e.Status });
 
+        // A rejected journal is corrected at most once; a rejected correction is itself corrected.
+        builder.HasIndex(e => new { e.TenantId, e.SupersedesJournalId }).IsUnique().HasFilter("\"SupersedesJournalId\" IS NOT NULL");
+        builder.HasOne<Journal>()
+            .WithMany()
+            .HasForeignKey(e => e.SupersedesJournalId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasData(LS.Persistence.Features.Accounting.Seeds.ChartOfAccountsSeed.Journals);
 
         builder.HasMany(e => e.Lines)

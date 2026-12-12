@@ -13,4 +13,5 @@ public sealed record PendingJournalResponse(
     string PreparedBy,
     DateTimeOffset SubmittedAt,
     bool PreparedByYou,
-    IReadOnlyList<PendingJournalLineResponse> Lines);
+    string? CorrectsReference,
+    IReadOnlyList<JournalLineResponse> Lines);

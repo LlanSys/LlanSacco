@@ -63,6 +63,7 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
     private readonly MemberResolver _memberResolver = new();
     private int _productSequence;
     private const string ActorId = "00000000-0000-0000-0000-000000000001";
+    private const string CreditOfficerId = "00000000-0000-0000-0000-000000000003";
 
     private sealed record Tenant(Guid TenantId) : ICurrentTenantProvider;
 
@@ -230,7 +231,8 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
 
     private async Task<Guid> SeedLoanAsync(Guid firstMember, Guid secondMember)
     {
-        await using var db = new LoansDBContext(LoanOptions(), _tenant, _actor);
+        // A credit officer records the application; the tests' actor disburses it, and may not be its creator.
+        await using var db = new LoansDBContext(LoanOptions(), _tenant, new Actor { ActorId = CreditOfficerId });
         await db.Database.EnsureCreatedAsync();
         var product = LoanProduct.Create(
             _tenant.TenantId,

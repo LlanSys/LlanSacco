@@ -38,6 +38,12 @@ internal sealed class DisburseLoanCommandHandler(
                     return AppResponses.Failure<bool>(AppError.BusinessRule("Only an approved loan can be disbursed."));
                 }
 
+                if (string.Equals(loan.CreatedBy, actor.ActorId, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(loan.CreditApprovedBy, actor.ActorId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return AppResponses.Failure<bool>(AppError.Forbidden("The loan requires a disbursing officer independent of its application and approval."));
+                }
+
                 if (!strategies.Any(x => x.SupportedMethod == loan.InterestMethod))
                 {
                     return AppResponses.Failure<bool>(AppError.BusinessRule("The loan interest method is not configured."));

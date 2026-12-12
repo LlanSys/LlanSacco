@@ -72,9 +72,12 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         public Guid TenantId { get; set; } = Guid.CreateVersion7();
     }
 
-    private sealed class Actor : ICurrentActorProvider
+    /// <summary>A second staff member, for work that one person prepares and another approves.</summary>
+    private const string PreparerId = "00000000-0000-0000-0000-000000000002";
+
+    private sealed class Actor(string actorId = "00000000-0000-0000-0000-000000000001") : ICurrentActorProvider
     {
-        public string ActorId => "00000000-0000-0000-0000-000000000001";
+        public string ActorId => actorId;
     }
 
     [Fact]
@@ -1370,7 +1373,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         row.ResolvedMemberId = member.Id;
         row.Status = CheckoffRowStatus.Validated;
 
-        await using (var setup = new CheckOffDBContext(checkoffOptions, tenant, new Actor()))
+        // The batch is prepared by another officer: whoever uploads or validates a batch may not post it.
+        await using (var setup = new CheckOffDBContext(checkoffOptions, tenant, new Actor(PreparerId)))
         {
             await setup.Database.EnsureCreatedAsync();
             setup.AddRange(employer, batch, row); // Members live in Membership; CheckOff references them by MemberId only.
@@ -2564,6 +2568,45 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         }
         await using var verify = new HrDBContext(options, tenant, new Actor());
         Assert.Equal(payslipId, (await verify.Payslips.SingleAsync(p => p.PayrollPeriodId == periodId)).Id);
+    }
+
+    [Fact]
+    public async Task Close_payroll_refuses_the_actor_who_ran_it_and_records_an_independent_closer()
+    {
+        var tenant = new Tenant();
+        var closer = new Actor();
+        var options = Options<HrDBContext>();
+        var ranByCloser = PayrollPeriod.Create(2025, 1, closer.ActorId);
+        ranByCloser.RecordPayrollRun(closer.ActorId);
+        var ranByPreparer = PayrollPeriod.Create(2025, 2, PreparerId);
+        ranByPreparer.RecordPayrollRun(PreparerId);
+
+        await using (var setup = new HrDBContext(options, tenant, new Actor(PreparerId)))
+        {
+            await setup.Database.EnsureCreatedAsync();
+            setup.AddRange(ranByCloser, ranByPreparer);
+            await setup.SaveChangesAsync();
+        }
+
+        await using (var context = new HrDBContext(options, tenant, closer))
+        {
+            await using var services = Services(context, tenant);
+            var sender = services.GetRequiredService<ISender>();
+            var own = await sender.Send(new ClosePayrollPeriodCommand(ranByCloser.Id));
+            var independent = await sender.Send(new ClosePayrollPeriodCommand(ranByPreparer.Id));
+            Assert.Equal(ErrorType.Forbidden, own.Error?.Type);
+            Assert.True(independent.IsSuccess, independent.Error?.Message);
+        }
+
+        await using var fresh = new HrDBContext(options, tenant, closer);
+        var refused = await fresh.PayrollPeriods.SingleAsync(p => p.Id == ranByCloser.Id);
+        var closed = await fresh.PayrollPeriods.SingleAsync(p => p.Id == ranByPreparer.Id);
+        Assert.Equal(PayrollPeriodStatus.Open, refused.Status);
+        Assert.Null(refused.ClosedBy);
+        Assert.Equal(PayrollPeriodStatus.Closed, closed.Status);
+        Assert.Equal(PreparerId, closed.ProcessedBy);
+        Assert.Equal(closer.ActorId, closed.ClosedBy);
+        Assert.NotNull(closed.ClosedAt);
     }
 
     [Fact]

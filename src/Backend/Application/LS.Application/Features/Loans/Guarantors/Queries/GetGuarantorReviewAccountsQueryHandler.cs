@@ -1,6 +1,7 @@
 using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Domain.Features.Loans.Contracts;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Dtos;
 using LS.SharedKernel.Features.Loans.Dtos;
 using MediatR;
 

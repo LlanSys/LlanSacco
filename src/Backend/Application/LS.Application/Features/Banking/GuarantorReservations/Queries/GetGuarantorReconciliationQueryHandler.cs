@@ -3,7 +3,7 @@ using LS.Domain.Features.Banking.GuarantorReservations.Enums;
 using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
-using LS.SharedKernel.Features.Loans.Dtos;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Dtos;
 using MediatR;
 
 namespace LS.Application.Features.Banking.GuarantorReservations.Queries;

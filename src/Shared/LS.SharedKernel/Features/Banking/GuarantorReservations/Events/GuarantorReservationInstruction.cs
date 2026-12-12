@@ -1,4 +1,4 @@
-namespace LS.SharedKernel.Features.Loans.Guarantors.Events;
+namespace LS.SharedKernel.Features.Banking.GuarantorReservations.Events;
 
 public sealed record GuarantorReservationInstruction(
     Guid TenantId, Guid OperationId, Guid LoanId, string Operation,

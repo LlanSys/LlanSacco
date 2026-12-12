@@ -26,7 +26,7 @@ using LS.Persistence.Features.Banking.DataContext;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Shared.Common.Enums;
 using LS.SharedKernel.Features.Banking.Savings.Dtos;
-using LS.SharedKernel.Features.Loans.Guarantors.Events;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Events;
 using LS.Tests.Integration.TestFixtures;
 using MassTransit;
 using MassTransit.EntityFrameworkCoreIntegration;

@@ -2,7 +2,7 @@ using LS.Application.Features.Loans.IntegrationEvents;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 
-namespace LS.Infrastructure.Messaging.Consumers.Banking;
+namespace LS.Infrastructure.Messaging.Consumers.Loans;
 
 /// <summary>Quarantines the former unkeyed message for operator reconciliation; it must never increment funds.</summary>
 public sealed partial class GuarantorAcceptedIntegrationEventHandler(

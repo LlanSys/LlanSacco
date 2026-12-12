@@ -1,6 +1,6 @@
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Banking.Contracts.Dtos;
-using LS.SharedKernel.Features.Loans.Dtos;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Dtos;
 
 namespace LS.Application.Features.Banking.Contracts.Interfaces;
 

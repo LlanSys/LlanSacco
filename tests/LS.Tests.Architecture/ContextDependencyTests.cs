@@ -61,7 +61,7 @@ public sealed class ContextDependencyTests
             .Select(type => type.Namespace)
             .OfType<string>()
             .Where(ns => ns.StartsWith(DomainFeatures + "IAM.", StringComparison.Ordinal) &&
-                         ns.EndsWith(".Entities", StringComparison.Ordinal))
+                ns.EndsWith(".Entities", StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .Select(ns => ns + ".");
 
@@ -102,7 +102,7 @@ public sealed class ContextDependencyTests
                     var dataPorts = domainTypes
                         .Where(type => type.Namespace?.StartsWith(DomainFeatures + owner + ".", StringComparison.Ordinal) == true)
                         .Where(type => type.Name.EndsWith("UnitOfWork", StringComparison.Ordinal) ||
-                                       type.Namespace!.EndsWith(".Contracts.Repositories", StringComparison.Ordinal))
+                            type.Namespace!.EndsWith(".Contracts.Repositories", StringComparison.Ordinal))
                         .Select(type => type.FullName!)
                         .ToArray();
 
@@ -121,16 +121,36 @@ public sealed class ContextDependencyTests
     }
 
     [Fact]
+    public void Banking_Does_Not_Depend_On_Loans()
+    {
+        // Loans builds on Banking (guarantor reservations, savings), never the reverse, so a SACCO can run Banking without
+        // Loans. Contracts they share are Banking's; Loans supplies its rules through Banking contracts such as
+        // ISavingsClosureCheck.
+        var loans = FeatureAssemblies.Select(assembly => FeatureNamespace(assembly, "Loans").TrimEnd('.')).ToArray();
+        var violations = FeatureAssemblies
+            .SelectMany(assembly => FindViolations(assembly, "Banking", loans, []))
+            .Concat(FindNamespaceViolations(
+                AssemblyReferences.Infrastructure, "LS.Infrastructure.Messaging.Consumers.Banking", loans)
+                .Select(violation => violation.Message))
+            .ToList();
+
+        violations.Should().BeEmpty(because: "the loans module depends on banking, so banking cannot depend on loans");
+    }
+
+    [Fact]
     public void Rule_Detects_A_Foreign_Repository_Resolved_Inside_A_Method()
     {
         var fixture = typeof(ForeignRepositoryProbe);
         string[] dependencies = [typeof(ITenantRepository).FullName!];
 
         FindViolations(fixture.Assembly, "BoundaryProbe", dependencies, []).Should().ContainSingle()
-            .Which.Should().Contain(fixture.FullName);
+            .Which
+            .Should()
+            .Contain(fixture.FullName);
 
         FindViolations(fixture.Assembly, "BoundaryProbe", dependencies, [fixture.FullName!])
-            .Should().BeEmpty();
+            .Should()
+            .BeEmpty();
     }
 
     private static IEnumerable<string> GetFeatureContexts(Assembly assembly)
@@ -161,7 +181,14 @@ public sealed class ContextDependencyTests
             return [];
         }
 
-        var contextNamespace = FeatureNamespace(assembly, context).TrimEnd('.');
+        return FindNamespaceViolations(assembly, FeatureNamespace(assembly, context).TrimEnd('.'), dependencies)
+            .Where(violation => !allowedCallers.Contains(violation.TypeName.Split('+', '/')[0], StringComparer.Ordinal))
+            .Select(violation => violation.Message);
+    }
+
+    private static IEnumerable<(string TypeName, string Message)> FindNamespaceViolations(
+        Assembly assembly, string contextNamespace, string[] dependencies)
+    {
         var result = Types.InAssembly(assembly)
             .That()
             .ResideInNamespaceMatching("^" + Regex.Escape(contextNamespace) + @"(?:\.|$)")
@@ -170,7 +197,6 @@ public sealed class ContextDependencyTests
             .GetResult();
 
         return (result.FailingTypeNames ?? [])
-            .Where(name => !allowedCallers.Contains(name.Split('+', '/')[0], StringComparer.Ordinal))
-            .Select(name => $"{name} has a dependency on one of [{string.Join(", ", dependencies)}]");
+            .Select(name => (name, $"{name} has a dependency on one of [{string.Join(", ", dependencies)}]"));
     }
 }

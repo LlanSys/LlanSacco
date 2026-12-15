@@ -1,0 +1,127 @@
+using LS.Application.Features.ControlPlane.Modules;
+using LS.Domain.Features.ControlPlane.Modules.Entities;
+using LS.Domain.Features.IAM.Permissions.Entities;
+using LS.Persistence.Features.ControlPlane.DataContext;
+using LS.Persistence.Features.IAM.DataContext;
+using LS.SharedKernel.Features.ControlPlane.Modules;
+using LS.Tests.Integration.TestFixtures;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
+
+namespace LS.Tests.Integration;
+
+/// <summary>The module data the migrations seed must agree with the code this deployment contains.</summary>
+public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>
+{
+    private const string BeforePermissionModules = "_AddPasskeyChallenges";
+    private readonly string _connection = new NpgsqlConnectionStringBuilder(fixture.GetConnectionString())
+    {
+        Database = $"module_seed_{Guid.CreateVersion7():N}"
+    }.ConnectionString;
+
+    [Fact]
+    public async Task Seeded_modules_are_the_deployed_ones_and_can_all_be_used_together()
+    {
+        await using var db = CreateControlPlane();
+        await db.Database.MigrateAsync();
+
+        var modules = await db.ModuleDefinitions.AsNoTracking().ToListAsync();
+
+        Assert.Equal(DeployedModuleManifest.Modules.Order(StringComparer.Ordinal), modules.Select(module => module.Key).Order(StringComparer.Ordinal));
+        Assert.All(modules, module => Assert.True(module.IsActive && !module.IsRetired));
+        Assert.Equal(["core", "iam"], modules.Where(module => module.IsEssential).Select(module => module.Key).Order(StringComparer.Ordinal));
+        Assert.True(ModuleDependencyGraph.IsAcyclic(Dependencies(modules)));
+    }
+
+    [Fact]
+    public async Task Catalogue_agrees_with_the_manifest_and_the_seeded_permissions()
+    {
+        await using var controlPlane = CreateControlPlane();
+        await controlPlane.Database.MigrateAsync();
+        await using var iam = CreateIam();
+        await iam.Database.MigrateAsync();
+
+        var catalogue = await controlPlane.ModuleCatalogue.AsNoTracking().ToListAsync();
+        var pages = catalogue.Where(entry => entry.Kind == ModuleCatalogueKind.Page).ToArray();
+        var permissions = await iam.Permissions.IgnoreQueryFilters().AsNoTracking().ToListAsync();
+
+        Assert.NotEmpty(pages);
+        Assert.All(pages, page => Assert.Equal(ModulePageBindings.Owner(page.Path), page.ModuleKey));
+        Assert.All(
+            pages.Where(page => page.ParentKey is not null),
+            page => Assert.Contains(pages, parent => parent.Key == page.ParentKey));
+
+        Assert.All(permissions, permission => Assert.Equal(
+            permission.Key.StartsWith("control_plane.", StringComparison.Ordinal), permission.ModuleKey is null));
+        Assert.Equal(
+            permissions.Where(permission => permission.ModuleKey is not null)
+                .Select(permission => $"{permission.Key}|{permission.ModuleKey}").Order(StringComparer.Ordinal),
+            catalogue.Where(entry => entry.Kind == ModuleCatalogueKind.Permission)
+                .Select(entry => $"{entry.Key}|{entry.ModuleKey}").Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Catalogue_entries_use_only_permissions_their_module_can_rely_on()
+    {
+        await using var db = CreateControlPlane();
+        await db.Database.MigrateAsync();
+
+        var dependencies = Dependencies(await db.ModuleDefinitions.AsNoTracking().ToListAsync());
+        var catalogue = await db.ModuleCatalogue.AsNoTracking().ToListAsync();
+        var owners = catalogue.Where(entry => entry.Kind == ModuleCatalogueKind.Permission)
+            .ToDictionary(entry => entry.Key, entry => entry.ModuleKey, StringComparer.Ordinal);
+
+        foreach (var entry in catalogue.Where(entry => entry.Kind != ModuleCatalogueKind.Permission))
+        {
+            var available = WithDependencies(entry.ModuleKey, dependencies);
+            Assert.All(entry.PermissionKeys, key => Assert.Contains(owners[key], available));
+        }
+
+        var administrator = Assert.Single(catalogue, entry => entry.Kind == ModuleCatalogueKind.RoleTemplate);
+        Assert.Equal("iam-administrator", administrator.Key);
+        Assert.Equal(
+            owners.Where(owner => owner.Value == "iam").Select(owner => owner.Key).Order(StringComparer.Ordinal),
+            administrator.PermissionKeys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Upgrade_keeps_reference_data_and_permissions_an_administrator_added()
+    {
+        await using var db = CreateIam();
+        await db.GetService<IMigrator>().MigrateAsync(
+            db.Database.GetMigrations().Single(name => name.EndsWith(BeforePermissionModules, StringComparison.Ordinal)));
+        var contextId = Guid.CreateVersion7();
+        var permissionId = Guid.CreateVersion7();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "PermissionContexts" ("Id", "Key", "Label", "Description", "IsActive", "IsDeleted", "TenantId", "CreatedAt", "CreatedBy")
+            VALUES ({contextId}, 'Membership', 'Our members', 'Added by hand.', true, false, {Guid.CreateVersion7()}, now(), 'fixture')
+            """);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "Permissions" ("Id", "Key", "Context", "Resource", "Action", "Description", "IsActive", "IsDeleted", "TenantId", "CreatedAt", "CreatedBy")
+            VALUES ({permissionId}, 'library.view', 'Library', 'library', 'view', 'Added by hand.', true, false, {Guid.CreateVersion7()}, now(), 'fixture')
+            """);
+
+        await db.Database.MigrateAsync();
+
+        var context = await db.PermissionContexts.IgnoreQueryFilters().SingleAsync(row => row.Key == "Membership");
+        Assert.Equal(contextId, context.Id);
+        Assert.Equal("Our members", context.Label);
+        Permission added = await db.Permissions.IgnoreQueryFilters().SingleAsync(row => row.Id == permissionId);
+        Assert.Null(added.ModuleKey);
+        Assert.Equal("membership", (await db.Permissions.IgnoreQueryFilters().SingleAsync(row => row.Key == "members.view")).ModuleKey);
+    }
+
+    private static Dictionary<string, string[]> Dependencies(IEnumerable<ModuleDefinition> modules)
+        => modules.ToDictionary(module => module.Key, module => module.DependencyKeys, StringComparer.Ordinal);
+
+    private static HashSet<string> WithDependencies(string module, Dictionary<string, string[]> dependencies)
+        => [module, .. dependencies[module].SelectMany(parent => WithDependencies(parent, dependencies))];
+
+    private ControlPlanePostgreSqlDBContext CreateControlPlane()
+        => new(new DbContextOptionsBuilder<ControlPlanePostgreSqlDBContext>().UseNpgsql(_connection).Options);
+
+    private IamPostgreSqlDBContext CreateIam()
+        => new(new DbContextOptionsBuilder<IamPostgreSqlDBContext>().UseNpgsql(_connection).Options);
+}

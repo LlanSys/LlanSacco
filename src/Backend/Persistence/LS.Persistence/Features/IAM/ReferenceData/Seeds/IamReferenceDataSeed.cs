@@ -19,7 +19,8 @@ internal static class IamReferenceDataSeed
         CreateContext("01a229fb-a490-759b-a48b-55b52f440e8b", "Cutover", "Cutover", "Legacy book cutover and opening balances."),
         CreateContext("01a20921-9d64-70bd-8750-72c87b5a85b1", "Loans", "Loans", "Loans operations."),
         CreateContext("01a20ff5-7ec4-7ab9-83de-48bbc150f20c", "ControlPlane", "Control plane", "Platform tenant, stamp and support operations."),
-        CreateContext("01a20ff5-7ec4-7b14-bdc8-8fbee734a628", "Dividends", "Dividends", "Dividend declaration and distribution.")
+        CreateContext("01a20ff5-7ec4-7b14-bdc8-8fbee734a628", "Dividends", "Dividends", "Dividend declaration and distribution."),
+        CreateContext("01a27b72-0e37-7e41-8405-4b906df5d4cc", "Membership", "Membership", "Member onboarding, approval and records.")
     ];
 
     internal static IReadOnlyList<PermissionResource> PermissionResources =>
@@ -48,7 +49,8 @@ internal static class IamReferenceDataSeed
         CreateResource("01a20921-9d64-7afa-abd0-86f52a7c5564", "applications", "Loan applications", "Loans", "Loan applications operations."),
         CreateResource("01a20929-f9ad-7254-9d94-0fb71645df4a", "hr.payroll", "Payroll", "HR", "Payroll operations."),
         CreateResource("01a20ff5-7ec4-737e-aa41-28f32524ab62", "control_plane", "Control plane", "ControlPlane", "Platform tenants, stamps and support."),
-        CreateResource("01a20ff5-7ec4-75a4-ab0e-90dcfbe6ecb7", "dividends", "Dividends", "Dividends", "Dividend declarations and distributions.")
+        CreateResource("01a20ff5-7ec4-75a4-ab0e-90dcfbe6ecb7", "dividends", "Dividends", "Dividends", "Dividend declarations and distributions."),
+        CreateResource("01a27b72-0e37-7811-8577-78c28c912f93", "members", "Members", "Membership", "Member records and onboarding.")
     ];
 
     internal static IReadOnlyList<PermissionAction> PermissionActions =>

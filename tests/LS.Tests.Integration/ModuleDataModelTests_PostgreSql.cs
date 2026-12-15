@@ -17,6 +17,7 @@ namespace LS.Tests.Integration;
 public sealed class ModuleDataModelTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>
 {
     private const string BeforeModuleOwnership = "_SeedBranchPermissions";
+    private const string ModuleOwnership = "_AddModuleOwnership";
     private readonly string _connection = new NpgsqlConnectionStringBuilder(fixture.GetConnectionString())
     {
         Database = $"module_model_{Guid.CreateVersion7():N}"
@@ -72,14 +73,14 @@ public sealed class ModuleDataModelTests_PostgreSql(PostgreSqlDbFixture fixture)
     {
         var tenantId = Guid.CreateVersion7();
         await using var db = CreateIam(tenantId);
-        await db.GetService<IMigrator>().MigrateAsync(
-            db.Database.GetMigrations().Single(name => name.EndsWith(BeforeModuleOwnership, StringComparison.Ordinal)));
+        await MigrateToAsync(db, BeforeModuleOwnership);
         var permissionsBefore = await CountAsync(db, "SELECT COUNT(*)::int AS \"Value\" FROM \"Permissions\"");
         var roleId = Guid.CreateVersion7().ToString();
         await db.Database.ExecuteSqlAsync(
             $"""INSERT INTO "Roles" ("Id", "Name", "NormalizedName", "TenantId", "IsDeleted") VALUES ({roleId}, 'Teller', 'TELLER', {tenantId}, false)""");
 
-        await db.Database.MigrateAsync();
+        // Stop at the migration under test: a later one gives the seeded permissions their modules.
+        await MigrateToAsync(db, ModuleOwnership);
 
         Assert.True(permissionsBefore > 0);
         Assert.Equal(permissionsBefore, await CountAsync(db, "SELECT COUNT(*)::int AS \"Value\" FROM \"Permissions\" WHERE \"ModuleKey\" IS NULL"));
@@ -128,6 +129,9 @@ public sealed class ModuleDataModelTests_PostgreSql(PostgreSqlDbFixture fixture)
         Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
         db.ChangeTracker.Clear();
     }
+
+    private static Task MigrateToAsync(DbContext db, string suffix)
+        => db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().Single(name => name.EndsWith(suffix, StringComparison.Ordinal)));
 
     private static async Task<int> CountAsync(DbContext db, string sql) => await db.Database.SqlQueryRaw<int>(sql).SingleAsync();
 

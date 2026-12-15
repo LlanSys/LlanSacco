@@ -175,6 +175,7 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             .ReturnsForAnyArgs(call => call.Arg<IReadOnlyCollection<Guid>>().ToHashSet());
 
         services.AddSingleton(members);
+        AnyBranchIsActive.Register(services);
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<RunPayrollCommand>());
         services.AddSingleton<IKenyaTaxCalculatorService, KenyaTaxCalculatorService>();
 
@@ -1588,7 +1589,11 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         {
             await using var db = new AccountingDBContext(options, tenant, new Actor());
             await using var services = Services(db, tenant);
-            var ledger = new LedgerService(services.GetRequiredService<IAccountingUnitOfWork>(), tenant);
+            var ledger = new LedgerService(
+                services.GetRequiredService<IAccountingUnitOfWork>(),
+                tenant,
+                services.GetRequiredService<LS.Application.Features.Shared.Branches.Contracts.Interfaces.IBranchDirectory>());
+
             Task<AppResponse<Guid>> Post() => ledger.PostJournalAsync(
                 "replay",
                 "test",

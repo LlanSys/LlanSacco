@@ -44,6 +44,8 @@ internal static class PermissionSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10701", "Shared", "payments", "view", "View payment history and provider readiness."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10702", "Shared", "payments", "create", "Initiate payment checkout flows."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10703", "Shared", "payments", "admin", "Manage M-Pesa payment administration actions."),
+        Create("01a26f65-3e3a-7018-826e-16f07f739249", "Shared", "branches", "view", "View branches and staff branch assignments."),
+        Create("01a26f65-3e3d-7810-8baf-dcca0effcb9b", "Shared", "branches", "manage", "Maintain branches and assign staff to them."),
 
         Create("01a20ff5-7ebe-75cc-a91f-a8411f89e7da", "ControlPlane", "control_plane", "view_tenants", "View tenants and their status."),
         Create("01a20ff5-7ec3-7e3e-b946-56071d9d37a4", "ControlPlane", "control_plane", "create_tenants", "Create tenants."),

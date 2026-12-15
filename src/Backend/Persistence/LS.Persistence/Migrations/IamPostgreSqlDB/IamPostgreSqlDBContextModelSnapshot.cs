@@ -784,6 +784,26 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a26f65-3e3f-7c05-91f6-46a0e3a3e975"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Branches and the staff assigned to them.",
+                            DisplayOrder = 15,
+                            Icon = "Store",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "admin-branches",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10201"),
+                            Placement = "AdminCenter",
+                            RequiredModule = "core",
+                            RequiredPermissionKey = "branches.view",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Branches",
+                            Url = "/admin/branches"
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c20102"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -1525,6 +1545,36 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "payments.admin",
                             Resource = "payments",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26f65-3e3a-7018-826e-16f07f739249"),
+                            Action = "view",
+                            Context = "Shared",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "View branches and staff branch assignments.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "branches.view",
+                            Resource = "branches",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26f65-3e3d-7810-8baf-dcca0effcb9b"),
+                            Action = "manage",
+                            Context = "Shared",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Maintain branches and assign staff to them.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "branches.manage",
+                            Resource = "branches",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },
@@ -4038,6 +4088,20 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "payments",
                             Label = "Payments",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26f65-3e42-7f82-875f-79f0ce18b7c9"),
+                            ContextKey = "Shared",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Branches and staff branch assignments.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "branches",
+                            Label = "Branches",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

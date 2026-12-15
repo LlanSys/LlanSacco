@@ -52,6 +52,7 @@ public static class IamModuleDI
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IClaimsService, ClaimsService>();
         services.AddScoped<IAppUserService, AppUserService>();
+        services.AddScoped<IStaffUserDirectory, LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.StaffUserDirectory>();
         services.AddScoped<IamAccessActivator>();
         services.AddScoped<IamDelegation>();
         services.AddScoped<SsoCodeStore>();

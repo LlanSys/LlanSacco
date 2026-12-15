@@ -1,0 +1,225 @@
+@page "/admin/branches"
+@using LS.SharedKernel.Features.Shared.Branches.Dtos
+@using LS.UI.Rcl.Features.Shared.Branches.Contracts.Interfaces
+@using LS.UI.Blazor.Features.Shared.Branches.Components
+@using CurrieTechnologies.Razor.SweetAlert2
+@inject IAuthSession AuthSession
+@inject IBranchService BranchService
+@inject IDialogService DialogService
+@inject SweetAlertService Swal
+@inject ISnackbar Snackbar
+@attribute [Authorize]
+
+<PageTitle>Branches | LlanSacco</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Href="/admin"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Admin</MudButton>
+
+@if (CanManage)
+{
+    <div class="d-flex justify-end mb-3">
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.AddBusiness"
+                   OnClick="@(() => OpenFormAsync(null))">New Branch</MudButton>
+    </div>
+}
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="panel-heading">
+        <MudText Typo="Typo.h6">Branches</MudText>
+        @if (_branches is not null)
+        {
+            <MudChip Variant="Variant.Outlined"
+                     T="string"
+                     Color="Color.Info">@Filtered.Count()</MudChip>
+        }
+    </div>
+
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_search"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by code or name..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+        <MudSwitch T="bool"
+                   Value="_includeInactive"
+                   ValueChanged="ToggleInactiveAsync"
+                   Color="Color.Success"
+                   Label="Show inactive" />
+    </div>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="Filtered"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Code</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Head office</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Code">@context.Code</MudTd>
+                <MudTd DataLabel="Name">@context.Name</MudTd>
+                <MudTd DataLabel="Head office">
+                    @if (context.IsHeadOffice)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Star"
+                                 Color="Color.Warning"
+                                 Size="Size.Small"
+                                 Title="Head office" />
+                    }
+                </MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@(context.IsActive ? "Active" : "Inactive")" />
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions CanView="false"
+                                     CanEdit="CanManage"
+                                     CanDelete="false"
+                                     OnEdit="@(() => OpenFormAsync(context))"
+                                     ExtraActions="@ExtraActions(context)"
+                                     OnExtraAction="@(action => HandleActionAsync(context, action))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">No branches found.</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@code {
+    private const string MakeHeadOffice = "Make head office";
+    private const string Deactivate = "Deactivate";
+    private const string Reactivate = "Reactivate";
+
+    private MudTable<BranchResponse>? _table;
+    private IReadOnlyList<BranchResponse>? _branches;
+    private string? _search;
+    private bool _includeInactive;
+    private bool _isLoading = true;
+
+    private bool CanManage => AuthSession.HasPermission("branches.manage");
+
+    private IEnumerable<BranchResponse> Filtered => (_branches ?? []).Where(branch =>
+        string.IsNullOrWhiteSpace(_search)
+        || branch.Code.Contains(_search, StringComparison.OrdinalIgnoreCase)
+        || branch.Name.Contains(_search, StringComparison.OrdinalIgnoreCase));
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        var response = await BranchService.GetAsync(_includeInactive);
+        _isLoading = false;
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Error?.Message ?? "Branches could not be loaded.", Severity.Error);
+            _branches = [];
+            return;
+        }
+
+        _branches = response.Data ?? [];
+    }
+
+    private async Task ToggleInactiveAsync(bool value)
+    {
+        _includeInactive = value;
+        await LoadAsync();
+    }
+
+    private IReadOnlyList<string> ExtraActions(BranchResponse branch)
+    {
+        if (!CanManage)
+        {
+            return [];
+        }
+
+        var actions = new List<string>();
+        if (branch.IsActive && !branch.IsHeadOffice)
+        {
+            actions.Add(MakeHeadOffice);
+            actions.Add(Deactivate);
+        }
+
+        if (!branch.IsActive)
+        {
+            actions.Add(Reactivate);
+        }
+
+        return actions;
+    }
+
+    private async Task OpenFormAsync(BranchResponse? branch)
+    {
+        var parameters = new DialogParameters { { nameof(BranchFormDialog.ExistingBranch), branch } };
+        var dialog = await DialogService.ShowAsync<BranchFormDialog>(
+            branch is null ? "New Branch" : $"Edit - {branch.Name}",
+            parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task HandleActionAsync(BranchResponse branch, string action)
+    {
+        var (question, confirm) = action switch
+        {
+            MakeHeadOffice => ($"Make {branch.Name} the head office? The current head office becomes an ordinary branch.", "Make head office"),
+            Deactivate => ($"Deactivate {branch.Name}? Its history stays, but no new journal line or staff assignment can use it.", "Deactivate"),
+            _ => ($"Reactivate {branch.Name}?", "Reactivate")
+        };
+
+        if (!await Swal.FireConfirmAsync(title: action, text: question, confirmButtonText: confirm, isDestructive: action == Deactivate))
+        {
+            return;
+        }
+
+        var response = action switch
+        {
+            MakeHeadOffice => await BranchService.MakeHeadOfficeAsync(branch.Id),
+            Deactivate => await BranchService.SetActiveAsync(branch.Id, false),
+            _ => await BranchService.SetActiveAsync(branch.Id, true)
+        };
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Error?.Message ?? "The change could not be saved.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add(response.Message ?? "Saved.", Severity.Success);
+        await LoadAsync();
+    }
+}

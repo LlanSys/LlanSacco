@@ -1,4 +1,5 @@
 using LS.Application.Features.Accounting.Commands;
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
@@ -14,6 +15,8 @@ public class JournalApprovalTests
 {
     private readonly IAccountingUnitOfWork _uow = Substitute.For<IAccountingUnitOfWork>();
     private readonly ICurrentActorProvider _actor = Substitute.For<ICurrentActorProvider>();
+    private readonly IBranchDirectory _branches = Substitute.For<IBranchDirectory>();
+    private readonly Guid _branchId = Guid.CreateVersion7();
     private readonly Journal _journal;
 
     public JournalApprovalTests()
@@ -33,6 +36,26 @@ public class JournalApprovalTests
 
         _uow.ExecuteInTransactionAsync(Arg.Any<Func<Task<AppResponse<bool>>>>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Func<Task<AppResponse<bool>>>>()());
+
+        _uow.JournalRepository
+            .ListAsync(Arg.Any<Func<IQueryable<Journal>, IQueryable<Guid?>>>(), Arg.Any<CancellationToken>())
+            .Returns([_branchId, null]);
+
+        _branches.FindUnusableAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+    }
+
+    [Fact]
+    public async Task A_journal_whose_branch_was_deactivated_while_pending_is_not_posted()
+    {
+        _actor.ActorId.Returns("finance-manager");
+        _branches.FindUnusableAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([_branchId]);
+
+        var result = await ApproveAsync();
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.BusinessRule, result.Error?.Type);
+        await _uow.JournalRepository.DidNotReceiveWithAnyArgs()
+            .TryReviewAsync(default, default, default!, default, default, default);
     }
 
     [Theory]
@@ -139,7 +162,7 @@ public class JournalApprovalTests
         _uow.JournalRepository.DidNotReceiveWithAnyArgs().TryReviewAsync(default, default, default!, default, default, default);
 
     private Task<AppResponse<bool>> ApproveAsync() =>
-        new ApproveJournalCommandHandler(_uow, _actor, TimeProvider.System)
+        new ApproveJournalCommandHandler(_uow, _actor, _branches, TimeProvider.System)
             .Handle(new ApproveJournalCommand(_journal.Id), CancellationToken.None);
 
     private Task<AppResponse<bool>> RejectAsync(string reason) =>

@@ -102,6 +102,36 @@ public sealed class ContextDependencyTests
     }
 
     [Fact]
+    public void Branch_Data_Is_Reached_Only_Through_The_Branch_Directory()
+    {
+        // Branches belong to Shared (journal controls programme, phase 1). Accounting, Loans and every other context read
+        // them through IBranchDirectory, never through Shared's entities, repositories or persistence.
+        var violations = FeatureAssemblies
+            .SelectMany(assembly => GetFeatureContexts(assembly)
+                .Where(context => context != "Shared")
+                .SelectMany(context => FindViolations(assembly, context, BranchDataNamespaces, [])))
+            .ToList();
+
+        violations.Should().BeEmpty(because: "only the Shared context touches branch data; others use IBranchDirectory");
+    }
+
+    [Fact]
+    public void Branch_Rule_Detects_Another_Context_Using_Branch_Persistence()
+    {
+        var violations = FindViolations(ProbeAssembly, "BoundaryProbe", BranchDataNamespaces, []).ToList();
+
+        violations.Should().ContainSingle(violation => violation.StartsWith(typeof(BranchDataProbe).FullName + " ", StringComparison.Ordinal));
+    }
+
+    private static readonly string[] BranchDataNamespaces =
+    [
+        // Other contexts share Shared's persistence helpers (extensions, design-time factories), so only the
+        // branch feature's own namespaces are listed.
+        DomainFeatures + "Shared.Branches",
+        PersistenceFeatures + "Shared.Branches"
+    ];
+
+    [Fact]
     public void Banking_Does_Not_Depend_On_Loans()
     {
         // Loans builds on Banking (guarantor reservations, savings), never the reverse, so a SACCO can run Banking without

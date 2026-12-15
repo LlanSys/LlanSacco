@@ -1,5 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.Services;
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Shared.Contracts.Common;
@@ -11,13 +12,14 @@ namespace LS.Application.Features.Accounting.Commands;
 
 /// <summary>
 /// Posts a journal entered by staff. The approver must not be the person who prepared it, and the books must still be
-/// open on the journal's date.
+/// open on the journal's date. Each line's branch must still be active.
 /// </summary>
 public sealed record ApproveJournalCommand(Guid JournalId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class ApproveJournalCommandHandler(
     IAccountingUnitOfWork unitOfWork,
     ICurrentActorProvider actorProvider,
+    IBranchDirectory branches,
     TimeProvider clock) : IRequestHandler<ApproveJournalCommand, AppResponse<bool>>
 {
     public Task<AppResponse<bool>> Handle(ApproveJournalCommand command, CancellationToken cancellationToken) =>
@@ -51,6 +53,17 @@ internal sealed class ApproveJournalCommandHandler(
             && KenyaTime.DateOf(journal.TransactionDate) <= lockedThrough)
         {
             return LedgerService.BooksLocked<bool>(lockedThrough);
+        }
+
+        var lineBranches = await unitOfWork.JournalRepository
+            .ListAsync(
+                query => query.Where(j => j.Id == journal.Id).SelectMany(j => j.Lines.Select(line => line.BranchId)),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (await LedgerService.CheckBranchesAsync(branches, lineBranches, cancellationToken).ConfigureAwait(false) is { } branchRefusal)
+        {
+            return AppResponses.Failure<bool>(branchRefusal);
         }
 
         var approved = await unitOfWork.JournalRepository

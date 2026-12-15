@@ -111,6 +111,11 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
             HttpMethod.Get,
             "api/v1.0/finance/journals/mine");
 
+    public Task<AppResponse<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>> GetJournalBranchesAsync() =>
+        apiClient.SendAsync<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>(
+            HttpMethod.Get,
+            "api/v1.0/finance/journal-branches");
+
     public Task<AppResponse<bool>> ApproveJournalAsync(Guid journalId) =>
         apiClient.SendAsync<bool>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/approve");
 

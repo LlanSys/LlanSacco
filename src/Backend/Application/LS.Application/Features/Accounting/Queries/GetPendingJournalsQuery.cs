@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Application.Utilities;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Enums;
@@ -15,7 +16,10 @@ public sealed record GetPendingJournalsQuery : IRequest<AppResponse<IReadOnlyLis
     string IUncachedQuery.CacheBypassReason => "The approval queue changes with every submission, approval and rejection.";
 }
 
-internal sealed class GetPendingJournalsQueryHandler(IAccountingUnitOfWork unitOfWork, ICurrentActorProvider actorProvider)
+internal sealed class GetPendingJournalsQueryHandler(
+    IAccountingUnitOfWork unitOfWork,
+    ICurrentActorProvider actorProvider,
+    IBranchDirectory branches)
     : IRequestHandler<GetPendingJournalsQuery, AppResponse<IReadOnlyList<PendingJournalResponse>>>
 {
     public async Task<AppResponse<IReadOnlyList<PendingJournalResponse>>> Handle(
@@ -29,6 +33,7 @@ internal sealed class GetPendingJournalsQueryHandler(IAccountingUnitOfWork unitO
             cancellationToken)
             .ConfigureAwait(false);
 
+        await JournalReviewRows.NameBranchesAsync(branches, rows, cancellationToken).ConfigureAwait(false);
         var corrects = await JournalReviewRows.CorrectedReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
 
         return AppResponses.Success<IReadOnlyList<PendingJournalResponse>>(

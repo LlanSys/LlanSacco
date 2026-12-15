@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Application.Features.Loans.Guarantors;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
@@ -28,10 +29,22 @@ internal sealed partial class ProcessRepaymentCommandHandler(
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider,
     IContextEventPublisher<ILoansUnitOfWork> publisher,
-    ILogger<ProcessRepaymentCommandHandler> logger, TimeProvider clock)
+    ILogger<ProcessRepaymentCommandHandler> logger, TimeProvider clock,
+    IBranchDirectory branches)
     : IRequestHandler<ProcessRepaymentCommand, AppResponse<Guid>>
 {
-    public Task<AppResponse<Guid>> Handle(ProcessRepaymentCommand request, CancellationToken cancellationToken) =>
+    public async Task<AppResponse<Guid>> Handle(ProcessRepaymentCommand request, CancellationToken cancellationToken)
+    {
+        // Checked here as well as in the ledger, so an inactive branch is refused before the posting is queued.
+        if (request.BranchId is { } branchId && !await branches.IsActiveAsync(branchId, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<Guid>(AppError.BusinessRule("Choose an active branch for the repayment."));
+        }
+
+        return await RepayAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<AppResponse<Guid>> RepayAsync(ProcessRepaymentCommand request, CancellationToken cancellationToken) =>
         unitOfWork.ExecuteInTransactionWithRetryAsync(
             async () =>
             {

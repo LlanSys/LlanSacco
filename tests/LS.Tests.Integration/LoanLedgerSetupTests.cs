@@ -234,6 +234,7 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         services.AddScoped(_ => new AccountingDBContext(Options<AccountingDBContext>("_accounting"), tenant, actor));
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<LoanProductLedgerSetup>());
         services.AddScoped<ILedgerService, LedgerService>();
+        LS.Tests.Integration.TestFixtures.AnyBranchIsActive.Register(services);
         services.AddScoped<ILedgerAccountLinks, LedgerAccountLinks>();
         services.AddScoped<ISubledgerBalances, LoanSubledgerBalances>();
         services.AddSingleton(TimeProvider.System);

@@ -63,7 +63,8 @@
 <MudText Typo="Typo.h6"
          Class="mb-4">Lines</MudText>
 
-<MudTable Items="Entries"
+<MudTable CustomFooter="true"
+          Items="Entries"
           Hover="true"
           Breakpoint="Breakpoint.Sm"
           Dense="true"
@@ -72,6 +73,7 @@
         <MudTh>Account</MudTh>
         <MudTh>Debit</MudTh>
         <MudTh>Credit</MudTh>
+        <MudTh>Branch</MudTh>
         <MudTh>Description</MudTh>
         <MudTh>
         </MudTh>
@@ -107,6 +109,20 @@
                              Min="0"
                              HideSpinButtons="true" />
         </MudTd>
+        <MudTd DataLabel="Branch">
+            <MudSelect T="Guid?"
+                       Margin="Margin.Dense"
+                       Variant="Variant.Outlined"
+                       @bind-Value="context.BranchId"
+                       Placeholder="No branch"
+                       Clearable="true">
+                @foreach (var branch in Branches)
+                {
+                    <MudSelectItem T="Guid?"
+                                   Value="@((Guid? )branch.Id)">@branch.Code - @branch.Name</MudSelectItem>
+                }
+            </MudSelect>
+        </MudTd>
         <MudTd DataLabel="Description">
             <MudTextField @bind-Value="context.Description" />
         </MudTd>
@@ -126,6 +142,8 @@
             </MudTd>
             <MudTd>
                 <strong>@TotalCredit.ToString("N2")</strong>
+            </MudTd>
+            <MudTd>
             </MudTd>
             <MudTd>
             </MudTd>
@@ -173,6 +191,7 @@
 
     private List<JournalEntryLineViewModel> Entries { get; set; } = new();
     private IReadOnlyList<AccountResponse>? Accounts { get; set; }
+    private IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse> Branches { get; set; } = [];
 
     private decimal TotalDebit => Entries.Sum(e => e.Debit);
     private decimal TotalCredit => Entries.Sum(e => e.Credit);
@@ -180,6 +199,7 @@
     protected override async Task OnInitializedAsync()
     {
         await LoadAccounts();
+        await LoadBranchesAsync();
 
         if (CorrectJournalId is { } id && await LoadCorrectionAsync(id))
         {
@@ -211,7 +231,8 @@
                 AccountId = line.AccountId,
                 Debit = line.Debit,
                 Credit = line.Credit,
-                Description = line.Description
+                Description = line.Description,
+                BranchId = line.BranchId
             })
         ];
         return true;
@@ -230,6 +251,19 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Failed to load accounts: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task LoadBranchesAsync()
+    {
+        var response = await FinanceService.GetJournalBranchesAsync();
+        if (response.IsSuccess && response.Data is not null)
+        {
+            Branches = response.Data;
+        }
+        else
+        {
+            Snackbar.Add(response.Error?.Message ?? "Branches could not be loaded. Lines can still be entered without a branch.", Severity.Warning);
         }
     }
 
@@ -280,7 +314,8 @@
                     AccountId = e.AccountId,
                     Debit = e.Debit,
                     Credit = e.Credit,
-                    Description = e.Description
+                    Description = e.Description,
+                    BranchId = e.BranchId
                 }).ToList()
             };
 
@@ -311,6 +346,7 @@
         public decimal Debit { get; set; }
         public decimal Credit { get; set; }
         public string? Description { get; set; }
+        public Guid? BranchId { get; set; }
     }
 }
 

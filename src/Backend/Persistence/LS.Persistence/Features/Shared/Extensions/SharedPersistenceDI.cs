@@ -1,3 +1,5 @@
+using LS.Domain.Features.Shared.Branches.Contracts.Repositories;
+using LS.Persistence.Features.Shared.Branches.Repositories;
 using LS.Persistence.Features.Shared.Migrations.Generators;
 using LS.Domain.Features.HR.Contracts;
 using LS.Domain.Features.IAM.Contracts;
@@ -67,6 +69,10 @@ public static class SharedPersistenceDI
         services.AddScoped<IFailedMessageRepository, SharedFailedMessageRepository>();
         services.AddScoped<IPaymentRecordRepository, SharedPaymentRecordRepository>();
         services.AddScoped<IOrgSettingRepository, OrgSettingRepository>();
+        services.AddScoped<IBranchRepository, BranchRepository>();
+        services.AddScoped<IStaffBranchAssignmentRepository, StaffBranchAssignmentRepository>();
+        services.AddScoped<IStaffBranchAssignmentChangeRepository, StaffBranchAssignmentChangeRepository>();
+        services.TryAddSingleton<LS.Domain.Shared.Contracts.Common.IWriteConflicts, LS.Persistence.Common.PostgresWriteConflicts>();
         services.AddScoped<ISharedUnitOfWork, SharedUnitOfWork>();
 
         return services;

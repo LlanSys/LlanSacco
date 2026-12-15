@@ -33,6 +33,7 @@ internal static class IamReferenceDataSeed
         CreateResource("018fd81d-2c94-7ad0-a4a3-f1edb9d10207", "users", "Users", "IAM", "Application user accounts."),
         CreateResource("01a24b10-3c51-7d2e-9a40-6f2b8c1d0a04", "sign_in", "Sign-in directories", "IAM", "Microsoft directories and Google domains bound for sign-in."),
         CreateResource("018fd81d-2c94-7ad0-a4a3-f1edb9d10208", "payments", "Payments", "Shared", "Payment checkout, status, and provider administration." ),
+        CreateResource("01a26f65-3e42-7f82-875f-79f0ce18b7c9", "branches", "Branches", "Shared", "Branches and staff branch assignments."),
         CreateResource("01a20921-9d64-7286-ad6a-aa845861e1e1", "accounting-integrations", "Accounting integrations", "Accounting", "Accounting integrations operations."),
         CreateResource("01a2bd10-4c1e-7a31-9f52-6d0b3e8a1c03", "gl-mappings", "GL mappings", "Accounting", "Transaction-type GL mapping configuration."),
         CreateResource("01a254b2-e042-7410-a5c5-eab6f2d5491c", "financial-years", "Financial years", "Accounting", "Locking finished financial years."),

@@ -1,3 +1,4 @@
+using LS.Domain.Features.Shared.Branches.Contracts.Repositories;
 using LS.Domain.Features.HR.Contracts;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Shared.Contracts;
@@ -22,6 +23,9 @@ public sealed class SharedUnitOfWork(
     IFailedMessageRepository failedMessageRepository,
     IPaymentRecordRepository paymentRecordRepository,
     IOrgSettingRepository OrgSettingRepository,
+    IBranchRepository branchRepository,
+    IStaffBranchAssignmentRepository staffBranchAssignmentRepository,
+    IStaffBranchAssignmentChangeRepository staffBranchAssignmentChangeRepository,
     IPublisher publisher,
     ILogger<SharedUnitOfWork> logger
 ) : BaseUnitOfWork<SharedDBContext>(context, publisher, logger), ISharedUnitOfWork
@@ -32,16 +36,26 @@ public sealed class SharedUnitOfWork(
     public IFailedMessageRepository FailedMessageRepository { get; } = failedMessageRepository;
     public IPaymentRecordRepository PaymentRecordRepository { get; } = paymentRecordRepository;
     public IOrgSettingRepository OrgSettingRepository { get; } = OrgSettingRepository;
+    public IBranchRepository BranchRepository { get; } = branchRepository;
+    public IStaffBranchAssignmentRepository StaffBranchAssignmentRepository { get; } = staffBranchAssignmentRepository;
+    public IStaffBranchAssignmentChangeRepository StaffBranchAssignmentChangeRepository { get; } = staffBranchAssignmentChangeRepository;
 
     public async Task<int> CompleteWithEventsAsync(List<IIntegrationEvent>? appEvents = null, CancellationToken ct = default)
     {
         if (Context.Database.CurrentTransaction is not null)
+        {
             throw new InvalidOperationException("CompleteWithEventsAsync must own the commit.");
+        }
 
         var count = await CompleteAsync(ct).ConfigureAwait(false);
+
         if (appEvents is not null)
+        {
             foreach (var appEvent in appEvents)
+            {
                 await _publisher.Publish(appEvent, ct).ConfigureAwait(false);
+            }
+        }
 
         return count;
     }

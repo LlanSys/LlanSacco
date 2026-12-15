@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
@@ -14,10 +15,22 @@ public sealed record DisburseLoanCommand(Guid LoanApplicationId, Guid? BranchId 
 
 internal sealed class DisburseLoanCommandHandler(
     ILoansUnitOfWork unitOfWork, IEnumerable<IAmortizationStrategy> strategies,
-    ICurrentActorProvider actor, IContextEventPublisher<ILoansUnitOfWork> publisher, TimeProvider clock)
+    ICurrentActorProvider actor, IContextEventPublisher<ILoansUnitOfWork> publisher, TimeProvider clock,
+    IBranchDirectory branches)
     : IRequestHandler<DisburseLoanCommand, AppResponse<bool>>
 {
-    public Task<AppResponse<bool>> Handle(DisburseLoanCommand request, CancellationToken ct) =>
+    public async Task<AppResponse<bool>> Handle(DisburseLoanCommand request, CancellationToken ct)
+    {
+        // Checked here as well as in the ledger, so an inactive branch is refused before the posting is queued.
+        if (request.BranchId is { } branchId && !await branches.IsActiveAsync(branchId, ct).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<bool>(AppError.BusinessRule("Choose an active branch for the disbursement."));
+        }
+
+        return await DisburseAsync(request, ct).ConfigureAwait(false);
+    }
+
+    private Task<AppResponse<bool>> DisburseAsync(DisburseLoanCommand request, CancellationToken ct) =>
         unitOfWork.ExecuteInTransactionWithRetryAsync(
             async () =>
             {

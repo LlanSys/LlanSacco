@@ -4,6 +4,7 @@ using LS.Domain.Shared.Contracts;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.Entities;
 using LS.Domain.Features.Shared.Payments.Entities;
+using LS.Domain.Features.Shared.Branches.Entities;
 using LS.Domain.Features.Shared.OrgSettings.Entities;
 using LS.Persistence.Common;
 using LS.Persistence.Logging;
@@ -42,10 +43,14 @@ public class SharedDBContext : DbContext, ITenantFilteredDBContext, IDomainEvent
         _actorProvider = actorProvider;
         _logger = logger;
     }
+
     public DbSet<EmailTemplate> EmailTemplates { get; set; }
     public DbSet<FailedMessage> FailedMessages { get; set; }
     public DbSet<PaymentRecord> PaymentRecords { get; set; }
     public DbSet<OrgSetting> OrgSettings { get; set; }
+    public DbSet<Branch> Branches { get; set; }
+    public DbSet<StaffBranchAssignment> StaffBranchAssignments { get; set; }
+    public DbSet<StaffBranchAssignmentChange> StaffBranchAssignmentChanges { get; set; }
 
 
     public Guid CurrentTenantId => _tenantProvider?.TenantId ?? Guid.Empty;
@@ -77,6 +82,7 @@ public class SharedDBContext : DbContext, ITenantFilteredDBContext, IDomainEvent
         {
             var domainEvents = DBContextHelper.CollectDomainEvents(ChangeTracker);
             DBContextHelper.ClearDomainEventsFromAggregates(ChangeTracker);
+
             if (_tenantProvider is not null)
             {
                 DBContextHelper.EnforceTenantOwnership(ChangeTracker, CurrentTenantId);
@@ -93,8 +99,12 @@ public class SharedDBContext : DbContext, ITenantFilteredDBContext, IDomainEvent
             foreach (var entry in ex.Entries)
             {
                 var entityId = entry.Entity is BaseEntity b ? b.Id.ToString() : "(unknown)";
+
                 if (_logger is not null)
+                {
                     PersistenceLogDefinitions.LogConcurrencyConflict(_logger, entry.Entity.GetType().Name, entityId);
+                }
+
                 _ = await entry.GetDatabaseValuesAsync(cancellationToken).ConfigureAwait(false);
             }
             _collectedDomainEvents?.Clear();
@@ -103,15 +113,23 @@ public class SharedDBContext : DbContext, ITenantFilteredDBContext, IDomainEvent
         catch (DbUpdateException ex)
         {
             foreach (var entry in ex.Entries)
+            {
                 if (_logger is not null)
+                {
                     PersistenceLogDefinitions.LogDatabaseError(_logger, entry.Entity.GetType().Name, ex);
+                }
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }
         catch (Exception ex)
         {
             if (_logger is not null)
+            {
                 PersistenceLogDefinitions.LogDBContextSaveChangesError(_logger, nameof(SharedDBContext), ex);
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }

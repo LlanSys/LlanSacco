@@ -1,11 +1,7 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -14,11 +10,9 @@ using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
-using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Configuration;
 using LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
-using LS.Persistence.Features.IAM.DataContext;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using IdentitySignInResult = Microsoft.AspNetCore.Identity.SignInResult;
@@ -110,37 +104,25 @@ public sealed class PasswordSignInLookupTests
 
     private sealed class Fixture : IDisposable
     {
-        private static readonly Guid TenantId = Guid.CreateVersion7();
-        private readonly SqliteConnection _connection;
-        private readonly TestIamDBContext _context;
-        private readonly UserManager<AppUser> _users;
+        private readonly SignInLookupStore _store;
         private readonly Login _login;
 
-        [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
-            Justification = "UserManager owns its store and Fixture.Dispose disposes it.")]
         public Fixture(bool allowDuplicateEmails = false)
         {
-            var tenant = Substitute.For<ICurrentTenantProvider>();
-            tenant.TenantId.Returns(TenantId);
-            var actor = Substitute.For<ICurrentActorProvider>();
-            actor.ActorId.Returns("test-actor");
-            _connection = new SqliteConnection("Data Source=:memory:");
-            _connection.Open();
-            _context = new TestIamDBContext(new DbContextOptionsBuilder<TestIamDBContext>().UseSqlite(_connection)
-                .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, DuplicateEmailModelCacheKey>()
-                .Options, tenant, actor, allowDuplicateEmails);
-            _context.Database.EnsureCreated();
-            _users = new UserManager<AppUser>(new UserStore<AppUser, AppRole, TestIamDBContext>(_context),
-                Options.Create(new IdentityOptions()), new PasswordHasher<AppUser>(), [new UserValidator<AppUser>()],
-                [new PasswordValidator<AppUser>()], new UpperInvariantLookupNormalizer(), new IdentityErrorDescriber(),
-                null!, NullLogger<UserManager<AppUser>>.Instance);
-
+            _store = new SignInLookupStore(allowDuplicateEmails);
             var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
-            SignIn = new PasswordCheckOnlySignInManager(_users, http);
+            SignIn = new PasswordCheckOnlySignInManager(_store.Users, http);
             var jwt = Substitute.For<IJwtService>();
-            _login = new Login(_users, SignIn, http, jwt, Substitute.For<IClaimsService>(),
-                Substitute.For<IServiceManager>(), Substitute.For<IIamUnitOfWork>(),
-                Options.Create(new JwtSettings()), Options.Create(new MfaSettings()),
+            _login = new Login(
+                _store.Users,
+                SignIn,
+                http,
+                jwt,
+                Substitute.For<IClaimsService>(),
+                Substitute.For<IServiceManager>(),
+                Substitute.For<IIamUnitOfWork>(),
+                Options.Create(new JwtSettings()),
+                Options.Create(new MfaSettings()),
                 new SignInChallengeFactory(jwt, TimeProvider.System, NullLogger<SignInChallengeFactory>.Instance),
                 NullLogger<Login>.Instance);
         }
@@ -150,34 +132,13 @@ public sealed class PasswordSignInLookupTests
             get;
         }
 
-        public async Task<AppUser> AddUserAsync(string userName, string email)
-        {
-            var user = AppUser.Create(TenantId, null, userName, "Amani", "Wanjiru", email, "+254700000000",
-                "test-actor");
+        public Task<AppUser> AddUserAsync(string userName, string email) => _store.AddUserAsync(userName, email, Password);
 
-            user.EmailConfirmed = true;
-            user.GrantAccess("test-actor", []);
-            var created = await _users.CreateAsync(user, Password);
-            Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(e => e.Code)));
-            return user;
-        }
+        public Task<AppResponse<LoginResponse>> SignInAsync(string typed, string password) => _login.Handle(new LoginCommand(new TestLoginRequest(typed, password)), CancellationToken.None);
 
-        public Task<AppResponse<LoginResponse>> SignInAsync(string typed, string password)
-        {
-            return _login.Handle(new LoginCommand(new TestLoginRequest(typed, password)), CancellationToken.None);
-        }
+        public Task<int> FailedCountAsync(string userId) => _store.Context.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.AccessFailedCount).SingleAsync();
 
-        public Task<int> FailedCountAsync(string userId)
-        {
-            return _context.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.AccessFailedCount).SingleAsync();
-        }
-
-        public void Dispose()
-        {
-            _users.Dispose();
-            _context.Dispose();
-            _connection.Dispose();
-        }
+        public void Dispose() => _store.Dispose();
     }
 
     /// <summary>
@@ -185,16 +146,23 @@ public sealed class PasswordSignInLookupTests
     /// password was accepted and stops the sign-in there (the rest needs sessions and tokens).
     /// </summary>
     private sealed class PasswordCheckOnlySignInManager(UserManager<AppUser> users, IHttpContextAccessor http)
-        : SignInManager<AppUser>(users, http, Substitute.For<IUserClaimsPrincipalFactory<AppUser>>(),
-            Microsoft.Extensions.Options.Options.Create(new IdentityOptions()), NullLogger<SignInManager<AppUser>>.Instance,
-            Substitute.For<IAuthenticationSchemeProvider>(), Substitute.For<IUserConfirmation<AppUser>>())
+        : SignInManager<AppUser>(
+            users,
+            http,
+            Substitute.For<IUserClaimsPrincipalFactory<AppUser>>(),
+            Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
+            NullLogger<SignInManager<AppUser>>.Instance,
+            Substitute.For<IAuthenticationSchemeProvider>(),
+            Substitute.For<IUserConfirmation<AppUser>>())
     {
         public AppUser? PasswordAcceptedFor
         {
             get; private set;
         }
 
-        public override async Task<IdentitySignInResult> CheckPasswordSignInAsync(AppUser user, string password,
+        public override async Task<IdentitySignInResult> CheckPasswordSignInAsync(
+            AppUser user,
+            string password,
             bool lockoutOnFailure)
         {
             var result = await base.CheckPasswordSignInAsync(user, password, lockoutOnFailure);
@@ -206,42 +174,6 @@ public sealed class PasswordSignInLookupTests
 
             PasswordAcceptedFor = user;
             return IdentitySignInResult.NotAllowed;
-        }
-    }
-
-    private sealed class DuplicateEmailModelCacheKey : Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory
-    {
-        public object Create(DbContext context, bool designTime)
-        {
-            return (context.GetType(), ((TestIamDBContext)context).AllowDuplicateEmails, designTime);
-        }
-    }
-
-    private sealed class TestIamDBContext(DbContextOptions<TestIamDBContext> options,
-        ICurrentTenantProvider tenant, ICurrentActorProvider actor, bool allowDuplicateEmails)
-        : IamDBContext(options, tenant, actor)
-    {
-        public bool AllowDuplicateEmails { get; } = allowDuplicateEmails;
-
-        protected override void OnModelCreating(ModelBuilder builder)
-        {
-            base.OnModelCreating(builder);
-            // SQLite has no generated rowversion; keep the concurrency token with supplied test values.
-            foreach (var entity in builder.Model.GetEntityTypes())
-            {
-                var rowVersion = entity.FindProperty("RowVersion");
-
-                if (rowVersion is not null)
-                {
-                    rowVersion.ValueGenerated = ValueGenerated.Never;
-                }
-            }
-
-            if (AllowDuplicateEmails)
-            {
-                var users = builder.Model.FindEntityType(typeof(AppUser))!;
-                users.RemoveIndex(users.GetIndexes().Single(index => index.GetDatabaseName() == "UX_AppUsers_Tenant_Email"));
-            }
         }
     }
 }

@@ -9,6 +9,9 @@ internal static partial class ServiceLogDefinitions
     [LoggerMessage(EventId = 2506, Level = LogLevel.Error, Message = "Passkey ceremony failed for user {UserId}")]
     public static partial void LogPasskeyAssertionException(ILogger logger, string userId, Exception ex);
 
+    [LoggerMessage(EventId = 2507, Level = LogLevel.Warning, Message = "A passkey sign-in sent an assertion response that could not be read")]
+    public static partial void LogPasskeyAssertionUnreadable(ILogger logger, Exception ex);
+
     [LoggerMessage(EventId = 2503, Level = LogLevel.Warning, Message = "SendGrid rejected the email payload. Status: {StatusCode}. Response: {Response}")]
     public static partial void LogSendGridRejection(ILogger logger, System.Net.HttpStatusCode statusCode, string response);
 

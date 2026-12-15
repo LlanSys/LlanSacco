@@ -31,6 +31,7 @@ public sealed class IamUnitOfWork(
     IMenuIconRepository menuIconRepository,
     IMenuRouteRepository menuRouteRepository,
     IFido2CredentialRepository fido2CredentialRepository,
+    IPasskeyChallengeRepository passkeyChallengeRepository,
     ISignInBindingRepository signInBindingRepository,
     ISignInBindingRequestRepository signInBindingRequestRepository,
     IPublisher publisher,
@@ -52,6 +53,7 @@ public sealed class IamUnitOfWork(
     public IMenuIconRepository MenuIconRepository { get; } = menuIconRepository;
     public IMenuRouteRepository MenuRouteRepository { get; } = menuRouteRepository;
     public IFido2CredentialRepository Fido2CredentialRepository { get; } = fido2CredentialRepository;
+    public IPasskeyChallengeRepository PasskeyChallengeRepository { get; } = passkeyChallengeRepository;
     public ISignInBindingRepository SignInBindingRepository { get; } = signInBindingRepository;
     public ISignInBindingRequestRepository SignInBindingRequestRepository { get; } = signInBindingRequestRepository;
 }

@@ -768,11 +768,17 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
                     return (await sso.Handle(new(ssoCode), cancellation.Token)).IsSuccess;
                 case "passkey":
                     var correlationId = Guid.CreateVersion7();
-                    await Microsoft.Extensions.Caching.Distributed.DistributedCacheExtensions.SetStringAsync(
-                        provider.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>(),
-                        $"Fido2AssertionOptions:{correlationId}",
-                        "{}",
-                        cancellation.Token);
+                    db.Add(new LS.Domain.Features.IAM.Users.Entities.PasskeyChallenge
+                    {
+                        Key = $"PasskeyAssertion:{correlationId:D}",
+                        TenantId = tenant.TenantId,
+                        OptionsJson = "{}",
+                        ExpiresAtUtc = DateTime.UtcNow.AddMinutes(5),
+                        CreatedBy = user.Id
+                    });
+
+                    await db.SaveChangesAsync(cancellation.Token);
+                    db.ChangeTracker.Clear();
                     var assertion = System.Text.Json.JsonSerializer.SerializeToElement(new
                     {
                         id = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(credentialId)

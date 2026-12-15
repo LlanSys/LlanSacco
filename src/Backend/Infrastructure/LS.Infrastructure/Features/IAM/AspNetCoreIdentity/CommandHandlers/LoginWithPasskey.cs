@@ -13,6 +13,7 @@ using LS.SharedKernel.Extensions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -24,8 +25,6 @@ using System.Threading.Tasks;
 using System.Collections.ObjectModel;
 using System.IdentityModel.Tokens.Jwt;
 
-using Microsoft.Extensions.Caching.Distributed;
-
 namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
 internal sealed class LoginWithPasskey(
@@ -36,72 +35,80 @@ internal sealed class LoginWithPasskey(
     IServiceManager serviceManager,
     IIamUnitOfWork iamUnitOfWork,
     IPasskeyService passkeyService,
-    IDistributedCache cacheService,
     TimeProvider timeProvider,
     IOptions<JwtSettings> jwtSettings,
     ILogger<LoginWithPasskey> logger) : IRequestHandler<LoginWithPasskeyCommand, AppResponse<LoginResponse>>
 {
+    // One answer for an unknown, unavailable or mismatched account and for a passkey that fails its check, so the
+    // response does not tell which one it was.
+    private const string Refused = "Invalid login attempt.";
+
+    private const string UnreadableAssertion = "Invalid assertion response. Request new login options.";
+    private const int MaxCredentialIdLength = 2048;
+
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
     public async Task<AppResponse<LoginResponse>> Handle(LoginWithPasskeyCommand command, CancellationToken cancellationToken)
     {
-        var cacheKey = $"Fido2AssertionOptions:{command.CorrelationId}";
-        var originalOptionsStr = await cacheService.GetStringAsync(cacheKey, cancellationToken).ConfigureAwait(false);
-        JsonElement originalOptions = default;
+        var originalOptionsStr = await iamUnitOfWork.PasskeyChallengeRepository
+            .ConsumeAsync(PasskeyChallengeKeys.Assertion(command.CorrelationId), timeProvider.GetUtcNow().UtcDateTime, cancellationToken)
+            .ConfigureAwait(false);
 
-        if (string.IsNullOrEmpty(originalOptionsStr))
+        if (originalOptionsStr is null)
         {
             return AppResponses.Failure<LoginResponse>("Login options have expired or do not exist.");
         }
-        else
+
+        JsonElement originalOptions;
+        byte[] credentialIdBytes;
+
+        try
         {
             originalOptions = JsonSerializer.Deserialize<JsonElement>(originalOptionsStr);
+            credentialIdBytes = ReadCredentialId(command.AssertionResponse);
         }
-
-        var assertionIdStr = command.AssertionResponse.GetProperty("id").GetString();
-        if (string.IsNullOrEmpty(assertionIdStr))
+        catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException or InvalidOperationException)
         {
-            return AppResponses.Failure<LoginResponse>("Invalid assertion response.");
+            ServiceLogDefinitions.LogPasskeyAssertionUnreadable(logger, ex);
+            return AppResponses.Failure<LoginResponse>(UnreadableAssertion);
         }
 
-        var credentialIdBytes = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlDecode(assertionIdStr);
+        if (credentialIdBytes.Length == 0)
+        {
+            return AppResponses.Failure<LoginResponse>(UnreadableAssertion);
+        }
 
         var result = await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
         {
-            AppUser? user = null;
-            LS.Domain.Features.IAM.Users.Entities.Fido2Credential? credential = null;
+            // Find the passkey before looking at the typed name. Without a registered passkey the same work is done and
+            // the same answer given whatever was typed, so neither the response nor its timing tells whether an
+            // account exists.
+            var registered = await iamUnitOfWork.Fido2CredentialRepository
+                .FindByCondition(c => c.CredentialId == credentialIdBytes)
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
 
-            if (!string.IsNullOrWhiteSpace(command.Username))
+            if (registered is null)
             {
-                user = await userManager
+                return AppResponses.Failure<LoginResponse>(Refused);
+            }
+
+            var user = string.IsNullOrWhiteSpace(command.Username)
+                ? await userManager.Users
+                    .Include(u => u.Fido2Credentials)
+                    .FirstOrDefaultAsync(u => u.Id == registered.UserId, cancellationToken)
+                    .ConfigureAwait(false)
+                : await userManager
                     .FindAccountAsync(command.Username, cancellationToken, includePasskeys: true)
                     .ConfigureAwait(false);
 
-                credential = user?.Fido2Credentials.FirstOrDefault(c => c.CredentialId.SequenceEqual(credentialIdBytes));
-            }
-            else
+            // Use the tracked credential so EF can detect changes to SignatureCounter. It is missing when the typed
+            // name belongs to a different account than the passkey.
+            var credential = user?.Fido2Credentials.FirstOrDefault(c => c.CredentialId.SequenceEqual(credentialIdBytes));
+
+            if (user is null || !user.IsActive || user.IsDeleted || !user.EmailConfirmed || credential is null)
             {
-                // Discoverable credential path: find the credential first
-                var untrackedCred = await iamUnitOfWork.Fido2CredentialRepository
-                    .FindByCondition(c => c.CredentialId == credentialIdBytes)
-                    .FirstOrDefaultAsync(cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (untrackedCred != null)
-                {
-                    user = await userManager.Users
-                        .Include(u => u.Fido2Credentials)
-                        .FirstOrDefaultAsync(u => u.Id == untrackedCred.UserId, cancellationToken)
-                        .ConfigureAwait(false);
-
-                    // Use the tracked credential so EF can detect changes to SignatureCounter
-                    credential = user?.Fido2Credentials.FirstOrDefault(c => c.CredentialId.SequenceEqual(credentialIdBytes));
-                }
-            }
-
-            if (user == null || !user.IsActive || user.IsDeleted || credential == null)
-            {
-                return AppResponses.Failure<LoginResponse>("Invalid login attempt.");
+                return AppResponses.Failure<LoginResponse>(Refused);
             }
 
             try
@@ -109,7 +116,7 @@ internal sealed class LoginWithPasskey(
                 var newSignCount = await passkeyService.MakeAssertionAsync(user, command.AssertionResponse, originalOptions, credential.PublicKey, credential.SignatureCounter, cancellationToken).ConfigureAwait(false);
                 if (newSignCount == null)
                 {
-                    return AppResponses.Failure<LoginResponse>("Passkey assertion failed.");
+                    return AppResponses.Failure<LoginResponse>(Refused);
                 }
 
                 // Update the signature counter
@@ -118,7 +125,7 @@ internal sealed class LoginWithPasskey(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 ServiceLogDefinitions.LogPasskeyAssertionException(logger, user.Id, ex);
-                return AppResponses.Failure<LoginResponse>("Passkey validation failed.");
+                return AppResponses.Failure<LoginResponse>(Refused);
             }
 
             // Generate session, claims, tokens
@@ -199,9 +206,20 @@ internal sealed class LoginWithPasskey(
             return AppResponses.Success("Passkey Login successful", loginResponse);
         }, cancellationToken: cancellationToken, shouldCommit: response => response.IsSuccess).ConfigureAwait(false);
 
-        if (result.IsSuccess)
-            await cacheService.RemoveAsync(cacheKey, cancellationToken).ConfigureAwait(false);
-
         return result;
+    }
+
+    /// <summary>Reads the passkey's id from the browser's answer; empty when there is none of a sensible length.</summary>
+    private static byte[] ReadCredentialId(JsonElement assertion)
+    {
+        if (assertion.ValueKind != JsonValueKind.Object
+            || !assertion.TryGetProperty("id", out var id)
+            || id.ValueKind != JsonValueKind.String
+            || id.GetString() is not { Length: > 0 and <= MaxCredentialIdLength } encoded)
+        {
+            return [];
+        }
+
+        return WebEncoders.Base64UrlDecode(encoded);
     }
 }

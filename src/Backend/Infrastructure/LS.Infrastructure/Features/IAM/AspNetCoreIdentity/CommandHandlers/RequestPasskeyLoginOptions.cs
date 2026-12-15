@@ -1,48 +1,51 @@
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
-using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
+using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.IAM.Users.Dtos;
 using MediatR;
-
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Caching.Distributed;
 
 namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
+/// <summary>
+/// Issues passkey sign-in options. They never depend on an account: the browser offers the passkeys it holds for this
+/// domain (an empty <c>allowCredentials</c>), so an anonymous caller cannot learn which user names or emails exist.
+/// The account is checked only when the passkey comes back, in <see cref="LoginWithPasskey"/>.
+/// </summary>
 internal sealed class RequestPasskeyLoginOptions(
     IPasskeyService passkeyService,
-    UserManager<AppUser> userManager,
-    IDistributedCache cacheService) : IRequestHandler<RequestPasskeyLoginOptionsCommand, AppResponse<LS.SharedKernel.Features.IAM.Users.Dtos.PasskeyLoginOptionsResponse>>
+    IIamUnitOfWork unitOfWork,
+    ICurrentTenantProvider tenantProvider,
+    TimeProvider timeProvider) : IRequestHandler<RequestPasskeyLoginOptionsCommand, AppResponse<PasskeyLoginOptionsResponse>>
 {
-    public async Task<AppResponse<LS.SharedKernel.Features.IAM.Users.Dtos.PasskeyLoginOptionsResponse>> Handle(RequestPasskeyLoginOptionsCommand request, CancellationToken cancellationToken)
+    public async Task<AppResponse<PasskeyLoginOptionsResponse>> Handle(
+        RequestPasskeyLoginOptionsCommand request,
+        CancellationToken cancellationToken)
     {
-        AppUser? user = null;
-        if (!string.IsNullOrWhiteSpace(request.Username))
-        {
-            user = await userManager.FindAccountAsync(request.Username, cancellationToken).ConfigureAwait(false);
+        var options = await passkeyService.RequestAssertionAsync(cancellationToken).ConfigureAwait(false);
+        var correlationId = Guid.NewGuid();
 
-            if (user == null || !user.IsActive || user.IsDeleted)
-            {
-                return AppResponses.Failure<LS.SharedKernel.Features.IAM.Users.Dtos.PasskeyLoginOptionsResponse>("Invalid login attempt.");
-            }
-        }
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        var options = await passkeyService.RequestAssertionAsync(user?.UserName ?? string.Empty, cancellationToken).ConfigureAwait(false);
-        var correlationId = System.Guid.NewGuid();
-        var cacheKey = $"Fido2AssertionOptions:{correlationId}";
-        
-        await cacheService.SetStringAsync(
-            cacheKey, 
-            JsonSerializer.Serialize(options), 
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5) }, 
-            cancellationToken).ConfigureAwait(false);
+        await unitOfWork.PasskeyChallengeRepository
+            .ReplaceAsync(
+                new PasskeyChallenge
+                {
+                    Key = PasskeyChallengeKeys.Assertion(correlationId),
+                    TenantId = tenantProvider.TenantId,
+                    OptionsJson = JsonSerializer.Serialize(options),
+                    ExpiresAtUtc = now.Add(PasskeyChallengeKeys.Lifetime),
+                    CreatedBy = ICurrentActorProvider.SystemActor
+                },
+                now,
+                cancellationToken)
+            .ConfigureAwait(false);
 
-        var response = new LS.SharedKernel.Features.IAM.Users.Dtos.PasskeyLoginOptionsResponse(options, correlationId);
-        return AppResponses.Success("Login options generated.", response);
+        await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+
+        return AppResponses.Success("Login options generated.", new PasskeyLoginOptionsResponse(options, correlationId));
     }
 }

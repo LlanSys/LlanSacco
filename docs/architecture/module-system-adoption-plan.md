@@ -89,7 +89,7 @@ D1–D5 and D7 are accepted as recommended. D6 was changed: the SACCO role templ
   - **New roles:** HR Officer, Payroll Officer and Payroll Approver. Whoever maintains employees does not run payroll, and whoever runs payroll does not approve it.
   - **Finance Manager (new)** makes the staff finance approvals: journals, opening balances and closing financial years. The **Treasurer**, often an elected board official in SACCOs, gets read-only oversight.
   - **Branch Manager** approves standard member applications. The Compliance Officer gets read access. Sending high-risk applications to Compliance needs a workflow LlanSacco does not have yet: politically exposed persons, watch-list or sanctions hits, corporate members. That is a follow-up feature, outside this plan.
-  - **Duplicate payroll permissions:** `payroll.view` and `payroll.manage` are retired in favour of `hr.payroll.view/run/close/settings`.
+  - **Duplicate payroll permissions:** `payroll.view` and `payroll.manage` are retired in favour of `hr.payroll.view/run/close/settings`, without moving anyone's claims (see phase 2).
   - Permission keys keep LlanSacco's `resource.action` form. Nothing is renamed, only de-duplicated.
 - The `Roles` enum changes to match: remove `Customer`, and add `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`.
 
@@ -158,7 +158,8 @@ Each phase is one pull request that leaves `main` working. Phases 1–3 change n
 
 Done:
 - `DeployedModuleManifest`, `ModuleImplementations`, `ModulePageBindings`, `ModuleDependencyGraph`.
-- Seeds: module definitions, the catalogue (pages, permissions and `iam-administrator`), the module of all 88 permissions, and the Membership permission context.
+- Seeds: module definitions, the catalogue (pages, permissions and `iam-administrator`), the module of every permission, and the Membership permission context.
+- `payroll.view` and `payroll.manage` are retired: removed from the seeds, the catalogue, and the roles and users that held them. Nobody was given `hr.payroll.*` in exchange. No endpoint checked the old permissions, so moving their claims, as first planned below, would have granted new access to pay data and payroll runs (decided 2026-12-16).
 - The dependency check, as `ContextDependencyTests.Product_Modules_Depend_Only_On_The_Modules_They_Declare`. The backend matches the table.
 
 As built:
@@ -168,7 +169,6 @@ As built:
 
 Held back, because the code differs from what this plan assumed:
 - **Menus keep `RequiredModule = core` until phase 3 has assigned modules.** Navigation already hides menus of modules a workspace does not have, so changing them first would hide Accounting, Loans, Membership and Checkoff. The catalogue already holds each page's real module.
-- **Retiring `payroll.view` and `payroll.manage` needs a decision.** No endpoint checks them, only `hr.payroll.*`, so they grant nothing today. Moving their claims would give people new access to pay data and payroll runs.
 - **Removing the `Customer` role needs a decision.** `MemberPortalAccessService` gives it to members who are granted portal access.
 - The SACCO role templates and the new `Roles` values wait for D6a.
 
@@ -185,7 +185,7 @@ Original scope:
 - Change every menu's `RequiredModule` from `core` to its real module.
 - Derive the catalogue from `MenuItemSeed` and `PermissionSeed`, as the template's `ModuleCatalogueSeed` does, and add the `iam-administrator` role template.
 - Seed the SACCO role templates from the appendix, each under its owner module, with version 1.
-- Retire the duplicate payroll permissions:
+- Retire the duplicate payroll permissions (replaced by the decision above):
   - Move existing `payroll.view` claims to `hr.payroll.view`.
   - Move `payroll.manage` claims to `hr.payroll.run` only. The old permission also covered closing, which is now a separate person's job, so the migration lists the roles and users it changed for workspace administrators to review.
   - Then deactivate both old permissions.

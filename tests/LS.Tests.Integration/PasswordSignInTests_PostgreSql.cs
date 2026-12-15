@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
@@ -19,10 +17,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -86,30 +81,6 @@ public sealed class PasswordSignInTests_PostgreSql(PostgreSqlDbFixture fixture) 
         Assert.Null(acceptedFor);
         Assert.Equal(1, await FailedCountAsync(_provider!, account));
         Assert.Equal(0, await FailedCountAsync(_otherProvider!, other));
-    }
-
-    [Fact]
-    public async Task PasskeySignInFindsTheSameWorkspaceAccountAndAUserNameWinsOverAnotherAccountsEmail()
-    {
-        var emailed = await CreateAsync(_provider!, _tenantId, "chebet.koech", "chebet@jamii.example");
-        var other = await CreateAsync(_otherProvider!, _otherTenantId, "chebet.other", "chebet@jamii.example");
-        var emailedPasskey = await AddPasskeyAsync(_provider!, _tenantId, emailed);
-        var otherPasskey = await AddPasskeyAsync(_otherProvider!, _otherTenantId, other);
-
-        foreach (var typed in new[] { "chebet.koech", "CHEBET.KOECH", "chebet@jamii.example", " Chebet@JAMII.Example " })
-        {
-            Assert.Equal(("chebet.koech", emailed), await PasskeySignInAsync(typed, emailedPasskey));
-        }
-
-        Assert.Equal((null, null), await PasskeySignInAsync("nobody@jamii.example", emailedPasskey));
-        Assert.Equal(("chebet.koech", null), await PasskeySignInAsync("chebet@jamii.example", otherPasskey));
-
-        // Another account in the workspace has that email as its user name: the typed text now means that account.
-        var named = await CreateAsync(_provider!, _tenantId, "chebet@jamii.example", "chebet.named@jamii.example");
-        var namedPasskey = await AddPasskeyAsync(_provider!, _tenantId, named);
-
-        Assert.Equal(("chebet@jamii.example", named), await PasskeySignInAsync("chebet@jamii.example", namedPasskey));
-        Assert.Equal(("chebet@jamii.example", null), await PasskeySignInAsync("chebet@jamii.example", emailedPasskey));
     }
 
     public async Task DisposeAsync()
@@ -176,94 +147,6 @@ public sealed class PasswordSignInTests_PostgreSql(PostgreSqlDbFixture fixture) 
 
         var response = await login.Handle(new LoginCommand(new TestLoginRequest(typed, password)), CancellationToken.None);
         return (response, signIn.PasswordAcceptedFor?.Id);
-    }
-
-    private static async Task<byte[]> AddPasskeyAsync(ServiceProvider provider, Guid tenantId, string userId)
-    {
-        await using var scope = provider.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<IamDBContext>();
-        var credentialId = Guid.CreateVersion7().ToByteArray();
-        context.Fido2Credentials.Add(new Fido2Credential
-        {
-            Id = Guid.CreateVersion7(),
-            UserId = userId,
-            TenantId = tenantId,
-            CredentialId = credentialId,
-            UserHandle = Encoding.UTF8.GetBytes(userId),
-            PublicKey = [1, 2, 3],
-            CredType = "public-key",
-            RegDate = DateTimeOffset.UnixEpoch,
-            CreatedBy = userId
-        });
-
-        await context.SaveChangesAsync();
-        return credentialId;
-    }
-
-    /// <summary>
-    /// Runs both passkey handlers and stops at the signature check. Returns the user name the options were issued for
-    /// and the id of the account whose passkey reached the signature check; null when the handler refused before that.
-    /// </summary>
-    private async Task<(string? OptionsFor, string? CheckedFor)> PasskeySignInAsync(string typed, byte[] credentialId)
-    {
-        await using var scope = _provider!.CreateAsyncScope();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-        string? optionsFor = null;
-        string? checkedFor = null;
-        var passkeys = Substitute.For<IPasskeyService>();
-        passkeys.RequestAssertionAsync(Arg.Do<string>(userName => optionsFor = userName), Arg.Any<CancellationToken>())
-            .Returns(JsonSerializer.SerializeToElement(Array.Empty<string>()));
-
-        passkeys.MakeAssertionAsync(
-            Arg.Do<AppUser>(user => checkedFor = user.Id),
-            Arg.Any<JsonElement>(),
-            Arg.Any<JsonElement>(),
-            Arg.Any<byte[]>(),
-            Arg.Any<uint>(),
-            Arg.Any<CancellationToken>())
-            .Returns((uint?)null);
-
-        var unitOfWork = Substitute.For<IIamUnitOfWork>();
-        unitOfWork.ExecuteInTransactionWithRetryAsync(
-            Arg.Any<Func<Task<AppResponse<LoginResponse>>>>(),
-            Arg.Any<int>(),
-            Arg.Any<int>(),
-            Arg.Any<CancellationToken>(),
-            Arg.Any<Func<AppResponse<LoginResponse>, bool>?>())
-            .Returns(call => call.Arg<Func<Task<AppResponse<LoginResponse>>>>()());
-
-        var challenges = new MemoryDistributedCache(
-            Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions()));
-
-        await new RequestPasskeyLoginOptions(passkeys, users, challenges)
-            .Handle(new RequestPasskeyLoginOptionsCommand(typed), CancellationToken.None);
-
-        // Start from nothing tracked, as the second request does, so the handler must load the passkeys itself.
-        scope.ServiceProvider.GetRequiredService<IamDBContext>().ChangeTracker.Clear();
-        var correlationId = Guid.CreateVersion7();
-        await challenges.SetStringAsync($"Fido2AssertionOptions:{correlationId}", "{}");
-        var login = new LoginWithPasskey(
-            users,
-            new HttpContextAccessor(),
-            Substitute.For<IJwtService>(),
-            Substitute.For<IClaimsService>(),
-            Substitute.For<IServiceManager>(),
-            unitOfWork,
-            passkeys,
-            challenges,
-            TimeProvider.System,
-            Microsoft.Extensions.Options.Options.Create(new JwtSettings()),
-            NullLogger<LoginWithPasskey>.Instance);
-
-        var assertion = JsonSerializer.SerializeToElement(new
-        {
-            id = WebEncoders.Base64UrlEncode(credentialId)
-        });
-
-        var response = await login.Handle(new LoginWithPasskeyCommand(typed, correlationId, assertion), CancellationToken.None);
-        Assert.False(response.IsSuccess);
-        Assert.Equal(checkedFor is null ? "Invalid login attempt." : "Passkey assertion failed.", response.Message);
-        return (optionsFor, checkedFor);
     }
 
     private static async Task<int> FailedCountAsync(ServiceProvider provider, string userId)

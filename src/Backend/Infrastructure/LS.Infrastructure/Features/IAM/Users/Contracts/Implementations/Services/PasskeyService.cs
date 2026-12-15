@@ -1,10 +1,14 @@
 using System;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
+using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
+using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.Contracts.Settings;
 using Microsoft.Extensions.Options;
 using Fido2NetLib;
@@ -12,9 +16,14 @@ using Fido2NetLib.Objects;
 
 namespace LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 
-public class PasskeyService(IFido2 fido2, IOptions<PasskeySettings> passkeySettings) : IPasskeyService
+public class PasskeyService(
+    IFido2 fido2,
+    IIamUnitOfWork unitOfWork,
+    ICurrentTenantProvider tenantProvider,
+    IOptions<PasskeySettings> passkeySettings) : IPasskeyService
 {
     private readonly IFido2 _fido2 = fido2;
+    private readonly PasskeyCredentialPolicy _credentialPolicy = new(unitOfWork, tenantProvider);
     private readonly string? _relyingPartyDomain = PasskeyRelyingParty.Normalize(passkeySettings?.Value.ServerDomain);
 
     public Task<JsonElement> RequestNewCredentialAsync(AppUser user, System.Collections.Generic.IEnumerable<Fido2Credential> existingCredentials, CancellationToken cancellationToken = default)
@@ -33,7 +42,12 @@ public class PasskeyService(IFido2 fido2, IOptions<PasskeySettings> passkeySetti
         {
             User = fidoUser,
             ExcludeCredentials = excludeCredentials,
-            AuthenticatorSelection = AuthenticatorSelection.Default,
+            AuthenticatorSelection = new AuthenticatorSelection
+            {
+                // Sign-in options list no passkeys, so only a discoverable one can be offered back at sign-in.
+                ResidentKey = ResidentKeyRequirement.Required,
+                UserVerification = UserVerificationRequirement.Required
+            },
             AttestationPreference = AttestationConveyancePreference.None,
             Extensions = new AuthenticationExtensionsClientInputs()
         });
@@ -46,17 +60,26 @@ public class PasskeyService(IFido2 fido2, IOptions<PasskeySettings> passkeySetti
     public async Task<Fido2Credential> MakeNewCredentialAsync(AppUser user, JsonElement attestationResponse, JsonElement originalOptions, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user, nameof(user));
+
+        if (!_credentialPolicy.CanUseAccount(user))
+        {
+            throw new ArgumentException("Account is unavailable.");
+        }
+
         var response = attestationResponse.Deserialize<AuthenticatorAttestationRawResponse>()
             ?? throw new ArgumentException("Invalid attestation response.");
 
         var options = originalOptions.Deserialize<CredentialCreateOptions>()
             ?? throw new ArgumentException("Invalid original options.");
 
+        if (!CryptographicOperations.FixedTimeEquals(options.User.Id, Encoding.UTF8.GetBytes(user.Id)))
+        {
+            throw new ArgumentException("Registration account does not match the challenge.");
+        }
+
         IsCredentialIdUniqueToUserAsyncDelegate callback = async (args, token) =>
         {
-            // In a real implementation we would check the DB if this credential ID is already registered to a DIFFERENT user.
-            // For now we assume true as FIDO2 ensures uniqueness per authenticator.
-            return await Task.FromResult(true).ConfigureAwait(false);
+            return await _credentialPolicy.IsUniqueAsync(user, args.CredentialId, token).ConfigureAwait(false);
         };
 
         var success = await _fido2.MakeNewCredentialAsync(
@@ -87,12 +110,12 @@ public class PasskeyService(IFido2 fido2, IOptions<PasskeySettings> passkeySetti
         return credential;
     }
 
-    public Task<JsonElement> RequestAssertionAsync(string username, CancellationToken cancellationToken = default)
+    public Task<JsonElement> RequestAssertionAsync(CancellationToken cancellationToken = default)
     {
         var options = _fido2.GetAssertionOptions(new GetAssertionOptionsParams
         {
             AllowedCredentials = [],
-            UserVerification = UserVerificationRequirement.Preferred
+            UserVerification = UserVerificationRequirement.Required
         });
 
         var jsonString = options.ToJson();
@@ -102,6 +125,13 @@ public class PasskeyService(IFido2 fido2, IOptions<PasskeySettings> passkeySetti
 
     public async Task<uint?> MakeAssertionAsync(AppUser user, JsonElement assertionResponse, JsonElement originalOptions, byte[] storedPublicKey, uint storedSignCount, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(user);
+
+        if (!_credentialPolicy.CanUseAccount(user))
+        {
+            throw new ArgumentException("Account is unavailable.");
+        }
+
         var response = assertionResponse.Deserialize<AuthenticatorAssertionRawResponse>()
             ?? throw new ArgumentException("Invalid assertion response.");
 
@@ -110,8 +140,7 @@ public class PasskeyService(IFido2 fido2, IOptions<PasskeySettings> passkeySetti
 
         IsUserHandleOwnerOfCredentialIdAsync callback = async (args, token) =>
         {
-            // Verify if the user handle matches the registered credential.
-            return await Task.FromResult(true).ConfigureAwait(false);
+            return await _credentialPolicy.IsOwnerAsync(user, args.CredentialId, args.UserHandle, token).ConfigureAwait(false);
         };
 
         var res = await _fido2.MakeAssertionAsync(

@@ -8,7 +8,6 @@ using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
@@ -19,7 +18,7 @@ internal sealed partial class RegisterPasskey(
     IUserContextService userContext,
     UserManager<AppUser> userManager,
     IIamUnitOfWork unitOfWork,
-    IDistributedCache cacheService,
+    TimeProvider timeProvider,
     ILogger<RegisterPasskey> logger) : IRequestHandler<RegisterPasskeyCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(RegisterPasskeyCommand request, CancellationToken cancellationToken)
@@ -29,11 +28,13 @@ internal sealed partial class RegisterPasskey(
             return AppResponses.Failure<bool>(AppError.Unauthorized("Please sign in to register a passkey."));
 
         var user = await userManager.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken).ConfigureAwait(false);
-        if (user is null)
+        if (user is null || !user.IsActive || user.IsDeleted || !user.EmailConfirmed)
             return AppResponses.NotFound<bool>("User not found.");
 
-        var cacheKey = $"Fido2RegistrationOptions:{user.Id}";
-        var originalOptionsJson = await cacheService.GetStringAsync(cacheKey, cancellationToken).ConfigureAwait(false);
+        var originalOptionsJson = await unitOfWork.PasskeyChallengeRepository
+            .ConsumeAsync(PasskeyChallengeKeys.Registration(user.Id), timeProvider.GetUtcNow().UtcDateTime, cancellationToken)
+            .ConfigureAwait(false);
+
         if (string.IsNullOrEmpty(originalOptionsJson))
             return AppResponses.Conflict<bool>("Start passkey registration again. The previous request has expired.");
 
@@ -44,7 +45,7 @@ internal sealed partial class RegisterPasskey(
             credential = await passkeyService.MakeNewCredentialAsync(
                 user, request.AttestationResponse, originalOptions, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is Fido2VerificationException or JsonException)
+        catch (Exception ex) when (ex is Fido2VerificationException or JsonException or ArgumentException or FormatException)
         {
             LogAttestationRejected(logger, ex);
             return AppResponses.Failure<bool>(AppError.Validation(new Dictionary<string, string[]>
@@ -55,7 +56,6 @@ internal sealed partial class RegisterPasskey(
 
         await unitOfWork.Fido2CredentialRepository.CreateAsync(credential, cancellationToken).ConfigureAwait(false);
         await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-        await cacheService.RemoveAsync(cacheKey, cancellationToken).ConfigureAwait(false);
         return AppResponses.Success("Passkey registered successfully.", true);
     }
 

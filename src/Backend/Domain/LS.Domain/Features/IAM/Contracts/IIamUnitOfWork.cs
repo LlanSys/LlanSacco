@@ -24,6 +24,7 @@ public interface IIamUnitOfWork : ITransactionalUnitOfWork
     IMenuIconRepository MenuIconRepository { get; }
     IMenuRouteRepository MenuRouteRepository { get; }
     IFido2CredentialRepository Fido2CredentialRepository { get; }
+    IPasskeyChallengeRepository PasskeyChallengeRepository { get; }
     ISignInBindingRepository SignInBindingRepository { get; }
     ISignInBindingRequestRepository SignInBindingRequestRepository { get; }
 }

@@ -11,7 +11,6 @@ using LS.SharedKernel.Dtos.Common;
 using LS.Application.Contracts.Interfaces.Common;
 
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Caching.Distributed;
 
 namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
@@ -19,7 +18,8 @@ internal sealed class RequestPasskeyRegistrationOptions(
     IPasskeyService passkeyService,
     IUserContextService userContext,
     UserManager<AppUser> userManager,
-    IDistributedCache cacheService) : IRequestHandler<RequestPasskeyRegistrationOptionsCommand, AppResponse<JsonElement>>
+    IIamUnitOfWork unitOfWork,
+    TimeProvider timeProvider) : IRequestHandler<RequestPasskeyRegistrationOptionsCommand, AppResponse<JsonElement>>
 {
     public async Task<AppResponse<JsonElement>> Handle(RequestPasskeyRegistrationOptionsCommand request, CancellationToken cancellationToken)
     {
@@ -32,20 +32,30 @@ internal sealed class RequestPasskeyRegistrationOptions(
             .Include(u => u.Fido2Credentials)
             .FirstOrDefaultAsync(u => u.Id == userContext.GetCurrentContext().AppUserId, cancellationToken).ConfigureAwait(false);
 
-        if (user == null)
+        if (user == null || !user.IsActive || user.IsDeleted || !user.EmailConfirmed)
         {
             return AppResponses.NotFound<JsonElement>("User not found.");
         }
 
         var options = await passkeyService.RequestNewCredentialAsync(user, user.Fido2Credentials, cancellationToken).ConfigureAwait(false);
 
-        // Cache the options for 5 minutes to verify against the response in the next step
-        var cacheKey = $"Fido2RegistrationOptions:{user.Id}";
-        await cacheService.SetStringAsync(
-            cacheKey, 
-            JsonSerializer.Serialize(options), 
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5) }, 
-            cancellationToken).ConfigureAwait(false);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        await unitOfWork.PasskeyChallengeRepository
+            .ReplaceAsync(
+                new PasskeyChallenge
+                {
+                    Key = PasskeyChallengeKeys.Registration(user.Id),
+                    TenantId = user.TenantId,
+                    OptionsJson = JsonSerializer.Serialize(options),
+                    ExpiresAtUtc = now.Add(PasskeyChallengeKeys.Lifetime),
+                    CreatedBy = user.Id
+                },
+                now,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
         return AppResponses.Success("Registration options generated.", options);
     }

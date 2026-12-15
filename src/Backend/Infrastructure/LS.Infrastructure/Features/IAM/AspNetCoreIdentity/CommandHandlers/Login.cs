@@ -18,7 +18,6 @@ using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -59,7 +58,7 @@ internal sealed class Login(
 
         try
         {
-            user = await FindAccountAsync(loginRequest.UserName, cancellationToken).ConfigureAwait(false);
+            user = await userManager.FindAccountAsync(loginRequest.UserName, cancellationToken).ConfigureAwait(false);
 
             if (user == null)
             {
@@ -296,40 +295,6 @@ internal sealed class Login(
             ServiceLogDefinitions.LogLoginError(logger, user?.Id ?? NoAccount, ex);
             throw;
         }
-    }
-
-    /// <summary>
-    /// Finds the account for what was typed in "Username or email": an exact user name first (ignoring case),
-    /// otherwise an email (ignoring case). The workspace query filter still applies. If the email belongs to more
-    /// than one visible account, no account is returned, so the sign-in fails rather than reach the wrong account.
-    /// </summary>
-    private async Task<AppUser?> FindAccountAsync(string? typed, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(typed))
-        {
-            return null;
-        }
-
-        var normalizedName = userManager.NormalizeName(typed.Trim());
-        var byUserName = await userManager.Users
-            .Where(u => u.NormalizedUserName == normalizedName)
-            .Take(2)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        if (byUserName.Count > 0)
-        {
-            return byUserName.Count == 1 ? byUserName[0] : null;
-        }
-
-        var normalizedEmail = userManager.NormalizeEmail(typed.Trim());
-        var byEmail = await userManager.Users
-            .Where(u => u.NormalizedEmail == normalizedEmail)
-            .Take(2)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        return byEmail.Count == 1 ? byEmail[0] : null;
     }
 
     private bool IsMfaEnrollmentRequired(bool twoFactorEnabled, IEnumerable<string> roles)

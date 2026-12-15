@@ -109,6 +109,7 @@
                                 <thead>
                                     <tr>
                                         <th>Account</th>
+                                        <th>Branch</th>
                                         <th>Line Description</th>
                                         <th style="text-align: right">Debit</th>
                                         <th style="text-align: right">Credit</th>
@@ -119,6 +120,7 @@
                                     {
                                         <tr>
                                             <td>@line.AccountCode @line.AccountName</td>
+                                            <td>@line.BranchName</td>
                                             <td>@line.Description</td>
                                             <td style="text-align: right">@(line.Debit == 0 ? "" : line.Debit.ToKes())</td>
                                             <td style="text-align: right">@(line.Credit == 0 ? "" : line.Credit.ToKes())</td>

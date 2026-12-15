@@ -1447,6 +1447,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<DepositSavingsCommand>());
         services.AddSingleton<IContextEventPublisher<IBankingUnitOfWork>>(new RecordingPublisher(_published));
         services.AddScoped<ILedgerService, LedgerService>();
+        LS.Tests.Integration.TestFixtures.AnyBranchIsActive.Register(services);
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddScoped<PastTransactions>();
         services.AddScoped<ILedgerSurplus, LedgerSurplusReader>();

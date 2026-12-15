@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Application.Utilities;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Enums;
@@ -21,7 +22,10 @@ public sealed record GetMySubmittedJournalsQuery : IRequest<AppResponse<IReadOnl
     string IUncachedQuery.CacheBypassReason => "A preparer checks for approvals and rejections as they happen.";
 }
 
-internal sealed class GetMySubmittedJournalsQueryHandler(IAccountingUnitOfWork unitOfWork, ICurrentActorProvider actorProvider)
+internal sealed class GetMySubmittedJournalsQueryHandler(
+    IAccountingUnitOfWork unitOfWork,
+    ICurrentActorProvider actorProvider,
+    IBranchDirectory branches)
     : IRequestHandler<GetMySubmittedJournalsQuery, AppResponse<IReadOnlyList<SubmittedJournalResponse>>>
 {
     public async Task<AppResponse<IReadOnlyList<SubmittedJournalResponse>>> Handle(
@@ -42,6 +46,7 @@ internal sealed class GetMySubmittedJournalsQueryHandler(IAccountingUnitOfWork u
             cancellationToken)
             .ConfigureAwait(false);
 
+        await JournalReviewRows.NameBranchesAsync(branches, rows, cancellationToken).ConfigureAwait(false);
         var corrects = await JournalReviewRows.CorrectedReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
         var correctedBy = await JournalReviewRows.CorrectionReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
 

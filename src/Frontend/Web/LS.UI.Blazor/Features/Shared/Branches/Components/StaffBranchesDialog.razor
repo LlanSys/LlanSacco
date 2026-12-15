@@ -1,0 +1,232 @@
+@using LS.SharedKernel.Features.IAM.Users.Dtos
+@using LS.SharedKernel.Features.Shared.Branches.Dtos
+@using LS.UI.Rcl.Features.Shared.Branches.Contracts.Interfaces
+@inject IBranchService BranchService
+@inject IAuthSession AuthSession
+@inject ISnackbar Snackbar
+
+@* Branch assignments for one staff user. IAM's users page opens this; the data belongs to the Shared context. *@
+<MudDialog>
+    <DialogContent>
+        @if (_isLoading)
+        {
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true" />
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                @if (IsSelf)
+                {
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">You cannot change your own branch assignments.</MudAlert>
+                }
+
+                <MudSimpleTable Dense="true"
+                                Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>Branch</th>
+                            <th>Primary</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_assignments.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4">Not assigned to any branch.</td>
+                            </tr>
+                        }
+                        @foreach (var assignment in _assignments)
+                        {
+                            <tr>
+                                <td>@assignment.BranchCode - @assignment.BranchName</td>
+                                <td>
+                                    @if (assignment.IsPrimary)
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Filled.Star"
+                                                 Color="Color.Warning"
+                                                 Size="Size.Small"
+                                                 Title="Primary branch" />
+                                    }
+                                </td>
+                                <td>
+                                    <StatusChip Status="@(assignment.IsBranchActive ? "Active" : "Inactive")" />
+                                </td>
+                                <td style="text-align: right">
+                                    @if (CanChange)
+                                    {
+                                        @if (!assignment.IsPrimary && assignment.IsBranchActive)
+                                        {
+                                            <MudButton Variant="Variant.Text"
+                                                       Size="Size.Small"
+                                                       Disabled="_isSaving"
+                                                       OnClick="@(() => SetPrimaryAsync(assignment))">Make primary</MudButton>
+                                        }
+                                        <MudButton Variant="Variant.Text"
+                                                   Size="Size.Small"
+                                                   Color="Color.Error"
+                                                   Disabled="_isSaving"
+                                                   OnClick="@(() => UnassignAsync(assignment))">Remove</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+
+                @if (CanChange && Available.Any())
+                {
+                    <div class="d-flex align-center gap-3">
+                        <MudSelect T="Guid?"
+                                   @bind-Value="_branchToAdd"
+                                   Label="Add a branch"
+                                   Margin="Margin.Dense"
+                                   Variant="Variant.Outlined"
+                                   Clearable="true">
+                            @foreach (var branch in Available)
+                            {
+                                <MudSelectItem T="Guid?"
+                                               Value="@((Guid? )branch.Id)">@branch.Code - @branch.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudCheckBox T="bool"
+                                     @bind-Value="_addAsPrimary"
+                                     Color="Color.Success"
+                                     Dense="true"
+                                     Label="Primary" />
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Success"
+                                   StartIcon="@Icons.Material.Filled.Add"
+                                   Disabled="@(_branchToAdd is null || _isSaving)"
+                                   OnClick="AssignAsync">Assign</MudButton>
+                    </div>
+                }
+
+                @if (_history.Count > 0)
+                {
+                    <MudText Typo="Typo.subtitle2">Recent changes</MudText>
+                    <MudSimpleTable Dense="true"
+                                    Elevation="0">
+                        <thead>
+                            <tr>
+                                <th>When</th>
+                                <th>Branch</th>
+                                <th>Change</th>
+                                <th>By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var change in _history)
+                            {
+                                <tr>
+                                    <td>@change.ChangedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+                                    <td>@change.BranchCode - @change.BranchName</td>
+                                    <td>@UiText.Words(change.Kind)</td>
+                                    <td>@change.ChangedBy</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="Close"
+                      Text="Close" />
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<StaffBranchAssignmentResponse> _assignments = [];
+    private List<StaffBranchAssignmentChangeResponse> _history = [];
+    private IReadOnlyList<BranchResponse> _branches = [];
+    private Guid? _branchToAdd;
+    private bool _addAsPrimary;
+    private bool _isLoading = true;
+    private bool _isSaving;
+    private bool _changed;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public AdminUserListResponse User { get; set; } = default!;
+
+    private bool IsSelf => string.Equals(AuthSession.CurrentUser?.AppUserId, User.Id, StringComparison.OrdinalIgnoreCase);
+
+    private bool CanChange => AuthSession.HasPermission("branches.manage") && !IsSelf;
+
+    private IEnumerable<BranchResponse> Available =>
+        _branches.Where(branch => _assignments.All(assignment => assignment.BranchId != branch.Id));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _isLoading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        var assignments = await BranchService.GetStaffBranchesAsync(User.Id);
+        if (!assignments.IsSuccess || assignments.Data is null)
+        {
+            Snackbar.Add(assignments.Error?.Message ?? "Branch assignments could not be loaded.", Severity.Error);
+            return;
+        }
+
+        _assignments = [.. assignments.Data.Assignments];
+        _history = [.. assignments.Data.History];
+
+        if (CanChange)
+        {
+            var branches = await BranchService.GetAsync(includeInactive: false);
+            _branches = branches.Data ?? [];
+        }
+    }
+
+    private Task AssignAsync() =>
+        _branchToAdd is { } branchId
+            ? ChangeAsync(() => BranchService.AssignStaffAsync(User.Id, new AssignStaffBranchRequest { BranchId = branchId, IsPrimary = _addAsPrimary }))
+            : Task.CompletedTask;
+
+    private Task SetPrimaryAsync(StaffBranchAssignmentResponse assignment) =>
+        ChangeAsync(() => BranchService.SetPrimaryAsync(User.Id, assignment.BranchId));
+
+    private Task UnassignAsync(StaffBranchAssignmentResponse assignment) =>
+        ChangeAsync(() => BranchService.UnassignStaffAsync(User.Id, assignment.BranchId));
+
+    private async Task ChangeAsync(Func<Task<LS.SharedKernel.Dtos.Common.AppResponse<bool>>> change)
+    {
+        _isSaving = true;
+        var response = await change();
+        _isSaving = false;
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Error?.Message ?? "The change could not be saved.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add(response.Message ?? "Saved.", Severity.Success);
+        _changed = true;
+        _branchToAdd = null;
+        _addAsPrimary = false;
+        await LoadAsync();
+    }
+
+    private void Close()
+    {
+        if (_changed)
+        {
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        else
+        {
+            MudDialog.Cancel();
+        }
+    }
+}

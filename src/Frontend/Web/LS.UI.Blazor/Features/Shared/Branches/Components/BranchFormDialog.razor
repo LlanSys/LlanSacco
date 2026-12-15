@@ -1,0 +1,81 @@
+@using LS.SharedKernel.Features.Shared.Branches.Dtos
+@using LS.UI.Rcl.Features.Shared.Branches.Contracts.Interfaces
+@inject IBranchService BranchService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12"
+                     sm="4">
+                <MudTextField @bind-Value="_code"
+                              Label="Code"
+                              MaxLength="20"
+                              HelperText="Letters, digits and hyphens"
+                              Required="true" />
+            </MudItem>
+            <MudItem xs="12"
+                     sm="8">
+                <MudTextField @bind-Value="_name"
+                              Label="Name"
+                              MaxLength="120"
+                              Required="true" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="Cancel" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Disabled="_isSaving"
+                   OnClick="SaveAsync"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : SaveLabel)</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private string _code = string.Empty;
+    private string _name = string.Empty;
+    private bool _isSaving;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public BranchResponse? ExistingBranch { get; set; }
+
+    private string SaveLabel => ExistingBranch is null ? "Create" : "Update";
+
+    protected override void OnInitialized()
+    {
+        _code = ExistingBranch?.Code ?? string.Empty;
+        _name = ExistingBranch?.Name ?? string.Empty;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_code) || string.IsNullOrWhiteSpace(_name))
+        {
+            Snackbar.Add("Branch code and name are required.", Severity.Warning);
+            return;
+        }
+
+        _isSaving = true;
+        var request = new SaveBranchRequest { Code = _code.Trim(), Name = _name.Trim() };
+        var response = ExistingBranch is null
+            ? await BranchService.CreateAsync(request)
+            : await BranchService.UpdateAsync(ExistingBranch.Id, request);
+        _isSaving = false;
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Error?.Message ?? response.Message ?? "The branch could not be saved.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add(response.Message ?? "Branch saved.", Severity.Success);
+        MudDialog.Close(DialogResult.Ok(response.Data));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

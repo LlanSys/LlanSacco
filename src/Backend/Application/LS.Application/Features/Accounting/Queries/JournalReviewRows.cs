@@ -1,3 +1,4 @@
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.SharedKernel.Features.Accounting.Dtos;
@@ -32,9 +33,39 @@ internal static class JournalReviewRows
                         l.Account.AccountName,
                         l.Description,
                         l.Debit,
-                        l.Credit))
+                        l.Credit,
+                        l.BranchId,
+                        null))
                     .ToList())),
             cancellationToken);
+
+    /// <summary>Names the branch of every line that has one, through the Shared branch directory.</summary>
+    public static async Task NameBranchesAsync(
+        IBranchDirectory branches,
+        IEnumerable<JournalReviewRow> rows,
+        CancellationToken cancellationToken)
+    {
+        var list = rows.ToList();
+        var ids = list.SelectMany(r => r.Lines).Select(l => l.BranchId).OfType<Guid>().Distinct().ToArray();
+
+        if (ids.Length == 0)
+        {
+            return;
+        }
+
+        var found = await branches.GetAsync(ids, cancellationToken).ConfigureAwait(false);
+
+        foreach (var lines in list.Select(r => r.Lines))
+        {
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (lines[i].BranchId is { } id && found.TryGetValue(id, out var branch))
+                {
+                    lines[i] = lines[i] with { BranchName = $"{branch.Code} - {branch.Name}" };
+                }
+            }
+        }
+    }
 
     /// <summary>The references of the journals these ones correct.</summary>
     public static async Task<Dictionary<Guid, string>> CorrectedReferencesAsync(

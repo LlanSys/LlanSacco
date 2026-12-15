@@ -111,6 +111,7 @@ builder.Services.AddScoped<LS.UI.Blazor.Features.IAM.ExternalSignIn.Contracts.In
 builder.Services.AddScoped<LS.UI.Blazor.Features.IAM.Users.State.PasswordRecoveryState>();
 
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+builder.Services.AddScoped<LS.UI.Rcl.Features.Shared.Branches.Contracts.Interfaces.IBranchService, LS.UI.Blazor.Features.Shared.Branches.Contracts.Implementations.BranchService>();
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<IPayrollService, PayrollService>();
 builder.Services.AddScoped<IIamAdminService, IamAdminService>();

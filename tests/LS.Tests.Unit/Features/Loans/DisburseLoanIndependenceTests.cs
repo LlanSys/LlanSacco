@@ -66,6 +66,7 @@ public class DisburseLoanIndependenceTests
     }
 
     private Task<AppResponse<bool>> Handle() =>
-        new DisburseLoanCommandHandler(_uow, [], _actor, _publisher, TimeProvider.System)
+        new DisburseLoanCommandHandler(
+            _uow, [], _actor, _publisher, TimeProvider.System, Substitute.For<LS.Application.Features.Shared.Branches.Contracts.Interfaces.IBranchDirectory>())
             .Handle(new DisburseLoanCommand(_loan.Id), CancellationToken.None);
 }

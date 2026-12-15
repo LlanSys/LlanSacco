@@ -1,4 +1,5 @@
 using LS.Application.Features.Accounting.Contracts.Interfaces;
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
@@ -9,7 +10,10 @@ using LS.SharedKernel.Features.Accounting.Dtos;
 
 namespace LS.Application.Features.Accounting.Services;
 
-public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider tenantProvider) : ILedgerService
+public class LedgerService(
+    IAccountingUnitOfWork uow,
+    ICurrentTenantProvider tenantProvider,
+    IBranchDirectory branches) : ILedgerService
 {
     public Task<AppResponse<Guid>> PostJournalAsync(
         string referenceNumber,
@@ -43,6 +47,29 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
     public static AppResponse<T> BooksLocked<T>(DateOnly lockedThrough)
         => AppResponses.Failure<T>(AppError.BusinessRule(
             $"The books are locked up to {lockedThrough:d MMMM yyyy}. Use a later date, or reopen the financial year."));
+
+    /// <summary>
+    /// Refuses journal lines whose branch is unknown in this workspace or deactivated. Lines without a branch are allowed.
+    /// Used when a journal is submitted or posted, and again when a pending journal is approved.
+    /// </summary>
+    public static async Task<AppError?> CheckBranchesAsync(
+        IBranchDirectory branchDirectory, IEnumerable<Guid?> branchIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(branchDirectory);
+        ArgumentNullException.ThrowIfNull(branchIds);
+
+        var ids = branchIds.OfType<Guid>().Distinct().ToArray();
+
+        if (ids.Length == 0)
+        {
+            return null;
+        }
+
+        var unusable = await branchDirectory.FindUnusableAsync(ids, cancellationToken).ConfigureAwait(false);
+        return unusable.Count == 0
+            ? null
+            : AppError.BusinessRule("A journal line uses a branch that does not exist or has been deactivated. Choose an active branch.");
+    }
 
     private async Task<AppResponse<Guid>> SaveJournalAsync(
         string referenceNumber,
@@ -146,6 +173,14 @@ public class LedgerService(IAccountingUnitOfWork uow, ICurrentTenantProvider ten
         if (accountsFound != accountIds.Length)
         {
             return AppResponses.NotFound<Guid>("One or more journal accounts could not be found.");
+        }
+
+        var branchRefusal = await CheckBranchesAsync(branches, lines.Select(line => line.BranchId), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (branchRefusal is not null)
+        {
+            return AppResponses.Failure<Guid>(branchRefusal);
         }
 
         var journal = Journal.Create(tenantId, referenceNumber, description, transactionDate, createdBy);

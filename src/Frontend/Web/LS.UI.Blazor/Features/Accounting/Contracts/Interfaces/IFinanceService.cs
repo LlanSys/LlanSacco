@@ -20,6 +20,7 @@ internal interface IFinanceService
     Task<AppResponse<Guid>> SubmitJournalAsync(CreateJournalRequest request);
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<PendingJournalResponse>>> GetPendingJournalsAsync();
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<SubmittedJournalResponse>>> GetMySubmittedJournalsAsync();
+    Task<AppResponse<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>> GetJournalBranchesAsync();
     Task<AppResponse<bool>> ApproveJournalAsync(Guid journalId);
     Task<AppResponse<bool>> RejectJournalAsync(Guid journalId, RejectJournalRequest request);
     Task<AppResponse<System.Collections.Generic.IEnumerable<AccountingIntegrationErrorResponse>>> GetIntegrationErrorsAsync(string? status = null);

@@ -1,3 +1,4 @@
+using LS.Domain.Features.Shared.Branches.Contracts.Repositories;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.Contracts;
 using LS.Domain.Shared.Contracts.Repositories;
@@ -16,6 +17,9 @@ public interface ISharedUnitOfWork : ITransactionalUnitOfWork
     IFailedMessageRepository FailedMessageRepository { get; }
     IPaymentRecordRepository PaymentRecordRepository { get; }
     IOrgSettingRepository OrgSettingRepository { get; }
+    IBranchRepository BranchRepository { get; }
+    IStaffBranchAssignmentRepository StaffBranchAssignmentRepository { get; }
+    IStaffBranchAssignmentChangeRepository StaffBranchAssignmentChangeRepository { get; }
 
     Task<int> CompleteWithEventsAsync(List<IIntegrationEvent>? appEvents = null, CancellationToken ct = default);
 }

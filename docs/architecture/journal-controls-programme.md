@@ -1,10 +1,10 @@
 # Journal controls programme
 
-Status: agreed 2026-12-12. No phase started.
+Status: agreed 2026-12-12. Phase 1 built 2026-12-13.
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Branches (Shared) | Not started |
+| 1 | Branches (Shared) | Built (`feat/journal-branches`) |
 | 2 | Withdrawing a submitted journal | Not started |
 | 3 | Reversing manual journals | Not started |
 | 4 | Approval policy and limits | Not started |
@@ -73,36 +73,52 @@ Nothing here is deferred because it is large. If a phase finds a missing prerequ
 
 ## Phase 1: Branches (Shared context)
 
+Status: built. The design below is what was built; points that differ from the original plan are marked **Changed** or **Added**.
+
 **Model** (`Features/Shared/Branches` in every layer):
-- `Branch`: `Code` (unique per workspace), `Name`, `IsHeadOffice` (exactly one per workspace), `IsActive`. Retired by deactivation, never deleted.
-- `StaffBranchAssignment`: `UserId` (the IAM user ID, an identity reference only), `BranchId`, `IsPrimary` (at most one per user). Removal is a soft delete. Every change is audited.
+- `Branch`: `Code` (unique per workspace, stored upper-case; letters, digits and hyphens), `Name`, `IsHeadOffice`, `IsActive`. Retired by deactivation, never deleted. A partial unique index (`IX_Branches_TenantId_HeadOffice`) keeps exactly one head office per workspace.
+- The head office cannot be deactivated, and an inactive branch cannot become the head office. `MakeHeadOfficeCommand` moves the flag in one transaction (old flag cleared first, because PostgreSQL checks the unique index per statement). Two concurrent moves leave one head office; the loser gets Conflict.
+- `StaffBranchAssignment`: `UserId` (the IAM user ID, an identity reference only), `BranchId`, `IsPrimary`. One live assignment per user and branch, and at most one primary per user, both by partial unique indexes that ignore removed rows. Removal is a soft delete. A user's first branch becomes their primary one.
+- **Added:** `StaffBranchAssignmentChange`, an append-only record of each change (`Assigned`, `Unassigned`, `MadePrimary`, `NoLongerPrimary`), with who and when. Branch create, edit, deactivate and reactivate rely on the audit columns.
+- **Added:** nobody changes their own branch assignments (Forbidden), because phase 4's branch scope decides which journals someone may approve. Only staff accounts of the workspace can be assigned, and only to active branches.
 
 **Contract** `IBranchDirectory` (`Features/Shared/Branches/Contracts/Interfaces`):
 - list active branches;
-- whether a branch exists and is active;
+- whether a branch exists and is active, and which of a set of branches are unknown or inactive;
 - the branches a user is assigned to;
-- the head office.
+- the head office;
+- **Added:** the given branches by id, active or not (for naming journal lines).
 
-Every other context uses this contract and never the Shared persistence.
+Every other context uses this contract and never the Shared persistence. `ContextDependencyTests.Branch_Data_Is_Reached_Only_Through_The_Branch_Directory` enforces it, with a boundary probe.
 
-**Defaults.** An `IWorkspaceSetup` creates a "Head Office" branch (code `HQ`) in every workspace that has none, and leaves existing branches alone.
+**Prerequisites found and built in this phase:**
+- `IStaffUserDirectory` (IAM, `Features/IAM/Users/Contracts/Interfaces`): whether a user ID is a staff account of the current workspace. Shared needs it to refuse assignments to member accounts or unknown IDs. It also names the people in the assignment history, including accounts deleted since.
+- `IWriteConflicts` (`LS.Domain.Shared.Contracts.Common`, implemented by `PostgresWriteConflicts`): recognises a save refused by a unique index or a row-version check, so a handler that lost a race answers Conflict.
 
-**Permissions.** `branches.view` and `branches.manage`, in a new `branches` permission resource in the Shared context. `branches.manage` is held by the Tenant Administrator (every permission). `branches.view` is held by the Branch Manager, the Finance Manager and the Auditor.
+**Defaults.** `BranchesSetup` (an `IWorkspaceSetup`) creates a "Head Office" branch (code `HQ`) in every workspace that has no branches, and leaves existing branches alone, including a renamed head office.
+
+**Permissions.** `branches.view` and `branches.manage`, in a new `branches` permission resource in the Shared context (IAM migration `SeedBranchPermissions`).
+- **Changed:** role grants are not seeded. LlanSacco seeds no role-permission assignments; each workspace's administrators set them, and the System Administrator holds every permission. The Branch Manager, Finance Manager and Auditor grants in the role-template appendix arrive with phase 2 of the [module-system adoption plan](module-system-adoption-plan.md), which seeds the role templates. The Finance Manager role does not exist yet.
 
 **API and pages:**
-- branch list and form (`branches.view`, `branches.manage`);
-- assigning staff to branches from the staff user's page. IAM's page calls the Shared endpoint, so IAM itself holds nothing about branches;
-- menu entries.
+- `api/v1/shared/branches`: list (`branches.view`); create, edit, deactivate, reactivate and make head office (`branches.manage`); a staff user's branches and history (`branches.view`); assign, remove and make primary (`branches.manage`).
+- `/admin/branches` (menu: Admin → Branches, `branches.view`).
+- **Changed:** there is no staff user page. The IAM users list has a "Branches" row action for staff accounts, opening a dialog that calls the Shared endpoints. IAM itself holds nothing about branches.
 
-**Journal entry.** An optional branch picker on each journal line. `LedgerService` checks the branch through `IBranchDirectory` when a journal is submitted or posted, so system postings with a branch are checked too.
+**Journal entry.**
+- An optional branch picker on each journal line, fed by `GET finance/journal-branches` (`transactions.create`), so preparers need no branch permission.
+- `LedgerService` refuses unknown or inactive branches when a journal is submitted or posted, so system postings with a branch are checked too. **Added:** `ApproveJournalCommand` checks again, so a journal whose branch was deactivated while it waited is not posted.
+- **Added:** `DisburseLoanCommand` and `ProcessRepaymentCommand` check their `BranchId` before queuing the posting, so an inactive branch is refused at the source instead of failing in Accounting.
+- **Added:** Journal Approvals and My Submitted Journals show each line's branch, and "Correct and resubmit" keeps it.
+- Existing `JournalLine.BranchId` values that point to no branch are left as they are; posted history is not changed.
 
 **Tests:**
-- tenant isolation;
-- one head office per workspace;
-- the default is created again for a new workspace;
-- deactivated branches are refused on new journal lines;
-- assignment audit;
-- Shared persistence rules (architecture tests).
+- tenant isolation, including codes reused across workspaces and another workspace's branch refused on a journal line;
+- one head office per workspace (index), moving it, and two concurrent moves (checked by removing the index once: both tests failed);
+- the default is created for a new workspace, once, and a renamed head office is kept;
+- deactivated or unknown branches are refused on new journal lines and at approval;
+- assignment audit, soft delete, self-assignment and member accounts refused;
+- Shared persistence boundary (architecture test and probe).
 
 ## Phase 2: Withdrawing a submitted journal
 

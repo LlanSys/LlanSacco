@@ -174,6 +174,18 @@ public class FinanceController(ISender sender) : BaseController
     }
 
     /// <summary>
+    /// Gets the active branches a journal line can be booked to.
+    /// </summary>
+    [HttpGet("journal-branches")]
+    [RequirePermission("transactions.create")]
+    [ProducesResponseType(typeof(AppResponse<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetJournalBranches()
+    {
+        var result = await sender.Send(new GetJournalBranchesQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
     /// Gets the journals awaiting approval, oldest first.
     /// </summary>
     [HttpGet("journals/pending")]

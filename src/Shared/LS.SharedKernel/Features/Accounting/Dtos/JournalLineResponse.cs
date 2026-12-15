@@ -9,4 +9,6 @@ public sealed record JournalLineResponse(
     string AccountName,
     string? Description,
     decimal Debit,
-    decimal Credit);
+    decimal Credit,
+    Guid? BranchId = null,
+    string? BranchName = null);

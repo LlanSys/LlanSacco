@@ -50,6 +50,7 @@ internal static class MenuItemSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c50102", MembershipId, null, "membership-pending-approvals", "Pending Approvals", "Review and approve pending member applications.", "/membership/pending-approvals", "HowToReg", "Membership", null, "Core", 20),
 
         Create(AdminId, null, null, "admin", "Admin", "Administrative workspace.", "/admin", "AdminPanelSettings", "Sidebar", null, "Core", 100),
+        Create("01a26f65-3e3f-7c05-91f6-46a0e3a3e975", AdminId, null, "admin-branches", "Branches", "Branches and the staff assigned to them.", "/admin/branches", "Store", "AdminCenter", "branches.view", "Core", 15),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c20102", AdminId, null, "admin-departments", "Departments", "Department catalog and staff grouping.", "/admin/departments", "AccountTree", "AdminCenter", null, "Core", 20),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c20103", AdminId, null, "admin-employees", "Employees", "Staff records and system access.", "/admin/employees", "Badge", "AdminCenter", null, "Core", 30),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c20104", AdminId, null, "admin-menus", "Menus", "Navigation catalog and menu visibility.", "/admin/menus", "MenuOpen", "AdminCenter", null, "Core", 40),

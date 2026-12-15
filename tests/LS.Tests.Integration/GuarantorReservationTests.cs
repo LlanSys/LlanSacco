@@ -120,6 +120,7 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         services.AddScoped(sp => new AccountingDBContext(AccountingOptions(), sp.GetRequiredService<ICurrentTenantProvider>(), _actor));
         services.AddScoped<IAccountingUnitOfWork, AccountingUnitOfWork>();
         services.AddScoped<ILedgerService, LedgerService>();
+        LS.Tests.Integration.TestFixtures.AnyBranchIsActive.Register(services);
         services.AddScoped<JournalPostingRequestedConsumer>();
         services.AddTransient<IAmortizationStrategy, ReducingBalanceAmortizationStrategy>();
         services.AddTransient<IAmortizationStrategy, StraightLineAmortizationStrategy>();

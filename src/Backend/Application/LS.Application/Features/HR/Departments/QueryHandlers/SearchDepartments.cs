@@ -28,11 +28,8 @@ internal sealed class SearchDepartmentsQueryHandler(IHrUnitOfWork unitOfWork, IL
             {
                 if (!string.IsNullOrWhiteSpace(request.GlobalSearch))
                 {
-                    var search = request.GlobalSearch.Trim();
-                    departments = departments.Where(department =>
-                        department.Code.Contains(search)
-                        || department.Name.Contains(search)
-                        || department.Description.Contains(search));
+                    departments = unitOfWork.DepartmentRepository.WhereAnyContains(departments, request.GlobalSearch,
+                        department => department.Code, department => department.Name, department => department.Description);
                 }
 
                 if (request.IsActive.HasValue)

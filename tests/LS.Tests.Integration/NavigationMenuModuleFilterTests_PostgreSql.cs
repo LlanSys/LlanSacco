@@ -18,8 +18,8 @@ using Xunit;
 namespace LS.Tests.Integration;
 
 /// <summary>
-/// The navigation module filter runs in SQL, where PostgreSQL string equality is case-sensitive. Tenant modules are
-/// stored as "Core" while seeded menus require "core"; the menus must still be returned.
+/// The navigation module filter runs in SQL, where PostgreSQL string equality is case-sensitive. Menus store
+/// the module they require normalized, so the enabled modules are normalized before the query whatever their case.
 /// </summary>
 public sealed class NavigationMenuModuleFilterTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>
 {

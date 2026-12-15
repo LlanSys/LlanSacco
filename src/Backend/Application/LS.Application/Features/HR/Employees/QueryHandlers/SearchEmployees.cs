@@ -28,14 +28,9 @@ internal sealed class SearchEmployeesQueryHandler(IHrUnitOfWork unitOfWork, ILog
             {
                 if (!string.IsNullOrWhiteSpace(request.GlobalSearch))
                 {
-                    var search = request.GlobalSearch.Trim();
-                    employees = employees.Where(employee =>
-                        employee.Number.Contains(search)
-                        || employee.FirstName.Contains(search)
-                        || employee.LastName.Contains(search)
-                        || employee.Email.Contains(search)
-                        || employee.PhoneNumber.Contains(search)
-                        || employee.IdNumber.Contains(search));
+                    employees = unitOfWork.EmployeeRepository.WhereAnyContains(employees, request.GlobalSearch,
+                        employee => employee.Number, employee => employee.FirstName, employee => employee.LastName,
+                        employee => employee.Email, employee => employee.PhoneNumber, employee => employee.IdNumber);
                 }
 
                 if (request.DepartmentId.HasValue)

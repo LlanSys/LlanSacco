@@ -1,3 +1,4 @@
+using LS.Domain.Shared;
 using LS.Domain.Shared.Contracts.Common;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
@@ -10,7 +11,8 @@ public class TenantModule : IAuditable
     public Guid TenantId { get; set; }
     public Tenant? Tenant { get; set; }
     
-    public required string ModuleKey { get; set; }
+    /// <summary>The module's key, stored trimmed and lowercase (<see cref="ModuleKeys.Normalize"/>).</summary>
+    public required string ModuleKey { get; set => field = ModuleKeys.Normalize(value); }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? ExpiresAt { get; set; }
 

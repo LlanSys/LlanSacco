@@ -1,4 +1,5 @@
 using LS.Domain.Features.ControlPlane.Tenants.Enums;
+using LS.Domain.Shared;
 using LS.Application.Contracts.Interfaces.Common;
 using System;
 using System.Threading;
@@ -37,7 +38,8 @@ public class UpdateTenantCommandHandler(
             return AppResponses.NotFound<TenantResponse>("Tenant not found.");
         }
 
-        var duplicateHostName = await _unitOfWork.TenantRepository.AnyAsync(t => t.HostName == request.Request.HostName && t.Id != request.Id, cancellationToken).ConfigureAwait(false);
+        var hostName = TenantKeys.NormalizeHostName(request.Request.HostName);
+        var duplicateHostName = await _unitOfWork.TenantRepository.AnyAsync(t => t.HostName == hostName && t.Id != request.Id, cancellationToken).ConfigureAwait(false);
 
         if (duplicateHostName)
         {
@@ -72,7 +74,7 @@ public class UpdateTenantCommandHandler(
         }
 
         tenant.DisplayName = request.Request.DisplayName;
-        tenant.HostName = request.Request.HostName;
+        tenant.HostName = hostName;
         tenant.ContactEmail = request.Request.ContactEmail;
         tenant.MaxUsers = request.Request.MaxUsers;
         tenant.SubscriptionTier = parsedTier;

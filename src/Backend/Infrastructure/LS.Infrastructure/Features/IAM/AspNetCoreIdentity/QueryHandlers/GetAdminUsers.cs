@@ -1,5 +1,6 @@
 using LS.Application.Features.IAM.Users.Queries;
 using LS.Domain.Features.IAM.Users.Entities;
+using LS.Persistence.Common;
 using LS.Persistence.Features.IAM.DataContext;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
@@ -27,13 +28,8 @@ internal sealed class GetAdminUsers(UserManager<AppUser> userManager, IamDBConte
 
         if (!string.IsNullOrWhiteSpace(req.GlobalSearch))
         {
-            var search = req.GlobalSearch.Trim();
-            query = query.Where(user =>
-                user.UserName!.Contains(search)
-                || user.Email!.Contains(search)
-                || user.FirstName.Contains(search)
-                || user.LastName.Contains(search)
-                || user.PhoneNumber!.Contains(search));
+            query = query.WhereAnyContains(context, req.GlobalSearch,
+                user => user.UserName, user => user.Email, user => user.FirstName, user => user.LastName, user => user.PhoneNumber);
         }
 
         if (req.Status?.Equals("Active", StringComparison.OrdinalIgnoreCase) == true)

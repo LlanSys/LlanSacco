@@ -157,6 +157,8 @@ Delete actions exposed to users should normally be soft deletes. The beneficiary
 
 The [record lifecycle register](record-lifecycles.json) records the reviewed alternatives. Business lifecycle records use activation, closure, status transitions, or parent-owned updates according to their existing domain rules. Financial history implements `IRetainedFinancialRecord`. The save path rejects ordinary EF deletion of that history. The source guard rejects typed delete and remove calls for registered records. An intentional retention purge requires its own reviewed lifecycle decision and persistence path.
 
+`PasskeyChallenge` is short-lived sign-in state. Using a challenge marks it deleted in one atomic update, so only one caller gets it. `PasskeyChallengeRepository` permanently removes a workspace's challenges that expired more than a day ago when it stores a new one, because every visit to the sign-in page adds a row.
+
 ---
 
 ## 8. Accepted Exceptions

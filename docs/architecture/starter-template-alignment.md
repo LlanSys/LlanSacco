@@ -50,7 +50,7 @@ ST's workspace model is still worth porting for real multi-tenant operation: pla
 | Navigation: `EffectiveNavigation`, `NavigationOverride`, module catalogue, `ModulePageBindings` | missing | | Port |
 | Invitations: `AccountInvitation`, `InviteAdminUser`, `TenantAdministratorInvitation` + worker, `SingleUseCredential` | missing | LS uses `PasswordResetLinkBuilder` and `AccountActivationTokenProvider` | Port, then reconcile with PR #19 activation links |
 | Grant/revoke employee access, member portal access, `PasswordChangeEnforcementMiddleware` | LS-only | | Keep |
-| SSO / passkeys | diverged | LS has no SSO code store, passkey challenge store or external-identity linking | Port (passkey ownership is a release blocker, RUNTIME007) |
+| SSO / passkeys | partly ported | SSO codes (`SsoAuthorizationCode`), external identity linking (`ExternalIdentityConnection`), and passkey ownership, uniqueness, user verification and one-time challenges (PR #118) are ported. LS marks a used challenge deleted instead of removing it | Compare again before the next port |
 | KYC, blob storage + ClamAV, provisioning workers, support sessions | missing | | Later waves |
 | Isolated-stamp provisioning: GitHub OIDC `StampProvisioningAuthentication`, `StampProvisioningController`, tracked attempts, `ProvisioningTimeoutWorker`, workflow report-back | aligned (wave 5) | PostgreSQL only; no database readiness check or operator retry yet | Done; port readiness check and retry with KYC |
 | OrgSettings provider | diverged | LS is uncached and has no change audit | Port |
@@ -84,7 +84,7 @@ Each wave is one PR (or a small set), ending with build, tests and a browser che
 1. **Workspace foundation:** backend workspace resolve; frontend `FrontendTenantContext`, `WorkspaceSelection`, the tenant header and `WorkspaceSwitcher`; support-grant and demo entry with "Return To Platform". Needed for multi-tenant operation (no longer a grant/revoke blocker). The tenant claim boundary landed in #24.
 2. **Permissions and navigation:** ST's platform permission catalog, page access, `EffectiveNavigation`, the menu seed fix and ST's NavMenu. Coordinate with the permissions session.
 3. **Shell look:** ST's app shell, sidebar and navigation rules (done). LS keeps its own theme by owner decision; `OrganizationBranding` brand rendering follows workspace selection.
-4. **IAM completeness:** invitations, administrator setup, SSO/passkey stores and external identity linking.
+4. **IAM completeness:** invitations and administrator setup. SSO codes, external identity linking and passkey challenges are done.
 5. **Control plane:** platform staff, support sessions, modules catalogue, KYC and provisioning, demo, work tasks.
 6. **Re-run the Phase 1 smoke test**, including grant/revoke and session timeout.
 

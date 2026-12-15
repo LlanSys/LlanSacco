@@ -1,6 +1,6 @@
 # Plan: move LlanSacco onto the template's module system
 
-Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is still to be built in StarterTemplate. Phase 1 (data model) is done. Nothing reads the new tables or columns yet.
+Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is still to be built in StarterTemplate. Phase 1 (data model, #117) is merged. Phase 2 has started: the module registry and its seed data are done, and the rest is listed under phase 2. Nothing reads the module data yet.
 
 ## Why
 
@@ -155,6 +155,29 @@ Each phase is one pull request that leaves `main` working. Phases 1–3 change n
 - Put new migrations in one folder per context. Today IAM and CheckOff migrations are split across two folders. Note this in the PR, without moving the old ones.
 
 ### Phase 2: registries and seed data
+
+Done:
+- `DeployedModuleManifest`, `ModuleImplementations`, `ModulePageBindings`, `ModuleDependencyGraph`.
+- Seeds: module definitions, the catalogue (pages, permissions and `iam-administrator`), the module of all 88 permissions, and the Membership permission context.
+- The dependency check, as `ContextDependencyTests.Product_Modules_Depend_Only_On_The_Modules_They_Declare`. The backend matches the table.
+
+As built:
+- Every module except `core` also depends on `core`, as in the template.
+- The Departments page belongs to `hr`, like its permissions. The table above places departments in `core`, but the appendix gives `departments.` to `hr`.
+- Permissions administrators created themselves keep no module. Phase 4 must decide how they are treated before enforcement.
+
+Held back, because the code differs from what this plan assumed:
+- **Menus keep `RequiredModule = core` until phase 3 has assigned modules.** Navigation already hides menus of modules a workspace does not have, so changing them first would hide Accounting, Loans, Membership and Checkoff. The catalogue already holds each page's real module.
+- **Retiring `payroll.view` and `payroll.manage` needs a decision.** No endpoint checks them, only `hr.payroll.*`, so they grant nothing today. Moving their claims would give people new access to pay data and payroll runs.
+- **Removing the `Customer` role needs a decision.** `MemberPortalAccessService` gives it to members who are granted portal access.
+- The SACCO role templates and the new `Roles` values wait for D6a.
+
+Fix before phase 4 enforces modules, because the browser app crosses modules the backend does not:
+- Member details (`membership`) embeds Banking's savings, shares and FOSA panels.
+- Guarantor requests (`membership`) links to a Loans page.
+- The Checkoff menu sits under HR, and its page links back to HR, so Checkoff would disappear for a workspace without `hr`.
+
+Original scope:
 - Add `DeployedModuleManifest` with the modules above, and the page→module map for every LlanSacco page.
 - Port `ModuleImplementations`, `ModulePageBindings` and `ModuleDependencyGraph` unchanged, together with the optional role-template permissions from D6a.
 - Seed `ModuleDefinitions` with the table above, including dependencies.

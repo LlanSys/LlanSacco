@@ -1206,6 +1206,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "users.view",
+                            ModuleKey = "iam",
                             Resource = "users",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1221,6 +1222,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "users.create",
+                            ModuleKey = "iam",
                             Resource = "users",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1236,6 +1238,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "users.edit",
+                            ModuleKey = "iam",
                             Resource = "users",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1251,6 +1254,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "users.deactivate",
+                            ModuleKey = "iam",
                             Resource = "users",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1266,6 +1270,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "users.manage_roles",
+                            ModuleKey = "iam",
                             Resource = "users",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1281,6 +1286,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "users.manage_permissions",
+                            ModuleKey = "iam",
                             Resource = "users",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1296,6 +1302,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "sign_in.view",
+                            ModuleKey = "iam",
                             Resource = "sign_in",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1311,6 +1318,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "sign_in.manage",
+                            ModuleKey = "iam",
                             Resource = "sign_in",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1326,6 +1334,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "roles.view",
+                            ModuleKey = "iam",
                             Resource = "roles",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1341,6 +1350,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "roles.create",
+                            ModuleKey = "iam",
                             Resource = "roles",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1356,6 +1366,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "roles.edit",
+                            ModuleKey = "iam",
                             Resource = "roles",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1371,6 +1382,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "roles.delete",
+                            ModuleKey = "iam",
                             Resource = "roles",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1386,6 +1398,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "roles.manage_permissions",
+                            ModuleKey = "iam",
                             Resource = "roles",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1401,6 +1414,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "departments.view",
+                            ModuleKey = "hr",
                             Resource = "departments",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1416,6 +1430,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "departments.create",
+                            ModuleKey = "hr",
                             Resource = "departments",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1431,6 +1446,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "departments.edit",
+                            ModuleKey = "hr",
                             Resource = "departments",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1446,6 +1462,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "departments.delete",
+                            ModuleKey = "hr",
                             Resource = "departments",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1461,6 +1478,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "employees.view",
+                            ModuleKey = "hr",
                             Resource = "employees",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1476,6 +1494,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "employees.create",
+                            ModuleKey = "hr",
                             Resource = "employees",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1491,6 +1510,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "employees.edit",
+                            ModuleKey = "hr",
                             Resource = "employees",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1506,6 +1526,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "employees.delete",
+                            ModuleKey = "hr",
                             Resource = "employees",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1521,6 +1542,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "payroll.view",
+                            ModuleKey = "hr",
                             Resource = "payroll",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1536,6 +1558,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "payroll.manage",
+                            ModuleKey = "hr",
                             Resource = "payroll",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1551,6 +1574,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "menus.view",
+                            ModuleKey = "iam",
                             Resource = "menus",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1566,6 +1590,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "menus.create",
+                            ModuleKey = "iam",
                             Resource = "menus",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1581,6 +1606,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "menus.edit",
+                            ModuleKey = "iam",
                             Resource = "menus",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1596,6 +1622,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "menus.delete",
+                            ModuleKey = "iam",
                             Resource = "menus",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1611,6 +1638,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "payments.view",
+                            ModuleKey = "payments",
                             Resource = "payments",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1626,6 +1654,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "payments.create",
+                            ModuleKey = "payments",
                             Resource = "payments",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1641,6 +1670,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "payments.admin",
+                            ModuleKey = "payments",
                             Resource = "payments",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1656,6 +1686,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "branches.view",
+                            ModuleKey = "core",
                             Resource = "branches",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1671,6 +1702,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "branches.manage",
+                            ModuleKey = "core",
                             Resource = "branches",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1911,6 +1943,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "dividends.view",
+                            ModuleKey = "banking",
                             Resource = "dividends",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1926,6 +1959,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "dividends.manage",
+                            ModuleKey = "banking",
                             Resource = "dividends",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1941,6 +1975,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "dividends.approve",
+                            ModuleKey = "banking",
                             Resource = "dividends",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1956,6 +1991,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "members.view",
+                            ModuleKey = "membership",
                             Resource = "members",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1971,6 +2007,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "members.create",
+                            ModuleKey = "membership",
                             Resource = "members",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -1986,6 +2023,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "members.edit",
+                            ModuleKey = "membership",
                             Resource = "members",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2001,6 +2039,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "members.approve",
+                            ModuleKey = "membership",
                             Resource = "members",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2016,6 +2055,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "products.view",
+                            ModuleKey = "loans",
                             Resource = "products",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2031,6 +2071,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "products.manage",
+                            ModuleKey = "loans",
                             Resource = "products",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2046,6 +2087,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "applications.view",
+                            ModuleKey = "loans",
                             Resource = "applications",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2061,6 +2103,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "applications.create",
+                            ModuleKey = "loans",
                             Resource = "applications",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2076,6 +2119,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "applications.approve",
+                            ModuleKey = "loans",
                             Resource = "applications",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2091,6 +2135,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "repayments.create",
+                            ModuleKey = "loans",
                             Resource = "repayments",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2106,6 +2151,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "transactions.view",
+                            ModuleKey = "accounting",
                             Resource = "transactions",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2121,6 +2167,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "transactions.create",
+                            ModuleKey = "accounting",
                             Resource = "transactions",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2136,6 +2183,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "transactions.approve",
+                            ModuleKey = "accounting",
                             Resource = "transactions",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2151,6 +2199,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "accounting-integrations.view",
+                            ModuleKey = "accounting",
                             Resource = "accounting-integrations",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2166,6 +2215,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "accounting-integrations.retry",
+                            ModuleKey = "accounting",
                             Resource = "accounting-integrations",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2181,6 +2231,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "gl-mappings.view",
+                            ModuleKey = "accounting",
                             Resource = "gl-mappings",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2196,6 +2247,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "gl-mappings.manage",
+                            ModuleKey = "accounting",
                             Resource = "gl-mappings",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2211,6 +2263,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "financial-years.close",
+                            ModuleKey = "accounting",
                             Resource = "financial-years",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2226,6 +2279,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "banking-products.view",
+                            ModuleKey = "banking",
                             Resource = "banking-products",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2241,6 +2295,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "banking-products.manage",
+                            ModuleKey = "banking",
                             Resource = "banking-products",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2256,6 +2311,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "banking-accounts.view",
+                            ModuleKey = "banking",
                             Resource = "banking-accounts",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2271,6 +2327,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "banking-accounts.open",
+                            ModuleKey = "banking",
                             Resource = "banking-accounts",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2286,6 +2343,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "banking-transactions.post",
+                            ModuleKey = "banking",
                             Resource = "banking-transactions",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2301,6 +2359,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "teller-tills.manage",
+                            ModuleKey = "banking",
                             Resource = "teller-tills",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2316,6 +2375,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "vault-transfers.create",
+                            ModuleKey = "banking",
                             Resource = "vault-transfers",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2331,6 +2391,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "checkoff.view",
+                            ModuleKey = "checkoff",
                             Resource = "checkoff",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2346,6 +2407,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "checkoff.prepare",
+                            ModuleKey = "checkoff",
                             Resource = "checkoff",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2361,6 +2423,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "checkoff.post",
+                            ModuleKey = "checkoff",
                             Resource = "checkoff",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2376,6 +2439,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "opening-balances.view",
+                            ModuleKey = "cutover",
                             Resource = "opening-balances",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2391,6 +2455,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "opening-balances.prepare",
+                            ModuleKey = "cutover",
                             Resource = "opening-balances",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2406,6 +2471,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "opening-balances.approve",
+                            ModuleKey = "cutover",
                             Resource = "opening-balances",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2421,6 +2487,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "collections.view",
+                            ModuleKey = "loans",
                             Resource = "collections",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2436,6 +2503,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "collections.manage",
+                            ModuleKey = "loans",
                             Resource = "collections",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2451,6 +2519,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "applications.disburse",
+                            ModuleKey = "loans",
                             Resource = "applications",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2466,6 +2535,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "hr.payroll.view",
+                            ModuleKey = "hr",
                             Resource = "hr.payroll",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2481,6 +2551,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "hr.payroll.run",
+                            ModuleKey = "hr",
                             Resource = "hr.payroll",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2496,6 +2567,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "hr.payroll.close",
+                            ModuleKey = "hr",
                             Resource = "hr.payroll",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -2511,6 +2583,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "hr.payroll.settings",
+                            ModuleKey = "hr",
                             Resource = "hr.payroll",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -3984,6 +4057,19 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             Label = "Dividends",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a27b72-0e37-7e41-8405-4b906df5d4cc"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Member onboarding, approval and records.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "Membership",
+                            Label = "Membership",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         });
                 });
 
@@ -4409,6 +4495,20 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "dividends",
                             Label = "Dividends",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a27b72-0e37-7811-8577-78c28c912f93"),
+                            ContextKey = "Membership",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Member records and onboarding.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "members",
+                            Label = "Members",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         });

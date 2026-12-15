@@ -33,8 +33,6 @@ internal static class PermissionSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10402", "HR", "employees", "create", "Create employees."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10403", "HR", "employees", "edit", "Update employees."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10404", "HR", "employees", "delete", "Delete employees."),
-        Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10405", "HR", "payroll", "view", "View payroll runs."),
-        Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10406", "HR", "payroll", "manage", "Run and close payroll periods."),
 
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10601", "Platform", "menus", "view", "View menu catalog."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10602", "Platform", "menus", "create", "Create menu items."),

@@ -1341,46 +1341,6 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
-                            Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9b10405"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = "System",
-                            DisplayOrder = 0,
-                            Icon = "Menu",
-                            IsActive = true,
-                            Key = "payroll.view",
-                            Kind = 1,
-                            ModuleKey = "hr",
-                            Path = "",
-                            PermissionKeys = new string[0],
-                            Placement = "Sidebar",
-                            RoleNames = new string[0],
-                            RowVersion = new byte[0],
-                            ShowInNavigation = false,
-                            Title = "View payroll runs.",
-                            Version = 1
-                        },
-                        new
-                        {
-                            Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9b10406"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = "System",
-                            DisplayOrder = 0,
-                            Icon = "Menu",
-                            IsActive = true,
-                            Key = "payroll.manage",
-                            Kind = 1,
-                            ModuleKey = "hr",
-                            Path = "",
-                            PermissionKeys = new string[0],
-                            Placement = "Sidebar",
-                            RoleNames = new string[0],
-                            RowVersion = new byte[0],
-                            ShowInNavigation = false,
-                            Title = "Run and close payroll periods.",
-                            Version = 1
-                        },
-                        new
-                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9b10601"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",

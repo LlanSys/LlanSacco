@@ -1533,38 +1533,6 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
-                            Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9b10405"),
-                            Action = "view",
-                            Context = "HR",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = "System",
-                            Description = "View payroll runs.",
-                            IsActive = true,
-                            IsDeleted = false,
-                            Key = "payroll.view",
-                            ModuleKey = "hr",
-                            Resource = "payroll",
-                            RowVersion = new byte[0],
-                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
-                        },
-                        new
-                        {
-                            Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9b10406"),
-                            Action = "manage",
-                            Context = "HR",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = "System",
-                            Description = "Run and close payroll periods.",
-                            IsActive = true,
-                            IsDeleted = false,
-                            Key = "payroll.manage",
-                            ModuleKey = "hr",
-                            Resource = "payroll",
-                            RowVersion = new byte[0],
-                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
-                        },
-                        new
-                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9b10601"),
                             Action = "view",
                             Context = "Platform",

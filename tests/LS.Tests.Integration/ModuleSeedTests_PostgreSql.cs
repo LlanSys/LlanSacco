@@ -1,10 +1,12 @@
 using LS.Application.Features.ControlPlane.Modules;
 using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.IAM.Permissions.Entities;
+using LS.Domain.Features.IAM.Users.Entities;
 using LS.Persistence.Features.ControlPlane.DataContext;
 using LS.Persistence.Features.IAM.DataContext;
 using LS.SharedKernel.Features.ControlPlane.Modules;
 using LS.Tests.Integration.TestFixtures;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -16,6 +18,8 @@ namespace LS.Tests.Integration;
 public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>
 {
     private const string BeforePermissionModules = "_AddPasskeyChallenges";
+    private const string BeforePayrollRetirement = "_SeedPermissionModules";
+    private static readonly string[] RetiredPayrollKeys = ["payroll.view", "payroll.manage"];
     private readonly string _connection = new NpgsqlConnectionStringBuilder(fixture.GetConnectionString())
     {
         Database = $"module_seed_{Guid.CreateVersion7():N}"
@@ -111,6 +115,33 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
         Permission added = await db.Permissions.IgnoreQueryFilters().SingleAsync(row => row.Id == permissionId);
         Assert.Null(added.ModuleKey);
         Assert.Equal("membership", (await db.Permissions.IgnoreQueryFilters().SingleAsync(row => row.Key == "members.view")).ModuleKey);
+    }
+
+    [Fact]
+    public async Task Retired_payroll_permissions_are_removed_without_granting_the_new_ones()
+    {
+        await using var db = CreateIam();
+        await db.GetService<IMigrator>().MigrateAsync(
+            db.Database.GetMigrations().Single(name => name.EndsWith(BeforePayrollRetirement, StringComparison.Ordinal)));
+        Assert.Equal(2, await db.Permissions.IgnoreQueryFilters().CountAsync(row => RetiredPayrollKeys.Contains(row.Key)));
+        var tenantId = Guid.CreateVersion7();
+        var roleId = Guid.CreateVersion7().ToString();
+        var userId = Guid.CreateVersion7().ToString();
+        db.Roles.Add(new AppRole { Id = roleId, Name = "Payroll", NormalizedName = "PAYROLL", TenantId = tenantId });
+        db.Users.Add(new AppUser { Id = userId, UserName = "demo.user", NormalizedUserName = "DEMO.USER", TenantId = tenantId });
+        db.RoleClaims.AddRange(
+            new IdentityRoleClaim<string> { RoleId = roleId, ClaimType = "permission", ClaimValue = "payroll.view" },
+            new IdentityRoleClaim<string> { RoleId = roleId, ClaimType = "permission", ClaimValue = "employees.view" });
+        db.UserClaims.AddRange(
+            new IdentityUserClaim<string> { UserId = userId, ClaimType = "permission", ClaimValue = "Payroll.Manage" },
+            new IdentityUserClaim<string> { UserId = userId, ClaimType = "permission", ClaimValue = "hr.payroll.view" });
+        await db.SaveChangesAsync();
+
+        await db.Database.MigrateAsync();
+
+        Assert.Equal(["employees.view"], await db.RoleClaims.Where(claim => claim.RoleId == roleId).Select(claim => claim.ClaimValue).ToListAsync());
+        Assert.Equal(["hr.payroll.view"], await db.UserClaims.Where(claim => claim.UserId == userId).Select(claim => claim.ClaimValue).ToListAsync());
+        Assert.False(await db.Permissions.IgnoreQueryFilters().AnyAsync(row => RetiredPayrollKeys.Contains(row.Key)));
     }
 
     private static Dictionary<string, string[]> Dependencies(IEnumerable<ModuleDefinition> modules)

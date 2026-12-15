@@ -2,8 +2,14 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using NetArchTest.Rules;
+using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.ControlPlane.Tenants.Contracts.Repositories;
+using LS.Domain.Shared;
+using LS.Persistence.Features.ControlPlane.DataContext;
 using LS.Tests.Architecture.Features.BoundaryProbe;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace LS.Tests.Architecture;
 
@@ -149,6 +155,28 @@ public sealed class ContextDependencyTests
     }
 
     [Fact]
+    public void Product_Modules_Depend_Only_On_The_Modules_They_Declare()
+    {
+        // A workspace can have a module without any module it does not depend on, so undeclared use would break there.
+        var dependencies = SeededModuleDependencies();
+        var products = ProductContexts();
+        var violations = new List<string>();
+
+        foreach (var context in products)
+        {
+            var declared = WithIndirectDependencies(ModuleKeys.Normalize(context), dependencies);
+            var undeclared = products
+                .Where(other => other != context && !declared.Contains(ModuleKeys.Normalize(other)))
+                .SelectMany(other => FeatureAssemblies.Select(assembly => FeatureNamespace(assembly, other).TrimEnd('.')))
+                .ToArray();
+
+            violations.AddRange(FeatureAssemblies.SelectMany(assembly => FindViolations(assembly, context, undeclared, [])));
+        }
+
+        violations.Should().BeEmpty(because: "a module may use only the modules ModuleDefinitionSeed lists for it");
+    }
+
+    [Fact]
     public void Rule_Detects_A_Foreign_Repository_Resolved_Inside_A_Method()
     {
         var fixture = typeof(ForeignRepositoryProbe);
@@ -225,6 +253,37 @@ public sealed class ContextDependencyTests
             .Append(InfrastructureFeatures + "IAM")
             .Append(PersistenceFeatures + "IAM")
             .ToArray();
+    }
+
+    private static Dictionary<string, string[]> SeededModuleDependencies()
+    {
+        using var context = new ControlPlanePostgreSqlDBContext(
+            new DbContextOptionsBuilder<ControlPlanePostgreSqlDBContext>().UseNpgsql("Host=model-only").Options);
+
+        return context.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(ModuleDefinition))!.GetSeedData()
+            .ToDictionary(
+                row => (string)row[nameof(ModuleDefinition.Key)]!,
+                row => (string[])row[nameof(ModuleDefinition.DependencyKeys)]!,
+                StringComparer.Ordinal);
+    }
+
+    private static HashSet<string> WithIndirectDependencies(string module, Dictionary<string, string[]> dependencies)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Queue<string>(dependencies[module]);
+
+        while (pending.TryDequeue(out var next))
+        {
+            if (found.Add(next))
+            {
+                foreach (var dependency in dependencies[next])
+                {
+                    pending.Enqueue(dependency);
+                }
+            }
+        }
+
+        return found;
     }
 
     private static string PersistenceNamespace(string context) => PersistenceFeatures + context;

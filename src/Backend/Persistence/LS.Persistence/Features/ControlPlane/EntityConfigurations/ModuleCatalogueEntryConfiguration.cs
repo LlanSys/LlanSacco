@@ -28,5 +28,7 @@ internal sealed class ModuleCatalogueEntryConfiguration : IEntityTypeConfigurati
         builder.Property(entry => entry.UpdatedBy).HasMaxLength(128);
         // PostgreSQL does not fill a bytea row version, and EF leaves it out of inserts, so the column needs a default.
         builder.Property(entry => entry.RowVersion).IsRowVersion().HasDefaultValue(Array.Empty<byte>());
+
+        builder.HasData(ModuleCatalogueSeed.Items);
     }
 }

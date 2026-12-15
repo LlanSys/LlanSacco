@@ -114,6 +114,24 @@ internal static class PermissionSeed
         permission.Id = Guid.Parse(id);
         permission.TenantId = SeedTenantId;
         permission.CreatedAt = SeedCreatedAt;
+        permission.SetModule(OwnerModule(context, resource));
         return permission;
     }
+
+    // Platform permissions belong to no module. A new context must be given its module here.
+    private static string? OwnerModule(string context, string resource) => context switch
+    {
+        "ControlPlane" => null,
+        "IAM" or "Platform" => "iam",
+        "Accounting" => "accounting",
+        "Membership" => "membership",
+        "Banking" or "Dividends" => "banking",
+        "Loans" => "loans",
+        "CheckOff" => "checkoff",
+        "HR" => "hr",
+        "Cutover" => "cutover",
+        "Shared" when resource is "payments" => "payments",
+        "Shared" when resource is "branches" => "core",
+        _ => throw new InvalidOperationException($"Permission '{resource}' in context '{context}' has no module.")
+    };
 }

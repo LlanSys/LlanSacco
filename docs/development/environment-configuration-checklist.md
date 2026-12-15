@@ -63,7 +63,7 @@ When a Key Vault belongs to an isolated stamp, keep secret names simple and alig
 | Google sign-in | Google OAuth client | `GoogleSso:Enabled`, `GoogleSso:ClientId`, `GoogleSso:ClientSecret` (callback `/signin-google`) | Same rules as Entra ID; `email_verified` must be true to accept an invitation |
 | Sign-in directory bindings | Which Microsoft directories and Google domains may sign in to a workspace | `ExternalSignIn:RequireDirectoryBinding` (default `true`; set `false` only while workspaces bind their directories); Entra redirect URI `{PublicApiOrigin}/api/v1/iam/auth/sso/bind/consent` | Invitation-only: a binding never creates accounts. See `docs/architecture/multi-tenant-external-sign-in.md` |
 | External sign-in | Where Microsoft and Google sign-in runs | `ExternalSignIn:PublicApiOrigin` (the API as browsers and providers reach it), `ExternalSignIn:ClientOrigins` (shared UI origins); UI `BackendApi:PublicBaseUrl` | Required when either provider is enabled, or the API refuses to start. A tenant's own UI address is always accepted for that tenant |
-| Passkeys/WebAuthn | Browser passkey authentication | `Passkeys:Enabled`, `Passkeys:ServerDomain` (the web app's host name), `Passkeys:ServerName`, `Passkeys:Origins` (the web app's HTTPS origins) | Configured from settings only. With passkeys enabled (the default), outside Development the domain and origins must be set, or start-up fails. Each passkey records its domain; users remove their own from the Security page |
+| Passkeys/WebAuthn | Browser passkey authentication | `Passkeys:Enabled`, `Passkeys:ServerDomain` (the web app's host name), `Passkeys:ServerName`, `Passkeys:Origins` (the web app's HTTPS origins) | Configured from settings only. With passkeys enabled (the default), outside Development the domain and origins must be set, or start-up fails. Choose the final domain first: a passkey works only on the domain it was registered for, so changing `ServerDomain` later stops existing passkeys from working. To run without passkeys, set `Passkeys:Enabled=false`. Each passkey records its domain; users remove their own from the Security page |
 | Password recovery | Email OTP or email reset link | `PasswordRecovery:Mode`, `PasswordRecovery:ResetPath`, `EmailSettings:ClientBaseUrl` | Implemented; exactly one mode is active per deployment |
 | Account activation | One-time set-password link, forced password change | `IamProvisioning:ActivationLinkLifetimeHours`, `IamProvisioning:SignInUrl`, `EmailSettings:ClientBaseUrl`, `PasswordRecovery:ResetPath` | Implemented |
 
@@ -196,6 +196,8 @@ In Azure App Service:
 ```text
 ASPNETCORE_ENVIRONMENT=Production
 KeyVault__Uri=https://<vault>.vault.azure.net/
+Passkeys__ServerDomain=<web-app-host>
+Passkeys__Origins__0=https://<web-app-host>
 DataProtection__ApplicationName=LlanSacco
 DataProtection__KeyEncryptionMode=KeyVault
 DataProtection__BlobKeyUri=https://<storage-account>.blob.core.windows.net/dataprotection-keys/keyring.xml
@@ -269,6 +271,8 @@ Minimum API settings:
 ASPNETCORE_ENVIRONMENT=Production
 ConnectionStrings__DefaultConnection=<postgresql-connection>
 JwtSettings__Secret=<strong-secret>
+Passkeys__ServerDomain=<web-app-host>
+Passkeys__Origins__0=https://<web-app-host>
 KeyVault__Uri=
 DataProtection__ApplicationName=LlanSacco
 DataProtection__UseExternalKeyStore=true

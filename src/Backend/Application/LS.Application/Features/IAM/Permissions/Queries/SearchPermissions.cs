@@ -28,13 +28,9 @@ internal sealed class SearchPermissionsQueryHandler(IIamUnitOfWork unitOfWork, I
             {
                 if (!string.IsNullOrWhiteSpace(request.GlobalSearch))
                 {
-                    var search = request.GlobalSearch.Trim();
-                    permissions = permissions.Where(permission =>
-                        permission.Key.Contains(search)
-                        || permission.Context.Contains(search)
-                        || permission.Resource.Contains(search)
-                        || permission.Action.Contains(search)
-                        || permission.Description.Contains(search));
+                    permissions = unitOfWork.PermissionRepository.WhereAnyContains(permissions, request.GlobalSearch,
+                        permission => permission.Key, permission => permission.Context, permission => permission.Resource,
+                        permission => permission.Action, permission => permission.Description);
                 }
 
                 if (!string.IsNullOrWhiteSpace(request.Context))

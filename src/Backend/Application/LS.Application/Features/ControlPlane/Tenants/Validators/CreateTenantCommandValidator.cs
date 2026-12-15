@@ -1,5 +1,6 @@
 using FluentValidation;
 using LS.Application.Features.ControlPlane.Tenants.Commands;
+using LS.Domain.Shared;
 using System.Text.RegularExpressions;
 
 namespace LS.Application.Features.ControlPlane.Tenants.Validators;
@@ -21,7 +22,9 @@ internal class CreateTenantCommandValidator : AbstractValidator<CreateTenantComm
 
         RuleFor(v => v.Request.HostName)
             .NotEmpty().WithMessage("Host Name is required.")
-            .MaximumLength(256).WithMessage("Host Name must not exceed 256 characters.");
+            .MaximumLength(256).WithMessage("Host Name must not exceed 256 characters.")
+            .Must(TenantKeys.IsValidHostName).WithMessage("Host Name must be a DNS name of letters, numbers, hyphens and dots (use the ASCII form of an international name).")
+            .When(v => !string.IsNullOrWhiteSpace(v.Request.HostName), ApplyConditionTo.CurrentValidator);
 
         RuleFor(v => v.Request.ContactEmail)
             .MaximumLength(256).WithMessage("Contact Email must not exceed 256 characters.")

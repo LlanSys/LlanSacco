@@ -335,7 +335,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             CreatedAt = new DateTimeOffset(new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
                             IsActive = true,
-                            ModuleKey = "Core",
+                            ModuleKey = "core",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },
@@ -345,7 +345,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             CreatedAt = new DateTimeOffset(new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
                             IsActive = true,
-                            ModuleKey = "IAM",
+                            ModuleKey = "iam",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },
@@ -355,7 +355,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             CreatedAt = new DateTimeOffset(new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
                             IsActive = true,
-                            ModuleKey = "Banking",
+                            ModuleKey = "banking",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },
@@ -365,7 +365,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             CreatedAt = new DateTimeOffset(new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
                             IsActive = true,
-                            ModuleKey = "HR",
+                            ModuleKey = "hr",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         });

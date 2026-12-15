@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Domain.Shared;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -38,7 +39,9 @@ public class CreateTenantCommandHandler(
         ArgumentNullException.ThrowIfNull(request.Request, nameof(request.Request));
 
         var req = request.Request;
-        var existingTenant = await _unitOfWork.TenantRepository.AnyAsync(t => t.Identifier == req.Identifier || t.HostName == req.HostName, cancellationToken).ConfigureAwait(false);
+        var identifier = TenantKeys.NormalizeIdentifier(req.Identifier);
+        var hostName = TenantKeys.NormalizeHostName(req.HostName);
+        var existingTenant = await _unitOfWork.TenantRepository.AnyAsync(t => t.Identifier == identifier || t.HostName == hostName, cancellationToken).ConfigureAwait(false);
 
         if (existingTenant)
         {
@@ -70,9 +73,9 @@ public class CreateTenantCommandHandler(
 
         var tenant = new Tenant
         {
-            Identifier = req.Identifier,
+            Identifier = identifier,
             DisplayName = req.DisplayName,
-            HostName = req.HostName,
+            HostName = hostName,
             ContactEmail = req.ContactEmail,
             MaxUsers = req.MaxUsers,
             SubscriptionTier = parsedTier,

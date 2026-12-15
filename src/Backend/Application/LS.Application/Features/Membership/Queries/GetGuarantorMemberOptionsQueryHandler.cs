@@ -19,8 +19,9 @@ internal sealed class GetGuarantorMemberOptionsQueryHandler(IMembershipUnitOfWor
         }
 
         var members = await unitOfWork.MemberRepository.ListAsync(
-            q => q.Where(x => x.Status == MemberStatus.Active && x.KycStatus == KycStatus.Verified &&
-                (x.MemberNumber.Contains(term) || x.FirstName.Contains(term) || x.LastName.Contains(term)))
+            q => unitOfWork.MemberRepository
+                .WhereAnyContains(q, term, x => x.MemberNumber, x => x.FirstName, x => x.LastName)
+                .Where(x => x.Status == MemberStatus.Active && x.KycStatus == KycStatus.Verified)
                 .OrderBy(x => x.MemberNumber)
                 .Take(20)
                 .Select(x => new MemberOptionResponse(x.Id, x.MemberNumber, x.FirstName + " " + x.LastName)),

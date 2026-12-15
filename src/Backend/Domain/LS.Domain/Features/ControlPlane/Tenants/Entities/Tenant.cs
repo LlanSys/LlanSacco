@@ -1,3 +1,4 @@
+using LS.Domain.Shared;
 using LS.Domain.Shared.Contracts.Common;
 using System;
 using System.ComponentModel.DataAnnotations;
@@ -13,9 +14,13 @@ public class Tenant : IAuditable, IHasDomainEvents
     public static readonly Guid PlatformTenantId = Guid.Parse("0194f700-0000-7000-8000-000000000001");
 
     public Guid Id { get; set; } = Guid.CreateVersion7();
-    public required string Identifier { get; set; } // URL-safe slug
+
+    /// <summary>The workspace's URL-safe slug, stored trimmed and lowercase (<see cref="TenantKeys.NormalizeIdentifier"/>).</summary>
+    public required string Identifier { get; set => field = TenantKeys.NormalizeIdentifier(value); }
     public required string DisplayName { get; set; }
-    public required string HostName { get; set; }
+
+    /// <summary>The workspace's host name, stored trimmed and lowercase without a trailing dot (<see cref="TenantKeys.NormalizeHostName"/>).</summary>
+    public required string HostName { get; set => field = TenantKeys.NormalizeHostName(value); }
 
     /// <summary>
     /// The canonical browser origin of this tenant's own UI (for example https://jamii.example.com), or null when

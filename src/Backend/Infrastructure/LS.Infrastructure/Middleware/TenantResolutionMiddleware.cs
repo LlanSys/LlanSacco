@@ -1,5 +1,6 @@
 using LS.Domain.Features.ControlPlane.Contracts;
 using LS.Domain.Features.ControlPlane.Tenants.Enums;
+using LS.Domain.Shared;
 using LS.Infrastructure.Configuration;
 using LS.SharedKernel.Features.ControlPlane.Tenants;
 using Microsoft.AspNetCore.Http;
@@ -31,7 +32,7 @@ public class TenantResolutionMiddleware(RequestDelegate next, IOptions<OrgSettin
 
         var settings = options.Value;
         var headers = context.Request.Headers;
-        var host = context.Request.Host.Host.TrimEnd('.').ToLowerInvariant();
+        var host = TenantKeys.NormalizeHostName(context.Request.Host.Host);
         var stampId = settings.DeploymentStampId;
         Guid? selectedTenant = null;
 
@@ -89,7 +90,7 @@ public class TenantResolutionMiddleware(RequestDelegate next, IOptions<OrgSettin
         if (!settings.CentralApiHosts.Contains(host, StringComparer.OrdinalIgnoreCase))
         {
             var tenants = await controlPlane.TenantRepository.ListAsync(query => query
-                .Where(item => item.HostName.ToLower() == host && (!stampId.HasValue || item.DeploymentStampId == stampId))
+                .Where(item => item.HostName == host && (!stampId.HasValue || item.DeploymentStampId == stampId))
                 .Take(2), context.RequestAborted).ConfigureAwait(false);
 
             if (tenants.Count != 1 || tenants[0].Status != TenantStatus.Active)

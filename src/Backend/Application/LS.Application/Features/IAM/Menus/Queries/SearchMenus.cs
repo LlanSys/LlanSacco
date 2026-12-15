@@ -28,12 +28,8 @@ internal sealed class SearchMenusQueryHandler(IIamUnitOfWork unitOfWork, ILogger
             {
                 if (!string.IsNullOrWhiteSpace(request.GlobalSearch))
                 {
-                    var search = request.GlobalSearch.Trim();
-                    menus = menus.Where(menu =>
-                        menu.Key.Contains(search)
-                        || menu.Title.Contains(search)
-                        || menu.Description.Contains(search)
-                        || menu.Url.Contains(search));
+                    menus = unitOfWork.MenuRepository.WhereAnyContains(menus, request.GlobalSearch,
+                        menu => menu.Key, menu => menu.Title, menu => menu.Description, menu => menu.Url);
                 }
 
                 if (!string.IsNullOrWhiteSpace(request.Placement))

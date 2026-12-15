@@ -19,7 +19,6 @@ internal sealed class GetPaymentHistoryHandler(ISharedUnitOfWork sharedUnitOfWor
         var repository = sharedUnitOfWork.PaymentRecordRepository;
 
         Expression<Func<LS.Domain.Features.Shared.Payments.Entities.PaymentRecord, bool>> filterExpression = record =>
-            (string.IsNullOrWhiteSpace(request.SearchTerm) || record.CustomerReference.Contains(request.SearchTerm) || (record.ProviderReference != null && record.ProviderReference.Contains(request.SearchTerm))) &&
             (string.IsNullOrWhiteSpace(request.Provider) || record.Provider == request.Provider) &&
             (!request.ExactAmount.HasValue || record.Amount.Amount == request.ExactAmount.Value) &&
             (!request.MinAmount.HasValue || record.Amount.Amount >= request.MinAmount.Value) &&
@@ -28,7 +27,16 @@ internal sealed class GetPaymentHistoryHandler(ISharedUnitOfWork sharedUnitOfWor
             (!request.EndDate.HasValue || record.CreatedAt <= request.EndDate.Value) &&
             (!request.Status.HasValue || record.Status == request.Status.Value);
 
-        var totalCount = await repository.CountAsync(filterExpression, cancellationToken).ConfigureAwait(false);
+        IQueryable<LS.Domain.Features.Shared.Payments.Entities.PaymentRecord> ApplyFilters(IQueryable<LS.Domain.Features.Shared.Payments.Entities.PaymentRecord> query)
+        {
+            query = query.Where(filterExpression);
+
+            return string.IsNullOrWhiteSpace(request.SearchTerm)
+                ? query
+                : repository.WhereAnyContains(query, request.SearchTerm, record => record.CustomerReference, record => record.ProviderReference);
+        }
+
+        var totalCount = await repository.CountAsync(ApplyFilters, cancellationToken).ConfigureAwait(false);
 
         var cursorRecord = request.Cursor.HasValue
             ? await repository.FindByIdAsync(request.Cursor.Value, cancellationToken).ConfigureAwait(false)
@@ -37,7 +45,7 @@ internal sealed class GetPaymentHistoryHandler(ISharedUnitOfWork sharedUnitOfWor
         var records = await repository.ListAsync(
             query =>
             {
-                var q = query.Where(filterExpression)
+                var q = ApplyFilters(query)
                              .OrderByDescending(record => record.CreatedAt)
                              .ThenByDescending(record => record.Id);
 

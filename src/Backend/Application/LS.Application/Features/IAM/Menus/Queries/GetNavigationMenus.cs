@@ -5,6 +5,7 @@ using LS.SharedKernel.Features.ControlPlane;
 using LS.SharedKernel.Features.IAM.Menus;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
+using LS.Domain.Shared;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Menus.Dtos;
 using LS.Domain.Shared.Contracts.Common;
@@ -27,9 +28,9 @@ internal sealed class GetNavigationMenusQueryHandler(
         {
             var permissionSet = query.PermissionKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var enabledModules = await moduleResolver.GetEnabledModulesAsync(cancellationToken).ConfigureAwait(false);
-            // Module keys are compared in SQL, where PostgreSQL string equality is case-sensitive: tenant modules
-            // are stored as "Core" while seeded menus require "core". Compare both sides in upper case.
-            var moduleKeys = enabledModules.Select(static module => module.ToUpperInvariant()).Distinct().ToList();
+            // Menus store the module they require normalized, so compare normalized keys: PostgreSQL string equality is
+            // case-sensitive.
+            var moduleKeys = enabledModules.Select(ModuleKeys.Normalize).Distinct(StringComparer.Ordinal).ToList();
 
             // Load every active menu of an enabled module, so ancestors outside the requested placement still
             // decide whether their children are visible.
@@ -37,7 +38,7 @@ internal sealed class GetNavigationMenusQueryHandler(
                 .ListAsync(
                     menus => menus
                         .Where(menu => menu.IsActive)
-                        .Where(menu => menu.RequiredModule == null || moduleKeys.Contains(menu.RequiredModule.ToUpper()))
+                        .Where(menu => menu.RequiredModule == null || moduleKeys.Contains(menu.RequiredModule))
                         .OrderBy(static menu => menu.DisplayOrder).ThenBy(static menu => menu.Title),
                     cancellationToken)
                 .ConfigureAwait(false);

@@ -1,4 +1,5 @@
 using System;
+using LS.Domain.Shared;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -25,7 +26,7 @@ internal sealed class TenantModuleResolver(
         var globalModules = new List<string>();
         if (_showcaseSettings.EnableGlobalShowcase)
         {
-            globalModules.Add("Showcase");
+            globalModules.Add(ModuleKeys.Normalize("Showcase"));
         }
 
         Guid tenantId;
@@ -54,6 +55,6 @@ internal sealed class TenantModuleResolver(
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return modules.Concat(globalModules).Distinct().ToList();
+        return modules.Concat(globalModules).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 }

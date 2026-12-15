@@ -32,10 +32,10 @@ internal class TenantModuleConfiguration : IEntityTypeConfiguration<TenantModule
         var createdAt = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         builder.HasData(
-            CreateSeedModule(Guid.Parse("0194f700-0000-7000-8000-000000000002"), defaultTenantId, "Core", createdAt),
-            CreateSeedModule(Guid.Parse("0194f700-0000-7000-8000-000000000003"), defaultTenantId, "IAM", createdAt),
-            CreateSeedModule(Guid.Parse("0194f700-0000-7000-8000-000000000004"), defaultTenantId, "Banking", createdAt),
-            CreateSeedModule(Guid.Parse("0194f700-0000-7000-8000-000000000005"), defaultTenantId, "HR", createdAt)
+            CreateSeedModule(Guid.Parse("0194f700-0000-7000-8000-000000000002"), defaultTenantId, "core", createdAt),
+            CreateSeedModule(Guid.Parse("0194f700-0000-7000-8000-000000000003"), defaultTenantId, "iam", createdAt),
+            CreateSeedModule(Guid.Parse("0194f700-0000-7000-8000-000000000004"), defaultTenantId, "banking", createdAt),
+            CreateSeedModule(Guid.Parse("0194f700-0000-7000-8000-000000000005"), defaultTenantId, "hr", createdAt)
         );
     }
 

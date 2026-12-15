@@ -1,4 +1,5 @@
 using System;
+using LS.Domain.Shared;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,7 +40,7 @@ public class RemoveTenantModuleCommandHandler(
             return AppResponses.NotFound<TenantResponse>("Tenant not found.");
         }
 
-        var moduleKey = request.Request.ModuleKey.Trim();
+        var moduleKey = ModuleKeys.Normalize(request.Request.ModuleKey);
         var existingModule = tenant.Modules.FirstOrDefault(m => string.Equals(m.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase));
 
         if (existingModule != null && existingModule.IsActive)

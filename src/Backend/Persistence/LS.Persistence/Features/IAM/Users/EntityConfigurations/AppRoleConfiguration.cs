@@ -19,6 +19,9 @@ internal sealed class AppRoleConfiguration : IEntityTypeConfiguration<AppRole>
         builder.HasIndex(role => role.NormalizedName).IsUnique(false).HasDatabaseName("IX_Roles_NormalizedName");
         builder.HasIndex(role => new { role.TenantId, role.NormalizedName }).IsUnique().HasDatabaseName("UX_Roles_Tenant_Name");
 
+        builder.Property(role => role.ModuleKey).HasMaxLength(80);
+        builder.Property(role => role.TemplateKey).HasMaxLength(160);
+
         builder.Property(role => role.DeletedBy)
             .HasMaxLength(100);
 

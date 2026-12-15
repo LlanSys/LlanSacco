@@ -84,6 +84,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - **Idempotent Migrations:** EF Core index creations are globally intercepted by the custom SQL generator `IdempotentNpgsqlMigrationsSqlGenerator` to inject `IF NOT EXISTS` logic. Do not write manual raw SQL for idempotency on index creation—the generator handles this automatically. Do not set `DatabaseSettings:Provider`; the API refuses to start if it is set to anything other than `PostgreSql`.
 - Every bounded-context DbContext with migrations is listed in `ops/migrations/contexts.txt`. Deployment workflows build and run one bundle per listed context through `scripts/migration-bundles.sh`; architecture guardrails fail when a PostgreSQL context is missing from the list or has pending model changes.
 - A bounded context references another context's aggregates by identity only (for example `MemberId`). Do not add navigation properties to another context's entities: EF would create duplicate copies of that context's tables in your migrations.
+- Control Plane entities configure `RowVersion` as `.IsRowVersion().HasDefaultValue(Array.Empty<byte>())`. PostgreSQL does not fill a `bytea` row version and EF leaves it out of inserts, so without the default the first insert fails. Contexts that use `DBContextHelper.ApplyStandardModelConventions` get the default from there.
 
 ## Validation, Logging, And Caching
 

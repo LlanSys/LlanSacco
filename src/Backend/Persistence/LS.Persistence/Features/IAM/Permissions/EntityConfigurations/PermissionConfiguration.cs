@@ -26,6 +26,9 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
         builder.HasIndex(permission => permission.DepartmentId)
             .HasDatabaseName("IX_Permissions_DepartmentId");
 
+        builder.Property(permission => permission.ModuleKey)
+            .HasMaxLength(80);
+
         builder.Property(permission => permission.Context)
             .HasMaxLength(80)
             .IsRequired();

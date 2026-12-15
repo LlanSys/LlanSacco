@@ -1,0 +1,36 @@
+using LS.Domain.Shared;
+using LS.Domain.Shared.Contracts.Common;
+
+namespace LS.Domain.Features.ControlPlane.Modules.Entities;
+
+/// <summary>A page, permission or role template that a module provides. All of its keys are stored lowercase.</summary>
+public sealed class ModuleCatalogueEntry : IAuditable
+{
+    private string _moduleKey = string.Empty;
+    private string _key = string.Empty;
+    private string? _parentKey;
+    private string? _featureFlag;
+    private string[] _permissionKeys = [];
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public required string ModuleKey { get => _moduleKey; set => _moduleKey = ModuleKeys.Normalize(value); }
+    public required string Key { get => _key; set => _key = ModuleKeys.Normalize(value); }
+    public required string Title { get; set; }
+    public ModuleCatalogueKind Kind { get; set; }
+    public string Path { get; set; } = string.Empty;
+    public string? ParentKey { get => _parentKey; set => _parentKey = ModuleKeys.NormalizeOptional(value); }
+    public string Icon { get; set; } = "Menu";
+    public string Placement { get; set; } = "Sidebar";
+    public int DisplayOrder { get; set; }
+    public bool ShowInNavigation { get; set; } = true;
+    public string[] PermissionKeys { get => _permissionKeys; set => _permissionKeys = [.. value.Select(ModuleKeys.Normalize)]; }
+    public string[] RoleNames { get; set; } = [];
+    public string? FeatureFlag { get => _featureFlag; set => _featureFlag = ModuleKeys.NormalizeOptional(value); }
+    public bool IsActive { get; set; } = true;
+    public int Version { get; set; } = 1;
+    public DateTimeOffset CreatedAt { get; set; }
+    public required string CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public string? UpdatedBy { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}

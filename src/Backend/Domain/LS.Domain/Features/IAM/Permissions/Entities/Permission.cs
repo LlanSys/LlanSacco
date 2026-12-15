@@ -1,3 +1,4 @@
+using LS.Domain.Shared;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.Entities;
 
@@ -6,6 +7,13 @@ namespace LS.Domain.Features.IAM.Permissions.Entities;
 public sealed class Permission : BaseEntity, ISoftDeletable
 {
     public Guid? DepartmentId { get; private set; }
+
+    /// <summary>
+    /// The module that owns this permission, stored as <see cref="ModuleKeys.Normalize"/> gives it. Platform permissions
+    /// (<c>control_plane.*</c>) belong to no module.
+    /// </summary>
+    public string? ModuleKey { get; private set; }
+
     public string Key { get; private set; } = string.Empty;
     public string Context { get; private set; } = string.Empty;
     public string Resource { get; private set; } = string.Empty;
@@ -70,6 +78,8 @@ public sealed class Permission : BaseEntity, ISoftDeletable
         IsActive = isActive;
         SetUpdatedInfo(updatedBy);
     }
+
+    public void SetModule(string? moduleKey) => ModuleKey = ModuleKeys.NormalizeOptional(moduleKey);
 
     public void MarkAsDeleted(string deletedBy)
     {

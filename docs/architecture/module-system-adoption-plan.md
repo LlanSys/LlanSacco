@@ -1,6 +1,6 @@
 # Plan: move LlanSacco onto the template's module system
 
-Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. No code has changed.
+Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is still to be built in StarterTemplate. Phase 1 (data model) is done. Nothing reads the new tables or columns yet.
 
 ## Why
 
@@ -145,6 +145,12 @@ Each phase is one pull request that leaves `main` working. Phases 1–3 change n
 ### Phase 1: data model
 - ControlPlane: add `ModuleDefinition` (with `DependencyKeys`, `IsRetired`), `ModuleCatalogueEntry` and `ModuleFeatureFlag`, with their configurations, as in the template.
 - IAM: add `Permission.ModuleKey`, `AppRole.ModuleKey`, `AppRole.TemplateKey`, `AppRole.TemplateVersion`, and `NavigationOverrides`.
+- As built, these differ from the template:
+  - `Permission.ModuleKey` is nullable and has no default. The template defaults it to `iam`, which would mislabel every permission until phase 2, and `control_plane.*` permissions have no module at all.
+  - The three Control Plane tables start empty. Phase 2 seeds them.
+  - `NavigationOverrides` is unique per workspace and page among rows that are not deleted, so a removed override can be added again.
+  - The `RowVersion` columns have an empty default, because PostgreSQL does not fill them.
+  - Repositories for these tables come with the first phase that uses them.
 - Write new LlanSacco PostgreSQL migrations for these. Do not copy the template's migrations: the starting schemas differ.
 - Put new migrations in one folder per context. Today IAM and CheckOff migrations are split across two folders. Note this in the PR, without moving the old ones.
 

@@ -1,4 +1,5 @@
 using LS.Domain.Features.ControlPlane.Auditing.Entities;
+using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.ControlPlane.Tenants.Entities;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Persistence.Common;
@@ -39,6 +40,9 @@ public class ControlPlaneDBContext : DbContext
 
     public DbSet<Tenant> Tenants { get; set; }
     public DbSet<TenantModule> TenantModules { get; set; }
+    public DbSet<ModuleDefinition> ModuleDefinitions { get; set; }
+    public DbSet<ModuleCatalogueEntry> ModuleCatalogue { get; set; }
+    public DbSet<ModuleFeatureFlag> ModuleFeatureFlags { get; set; }
     public DbSet<DeploymentStamp> DeploymentStamps { get; set; }
     public DbSet<ImpersonationRecord> ImpersonationRecords { get; set; }
 

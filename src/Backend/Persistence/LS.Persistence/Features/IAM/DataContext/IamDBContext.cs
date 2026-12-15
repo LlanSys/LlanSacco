@@ -58,6 +58,7 @@ public class IamDBContext : IdentityDbContext<AppUser, AppRole, string>, ITenant
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<Permission> Permissions { get; set; }
     public DbSet<MenuItem> MenuItems { get; set; }
+    public DbSet<NavigationOverride> NavigationOverrides { get; set; }
     public DbSet<PermissionContext> PermissionContexts { get; set; }
     public DbSet<PermissionResource> PermissionResources { get; set; }
 

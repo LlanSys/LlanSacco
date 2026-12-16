@@ -3,12 +3,16 @@ using LS.Api.Features.Shared.Payments.Workers;
 using LS.Application.Features.Shared.Payments.CommandHandlers;
 using LS.Application.Features.Shared.Payments.CommandHandlers.Mpesa;
 using LS.Application.Features.Shared.Payments.Contracts.Interfaces;
+using LS.Domain.Features.ControlPlane.Contracts;
+using LS.Domain.Features.ControlPlane.Tenants.Enums;
 using LS.Domain.Features.Shared.Contracts;
 using LS.Domain.Features.Shared.Payments.Entities;
 using LS.Domain.Features.Shared.Payments.Enums;
 using LS.Domain.Features.Shared.Payments.Events;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.ValueObjects;
+using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.Persistence.Common;
 using LS.Persistence.Features.Shared;
 using LS.Persistence.Features.Shared.DataContext;
@@ -20,6 +24,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using NSubstitute;
 
@@ -36,6 +41,7 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
 
     private readonly Tenant _tenant = new();
     private readonly EventRecorder _events = new();
+
     private readonly string _connection = new NpgsqlConnectionStringBuilder(fixture.GetConnectionString())
     {
         Database = $"payment_status_{Guid.CreateVersion7():N}"
@@ -97,7 +103,8 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
         var stored = Assert.Single(await AllAsync());
         Assert.Equal(payment.Id, stored.Id);
         Assert.Equal(PaymentStatus.Success, stored.Status);
-        Assert.Equal("DEMOTX1", stored.ProviderReference);
+        Assert.Equal("DEMOTX1", stored.ProviderReceipt);
+        Assert.Equal(Checkout, stored.ProviderReference);
         Assert.IsType<PaymentCompletedEvent>(Assert.Single(_events.Published));
     }
 
@@ -140,7 +147,7 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
 
         Assert.True(race.Ran);
         var rows = await AllAsync();
-        Assert.Equal("DEMOTX5", rows.Single(row => row.Id == payment.Id).ProviderReference);
+        Assert.Equal("DEMOTX5", rows.Single(row => row.Id == payment.Id).ProviderReceipt);
         Assert.Equal("DEMOTX6", Assert.Single(rows, row => row.Id != payment.Id).ProviderReference);
         Assert.Equal(2, _events.Published.Count);
     }
@@ -230,7 +237,8 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
             new ProcessMpesaStkCallbackCommand(Json(new
             {
                 Body = new { stkCallback = new { CheckoutRequestID = Checkout, ResultCode = resultCode, ResultDesc = "Demo result" } }
-            })), CancellationToken.None);
+            })),
+            CancellationToken.None);
     }
 
     private async Task<AppResponse<string>> C2bAsync(
@@ -248,6 +256,7 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
         var verifier = Substitute.For<IPaymentWebhookVerifier>();
         verifier.VerifyAsync(default!, default!, default!, default).ReturnsForAnyArgs(AppResponses.Success(
             "Verified.", new PaymentWebhookVerificationResponse("Stripe", "evt_demo", eventType, Reference, "cs_demo", paymentStatus)));
+
         return await ActivatorUtilities.CreateInstance<ProcessPaymentWebhookCommandHandler>(services, verifier).Handle(
             new ProcessPaymentWebhookCommand("Stripe", "{}", "demo"), CancellationToken.None);
     }
@@ -257,6 +266,7 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
         var gateway = Substitute.For<IPaymentGateway>();
         gateway.GetStatusAsync(default!, default, default).ReturnsForAnyArgs(async call => AppResponses.Success(
             "Status.", new PaymentStatusResponse("Mpesa", call.ArgAt<string>(0), await reported(call.ArgAt<string>(0)), 150m, "KES")));
+
         var clock = Substitute.For<TimeProvider>();
         clock.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddMinutes(10));
         await using var services = Services([], gateway);
@@ -277,6 +287,7 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
         {
             CreatedBy = "demo"
         };
+
         payment.SetProviderReference(checkout);
         await using var db = Open();
         db.PaymentRecords.Add(payment);
@@ -308,6 +319,29 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
         services.AddSingleton<IPublisher>(_events);
         services.AddSingleton<IWriteConflicts, PostgresWriteConflicts>();
         services.AddScoped(_ => Open(interceptors ?? []));
+
+        // Which workspace a report belongs to is covered by PaymentWorkspaceTests_PostgreSql.
+        var mpesa = Substitute.For<IMpesaC2BService>();
+        mpesa.IsPaidToThisWorkspace(default).ReturnsForAnyArgs(true);
+        services.AddSingleton(mpesa);
+        services.AddSingleton(Substitute.For<IWebhookWorkspace>());
+        var host = new LS.Domain.Features.ControlPlane.Tenants.Entities.Tenant
+        {
+            Id = _tenant.TenantId,
+            Identifier = "demo",
+            DisplayName = "Demo",
+            HostName = "demo.example.test",
+            CreatedBy = "demo",
+            Status = TenantStatus.Active,
+        };
+
+        var catalog = TenantIngressBoundaryTests.Repository(host);
+        catalog.FindByIdAsync(host.Id, Arg.Any<CancellationToken>()).Returns(host);
+        var controlPlane = Substitute.For<IControlPlaneUnitOfWork>();
+        controlPlane.TenantRepository.Returns(catalog);
+        services.AddSingleton(controlPlane);
+        services.AddSingleton(Options.Create(new OrgSettings { DefaultTenantId = host.Id }));
+        services.AddScoped<BackgroundExecutionContext>();
 
         if (gateway is not null)
         {

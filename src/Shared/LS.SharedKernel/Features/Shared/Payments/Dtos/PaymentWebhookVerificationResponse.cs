@@ -6,4 +6,5 @@ public sealed record PaymentWebhookVerificationResponse(
     string EventType,
     string CustomerReference,
     string PaymentReference,
-    string Status);
+    string Status,
+    Guid? WorkspaceId = null);

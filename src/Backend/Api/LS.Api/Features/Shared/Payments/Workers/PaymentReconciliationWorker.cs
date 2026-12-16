@@ -1,12 +1,17 @@
 using LS.Api.Logging;
 using LS.Application.Features.Shared.Payments.Contracts.Interfaces;
+using LS.Domain.Features.ControlPlane.Contracts;
+using LS.Domain.Features.ControlPlane.Tenants.Enums;
 using LS.Domain.Features.Shared.Contracts;
 using LS.Domain.Features.Shared.Payments.Enums;
+using LS.Domain.Shared.Contracts.Common;
+using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.SharedKernel.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace LS.Api.Features.Shared.Payments.Workers;
 
@@ -29,7 +34,7 @@ public sealed class PaymentReconciliationWorker(
             {
                 await ReconcilePendingPaymentsAsync(stoppingToken).ConfigureAwait(false);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 PaymentLogDefinitions.LogPaymentReconciliationWorkerError(logger, ex);
             }
@@ -37,13 +42,50 @@ public sealed class PaymentReconciliationWorker(
             // Wait 5 minutes before sweeping again
             await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken).ConfigureAwait(false);
         }
-        
+
         PaymentLogDefinitions.LogPaymentReconciliationWorkerStopping(logger);
     }
 
+    /// <summary>
+    /// Sweeps each Active workspace on this deployment stamp in a scope of its own, so every workspace's payments are read
+    /// from its own database with its own PayBill. One workspace's failure does not stop the others.
+    /// </summary>
     internal async Task ReconcilePendingPaymentsAsync(CancellationToken cancellationToken)
     {
-        using var scope = serviceProvider.CreateScope();
+        foreach (var workspaceId in await ListWorkspacesAsync(cancellationToken).ConfigureAwait(false))
+        {
+            try
+            {
+                await ReconcileWorkspaceAsync(workspaceId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                PaymentLogDefinitions.LogWorkspaceReconciliationFailed(logger, workspaceId, ex);
+            }
+        }
+    }
+
+    private async Task<List<Guid>> ListWorkspacesAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = serviceProvider.CreateAsyncScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<IControlPlaneUnitOfWork>();
+        var hostId = scope.ServiceProvider.GetRequiredService<IOptions<LS.Infrastructure.Configuration.OrgSettings>>().Value.DefaultTenantId;
+        var host = await catalog.TenantRepository.FindByIdAsync(hostId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The host tenant is missing from the catalog.");
+
+        return await catalog.TenantRepository.ListAsync(
+            query => query
+                .Where(tenant => tenant.Status == TenantStatus.Active && tenant.DeploymentStampId == host.DeploymentStampId)
+                .OrderBy(tenant => tenant.Id)
+                .Select(tenant => tenant.Id),
+            cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task ReconcileWorkspaceAsync(Guid workspaceId, CancellationToken cancellationToken)
+    {
+        await using var scope = serviceProvider.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<BackgroundExecutionContext>().Initialize(workspaceId, ICurrentActorProvider.SystemActor);
         var sharedUnitOfWork = scope.ServiceProvider.GetRequiredService<ISharedUnitOfWork>();
         var paymentGateway = scope.ServiceProvider.GetRequiredService<IPaymentGateway>();
 
@@ -52,8 +94,9 @@ public sealed class PaymentReconciliationWorker(
 
         // Sweeping pending records
         var pendingRecords = await sharedUnitOfWork.PaymentRecordRepository.ListAsync(
-            q => q.Where(p => p.Status == PaymentStatus.Initiated && p.CreatedAt <= threshold).Take(50), 
-            cancellationToken).ConfigureAwait(false);
+            q => q.Where(p => p.Status == PaymentStatus.Initiated && p.CreatedAt <= threshold).Take(50),
+            cancellationToken)
+            .ConfigureAwait(false);
 
         if (pendingRecords.Count == 0)
         {
@@ -67,17 +110,18 @@ public sealed class PaymentReconciliationWorker(
             if (string.IsNullOrWhiteSpace(record.ProviderReference))
             {
                 PaymentLogDefinitions.LogPaymentMissingProviderReference(logger, record.Id);
-                continue; 
+                continue;
             }
 
             try
             {
                 var gatewayResponse = await paymentGateway.GetStatusAsync(record.ProviderReference, record.Provider, cancellationToken).ConfigureAwait(false);
-                
+
                 if (gatewayResponse.IsSuccess && gatewayResponse.Data != null && !string.IsNullOrWhiteSpace(gatewayResponse.Data.Status))
                 {
                     // Map provider status to standard enum safely
                     PaymentStatus parsedStatus;
+
                     if (Enum.TryParse<PaymentStatus>(gatewayResponse.Data.Status, true, out var parsed))
                     {
                         parsedStatus = parsed;

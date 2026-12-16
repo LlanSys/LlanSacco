@@ -41,7 +41,8 @@ internal sealed class StripePaymentGateway(
                 record.CustomerReference,
                 request.CallbackUrl,
                 _settings.SuccessUrl,
-                _settings.CancelUrl);
+                _settings.CancelUrl,
+                record.TenantId);
 
             using var httpClient = CreateClient();
             using var content = new FormUrlEncodedContent(providerRequest.ToFormFields());
@@ -64,6 +65,7 @@ internal sealed class StripePaymentGateway(
             using var stream = await response.Content
                 .ReadAsStreamAsync(cancellationToken)
                 .ConfigureAwait(false);
+
             var providerResponse = await JsonSerializer
                 .DeserializeAsync<StripeCheckoutSessionResponse>(stream, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
@@ -132,6 +134,7 @@ internal sealed class StripePaymentGateway(
             using var stream = await response.Content
                 .ReadAsStreamAsync(cancellationToken)
                 .ConfigureAwait(false);
+
             var providerResponse = await JsonSerializer
                 .DeserializeAsync<StripePaymentStatusResponse>(stream, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);

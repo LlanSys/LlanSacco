@@ -115,6 +115,8 @@ public static class DependencyInjection
             .AddOptions<PaymentSettings>()
             .Bind(configuration.GetSection(PaymentSettings.SectionName))
             .Validate(IsValidPaymentProvider, "Payments:Provider must be NoOp, Stripe, or Mpesa.")
+            .Validate(settings => settings.Mpesa.HasValidWorkspaces(),
+                "Payments:Mpesa:Workspaces must be keyed by workspace ID, and a live PayBill can belong to only one workspace.")
             .ValidateOnStart();
 
         ConfigurePaymentGateways(services, configuration);
@@ -212,6 +214,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentGateway, RoutedPaymentGateway>();
         services.AddScoped<IPaymentProviderCatalog, PaymentProviderCatalog>();
         services.AddScoped<IPaymentWebhookVerifier, StripeWebhookVerifier>();
+        services.AddScoped<IWebhookWorkspace, WebhookWorkspace>();
         services.AddScoped<LocalProfilePictureStorage>();
         services.AddScoped<AzureBlobProfilePictureStorage>();
         services.AddScoped<S3ProfilePictureStorage>();

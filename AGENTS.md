@@ -76,6 +76,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Prefer inherited generic repository methods unless a concrete repository method is persistence-specific. Use specifications for reusable query rules; do not invent aliases such as GetAllAsync/GetByIdAsync when ListAsync/FindByIdAsync already exist.
 - Read-only generic methods are no-tracking. Mutations must use tracked retrieval or explicitly stage changes with UpdateAsync/UpdateRangeAsync before the Unit of Work commits; otherwise nothing is saved and no domain event is published. Architecture rule TRK001 catches this inside one method, but not when another method changes the entity it is given.
 - Compose queries before materialization. Do not call `ToListAsync` before filters, tenant scope, paging, projection, or security scope are applied.
+- Provider payment reports enter their workspace through `IWebhookWorkspace` before anything reads tenant data, and workers that read tenant data open one scope per Active tenant with `BackgroundExecutionContext.Initialize`; otherwise they run in the default workspace. Each workspace has its own PayBill (`Payments:Mpesa:Workspaces`). `PaymentRecord.ProviderReceipt` identifies the money and is unique across workspaces: match on it first, and leave `ProviderReference` (the STK checkout ID) unchanged.
 - Use `Any` for existence checks, not `Count > 0`.
 - Use `CountAsync` only when the count is returned, logged, or used for a decision.
 - Avoid N+1 query patterns. Batch identifiers and map results in memory.

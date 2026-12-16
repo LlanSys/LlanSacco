@@ -1,5 +1,6 @@
 using LS.Application.Features.Shared.Payments.Contracts.Interfaces;
 using LS.Infrastructure.Configuration;
+using LS.Infrastructure.Features.Shared.Payments.Contracts.Implementations.Stripe;
 using LS.Infrastructure.Logging;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Shared.Payments.Dtos;
@@ -74,6 +75,7 @@ internal sealed class StripeWebhookVerifier(
 
         var timestamp = GetHeaderValue(signatureHeader, "t");
         var signature = GetHeaderValue(signatureHeader, "v1");
+
         if (string.IsNullOrWhiteSpace(timestamp) || string.IsNullOrWhiteSpace(signature))
         {
             reason = "Missing Stripe timestamp or v1 signature.";
@@ -88,6 +90,7 @@ internal sealed class StripeWebhookVerifier(
 
         var signedAt = DateTimeOffset.FromUnixTimeSeconds(unixTimestamp);
         var difference = DateTimeOffset.UtcNow - signedAt;
+
         if (difference > SignatureTolerance || difference < -SignatureTolerance)
         {
             reason = "Stripe signature timestamp is outside tolerance.";
@@ -95,9 +98,10 @@ internal sealed class StripeWebhookVerifier(
         }
 
         var expectedSignature = ComputeSignature($"{timestamp}.{payload}", signingSecret);
+
         if (CryptographicOperations.FixedTimeEquals(
-                Encoding.ASCII.GetBytes(expectedSignature),
-                Encoding.ASCII.GetBytes(signature)))
+            Encoding.ASCII.GetBytes(expectedSignature),
+            Encoding.ASCII.GetBytes(signature)))
         {
             return true;
         }
@@ -141,7 +145,24 @@ internal sealed class StripeWebhookVerifier(
             eventType,
             customerReference,
             paymentReference,
-            status);
+            status,
+            ReadWorkspaceId(paymentObject));
+    }
+
+    /// <summary>
+    /// The workspace that opened the checkout, or null for a session opened before the workspace was recorded. A value
+    /// that is not an ID gives the empty ID, which no workspace has, so the event is refused.
+    /// </summary>
+    private static Guid? ReadWorkspaceId(JsonElement paymentObject)
+    {
+        if (!paymentObject.TryGetProperty("metadata", out var metadata)
+            || metadata.ValueKind != JsonValueKind.Object
+            || GetOptionalString(metadata, StripeCheckoutSessionRequest.WorkspaceMetadataKey) is not { } value)
+        {
+            return null;
+        }
+
+        return Guid.TryParse(value, out var workspaceId) ? workspaceId : Guid.Empty;
     }
 
     private static string? GetOptionalString(JsonElement element, string propertyName) =>

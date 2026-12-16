@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Shared.Payments.Contracts.Interfaces;
 using LS.Application.Utilities;
 using LS.Domain.Features.Shared.Payments.Entities;
 using LS.Domain.Features.Shared.Payments.Enums;
@@ -19,6 +20,7 @@ public sealed record ProcessMpesaC2BConfirmationCommand(JsonElement Payload) : I
 
 internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
     ISharedUnitOfWork sharedUnitOfWork,
+    IMpesaC2BService mpesa,
     IWriteConflicts writeConflicts,
     ILogger<ProcessMpesaC2BConfirmationCommandHandler> logger) : IRequestHandler<ProcessMpesaC2BConfirmationCommand, AppResponse<string>>
 {
@@ -38,6 +40,13 @@ internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
                 return AppResponses.Failure<string>("Invalid C2B confirmation payload.");
             }
 
+            // Each workspace has its own PayBill, so money paid to any other one is not this workspace's.
+            if (!mpesa.IsPaidToThisWorkspace(GetStringValue(request.Payload, "BusinessShortCode")))
+            {
+                LogDefinitions.LogMpesaC2bWrongPayBill(logger, transId);
+                return AppResponses.Failure<string>("The payment was not made to this workspace's PayBill.");
+            }
+
             LogDefinitions.LogMpesaC2bConfirmationReceived(logger, transId, billRefNumber ?? "Unknown");
 
             if (!decimal.TryParse(transAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amountValue))
@@ -51,7 +60,7 @@ internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
             }
             catch (Exception ex) when (writeConflicts.IsConflict(ex))
             {
-                // Another confirmation took the same reference first. M-Pesa is always told "accepted", so it will not
+                // Another report took the same reference or receipt first. M-Pesa is always told "accepted", so it will not
                 // send this one again: record it now against what was saved.
                 await RecordAsync(transId, billRefNumber, amountValue, cancellationToken).ConfigureAwait(false);
             }
@@ -71,8 +80,10 @@ internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
             {
                 var payments = sharedUnitOfWork.PaymentRecordRepository;
 
-                // M-Pesa repeats confirmations; the transaction identifies the payment.
-                if (await payments.AnyAsync(x => x.IdempotencyKey == transId || x.ProviderReference == transId, cancellationToken)
+                // M-Pesa repeats confirmations, and reports an STK payment in its callback too. Both carry this receipt.
+                if (await payments.AnyAsync(
+                    x => x.ProviderReceipt == transId || x.IdempotencyKey == transId || x.ProviderReference == transId,
+                    cancellationToken)
                     .ConfigureAwait(false))
                 {
                     return false;
@@ -83,12 +94,14 @@ internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
                     ? null
                     : await payments.FirstOrDefaultAsync(x => x.CustomerReference == billRefNumber, cancellationToken).ConfigureAwait(false);
 
-                // Only the full amount completes a payment that is waiting.
-                if (sameReference is { Status: PaymentStatus.Initiated }
+                // Only the full amount completes a payment that is waiting. One the reconciliation worker completed has no
+                // receipt yet and gets this one. The provider reference stays: the STK callback looks for it.
+                if (sameReference is { Status: PaymentStatus.Initiated or PaymentStatus.Success, ProviderReceipt: null }
                     && sameReference.Amount.Amount == amount
-                    && string.Equals(sameReference.Amount.Currency, Currency, StringComparison.OrdinalIgnoreCase)
-                    && sameReference.UpdateStatus(PaymentStatus.Success, transId))
+                    && string.Equals(sameReference.Amount.Currency, Currency, StringComparison.OrdinalIgnoreCase))
                 {
+                    sameReference.UpdateStatus(PaymentStatus.Success);
+                    sameReference.RecordReceipt(transId);
                     await payments.UpdateAsync(sameReference, cancellationToken).ConfigureAwait(false);
                     return true;
                 }
@@ -108,6 +121,7 @@ internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
                 };
 
                 received.UpdateStatus(PaymentStatus.Success, transId);
+                received.RecordReceipt(transId);
                 await payments.CreateAsync(received, cancellationToken).ConfigureAwait(false);
                 return true;
             },

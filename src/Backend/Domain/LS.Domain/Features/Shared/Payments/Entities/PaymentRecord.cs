@@ -19,6 +19,12 @@ public class PaymentRecord : BaseEntity, IAuditable, ISoftDeletable, IHasDomainE
     public string Provider { get; private set; } = null!;
     public PaymentStatus Status { get; private set; }
     public string? ProviderReference { get; private set; }
+
+    /// <summary>
+    /// The provider's own number for the money received (M-Pesa's receipt number, which its STK callback and its C2B
+    /// confirmation both carry). No two payments share one, so money reported twice is counted once.
+    /// </summary>
+    public string? ProviderReceipt { get; private set; }
     public string? StatusMessage { get; private set; }
     public string? IdempotencyKey { get; private set; }
     public string? CheckoutUrl { get; private set; }
@@ -35,7 +41,9 @@ public class PaymentRecord : BaseEntity, IAuditable, ISoftDeletable, IHasDomainE
     }
 
     // Required by EF Core
-    protected PaymentRecord() { }
+    protected PaymentRecord()
+    {
+    }
 
     public PaymentRecord(
         Guid id,
@@ -67,10 +75,12 @@ public class PaymentRecord : BaseEntity, IAuditable, ISoftDeletable, IHasDomainE
         }
 
         Status = status;
+
         if (providerReference != null)
         {
             ProviderReference = providerReference;
         }
+
         if (statusMessage != null)
         {
             StatusMessage = string.IsNullOrWhiteSpace(statusMessage) ? null : statusMessage.Trim();
@@ -92,13 +102,47 @@ public class PaymentRecord : BaseEntity, IAuditable, ISoftDeletable, IHasDomainE
         return true;
     }
 
-    public void SetCheckoutUrl(string? checkoutUrl)
+    /// <summary>
+    /// Records the receipt of a completed payment. Returns false, changing nothing, when the payment is not completed or
+    /// already has a receipt.
+    /// </summary>
+    public bool RecordReceipt(string receipt)
     {
-        CheckoutUrl = string.IsNullOrWhiteSpace(checkoutUrl) ? null : checkoutUrl.Trim();
+        ArgumentException.ThrowIfNullOrWhiteSpace(receipt);
+
+        if (Status != PaymentStatus.Success || ProviderReceipt is not null)
+        {
+            return false;
+        }
+
+        ProviderReceipt = receipt.Trim();
+        return true;
     }
 
-    public void SetProviderReference(string? providerReference)
+    /// <summary>Gives up the receipt, so the payment it was really for can record it.</summary>
+    public void ReleaseReceipt() => ProviderReceipt = null;
+
+    /// <summary>
+    /// Completes this payment with money that was already recorded, and announced, on another record. It is not
+    /// announced again.
+    /// </summary>
+    public void CompleteWithRecordedReceipt(string receipt, string? statusMessage)
     {
-        ProviderReference = string.IsNullOrWhiteSpace(providerReference) ? null : providerReference.Trim();
+        if (Status is PaymentStatus.Failed or PaymentStatus.Cancelled || ProviderReceipt is not null)
+        {
+            throw new InvalidOperationException("Only an open or completed payment without a receipt can take one over.");
+        }
+
+        if (Status != PaymentStatus.Success)
+        {
+            Status = PaymentStatus.Success;
+            StatusMessage = string.IsNullOrWhiteSpace(statusMessage) ? null : statusMessage.Trim();
+        }
+
+        RecordReceipt(receipt);
     }
+
+    public void SetCheckoutUrl(string? checkoutUrl) => CheckoutUrl = string.IsNullOrWhiteSpace(checkoutUrl) ? null : checkoutUrl.Trim();
+
+    public void SetProviderReference(string? providerReference) => ProviderReference = string.IsNullOrWhiteSpace(providerReference) ? null : providerReference.Trim();
 }

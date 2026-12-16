@@ -120,15 +120,20 @@ dotnet user-secrets set "Payments:Stripe:CancelUrl" "https://localhost:7049/paym
 
 # M-Pesa Daraja
 dotnet user-secrets set "Payments:Provider" "Mpesa" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "Payments:Mpesa:ConsumerKey" "<daraja-consumer-key>" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "Payments:Mpesa:ConsumerSecret" "<daraja-consumer-secret>" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "Payments:Mpesa:ShortCode" "<paybill-or-till>" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "Payments:Mpesa:PassKey" "<daraja-passkey>" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "Payments:Mpesa:AuthEndpoint" "https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "Payments:Mpesa:StkPushEndpoint" "https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "Payments:Mpesa:StkQueryEndpoint" "https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query" --project src\Backend\Api\LS.Api\LS.Api.csproj
-dotnet user-secrets set "Payments:Mpesa:CallbackUrl" "https://<public-callback-host>/api/v1/payments/mpesa/callback" --project src\Backend\Api\LS.Api\LS.Api.csproj
+dotnet user-secrets set "Payments:Mpesa:Workspaces:<workspace-id>:ConsumerKey" "<daraja-consumer-key>" --project src\Backend\Api\LS.Api\LS.Api.csproj
+dotnet user-secrets set "Payments:Mpesa:Workspaces:<workspace-id>:ConsumerSecret" "<daraja-consumer-secret>" --project src\Backend\Api\LS.Api\LS.Api.csproj
+dotnet user-secrets set "Payments:Mpesa:Workspaces:<workspace-id>:ShortCode" "<paybill>" --project src\Backend\Api\LS.Api\LS.Api.csproj
+dotnet user-secrets set "Payments:Mpesa:Workspaces:<workspace-id>:PassKey" "<daraja-passkey>" --project src\Backend\Api\LS.Api\LS.Api.csproj
+dotnet user-secrets set "Payments:Mpesa:CallbackUrlBase" "https://<public-callback-host>" --project src\Backend\Api\LS.Api\LS.Api.csproj
 ```
+
+Each workspace has its own PayBill and Daraja credentials, because Safaricom keeps one C2B confirmation URL per PayBill:
+
+- A workspace that is not listed under `Payments:Mpesa:Workspaces` cannot take M-Pesa payments. The API refuses to start if a key is not a workspace ID or, with `Environment=Live`, if two workspaces list the same PayBill.
+- Set `C2BShortCode` only when customers pay a different short code from the one that sends STK pushes. Safaricom's sandbox does this: STK uses `174379` and C2B a test short code from the portal.
+- `CallbackUrlBase` is the API's public HTTPS address, without a path. The API adds `/api/v1/shared/payments/mobile-money/<action>/<workspace-id>`; Safaricom rejects addresses containing words such as `mpesa` or `safaricom`.
+- After setting a workspace's PayBill, register its C2B URLs from that workspace's Payments page. In production Safaricom accepts this once; to change them, first delete the old ones in its portal.
+- Stripe has one webhook address for all workspaces, `https://<api>/api/v1/shared/payments/stripe/webhook`. The checkout session carries the workspace ID in its metadata.
 
 Entra ID SSO is off by default. Enable it only after registering the application in Microsoft Entra ID and adding the redirect URI matching `EntraId:CallbackPath`:
 
@@ -157,7 +162,7 @@ Provider-specific values to collect when enabling each integration:
 | --- | --- | --- |
 | Twilio SendGrid email | Testing production-style email delivery | `EmailSettings:Provider=SendGrid`, `EmailSettings:SendGrid:ApiKey`, `EmailSettings:FromAddress`, `EmailSettings:ClientBaseUrl` |
 | Stripe payments | Testing card/checkout flow | `Payments:Provider=Stripe` or per-request provider selection, `Payments:Stripe:SecretKey`, `Payments:Stripe:WebhookSigningSecret`, `Payments:Stripe:SuccessUrl`, `Payments:Stripe:CancelUrl` |
-| M-Pesa Daraja | Testing STK Push/query flow | `Payments:Provider=Mpesa` or per-request provider selection, `Payments:Mpesa:ConsumerKey`, `Payments:Mpesa:ConsumerSecret`, `Payments:Mpesa:ShortCode`, `Payments:Mpesa:PassKey`, endpoints, and public callback URL |
+| M-Pesa Daraja | Testing STK Push/query flow | `Payments:Provider=Mpesa` or per-request provider selection, `ConsumerKey`, `ConsumerSecret`, `ShortCode` and `PassKey` under `Payments:Mpesa:Workspaces:<workspace-id>`, and `Payments:Mpesa:CallbackUrlBase` |
 | Entra ID SSO | Testing corporate OIDC login | `EntraId:Enabled=true`, `EntraId:ClientId`, `EntraId:ClientSecret` |
 | Azure Service Bus | Testing Azure messaging transport | `Messaging:Transport=AzureServiceBus`, `Messaging:AzureServiceBus:ConnectionString` |
 
@@ -220,14 +225,13 @@ Payments__Stripe__WebhookSigningSecret=<key-vault-reference>
 Payments__Stripe__SuccessUrl=https://your-app/payments/success
 Payments__Stripe__CancelUrl=https://your-app/payments/cancel
 
-Payments__Mpesa__ConsumerKey=<key-vault-reference>
-Payments__Mpesa__ConsumerSecret=<key-vault-reference>
-Payments__Mpesa__ShortCode=<paybill-or-till>
-Payments__Mpesa__PassKey=<key-vault-reference>
-Payments__Mpesa__AuthEndpoint=https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials
-Payments__Mpesa__StkPushEndpoint=https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest
-Payments__Mpesa__StkQueryEndpoint=https://api.safaricom.co.ke/mpesa/stkpushquery/v1/query
-Payments__Mpesa__CallbackUrl=https://your-api/api/v1/payments/mpesa/callback
+Payments__Mpesa__Environment=Live
+Payments__Mpesa__CallbackUrlBase=https://your-api
+# Repeat for each workspace that takes M-Pesa payments
+Payments__Mpesa__Workspaces__<workspace-id>__ConsumerKey=<key-vault-reference>
+Payments__Mpesa__Workspaces__<workspace-id>__ConsumerSecret=<key-vault-reference>
+Payments__Mpesa__Workspaces__<workspace-id>__ShortCode=<paybill>
+Payments__Mpesa__Workspaces__<workspace-id>__PassKey=<key-vault-reference>
 
 # Entra ID SSO
 EntraId__Enabled=false

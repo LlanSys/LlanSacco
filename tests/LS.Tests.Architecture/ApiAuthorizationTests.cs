@@ -102,6 +102,25 @@ public sealed class ApiAuthorizationTests
         Guardrails.ArchitectureDebt.AssertMembers("AUTH001", actionsWithoutPermissions, "Feature action lacks RequirePermission; Authorize alone is insufficient", 7);
     }
 
+    /// <summary>ASP.NET Core answers 500, not 403, when an action names a policy that nothing registers.</summary>
+    [Fact]
+    public void Controller_Actions_Should_Only_Name_Registered_Policies()
+    {
+        string[] registered = ["MemberSelfService", "StampProvisioning.Complete"];
+
+        var unknown = GetControllerActions()
+            .SelectMany(action => action.Controller.GetCustomAttributes<AuthorizeAttribute>()
+                .Concat(action.Method.GetCustomAttributes<AuthorizeAttribute>())
+                .Where(attribute => attribute.Policy is { } policy
+                    && !policy.StartsWith("Permission:", StringComparison.OrdinalIgnoreCase)
+                    && !registered.Contains(policy, StringComparer.Ordinal))
+                .Select(attribute => $"{action.Controller.Name}.{action.Method.Name}: {attribute.Policy}"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Empty(unknown);
+    }
+
     [Fact]
     public void StampProvisioningController_Should_Only_Accept_The_Provisioning_Workflow_Identity()
     {

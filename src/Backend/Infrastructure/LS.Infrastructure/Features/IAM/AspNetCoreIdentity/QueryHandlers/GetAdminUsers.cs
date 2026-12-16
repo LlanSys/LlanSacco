@@ -54,7 +54,7 @@ internal sealed class GetAdminUsers(UserManager<AppUser> userManager, IamDBConte
         {
             query = query.Where(static user => user.EmployeeId != null);
         }
-        else if (req.LinkedRecordType?.Equals("Customer", StringComparison.OrdinalIgnoreCase) == true)
+        else if (req.LinkedRecordType?.Equals("Member", StringComparison.OrdinalIgnoreCase) == true)
         {
             query = query.Where(static user => user.MemberId != null);
         }

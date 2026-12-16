@@ -10,16 +10,16 @@ IIdentityResolutionService.FindByNationalIdAsync()
 Not found Found (AppUser exists)
 │ │
 ▼ ┌────┴──────────────────┐
-Create new AppUser Has EmployeeId? Has CustomerId?
+Create new AppUser Has EmployeeId? Has MemberId?
 
-- Create Employee/Customer │ │
+- Create Employee/Member │ │
 - Link Yes → already Yes → already
-  an employee a customer
+  an employee a member
   (guard/error) (guard/error)
   │ │
   No No
   ▼ ▼
-  LinkToEmployee() LinkToCustomer()
+  LinkToEmployee() LinkToMember()
   (no new AppUser) (no new AppUser)
 
 ---

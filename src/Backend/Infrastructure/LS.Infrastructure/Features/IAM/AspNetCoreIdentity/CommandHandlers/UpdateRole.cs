@@ -39,6 +39,11 @@ internal sealed class UpdateRole(RoleManager<AppRole> roleManager, ILogger<Updat
                     $"The {IamDelegation.ProtectedRole} role can't be renamed, and no other role can take its name."));
             }
 
+            if (IamDelegation.IsMemberRole(role.Name) || IamDelegation.IsMemberRole(name))
+            {
+                return AppResponses.Failure<AdminRoleListResponse>(AppError.Forbidden(DelegationMessages.MemberRoleChange));
+            }
+
             role.Name = name;
             role.DepartmentId = command.Request.DepartmentId;
             var result = await roleManager.UpdateAsync(role).ConfigureAwait(false);

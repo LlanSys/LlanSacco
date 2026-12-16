@@ -26,6 +26,17 @@ internal sealed class IamDelegation(
     /// <summary>The role with implicit full tenant access. It is never granted or removed by delegation.</summary>
     internal static string ProtectedRole => Roles.SysAdmin.ToDisplayString();
 
+    /// <summary>
+    /// The role portal access gives to members. Members own their records; they are not staff. The role therefore never
+    /// carries permissions: self-service actions check the signed-in member instead (<c>ICurrentMemberResolver</c>).
+    /// </summary>
+    internal static string MemberRole => Roles.Member.ToDisplayString();
+
+    internal static bool IsMemberRole(string? name)
+    {
+        return string.Equals(name?.Trim(), MemberRole, StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static bool IsProtectedRole(string? name)
     {
         return string.Equals(name?.Trim(), ProtectedRole, StringComparison.OrdinalIgnoreCase);

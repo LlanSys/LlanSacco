@@ -305,6 +305,20 @@ public sealed partial class IamAccessActivationTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Portal_access_gives_a_member_the_member_role_and_no_permissions()
+    {
+        var user = await SeedMemberUserAsync(isActive: false);
+
+        Assert.True((await GrantAsync(user)).IsSuccess);
+
+        var member = (await Users.FindByIdAsync(user.Id))!;
+        Assert.Equal(["Member"], await Users.GetRolesAsync(member));
+        Assert.DoesNotContain(await Users.GetClaimsAsync(member), claim => claim.Type == "permission");
+        var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+        Assert.Empty(await roles.GetClaimsAsync((await roles.FindByNameAsync("Member"))!));
+    }
+
+    [Fact]
     public async Task Unusable_passwords_are_random_and_satisfy_the_password_policy()
     {
         var passwords = Enumerable.Range(0, 20).Select(_ => IamAccessActivator.CreateUnusablePassword()).ToList();
@@ -331,7 +345,7 @@ public sealed partial class IamAccessActivationTests : IAsyncDisposable
         var reverted = (await Users.FindByIdAsync(user.Id))!;
         Assert.False(reverted.IsActive);
         Assert.False(reverted.EmailConfirmed);
-        Assert.False(await Users.IsInRoleAsync(reverted, Roles.Customer.ToDisplayString()));
+        Assert.False(await Users.IsInRoleAsync(reverted, Roles.Member.ToDisplayString()));
     }
 
     [Fact]
@@ -384,7 +398,7 @@ public sealed partial class IamAccessActivationTests : IAsyncDisposable
     private async Task<AppUser> SeedMemberUserAsync(bool isActive)
     {
         var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
-        var roleName = Roles.Customer.ToDisplayString();
+        var roleName = Roles.Member.ToDisplayString();
 
         if (!await roles.RoleExistsAsync(roleName))
         {

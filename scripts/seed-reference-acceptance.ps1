@@ -98,7 +98,7 @@ $RoleDefinitions = [ordered]@{
                                    'dividends.view', 'dividends.approve')
     'Jamii Member Officer'     = @('members.create', 'members.approve', 'members.view')
 }
-$MemberRole = 'Customer (Member)'   # Roles.Customer display name, seeded by DevelopmentIdentitySeeder
+$MemberRole = 'Member'   # Roles.Member display name, seeded by DevelopmentIdentitySeeder
 
 $StaffDefinitions = @(
     @{ Key = 'CreditMaker';   Email = 'credit.maker@jamii.example';      First = 'Neema';  Last = 'Maker';      IdNumber = '91000001'; Phone = '+254700910001'; Gender = 'Female'; Role = 'Jamii Credit Maker' }

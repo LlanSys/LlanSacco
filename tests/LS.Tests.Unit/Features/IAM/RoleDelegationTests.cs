@@ -1,12 +1,16 @@
 using System.Security.Claims;
+using LS.Application.Features.IAM.Permissions.Commands;
 using LS.Application.Features.IAM.Users.Commands;
+using LS.Application.Features.IAM.Users.Queries;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
+using LS.Infrastructure.Features.IAM.AspNetCoreIdentity.QueryHandlers;
 using LS.Infrastructure.Features.IAM.Authorization;
 using LS.Persistence.Features.IAM.DataContext;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.ControlPlane;
+using LS.SharedKernel.Features.IAM.Permissions.Dtos;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
@@ -187,6 +191,53 @@ public sealed class RoleDelegationTests : IAsyncDisposable
         Assert.True((await update.Handle(
             new UpdateRoleCommand(teller.Id, new UpdateRoleRequest("Senior Teller", null), "test-actor"),
             CancellationToken.None)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task TheMemberRoleNeverGetsPermissionsAndCannotBeChangedOrDeleted()
+    {
+        var member = await AddRoleAsync(IamDelegation.MemberRole);
+        var teller = await AddRoleAsync(Teller);
+        var iam = _scope.ServiceProvider.GetRequiredService<IamDBContext>();
+        iam.Permissions.Add(LS.Domain.Features.IAM.Permissions.Entities.Permission.Create(null, "Loans", "loans", "approve", "Approve loans", "test-actor"));
+        await iam.SaveChangesAsync();
+        SignInAsSystemAdministrator();
+        var permissions = new UpdateRolePermissions(RoleManager, iam, Delegation, NullLogger<UpdateRolePermissions>.Instance);
+        var update = new UpdateRole(RoleManager, NullLogger<UpdateRole>.Instance);
+        var delete = new DeleteRole(RoleManager, iam, NullLogger<DeleteRole>.Instance);
+
+        var granted = await permissions.Handle(
+            new UpdateRolePermissionsCommand(member.Id, new UpdateRolePermissionsRequest(["loans.approve"]), "test-actor"),
+            CancellationToken.None);
+        var renamed = await update.Handle(new UpdateRoleCommand(member.Id, new UpdateRoleRequest("Staff", null), "test-actor"), CancellationToken.None);
+        var nameTaken = await update.Handle(new UpdateRoleCommand(teller.Id, new UpdateRoleRequest(" member ", null), "test-actor"), CancellationToken.None);
+        var deleted = await delete.Handle(new DeleteRoleCommand(member.Id, "test-actor"), CancellationToken.None);
+
+        Assert.Equal(DelegationMessages.MemberRolePermissions, granted.Error?.Message);
+        Assert.Equal(DelegationMessages.MemberRoleChange, renamed.Error?.Message);
+        Assert.Equal(DelegationMessages.MemberRoleChange, nameTaken.Error?.Message);
+        Assert.Equal(DelegationMessages.MemberRoleChange, deleted.Error?.Message);
+        Assert.Empty(await RoleManager.GetClaimsAsync(member));
+        Assert.Equal("Member", (await RoleManager.FindByIdAsync(member.Id))!.Name);
+
+        // The same permission is fine on a staff role.
+        Assert.True((await permissions.Handle(
+            new UpdateRolePermissionsCommand(teller.Id, new UpdateRolePermissionsRequest(["loans.approve"]), "test-actor"),
+            CancellationToken.None)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task UsersCanBeFilteredByTheRecordTheyAreLinkedTo()
+    {
+        await AddUserAsync("system-user");
+        var member = AppUser.CreateForMember(
+            TenantId, Guid.CreateVersion7(), "member-user", "Test", "Member", "member-user@example.test", "+254700000001", "12345678", "test-actor");
+        Assert.True((await UserManager.CreateAsync(member)).Succeeded);
+        var handler = new GetAdminUsers(UserManager, _scope.ServiceProvider.GetRequiredService<IamDBContext>());
+
+        var members = await handler.Handle(new GetAdminUsersQuery(new AdminUserSearchRequest(LinkedRecordType: "Member")), CancellationToken.None);
+
+        Assert.Equal([member.Id], members.Data!.Items.Select(user => user.Id));
     }
 
     public async ValueTask DisposeAsync()

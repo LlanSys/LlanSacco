@@ -190,6 +190,10 @@ public abstract class SaccoTenantIsolationTests<TFixture>(TFixture fixture) : IC
         context.ChangeTracker.Clear();
 
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        var foreignNomination = await sender.Send(new NominateGuarantorCommand(new NominateGuarantorRequest(otherMember.Id, caller.Id, 100)));
+        Assert.Equal(ErrorType.Forbidden, foreignNomination.Error?.Type);
+        Assert.Equal(2, await context.GuarantorRequests.CountAsync());
+
         var denied = await sender.Send(new RespondToGuarantorCommand(new RespondToGuarantorRequest(otherNominee.Id, true, null)));
         Assert.Equal(ErrorType.NotFound, denied.Error?.Type);
         Assert.Equal(GuarantorRequestStatus.Pending, (await context.GuarantorRequests.SingleAsync(record => record.Id == otherNominee.Id)).Status);

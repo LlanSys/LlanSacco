@@ -40,6 +40,11 @@ internal sealed class UpdateRolePermissions(
                 .Order(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
+            if (requestedKeys.Count > 0 && IamDelegation.IsMemberRole(role.Name))
+            {
+                return AppResponses.Failure<RolePermissionsResponse>(AppError.Forbidden(DelegationMessages.MemberRolePermissions));
+            }
+
             // Platform permissions are granted to individual host-tenant staff, never through a role.
             var platformKeys = requestedKeys.Where(PlatformPermissions.IsDefined).ToList();
 

@@ -1,3 +1,5 @@
+using LS.SharedKernel.Features.IAM.Users;
+
 namespace LS.UI.Blazor.Features.IAM.Users.Utilities;
 
 internal static class RoleDisplay
@@ -7,7 +9,8 @@ internal static class RoleDisplay
 
     private static readonly Dictionary<string, int> RolePriority = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["System Administrator"] = 0,
+        [RoleAccessRules.BootstrapRole] = 0,
+        [RoleAccessRules.TenantAdministratorRole] = 5,
         ["Administrator"] = 10,
         ["IAM Administrator"] = 20,
         ["Security Administrator"] = 30,

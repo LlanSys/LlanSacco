@@ -4,6 +4,7 @@ using LS.Domain.Features.IAM.Users.Enums;
 using LS.Persistence.Features.IAM.DataContext;
 using LS.SharedKernel.Extensions;
 using LS.SharedKernel.Features.ControlPlane;
+using LS.SharedKernel.Features.IAM.Users;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -12,9 +13,9 @@ namespace LS.Infrastructure.Features.IAM.Authorization;
 
 /// <summary>
 /// Decides whether the signed-in actor may hand out access. An actor can only delegate tenant permissions they hold
-/// themselves (System Administrator holds every tenant permission), never platform permissions, and nobody changes
-/// who holds the System Administrator role through ordinary role edits: that role comes only from the control plane's
-/// administrator invitation. Ported from StarterTemplate and fitted to LlanSacco's tenant-scoped roles.
+/// themselves (a workspace administrator holds every tenant permission), never platform permissions, and nobody changes
+/// who holds an administrator role through ordinary role edits: it comes only from the control plane's administrator
+/// invitation. Ported from StarterTemplate and fitted to LlanSacco's tenant-scoped roles.
 /// </summary>
 internal sealed class IamDelegation(
     IamDBContext iam,
@@ -23,8 +24,8 @@ internal sealed class IamDelegation(
 {
     internal const string ManageRolesPermission = "users.manage_roles";
 
-    /// <summary>The role with implicit full tenant access. It is never granted or removed by delegation.</summary>
-    internal static string ProtectedRole => Roles.SysAdmin.ToDisplayString();
+    /// <summary>The bootstrap role. Like Tenant Administrator, it is never granted or removed by delegation.</summary>
+    internal static string ProtectedRole => RoleAccessRules.BootstrapRole;
 
     /// <summary>
     /// The role portal access gives to members. Members own their records; they are not staff. The role therefore never
@@ -39,7 +40,7 @@ internal sealed class IamDelegation(
 
     internal static bool IsProtectedRole(string? name)
     {
-        return string.Equals(name?.Trim(), ProtectedRole, StringComparison.OrdinalIgnoreCase);
+        return RoleAccessRules.IsProtectedRole(name);
     }
 
     /// <summary>
@@ -56,7 +57,7 @@ internal sealed class IamDelegation(
 
     /// <summary>
     /// True when the actor may move a user from <paramref name="previous"/> to <paramref name="requested"/> roles:
-    /// they hold <c>users.manage_roles</c>, the System Administrator role is not among the changes, every changed role
+    /// they hold <c>users.manage_roles</c>, no administrator role is among the changes, every changed role
     /// exists in this workspace, and the actor holds every permission those roles carry.
     /// </summary>
     public async Task<bool> CanChangeRolesAsync(
@@ -106,7 +107,7 @@ internal sealed class IamDelegation(
 
     private static bool Holds(ClaimsPrincipal actor, string permission)
     {
-        return actor.IsInRole(ProtectedRole)
+        return RoleAccessRules.HasFullWorkspaceAccess(actor)
             || actor.HasClaim(claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase));
     }

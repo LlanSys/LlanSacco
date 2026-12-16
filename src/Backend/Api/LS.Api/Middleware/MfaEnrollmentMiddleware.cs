@@ -55,10 +55,9 @@ internal sealed class MfaEnrollmentMiddleware(
             return false;
         }
 
-        var roleRequiresMfa = context.User.Claims
+        var roleRequiresMfa = _mfaSettings.AppliesTo(context.User.Claims
             .Where(static claim => string.Equals(claim.Type, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase))
-            .Select(static claim => claim.Value)
-            .Any(role => _mfaSettings.RequiredRoles.Contains(role, StringComparer.OrdinalIgnoreCase));
+            .Select(static claim => claim.Value));
 
         if (!roleRequiresMfa)
         {

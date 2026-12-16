@@ -43,7 +43,7 @@ Not in scope: an app registration per customer, SAML, SCIM, personal Microsoft a
 
 **`SignInBindingRequest`** (gate 1): `Provider`, `TicketHash` (SHA-256; the ticket is shown once), `RequestedByUserId`, `RequestedAt`, `ExpiresAt` (7 days, so the link can be forwarded to the customer's IT administrator), `ConsumedAt`, and revocation by soft delete.
 
-**Permissions**: tenant `sign_in.view` and `sign_in.manage` (System Administrator holds them through its implicit full access; other roles get them through the access catalogue), and the platform permission `control_plane.release_sign_in_binding` (a direct grant to platform staff, never on a role).
+**Permissions**: tenant `sign_in.view` and `sign_in.manage` (Tenant Administrator holds them; other roles get them through the access catalogue), and the platform permission `control_plane.release_sign_in_binding` (a direct grant to platform staff, never on a role).
 
 ## Flows
 

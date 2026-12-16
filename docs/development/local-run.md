@@ -67,7 +67,7 @@ When `LS.Api` starts in Development, it seeds Identity roles and this local admi
 
 - Username: `sysadmin@llansacco.local`
 - Password: `Admin@12345`
-- Role: `System Administrator`
+- Role: `Tenant Administrator`
 
 This seed is disabled outside Development.
 

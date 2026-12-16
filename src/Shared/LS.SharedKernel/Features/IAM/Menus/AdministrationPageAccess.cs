@@ -5,8 +5,8 @@ namespace LS.SharedKernel.Features.IAM.Menus;
 /// StarterTemplate). A menu entry for one of these pages is only shown to users who can read what the page shows.
 /// </summary>
 /// <remarks>
-/// LS differences: Departments and Employees are LS administration pages. Org settings and support have no floor
-/// because LS has no <c>tenant-settings.view</c> or <c>support.approve</c> permission yet.
+/// LS differences: Departments and Employees are LS administration pages. Org settings has no floor yet, and
+/// support has none because LS has no <c>support.approve</c> permission.
 /// </remarks>
 public static class AdministrationPageAccess
 {

@@ -13,6 +13,8 @@ namespace LS.Tests.Integration;
 public sealed class MemberRoleMigrationTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>
 {
     private const string BeforeMemberRole = "_AddPendingOptionalRolePermissions";
+    // Later migrations add roles of their own, so these tests stop here.
+    private const string UnderTest = "_ReplaceCustomerRoleWithMember";
     private const string CustomerRole = "Customer (Member)";
     private readonly string _connection = new NpgsqlConnectionStringBuilder(fixture.GetConnectionString())
     {
@@ -31,7 +33,7 @@ public sealed class MemberRoleMigrationTests_PostgreSql(PostgreSqlDbFixture fixt
         var member = await AddUserAsync(db, workspace, customer);
         var otherMember = await AddUserAsync(db, other, otherCustomer);
 
-        await db.Database.MigrateAsync();
+        await MigrateToAsync(db, UnderTest);
         db.ChangeTracker.Clear();
 
         Assert.Equal(["Member", "Teller"], await RoleNamesAsync(db, workspace));
@@ -43,26 +45,35 @@ public sealed class MemberRoleMigrationTests_PostgreSql(PostgreSqlDbFixture fixt
         await AssertNamesAreNormalizedAsync(db);
     }
 
-    [Fact]
-    public async Task A_workspace_role_already_named_member_keeps_its_people_and_permissions_under_another_name()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_upgrade_stops_for_a_staff_role_already_named_member_and_continues_once_it_is_renamed(bool hasCustomerRole)
     {
         await using var db = await CreateEarlierAsync();
         var workspace = Guid.CreateVersion7();
-        var customer = await AddRoleAsync(db, workspace, CustomerRole);
+        if (hasCustomerRole)
+        {
+            await AddRoleAsync(db, workspace, CustomerRole);
+        }
+
         var own = await AddRoleAsync(db, workspace, "Member", "members.view");
-        await AddRoleAsync(db, workspace, "Member (custom)");
-        var portalMember = await AddUserAsync(db, workspace, customer);
         var staff = await AddUserAsync(db, workspace, own);
 
-        await db.Database.MigrateAsync();
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => MigrateToAsync(db, UnderTest));
+
+        // It names the workspace, and nothing has changed.
+        Assert.Contains(workspace.ToString(), refused.MessageText, StringComparison.Ordinal);
+        Assert.Equal(hasCustomerRole ? [CustomerRole, "Member"] : ["Member"], await RoleNamesAsync(db, workspace));
+        Assert.Equal(["members.view"], await PermissionsAsync(db, own));
+
+        await db.Database.ExecuteSqlAsync($"""UPDATE "Roles" SET "Name" = 'Front Desk', "NormalizedName" = 'FRONT DESK' WHERE "Id" = {own}""");
+        await MigrateToAsync(db, UnderTest);
         db.ChangeTracker.Clear();
 
-        // "Member (custom)" was taken, so the workspace's role gets its id in the name.
-        Assert.Equal("Member", await RoleOfAsync(db, portalMember));
-        Assert.Equal($"Member (custom {own})", await RoleOfAsync(db, staff));
-        Assert.Empty(await PermissionsAsync(db, customer));
+        Assert.Equal(["Front Desk", "Member"], await RoleNamesAsync(db, workspace));
+        Assert.Equal("Front Desk", await RoleOfAsync(db, staff));
         Assert.Equal(["members.view"], await PermissionsAsync(db, own));
-        await AssertNamesAreNormalizedAsync(db);
     }
 
     [Fact]
@@ -70,23 +81,29 @@ public sealed class MemberRoleMigrationTests_PostgreSql(PostgreSqlDbFixture fixt
     {
         await using var db = await CreateEarlierAsync();
         var renamedByAdministrator = Guid.CreateVersion7();
-        var usedForStaff = Guid.CreateVersion7();
         var deleted = Guid.CreateVersion7();
         var adopted = await AddRoleAsync(db, renamedByAdministrator, "Member");
-        var staffRole = await AddRoleAsync(db, usedForStaff, "Member", "members.view");
-        var deletedRole = await AddRoleAsync(db, deleted, "Member");
+        var deletedRole = await AddRoleAsync(db, deleted, "Member", "members.view");
         await db.Database.ExecuteSqlAsync($"""UPDATE "Roles" SET "IsDeleted" = true WHERE "Id" = {deletedRole}""");
+        var formerHolder = await AddUserAsync(db, deleted, deletedRole);
         var portalMember = await AddUserAsync(db, renamedByAdministrator, adopted);
 
-        await db.Database.MigrateAsync();
+        // A deleted Member role beside a Customer role: the Customer role takes the name.
+        var both = Guid.CreateVersion7();
+        var earlierMember = await AddRoleAsync(db, both, "Member", "members.view");
+        await db.Database.ExecuteSqlAsync($"""UPDATE "Roles" SET "IsDeleted" = true WHERE "Id" = {earlierMember}""");
+        var customerHolder = await AddUserAsync(db, both, await AddRoleAsync(db, both, CustomerRole));
+
+        await MigrateToAsync(db, UnderTest);
         db.ChangeTracker.Clear();
 
         Assert.Equal(["Member"], await RoleNamesAsync(db, renamedByAdministrator));
         Assert.Equal("Member", await RoleOfAsync(db, portalMember));
-        Assert.Equal(["Member", "Member (custom)"], await RoleNamesAsync(db, usedForStaff));
         Assert.Equal(["Member"], await RoleNamesAsync(db, deleted));
-        Assert.Equal(["members.view"], await PermissionsAsync(db, staffRole));
-        foreach (var workspace in new[] { renamedByAdministrator, usedForStaff, deleted })
+        Assert.Equal(["Member"], await RoleNamesAsync(db, both));
+        Assert.Equal("Member", await RoleOfAsync(db, customerHolder));
+        Assert.False(await db.UserRoles.AnyAsync(membership => membership.UserId == formerHolder));
+        foreach (var workspace in new[] { renamedByAdministrator, deleted, both })
         {
             var member = await db.Roles.IgnoreQueryFilters()
                 .SingleAsync(role => role.TenantId == workspace && role.NormalizedName == "MEMBER");
@@ -103,9 +120,9 @@ public sealed class MemberRoleMigrationTests_PostgreSql(PostgreSqlDbFixture fixt
         await using var db = await CreateEarlierAsync();
         var workspace = Guid.CreateVersion7();
         var member = await AddUserAsync(db, workspace, await AddRoleAsync(db, workspace, CustomerRole));
-        await db.Database.MigrateAsync();
+        await MigrateToAsync(db, UnderTest);
 
-        await MigrateToEarlierAsync(db);
+        await MigrateToAsync(db, BeforeMemberRole);
         db.ChangeTracker.Clear();
 
         Assert.Equal(CustomerRole, await RoleOfAsync(db, member));
@@ -154,11 +171,11 @@ public sealed class MemberRoleMigrationTests_PostgreSql(PostgreSqlDbFixture fixt
     private async Task<IamPostgreSqlDBContext> CreateEarlierAsync()
     {
         var db = new IamPostgreSqlDBContext(new DbContextOptionsBuilder<IamPostgreSqlDBContext>().UseNpgsql(_connection).Options);
-        await MigrateToEarlierAsync(db);
+        await MigrateToAsync(db, BeforeMemberRole);
         return db;
     }
 
-    private static Task MigrateToEarlierAsync(IamDBContext db)
+    private static Task MigrateToAsync(IamDBContext db, string migration)
         => db.GetService<IMigrator>().MigrateAsync(
-            db.Database.GetMigrations().Single(name => name.EndsWith(BeforeMemberRole, StringComparison.Ordinal)));
+            db.Database.GetMigrations().Single(name => name.EndsWith(migration, StringComparison.Ordinal)));
 }

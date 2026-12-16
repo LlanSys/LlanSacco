@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
+using LS.SharedKernel.Features.IAM.Users;
 
 namespace LS.Api.Features.IAM.Users.Controllers;
 
@@ -80,7 +81,7 @@ public sealed class TotpController(ISender sender) : BaseController
 
         var currentUserId = GetUserId();
         if (!string.Equals(currentUserId, userId, StringComparison.OrdinalIgnoreCase)
-            && !User.IsInRole("System Administrator")
+            && !RoleAccessRules.HasFullWorkspaceAccess(User)
             && !User.HasClaim(static claim =>
                 string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(claim.Value, "users.view", StringComparison.OrdinalIgnoreCase)))

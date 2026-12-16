@@ -18,6 +18,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using LS.SharedKernel.Features.IAM.Users;
 
 namespace LS.Api.Features.IAM.Users.Controllers;
 
@@ -264,7 +265,7 @@ public sealed class IamAdminController(ISender sender) : BaseController
             permissionKeys.RemoveAll(static key => key.StartsWith("control_plane.", StringComparison.OrdinalIgnoreCase));
         }
 
-        var hasFullAccess = User.IsInRole("System Administrator");
+        var hasFullAccess = RoleAccessRules.HasFullWorkspaceAccess(User);
 
         return HandleResponse(await sender.Send(new GetNavigationMenusQuery(placement, permissionKeys, userId, hasFullAccess)).ConfigureAwait(false));
     }

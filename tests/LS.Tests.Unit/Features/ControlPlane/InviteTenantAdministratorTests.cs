@@ -29,7 +29,7 @@ namespace LS.Tests.Unit.Features.ControlPlane;
 
 /// <summary>
 /// A platform operator's invitation creates the administrator inside the target tenant, with that tenant's own
-/// System Administrator role, and emails a one-time link on the tenant's own UI address.
+/// Tenant Administrator role, and emails a one-time link on the tenant's own UI address.
 /// </summary>
 public sealed class InviteTenantAdministratorTests : IAsyncDisposable
 {
@@ -98,8 +98,8 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
         Assert.Equal(_tenant.Id, admin.TenantId);
         Assert.True(admin.IsActive);
         Assert.True(admin.RequirePasswordChange);
-        Assert.True(await users.IsInRoleAsync(admin, "System Administrator"));
-        var role = await scope.ServiceProvider.GetRequiredService<IamDBContext>().Roles.SingleAsync(item => item.Name == "System Administrator");
+        Assert.True(await users.IsInRoleAsync(admin, "Tenant Administrator"));
+        var role = await scope.ServiceProvider.GetRequiredService<IamDBContext>().Roles.SingleAsync(item => item.Name == "Tenant Administrator");
         Assert.Equal(_tenant.Id, role.TenantId);
 
         var email = Assert.Single(_sent);

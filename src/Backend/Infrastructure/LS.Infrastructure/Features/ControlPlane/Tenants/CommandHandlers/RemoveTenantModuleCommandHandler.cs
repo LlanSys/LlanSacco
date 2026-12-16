@@ -31,6 +31,7 @@ public class RemoveTenantModuleCommandHandler(
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
         var tenant = await _unitOfWork.TenantRepository.FindAll()
+            .AsTracking() // Reads are untracked by default, and an untracked change is never saved.
             .Include(t => t.Modules)
             .FirstOrDefaultAsync(t => t.Id == request.TenantId, cancellationToken)
             .ConfigureAwait(false);

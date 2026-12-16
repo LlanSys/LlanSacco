@@ -31,6 +31,7 @@ public class AddTenantModuleCommandHandler(
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
         var tenant = await _unitOfWork.TenantRepository.FindAll()
+            .AsTracking() // Reads are untracked by default, and an untracked change is never saved.
             .Include(t => t.Modules)
             .FirstOrDefaultAsync(t => t.Id == request.TenantId, cancellationToken)
             .ConfigureAwait(false);
@@ -45,7 +46,8 @@ public class AddTenantModuleCommandHandler(
 
         if (existingModule != null)
         {
-            if (!existingModule.IsActive)
+            // An expired module no longer works, so adding it again renews it.
+            if (!existingModule.IsActive || existingModule.ExpiresAt <= DateTimeOffset.UtcNow)
             {
                 existingModule.IsActive = true;
                 existingModule.ExpiresAt = request.Request.ExpiresAt;
@@ -61,6 +63,7 @@ public class AddTenantModuleCommandHandler(
         {
             tenant.Modules.Add(new TenantModule
             {
+                Id = Guid.Empty, // EF assigns it. A new row with an id of its own would be saved as a change to an existing one.
                 TenantId = tenant.Id,
                 ModuleKey = moduleKey,
                 IsActive = true,

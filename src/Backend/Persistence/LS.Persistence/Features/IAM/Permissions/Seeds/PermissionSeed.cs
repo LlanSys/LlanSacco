@@ -44,6 +44,10 @@ internal static class PermissionSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10703", "Shared", "payments", "admin", "Manage M-Pesa payment administration actions."),
         Create("01a26f65-3e3a-7018-826e-16f07f739249", "Shared", "branches", "view", "View branches and staff branch assignments."),
         Create("01a26f65-3e3d-7810-8baf-dcca0effcb9b", "Shared", "branches", "manage", "Maintain branches and assign staff to them."),
+        Create("01a27cbb-e0aa-7eb6-af67-633d5302bded", "Shared", "tenant-settings", "view", "View organisation settings."),
+        Create("01a27cbb-e1f1-7db7-bfa2-9879244f15a4", "Shared", "tenant-settings", "create", "Add organisation settings."),
+        Create("01a27cbb-e323-7189-9786-7e80dfe24c25", "Shared", "tenant-settings", "update", "Change organisation settings."),
+        Create("01a27cbb-e437-7acd-88c8-31c942383b27", "Shared", "tenant-settings", "delete", "Remove organisation settings."),
 
         Create("01a20ff5-7ebe-75cc-a91f-a8411f89e7da", "ControlPlane", "control_plane", "view_tenants", "View tenants and their status."),
         Create("01a20ff5-7ec3-7e3e-b946-56071d9d37a4", "ControlPlane", "control_plane", "create_tenants", "Create tenants."),
@@ -129,7 +133,7 @@ internal static class PermissionSeed
         "HR" => "hr",
         "Cutover" => "cutover",
         "Shared" when resource is "payments" => "payments",
-        "Shared" when resource is "branches" => "core",
+        "Shared" when resource is "branches" or "tenant-settings" => "core",
         _ => throw new InvalidOperationException($"Permission '{resource}' in context '{context}' has no module.")
     };
 }

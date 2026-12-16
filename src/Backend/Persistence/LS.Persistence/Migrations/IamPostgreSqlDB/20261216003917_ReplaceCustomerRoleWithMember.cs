@@ -13,23 +13,40 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
             // Each workspace's "Customer (Member)" role becomes "Member" and keeps the people who hold it. The role is for
             // members, not staff, so it loses any permissions an administrator added; nobody gains any.
             migrationBuilder.Sql("""
-                -- A workspace's own role already named Member keeps its people and permissions under another name, so that
-                -- neither it nor the members' role changes what anyone can do. A current, empty Member role in a workspace
-                -- without a Customer role is already what portal access needs, so it stays.
-                UPDATE "Roles" r
-                SET "Name" = renamed.name, "NormalizedName" = upper(renamed.name), "ConcurrencyStamp" = gen_random_uuid()::text
-                FROM (
-                    SELECT own."Id" AS id,
-                           CASE WHEN EXISTS (SELECT 1 FROM "Roles" taken WHERE taken."TenantId" = own."TenantId" AND taken."NormalizedName" = 'MEMBER (CUSTOM)')
-                                THEN 'Member (custom ' || own."Id" || ')' ELSE 'Member (custom)' END AS name
+                -- Member is for members, not staff, and holds no permissions. A workspace's own role of that name is never taken
+                -- over: its people would lose their access. The upgrade stops, and someone decides what that role should be
+                -- called. A current, empty Member role in a workspace without a Customer role is already right, so it stays.
+                DO $clash$
+                DECLARE workspaces text;
+                BEGIN
+                    SELECT string_agg(DISTINCT own."TenantId"::text, ', ') INTO workspaces
                     FROM "Roles" own
-                    WHERE own."NormalizedName" = 'MEMBER'
-                      AND (own."IsDeleted"
-                           OR EXISTS (SELECT 1 FROM "RoleClaims" claim WHERE claim."RoleId" = own."Id")
+                    WHERE own."NormalizedName" = 'MEMBER' AND NOT own."IsDeleted"
+                      AND (EXISTS (SELECT 1 FROM "RoleClaims" claim WHERE claim."RoleId" = own."Id")
                            OR EXISTS (SELECT 1 FROM "Roles" customer WHERE customer."TenantId" = own."TenantId"
-                                      AND customer."NormalizedName" = 'CUSTOMER (MEMBER)' AND NOT customer."IsDeleted"))
-                ) renamed
-                WHERE r."Id" = renamed.id;
+                                      AND customer."NormalizedName" = 'CUSTOMER (MEMBER)' AND NOT customer."IsDeleted"));
+
+                    IF workspaces IS NOT NULL THEN
+                        RAISE EXCEPTION 'Workspaces % have their own role named Member. It will hold no permissions from now on. Rename or delete that role, then upgrade again.', workspaces;
+                    END IF;
+                END
+                $clash$;
+
+                -- A deleted role holds the name but gives nobody access. Beside a Customer role it goes, so that role can take the
+                -- name; otherwise its row becomes the Member role, without the people and permissions it had.
+                DELETE FROM "Roles" own USING "Roles" customer
+                WHERE own."NormalizedName" = 'MEMBER' AND own."IsDeleted"
+                  AND customer."TenantId" = own."TenantId" AND customer."NormalizedName" = 'CUSTOMER (MEMBER)' AND NOT customer."IsDeleted";
+
+                DELETE FROM "UserRoles" membership USING "Roles" r
+                WHERE membership."RoleId" = r."Id" AND r."NormalizedName" = 'MEMBER' AND r."IsDeleted";
+
+                DELETE FROM "RoleClaims" claim USING "Roles" r
+                WHERE claim."RoleId" = r."Id" AND r."NormalizedName" = 'MEMBER' AND r."IsDeleted";
+
+                UPDATE "Roles"
+                SET "Name" = 'Member', "DepartmentId" = NULL, "IsDeleted" = false, "ConcurrencyStamp" = gen_random_uuid()::text
+                WHERE "NormalizedName" = 'MEMBER' AND "IsDeleted";
 
                 DELETE FROM "RoleClaims" claim USING "Roles" r
                 WHERE claim."RoleId" = r."Id" AND r."NormalizedName" = 'CUSTOMER (MEMBER)' AND NOT r."IsDeleted";
@@ -49,8 +66,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // The earlier version looks for "Customer (Member)". Removed permissions do not come back, and a workspace's own
-            // role keeps its "Member (custom)" name.
+            // The earlier version looks for "Customer (Member)". Removed permissions do not come back.
             migrationBuilder.Sql("""
                 UPDATE "Roles" r
                 SET "Name" = 'Customer (Member)', "NormalizedName" = 'CUSTOMER (MEMBER)', "ConcurrencyStamp" = gen_random_uuid()::text

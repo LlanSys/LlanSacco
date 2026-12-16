@@ -50,7 +50,7 @@
                                          OnDelete="@(() => ConfirmDeleteRoleAsync(context))"
                                          CanView="@AuthSession.HasPermission("roles.view")"
                                          CanEdit="@(AuthSession.HasPermission("roles.edit") && !RoleDisplay.IsMemberRole(context.Name))"
-                                         CanDelete="@(AuthSession.HasPermission("roles.delete") && !RoleDisplay.IsMemberRole(context.Name))"
+                                         CanDelete="@(AuthSession.HasPermission("roles.delete") && !RoleDisplay.IsMemberRole(context.Name) && !RoleAccessRules.IsProtectedRole(context.Name))"
                                          ExtraActions="@RoleExtraActions(context)"
                                          OnExtraAction="@((action) => HandleRoleActionAsync(context, action))" />
                     </MudTd>
@@ -87,7 +87,7 @@
                 || role.NormalizedName.Contains(_searchText, StringComparison.OrdinalIgnoreCase))];
 
     private IReadOnlyList<string> RoleExtraActions(AdminRoleListResponse role) =>
-        AuthSession.HasPermission("roles.manage_permissions") && !RoleDisplay.IsMemberRole(role.Name)
+        AuthSession.HasPermission("roles.manage_permissions") && !RoleDisplay.IsMemberRole(role.Name) && !RoleAccessRules.IsProtectedRole(role.Name)
             ? ["Manage permissions", "Review assignments"]
             : ["Review assignments"];
 

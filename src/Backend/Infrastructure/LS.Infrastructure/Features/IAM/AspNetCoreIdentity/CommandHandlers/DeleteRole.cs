@@ -27,7 +27,7 @@ internal sealed class DeleteRole(RoleManager<AppRole> roleManager, IamDBContext 
 
             if (IamDelegation.IsProtectedRole(role.Name))
             {
-                return AppResponses.Failure<bool>(AppError.Forbidden($"The {IamDelegation.ProtectedRole} role can't be deleted."));
+                return AppResponses.Failure<bool>(AppError.Forbidden(DelegationMessages.AdministratorRoleChange));
             }
 
             if (IamDelegation.IsMemberRole(role.Name))

@@ -304,6 +304,6 @@ internal sealed class Login(
             return false;
         }
 
-        return roles.Any(role => _mfaSettings.RequiredRoles.Contains(role, StringComparer.OrdinalIgnoreCase));
+        return _mfaSettings.AppliesTo(roles);
     }
 }

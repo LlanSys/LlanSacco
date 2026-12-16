@@ -33,6 +33,11 @@ internal sealed class UpdateRolePermissions(
                 return AppResponses.NotFound<RolePermissionsResponse>("Role not found.");
             }
 
+            if (IamDelegation.IsProtectedRole(role.Name))
+            {
+                return AppResponses.Failure<RolePermissionsResponse>(AppError.Forbidden(DelegationMessages.AdministratorRolePermissions));
+            }
+
             var requestedKeys = command.Request.PermissionKeys
                 .Where(static key => !string.IsNullOrWhiteSpace(key))
                 .Select(static key => key.Trim().ToLowerInvariant())

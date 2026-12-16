@@ -45,7 +45,14 @@ internal sealed class UpdateBranchCommandHandler(
         }
         catch (Exception exception) when (writeConflicts.IsConflict(exception))
         {
-            return AppResponses.Conflict<BranchResponse>($"A branch with code '{code}' already exists.");
+            // Either another branch took the code, or someone else changed this branch.
+            var codeTaken = await unitOfWork.BranchRepository
+                .AnyAsync(other => other.Code == code && other.Id != branch.Id, cancellationToken)
+                .ConfigureAwait(false);
+
+            return AppResponses.Conflict<BranchResponse>(codeTaken
+                ? $"A branch with code '{code}' already exists."
+                : "The branch was changed by someone else. Reload and try again.");
         }
 
         return AppResponses.Success("Branch updated.", branch.ToResponse());

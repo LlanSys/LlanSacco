@@ -59,8 +59,8 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("bytea");
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
 
                     b.Property<DateTimeOffset>("StartTime")
                         .HasColumnType("timestamp with time zone");
@@ -163,7 +163,6 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -2913,7 +2912,6 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -3112,7 +3110,6 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -3169,8 +3166,8 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("bytea");
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
 
                     b.Property<string>("TargetResourceGroup")
                         .IsRequired()
@@ -3270,8 +3267,8 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("bytea");
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -3350,8 +3347,8 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("bytea");
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");

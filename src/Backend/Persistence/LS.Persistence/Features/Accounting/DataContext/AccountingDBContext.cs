@@ -82,6 +82,7 @@ public class AccountingDBContext : DbContext, ITenantFilteredDBContext, IDomainE
             }
 
             DBContextHelper.UpdateAuditAndSoftDelete(ChangeTracker, _actorProvider?.ActorId ?? ICurrentActorProvider.SystemActor, CurrentTenantId);
+            DBContextHelper.StampPostgreSqlConcurrency(this);
             var result = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             _collectedDomainEvents ??= [];
             _collectedDomainEvents.AddRange(domainEvents);

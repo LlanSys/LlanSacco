@@ -60,7 +60,6 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -560,7 +559,6 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -632,7 +630,6 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -734,7 +731,6 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -823,7 +819,6 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -882,7 +877,6 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -942,7 +936,6 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -1064,7 +1057,6 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 

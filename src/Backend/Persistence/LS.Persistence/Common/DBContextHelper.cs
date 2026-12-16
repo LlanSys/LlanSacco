@@ -32,6 +32,7 @@ internal static class DBContextHelper
                 if (rowVersionProp != null)
                 {
                     rowVersionProp.SetDefaultValue(Array.Empty<byte>());
+                    rowVersionProp.ValueGenerated = ValueGenerated.Never;
                 }
 
                 foreach (var index in entityType.GetIndexes())
@@ -64,6 +65,52 @@ internal static class DBContextHelper
 
             ApplyQueryFilters(modelBuilder, entityType, context);
             ApplyCursorPagination(modelBuilder, entityType);
+        }
+    }
+
+    /// <summary>
+    /// PostgreSQL does not fill a <c>bytea</c> row version, so the application writes it. <see cref="ValueGenerated.Never"/>
+    /// is what makes EF send the value <see cref="StampPostgreSqlConcurrency"/> sets; the empty default only covers rows
+    /// written without EF.
+    /// </summary>
+    public static void ConfigurePostgreSqlConcurrency(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            var property = entityType.FindProperty(nameof(BaseEntity.RowVersion));
+
+            if (property is null)
+            {
+                continue;
+            }
+
+            property.SetDefaultValue(Array.Empty<byte>());
+            property.ValueGenerated = ValueGenerated.Never;
+        }
+    }
+
+    /// <summary>
+    /// Gives every added or changed row a new row version, so a save based on an older copy is refused. Call it after
+    /// <see cref="UpdateAuditAndSoftDelete"/>, which turns deletes into updates.
+    /// </summary>
+    public static void StampPostgreSqlConcurrency(DbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (!context.Database.IsNpgsql())
+        {
+            return;
+        }
+
+        foreach (var entry in context.ChangeTracker.Entries()
+            .Where(static entry => entry.State is EntityState.Added or EntityState.Modified))
+        {
+            if (entry.Metadata.FindProperty(nameof(BaseEntity.RowVersion)) is { } property)
+            {
+                entry.Property(property.Name).CurrentValue = Guid.CreateVersion7().ToByteArray();
+            }
         }
     }
 

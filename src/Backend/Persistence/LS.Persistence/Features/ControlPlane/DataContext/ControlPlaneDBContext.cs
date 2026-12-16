@@ -57,6 +57,12 @@ public class ControlPlaneDBContext : DbContext
             typeof(ControlPlaneDBContext).Assembly,
             type => type.Namespace?.StartsWith("LS.Persistence.Features.ControlPlane", StringComparison.Ordinal) == true &&
                     !(type.Namespace?.Contains("PostgreSql") == true));
+
+        // The control plane is not tenant-filtered, so it does not use ApplyStandardModelConventions.
+        if (Database.IsNpgsql())
+        {
+            DBContextHelper.ConfigurePostgreSqlConcurrency(modelBuilder);
+        }
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -65,6 +71,7 @@ public class ControlPlaneDBContext : DbContext
         {
             // Note: Control Plane is not tenant-filtered. TenantId is Guid.Empty.
             DBContextHelper.UpdateAuditAndSoftDelete(ChangeTracker, _actorProvider?.ActorId ?? ICurrentActorProvider.SystemActor, Guid.Empty);
+            DBContextHelper.StampPostgreSqlConcurrency(this);
             return await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException ex)

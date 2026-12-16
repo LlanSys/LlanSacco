@@ -1037,7 +1037,7 @@ public static class DependencyInjection
              !string.IsNullOrWhiteSpace(settings.ClientSecret));
     }
 
-    private static void ConfigurePaymentGateways(IServiceCollection services, IConfiguration configuration)
+    internal static void ConfigurePaymentGateways(IServiceCollection services, IConfiguration configuration)
     {
         var settings = configuration.GetSection(PaymentSettings.SectionName).Get<PaymentSettings>() ?? new PaymentSettings();
 
@@ -1065,6 +1065,7 @@ public static class DependencyInjection
                 client.DefaultRequestHeaders.Add("User-Agent", "LlanSacco-HttpClient/1.0");
             });
 
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is marked experimental; nothing else removes the default.
         services.AddHttpClient(
             "Payments.Mpesa",
             client =>
@@ -1077,12 +1078,16 @@ public static class DependencyInjection
                 client.DefaultRequestHeaders.Add("Accept", "application/json");
                 client.DefaultRequestHeaders.Add("User-Agent", "LlanSacco-HttpClient/1.0");
             })
+            // A prompt sent twice can be paid twice, so no POST to M-Pesa is repeated, and the API's default handler,
+            // which would repeat it, is removed.
+            .RemoveAllResilienceHandlers()
             .AddStandardResilienceHandler(options =>
             {
-                options.Retry.MaxRetryAttempts = 1;
+                options.Retry.DisableForUnsafeHttpMethods();
                 options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
                 options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
             });
+#pragma warning restore EXTEXP0001
     }
 
     private static void ConfigureQuestPdf(IConfiguration configuration)

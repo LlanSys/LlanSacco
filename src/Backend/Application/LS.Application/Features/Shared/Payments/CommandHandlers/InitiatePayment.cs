@@ -2,6 +2,7 @@ using LS.Application.Features.Shared.Payments.Contracts.Interfaces;
 using LS.Domain.Features.Shared.Contracts;
 using LS.Domain.Features.Shared.Payments.Entities;
 using LS.Domain.Features.Shared.Payments.Enums;
+using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Shared.Payments.Dtos;
@@ -16,7 +17,8 @@ public sealed record InitiatePaymentCommand(PaymentInitiationRequest Request) : 
 internal sealed class InitiatePaymentCommandHandler(
     IPaymentGateway paymentGateway,
     IPaymentProviderCatalog providerCatalog,
-    ISharedUnitOfWork sharedUnitOfWork)
+    ISharedUnitOfWork sharedUnitOfWork,
+    IWriteConflicts writeConflicts)
     : IRequestHandler<InitiatePaymentCommand, AppResponse<PaymentInitiationResponse>>
 {
     public async Task<AppResponse<PaymentInitiationResponse>> Handle(
@@ -49,19 +51,7 @@ internal sealed class InitiatePaymentCommandHandler(
 
             if (existingRecord is not null)
             {
-                if (!IsMatchingRequest(existingRecord, req, provider))
-                {
-                    return AppResponses.Failure<PaymentInitiationResponse>(
-                        "The idempotency key has already been used for a different payment request.");
-                }
-
-                return AppResponses.Success(
-                    "The existing payment request was returned.",
-                    new PaymentInitiationResponse(
-                        existingRecord.Provider,
-                        existingRecord.CustomerReference,
-                        existingRecord.CheckoutUrl ?? string.Empty,
-                        existingRecord.Status.ToString()));
+                return Replay(existingRecord, req, provider);
             }
         }
 
@@ -94,26 +84,81 @@ internal sealed class InitiatePaymentCommandHandler(
 
         // First, persist the initial payment record to ensure we have a reference.
         await sharedUnitOfWork.PaymentRecordRepository.CreateAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
-        await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
+        try
+        {
+            await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (idempotencyKey is not null && writeConflicts.IsConflict(exception))
+        {
+            // Another copy of this submission was saved first, and that one asks the provider.
+            var savedFirst = await sharedUnitOfWork.PaymentRecordRepository
+                .FirstOrDefaultAsync(record => record.IdempotencyKey == idempotencyKey, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (savedFirst is null)
+            {
+                throw;
+            }
+
+            return Replay(savedFirst, req, provider);
+        }
+
+        // From here the payment goes on even if the caller disconnects: a prompt cannot be taken back, and a retry of
+        // the same submission is answered from what is saved below. The gateway's own timeouts still apply.
         var initiatePaymentResult = await paymentGateway
-            .InitiateAsync(paymentRecord, request.Request, cancellationToken)
+            .InitiateAsync(paymentRecord, request.Request, CancellationToken.None)
             .ConfigureAwait(false);
 
         if (initiatePaymentResult.IsSuccess)
         {
             paymentRecord.SetCheckoutUrl(initiatePaymentResult.Data?.CheckoutUrl);
             paymentRecord.SetProviderReference(initiatePaymentResult.Data?.PaymentReference);
-            await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+            await sharedUnitOfWork.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
         }
         else
         {
             // If initiation fails, update the record status to Failed.
             paymentRecord.UpdateStatus(PaymentStatus.Failed, statusMessage: initiatePaymentResult.Message);
-            await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+            await sharedUnitOfWork.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
         return initiatePaymentResult;
+    }
+
+    /// <summary>
+    /// Answers a submission that was already saved from what became of it, and never asks the provider again. Only a
+    /// payment the provider accepted counts as started.
+    /// </summary>
+    private static AppResponse<PaymentInitiationResponse> Replay(
+        PaymentRecord record, PaymentInitiationRequest request, string provider)
+    {
+        if (!IsMatchingRequest(record, request, provider))
+        {
+            return AppResponses.Failure<PaymentInitiationResponse>(
+                "The idempotency key has already been used for a different payment request.");
+        }
+
+        if (record.Status is PaymentStatus.Failed or PaymentStatus.Cancelled or PaymentStatus.Refunded)
+        {
+            return AppResponses.Failure<PaymentInitiationResponse>(
+                "This payment was not completed. Check the payment history before starting a new one.");
+        }
+
+        // The provider's answer was never saved: it is still being asked, or the API stopped while asking.
+        if (record.Status != PaymentStatus.Success && string.IsNullOrWhiteSpace(record.ProviderReference))
+        {
+            return AppResponses.Conflict<PaymentInitiationResponse>(
+                "This payment is not confirmed yet. Check the payment history before starting a new one.");
+        }
+
+        return AppResponses.Success(
+            "The existing payment request was returned.",
+            new PaymentInitiationResponse(
+                record.Provider,
+                record.ProviderReference ?? record.CustomerReference,
+                record.CheckoutUrl ?? string.Empty,
+                record.Status.ToString()));
     }
 
     private static bool IsMatchingRequest(

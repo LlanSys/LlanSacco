@@ -27,4 +27,7 @@ internal static partial class HttpClientLogDefinitions
 
     [LoggerMessage(EventId = 3206, Level = LogLevel.Debug, Message = "External API error content was not valid JSON.")]
     public static partial void LogNonJsonErrorContent(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 3207, Level = LogLevel.Warning, Message = "M-Pesa refused a request to {Uri} with {StatusCode}. M-Pesa error code: {ErrorCode}")]
+    public static partial void LogMpesaRefusal(ILogger logger, string uri, int statusCode, string errorCode);
 }

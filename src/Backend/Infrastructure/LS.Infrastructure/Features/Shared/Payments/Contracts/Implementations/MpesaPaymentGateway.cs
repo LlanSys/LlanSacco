@@ -9,19 +9,24 @@ using LS.SharedKernel.Features.Shared.Payments.Dtos;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace LS.Infrastructure.Features.Shared.Payments.Contracts.Implementations;
 
-internal sealed class MpesaPaymentGateway(
+internal sealed partial class MpesaPaymentGateway(
     IHttpClientFactory httpClientFactory,
     IOptions<PaymentSettings> options,
     ICurrentTenantProvider tenantProvider,
     ILogger<MpesaPaymentGateway> logger) : IPaymentGateway, IMpesaC2BService
 {
+    private const string NotConfirmed =
+        "M-Pesa did not confirm this payment. The customer may still receive a prompt, so ask them before trying again.";
+
     private readonly MpesaPaymentSettings _settings = options.Value.Mpesa;
 
     /// <summary>The current workspace's PayBill; empty, so "not configured", when it has none.</summary>
@@ -50,6 +55,8 @@ internal sealed class MpesaPaymentGateway(
             return AppResponses.Failure<PaymentInitiationResponse>(
                 "Payer phone number is required for M-Pesa payments.");
         }
+
+        var promptRequested = false;
 
         try
         {
@@ -90,21 +97,21 @@ internal sealed class MpesaPaymentGateway(
             using var httpClient = httpClientFactory.CreateClient("Payments.Mpesa");
             httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
+            promptRequested = true;
+
             using var response = await httpClient
                 .PostAsJsonAsync(_settings.StkPushEndpoint, providerRequest, cancellationToken)
                 .ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
-                var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                HttpClientLogDefinitions.LogExternalApiWarning(
-                    logger,
-                    "POST",
-                    _settings.StkPushEndpoint,
-                    (int)response.StatusCode);
+                await LogRefusalAsync(_settings.StkPushEndpoint, response, cancellationToken).ConfigureAwait(false);
 
+                // A gateway in between can give up on a request that M-Pesa goes on to carry out.
                 return AppResponses.Failure<PaymentInitiationResponse>(
-                    $"M-Pesa rejected the request. Details: {errorBody}");
+                    response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout
+                        ? NotConfirmed
+                        : "M-Pesa did not accept the payment request. Check the phone number and amount, then try again.");
             }
 
             using var stream = await response.Content
@@ -117,8 +124,7 @@ internal sealed class MpesaPaymentGateway(
 
             if (providerResponse is null || string.IsNullOrWhiteSpace(providerResponse.CheckoutRequestId))
             {
-                return AppResponses.Failure<PaymentInitiationResponse>(
-                    "M-Pesa returned an incomplete payment initiation response.");
+                return AppResponses.Failure<PaymentInitiationResponse>(NotConfirmed);
             }
 
             return AppResponses.Success(
@@ -134,7 +140,7 @@ internal sealed class MpesaPaymentGateway(
             HttpClientLogDefinitions.LogExternalApiError(logger, "POST", _settings.StkPushEndpoint, ex);
 
             return AppResponses.Failure<PaymentInitiationResponse>(
-                "M-Pesa payment provider is temporarily unavailable.");
+                promptRequested ? NotConfirmed : "M-Pesa payment provider is temporarily unavailable.");
         }
     }
 
@@ -253,8 +259,8 @@ internal sealed class MpesaPaymentGateway(
 
             if (!response.IsSuccessStatusCode)
             {
-                HttpClientLogDefinitions.LogExternalApiWarning(logger, "POST", _settings.C2BRegisterUrlEndpoint, (int)response.StatusCode);
-                return AppResponses.Failure<string>($"URL Registration failed: {responseBody}");
+                await LogRefusalAsync(_settings.C2BRegisterUrlEndpoint, response, cancellationToken).ConfigureAwait(false);
+                return AppResponses.Failure<string>("M-Pesa did not accept the URL registration.");
             }
 
             return AppResponses.Success("C2B URLs registered successfully.", responseBody);
@@ -300,8 +306,8 @@ internal sealed class MpesaPaymentGateway(
 
             if (!response.IsSuccessStatusCode)
             {
-                HttpClientLogDefinitions.LogExternalApiWarning(logger, "POST", _settings.C2BSimulateEndpoint, (int)response.StatusCode);
-                return AppResponses.Failure<string>($"Payment simulation failed: {responseBody}");
+                await LogRefusalAsync(_settings.C2BSimulateEndpoint, response, cancellationToken).ConfigureAwait(false);
+                return AppResponses.Failure<string>("M-Pesa did not accept the payment simulation.");
             }
 
             return AppResponses.Success("C2B payment simulated successfully.", responseBody);
@@ -312,6 +318,41 @@ internal sealed class MpesaPaymentGateway(
             return AppResponses.Failure<string>("An error occurred during C2B payment simulation.");
         }
     }
+
+    /// <summary>
+    /// Logs M-Pesa's error code, never its text, which can repeat the customer's phone number.
+    /// </summary>
+    private async Task LogRefusalAsync(string endpoint, HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        HttpClientLogDefinitions.LogMpesaRefusal(logger, endpoint, (int)response.StatusCode, ReadErrorCode(body));
+    }
+
+    private static string ReadErrorCode(string body)
+    {
+        const string Unreadable = "unreadable";
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("errorCode", out var code)
+                && code.ValueKind == JsonValueKind.String
+                && ErrorCodePattern().IsMatch(code.GetString()!)
+                    ? code.GetString()!
+                    : Unreadable;
+        }
+        catch (JsonException)
+        {
+            // Not JSON, for example a proxy's error page. The caller logs that the code could not be read.
+            return Unreadable;
+        }
+    }
+
+    /// <summary>Daraja codes such as 400.002.02: groups of at most four digits, so never a phone number.</summary>
+    [GeneratedRegex(@"^\d{1,4}(\.\d{1,4}){1,3}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ErrorCodePattern();
 
     private async Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken)
     {

@@ -12,6 +12,9 @@ internal sealed class PaymentCheckoutService(
     IBackendApiClient apiClient,
     IOptions<BackendApiSettings> apiSettings) : IPaymentCheckoutService
 {
+    private const string NotConfirmed =
+        "We could not confirm whether the payment started. Check the payment history before trying again.";
+
     private readonly BackendApiSettings _apiSettings = apiSettings.Value;
 
     public Task<AppResponse<PaymentInitiationResponse>> CreateCheckoutAsync(
@@ -20,12 +23,18 @@ internal sealed class PaymentCheckoutService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // Each call is one submission. The client repeats a request whose connection drops, and the key lets the API
+        // recognise the repeat instead of charging again.
+        var submission = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? request with { IdempotencyKey = Guid.CreateVersion7().ToString("N") }
+            : request;
+
         return apiClient.SendAsync<PaymentInitiationResponse>(
             HttpMethod.Post,
             EndpointFormatter.Format(_apiSettings.Endpoints.Shared.Payments.Checkout, _apiSettings.Version),
-            request,
-            unavailableMessage: "The payment service is unavailable. Please try again.",
-            timeoutMessage: "The payment service timed out. Please try again.",
+            submission,
+            unavailableMessage: NotConfirmed,
+            timeoutMessage: NotConfirmed,
             cancellationToken: cancellationToken);
     }
 

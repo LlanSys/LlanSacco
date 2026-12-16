@@ -512,7 +512,9 @@
     {
         if (_checkoutForm is null) return;
         await _checkoutForm.ValidateAsync();
-        if (!_checkoutForm.IsValid) return;
+
+        // Checked after the await: a double click must not submit twice.
+        if (!_checkoutForm.IsValid || _isSubmitting) return;
 
         _isSubmitting = true;
         var redirectsToCheckout = _selectedCapability?.SupportsRedirectCheckout != false;

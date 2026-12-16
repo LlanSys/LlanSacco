@@ -226,14 +226,14 @@ Seeded non-admin employee users are intentionally inactive until an admin grants
 
 Seeded employees:
 
-- `allan.alex0803@gmail.com`
-- `omitolaura469@gmail.com`
+- `juma.barasa@jamii.example`
+- `rehema.wafula@jamii.example`
 
 Flow:
 
 1. Sign in as admin.
 2. Go to **Admin Center** -> **Employees**.
-3. Use **Grant System Access** for Allan or Laura.
+3. Use **Grant System Access** for Juma or Rehema.
 4. Assign a role such as `Employee`.
 5. Confirm the activation email is sent. It contains a one-time **Set your password** link (no password).
 6. Sign out.

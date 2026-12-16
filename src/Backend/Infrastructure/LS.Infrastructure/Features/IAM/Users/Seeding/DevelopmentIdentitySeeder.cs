@@ -22,15 +22,15 @@ internal sealed class DevelopmentIdentitySeeder(
     private const string BootstrapSeedActorId = "00000000-0000-0000-0000-000000000001";
 
     private readonly DevelopmentSeedSettings _settings = options.Value;
-    private static readonly Guid EmployeeAlexId = new("0194f800-0000-7000-8000-000000000001");
-    private static readonly Guid EmployeeAllanId = new("0194f800-0000-7000-8000-000000000002");
-    private static readonly Guid EmployeeLauraId = new("0194f800-0000-7000-8000-000000000003");
+    private static readonly Guid SystemAdministratorEmployeeId = new("0194f800-0000-7000-8000-000000000001");
+    private static readonly Guid FinanceClerkEmployeeId = new("0194f800-0000-7000-8000-000000000002");
+    private static readonly Guid ItAdministratorEmployeeId = new("0194f800-0000-7000-8000-000000000003");
 
     private static readonly DevelopmentEmployeeUser[] DevelopmentEmployeeUsers =
     [
-        new(EmployeeAlexId, "sysadmin@llansacco.local", "Alex", "Odhiambo", "14042262", "+254798980115", IsBootstrapAdmin: true),
-        new(EmployeeAllanId, "allan.alex0803@gmail.com", "Allan", "Alex", "67532424", "+254700057578", IsBootstrapAdmin: false),
-        new(EmployeeLauraId, "omitolaura469@gmail.com", "Laura", "Omito", "76945774", "+254719423686", IsBootstrapAdmin: false),
+        new(SystemAdministratorEmployeeId, "sysadmin@llansacco.local", "Zawadi", "Mutiso", "92000001", "+254700920001", IsBootstrapAdmin: true),
+        new(FinanceClerkEmployeeId, "juma.barasa@jamii.example", "Juma", "Barasa", "92000002", "+254700920002", IsBootstrapAdmin: false),
+        new(ItAdministratorEmployeeId, "rehema.wafula@jamii.example", "Rehema", "Wafula", "92000003", "+254700920003", IsBootstrapAdmin: false),
     ];
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
@@ -98,6 +98,7 @@ internal sealed class DevelopmentIdentitySeeder(
             if (createdNewUser)
             {
                 var createResult = await userManager.CreateAsync(user, _settings.AdminPassword).ConfigureAwait(false);
+
                 if (!createResult.Succeeded)
                 {
                     throw new InvalidOperationException($"Failed to seed development user '{employeeUser.Email}': {FormatErrors(createResult)}");
@@ -106,6 +107,7 @@ internal sealed class DevelopmentIdentitySeeder(
             else
             {
                 var updateResult = await userManager.UpdateAsync(user).ConfigureAwait(false);
+
                 if (!updateResult.Succeeded)
                 {
                     throw new InvalidOperationException($"Failed to update development user '{employeeUser.Email}': {FormatErrors(updateResult)}");
@@ -137,6 +139,7 @@ internal sealed class DevelopmentIdentitySeeder(
 
         var resetToken = await userManager.GeneratePasswordResetTokenAsync(user).ConfigureAwait(false);
         var resetResult = await userManager.ResetPasswordAsync(user, resetToken, _settings.AdminPassword).ConfigureAwait(false);
+
         if (!resetResult.Succeeded)
         {
             throw new InvalidOperationException($"Failed to reset development admin password: {FormatErrors(resetResult)}");
@@ -205,6 +208,7 @@ internal sealed class DevelopmentIdentitySeeder(
             user.ActivatedBy = user.ActivatedBy == "DevelopmentSeed"
                 ? seedActorId
                 : user.ActivatedBy;
+
             return;
         }
 
@@ -228,16 +232,19 @@ internal sealed class DevelopmentIdentitySeeder(
             .Where(static claim => claim.Type == PlatformAccess.PermissionClaim)
             .Select(static claim => claim.Value)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         var missing = PlatformPermissions.All
             .Where(permission => !held.Contains(permission))
             .Select(static permission => new Claim(PlatformAccess.PermissionClaim, permission))
             .ToList();
+
         if (missing.Count == 0)
         {
             return;
         }
 
         var result = await userManager.AddClaimsAsync(user, missing).ConfigureAwait(false);
+
         if (!result.Succeeded)
         {
             throw new InvalidOperationException($"Failed to grant development admin platform permissions: {FormatErrors(result)}");
@@ -247,12 +254,14 @@ internal sealed class DevelopmentIdentitySeeder(
     private async Task EnsureAdminRoleAsync(AppUser user)
     {
         var adminRole = Roles.SysAdmin.ToDisplayString();
+
         if (await userManager.IsInRoleAsync(user, adminRole).ConfigureAwait(false))
         {
             return;
         }
 
         var addRoleResult = await userManager.AddToRoleAsync(user, adminRole).ConfigureAwait(false);
+
         if (!addRoleResult.Succeeded)
         {
             throw new InvalidOperationException($"Failed to assign development admin role: {FormatErrors(addRoleResult)}");
@@ -281,6 +290,7 @@ internal sealed class DevelopmentIdentitySeeder(
         foreach (var staleUser in staleUsers)
         {
             var deleteResult = await userManager.DeleteAsync(staleUser).ConfigureAwait(false);
+
             if (!deleteResult.Succeeded)
             {
                 throw new InvalidOperationException($"Failed to remove stale development user '{staleUser.Email}': {FormatErrors(deleteResult)}");

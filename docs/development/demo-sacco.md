@@ -18,7 +18,7 @@ All of it is in the first workspace ("Default Tenant"), which is also the worksp
 | --- | --- |
 | Members, staff, products, deposits and loans | `scripts/seed-reference-acceptance.ps1`, run by hand. It refuses any address but this computer unless told otherwise. |
 | KES 1,000,000 in the bank, with share capital and retained earnings of KES 500,000 each (journal `OB-001`) | `ChartOfAccountsSeed`. **Built into the migrations, so every new database gets it.** |
-| Three employees and their departments | `EmployeeSeed` and `DepartmentSeed`, also built into the migrations. Replace these with made-up people: they carry personal contact details. |
+| Three employees and their departments | `EmployeeSeed` and `DepartmentSeed`, also built into the migrations. The people and their contact details are made up. |
 | 2025 fees of KES 240,000 (journal `DEMO-INC-2025`) and KES 48,000 moved to the statutory reserve (`DEMO-RES-2025`), with 2025 locked | The fees were entered by hand. The reserve journal was too, then reversed (`DEMO-RES-2025-REV`) and replaced using the Reserve transfer button. |
 | Dalia Njeri (`M000004`) is not resident in Kenya for tax | Set on screen to test non-resident tax rates |
 | Core capital of about KES 1.4 million | Below the legal KES 10 million, so the next demo dividend cannot be approved until the demo's minimum is lowered in Banking Settings. Its ratios meet the legal minimums. |

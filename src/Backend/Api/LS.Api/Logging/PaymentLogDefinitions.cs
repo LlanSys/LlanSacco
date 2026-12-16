@@ -30,4 +30,7 @@ internal static partial class PaymentLogDefinitions
 
     [LoggerMessage(EventId = 4008, Level = LogLevel.Warning, Message = "Failed to reconcile payment {PaymentId} against provider {Provider}")]
     public static partial void LogPaymentReconciliationFailed(ILogger logger, Guid paymentId, string provider, Exception ex);
+
+    [LoggerMessage(EventId = 4009, Level = LogLevel.Error, Message = "Payment reconciliation failed for workspace {WorkspaceId}.")]
+    public static partial void LogWorkspaceReconciliationFailed(ILogger logger, Guid workspaceId, Exception ex);
 }

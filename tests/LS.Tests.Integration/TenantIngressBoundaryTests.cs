@@ -212,8 +212,13 @@ public sealed class TenantIngressBoundaryTests
                 var source = tenants.AsQueryable();
                 return Task.FromResult((query is null ? source : query(source)).ToList());
             });
+
+        repository.ListAsync(Arg.Any<Func<IQueryable<Tenant>, IQueryable<Guid>>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<Func<IQueryable<Tenant>, IQueryable<Guid>>>()(tenants.AsQueryable()).ToList()));
+
         repository.AnyAsync(Arg.Any<Expression<Func<Tenant, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(tenants.AsQueryable().Any(call.Arg<Expression<Func<Tenant, bool>>>())));
+
         return repository;
     }
 
@@ -223,7 +228,14 @@ public sealed class TenantIngressBoundaryTests
     private static async Task<(DefaultHttpContext Http, bool Passed)> Resolve(DefaultHttpContext http, Guid? stamp, params Tenant[] tenants)
     {
         var passed = false;
-        var middleware = new TenantResolutionMiddleware(_ => { passed = true; return Task.CompletedTask; }, Settings(stamp));
+        var middleware = new TenantResolutionMiddleware(
+            _ =>
+            {
+                passed = true;
+                return Task.CompletedTask;
+            },
+            Settings(stamp));
+
         await middleware.InvokeAsync(http, UnitOfWork(tenants));
         return (http, passed);
     }
@@ -231,7 +243,12 @@ public sealed class TenantIngressBoundaryTests
     private static async Task<bool> Boundary(DefaultHttpContext http, Guid? stamp, params Tenant[] tenants)
     {
         var passed = false;
-        var middleware = new TenantClaimBoundaryMiddleware(_ => { passed = true; return Task.CompletedTask; });
+        var middleware = new TenantClaimBoundaryMiddleware(_ =>
+        {
+            passed = true;
+            return Task.CompletedTask;
+        });
+
         await middleware.InvokeAsync(http, Settings(stamp), UnitOfWork(tenants));
         return passed;
     }
@@ -257,8 +274,10 @@ public sealed class TenantIngressBoundaryTests
         {
             RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider(),
         };
+
         http.Request.Host = new HostString(host);
         http.Request.Path = "/api/v1/iam/admin/users";
+
         if (selector is not null)
         {
             http.Request.Headers["X-Tenant-Id"] = selector;

@@ -17,6 +17,7 @@ public sealed record ProcessPaymentWebhookCommand(
 
 internal sealed class ProcessPaymentWebhookCommandHandler(
     IPaymentWebhookVerifier paymentWebhookVerifier,
+    IWebhookWorkspace webhookWorkspace,
     ISharedUnitOfWork sharedUnitOfWork)
     : IRequestHandler<ProcessPaymentWebhookCommand, AppResponse<PaymentWebhookVerificationResponse>> //ProcessMpesaStkCallbackCommand
 {
@@ -30,7 +31,8 @@ internal sealed class ProcessPaymentWebhookCommandHandler(
             request.Provider,
             request.Payload,
             request.SignatureHeader,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)
+            .ConfigureAwait(false);
 
         if (!verificationResult.IsSuccess || verificationResult.Data is null)
         {
@@ -43,6 +45,14 @@ internal sealed class ProcessPaymentWebhookCommandHandler(
         if (string.IsNullOrWhiteSpace(data.CustomerReference))
         {
             return AppResponses.Success("Webhook verified, but no customer reference was found.", data);
+        }
+
+        // Stripe sends every workspace's events to one address, so the signed event says whose payment it is.
+        if (data.WorkspaceId is { } workspaceId
+            && !await webhookWorkspace.EnterAsync(workspaceId, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Failure<PaymentWebhookVerificationResponse>(
+                AppError.NotFound("The payment's workspace is unavailable."));
         }
 
         var status = ReportedStatus(data);
@@ -67,7 +77,8 @@ internal sealed class ProcessPaymentWebhookCommandHandler(
 
                 return true;
             },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
         if (!found)
         {

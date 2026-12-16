@@ -15,6 +15,7 @@ public sealed record InitiatePaymentCommand(PaymentInitiationRequest Request) : 
 
 internal sealed class InitiatePaymentCommandHandler(
     IPaymentGateway paymentGateway,
+    IPaymentProviderCatalog providerCatalog,
     ISharedUnitOfWork sharedUnitOfWork)
     : IRequestHandler<InitiatePaymentCommand, AppResponse<PaymentInitiationResponse>>
 {
@@ -26,6 +27,16 @@ internal sealed class InitiatePaymentCommandHandler(
 
         var req = request.Request;
         var provider = req.Provider ?? "Unknown";
+        var isMpesa = providerCatalog.IsMpesa(req.Provider);
+
+        // M-Pesa moves whole shillings only. A rounded amount would not match the confirmation that comes back.
+        if (isMpesa && (req.Amount != decimal.Truncate(req.Amount)
+            || !string.Equals(req.Currency, "KES", StringComparison.OrdinalIgnoreCase)))
+        {
+            return AppResponses.Failure<PaymentInitiationResponse>(
+                AppError.BusinessRule("M-Pesa payments must be in whole Kenyan shillings."));
+        }
+
         var idempotencyKey = string.IsNullOrWhiteSpace(req.IdempotencyKey)
             ? null
             : req.IdempotencyKey.Trim();
@@ -61,7 +72,10 @@ internal sealed class InitiatePaymentCommandHandler(
         // Format example: BT-STR-USD-260709-A1B2C3
         var timestamp = DateTimeOffset.UtcNow.ToString("yyMMdd", CultureInfo.InvariantCulture);
         var uniqueSuffix = paymentId.ToString("N")[^6..].ToUpperInvariant();
-        var customerReference = $"BT-{providerPrefix}-{req.Currency}-{timestamp}-{uniqueSuffix}";
+        // M-Pesa takes at most 12 letters and digits and repeats them in its confirmation, which is matched on them.
+        var customerReference = isMpesa
+            ? $"BT{paymentId.ToString("N")[^10..].ToUpperInvariant()}"
+            : $"BT-{providerPrefix}-{req.Currency}-{timestamp}-{uniqueSuffix}";
 
         var money = new Money(request.Request.Amount, request.Request.Currency);
         var paymentRecord = new PaymentRecord(

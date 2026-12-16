@@ -6,6 +6,7 @@ using LS.Api.Logging;
 using LS.Api.Middleware;
 using LS.Application.Features.Shared.Payments.CommandHandlers;
 using LS.Application.Features.Shared.Payments.CommandHandlers.Mpesa;
+using LS.Application.Features.Shared.Payments.Contracts.Interfaces;
 using LS.Application.Features.Shared.Payments.QueryHandlers;
 using LS.SharedKernel.Features.Shared.Payments.Dtos;
 
@@ -24,7 +25,10 @@ namespace LS.Api.Features.Shared.Payments.Controllers;
 [Route("api/v{version:apiVersion}/shared/payments")]
 [ApiController]
 [Authorize]
-public sealed class PaymentsController(ISender sender, ILogger<PaymentsController> logger) : BaseController
+public sealed class PaymentsController(
+    ISender sender,
+    IWebhookWorkspace webhookWorkspace,
+    ILogger<PaymentsController> logger) : BaseController
 {
     [HttpPost("checkout")]
     [RequirePermission("payments.create")]
@@ -80,7 +84,7 @@ public sealed class PaymentsController(ISender sender, ILogger<PaymentsControlle
     public async Task<IActionResult> StripeWebhook(CancellationToken ct)
     {
         var signatureHeader = Request.Headers["Stripe-Signature"].ToString();
-        
+
         Request.EnableBuffering();
         Request.Body.Position = 0;
         using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
@@ -94,11 +98,16 @@ public sealed class PaymentsController(ISender sender, ILogger<PaymentsControlle
         return HandleResponse(response);
     }
 
-    [HttpPost("mobile-money/stk-callback")]
+    [HttpPost("mobile-money/stk-callback/{workspaceId:guid}")]
     [AllowAnonymous]
     [EnableRateLimiting("ApiPolicy")]
-    public async Task<IActionResult> MpesaStkCallback([FromBody] JsonElement payload, CancellationToken ct)
+    public async Task<IActionResult> MpesaStkCallback(Guid workspaceId, [FromBody] JsonElement payload, CancellationToken ct)
     {
+        if (!await webhookWorkspace.EnterAsync(workspaceId, ct).ConfigureAwait(false))
+        {
+            return NotFound();
+        }
+
         var response = await sender
             .Send(new ProcessMpesaStkCallbackCommand(payload), ct)
             .ConfigureAwait(false);
@@ -106,11 +115,16 @@ public sealed class PaymentsController(ISender sender, ILogger<PaymentsControlle
         return HandleResponse(response);
     }
 
-    [HttpPost("mobile-money/c2b-validation")]
+    [HttpPost("mobile-money/c2b-validation/{workspaceId:guid}")]
     [AllowAnonymous]
     [EnableRateLimiting("ApiPolicy")]
-    public async Task<IActionResult> MpesaC2BValidation([FromBody] JsonElement payload, CancellationToken ct)
+    public async Task<IActionResult> MpesaC2BValidation(Guid workspaceId, [FromBody] JsonElement payload, CancellationToken ct)
     {
+        if (!await webhookWorkspace.EnterAsync(workspaceId, ct).ConfigureAwait(false))
+        {
+            return NotFound();
+        }
+
         var response = await sender
             .Send(new ProcessMpesaC2BValidationCommand(payload), ct)
             .ConfigureAwait(false);
@@ -122,11 +136,16 @@ public sealed class PaymentsController(ISender sender, ILogger<PaymentsControlle
         );
     }
 
-    [HttpPost("mobile-money/c2b-confirmation")]
+    [HttpPost("mobile-money/c2b-confirmation/{workspaceId:guid}")]
     [AllowAnonymous]
     [EnableRateLimiting("ApiPolicy")]
-    public async Task<IActionResult> MpesaC2BConfirmation([FromBody] JsonElement payload, CancellationToken ct)
+    public async Task<IActionResult> MpesaC2BConfirmation(Guid workspaceId, [FromBody] JsonElement payload, CancellationToken ct)
     {
+        if (!await webhookWorkspace.EnterAsync(workspaceId, ct).ConfigureAwait(false))
+        {
+            return NotFound();
+        }
+
         var response = await sender
             .Send(new ProcessMpesaC2BConfirmationCommand(payload), ct)
             .ConfigureAwait(false);
@@ -137,7 +156,7 @@ public sealed class PaymentsController(ISender sender, ILogger<PaymentsControlle
             onError: error =>
             {
                 PaymentLogDefinitions.LogMpesaC2bConfirmationError(logger, error.Code);
-                return Ok(new { ResultCode = "0", ResultDesc = "Accepted" }); 
+                return Ok(new { ResultCode = "0", ResultDesc = "Accepted" });
             });
     }
 
@@ -155,7 +174,7 @@ public sealed class PaymentsController(ISender sender, ILogger<PaymentsControlle
 
     [HttpPost("mobile-money/admin/simulate-c2b")]
     [RequirePermission("payments.admin")]
-    [EnableRateLimiting("ApiPolicy")] 
+    [EnableRateLimiting("ApiPolicy")]
     public async Task<IActionResult> MpesaSimulateC2B([FromBody] SimulateMpesaC2BPaymentCommand command, CancellationToken ct)
     {
         var response = await sender

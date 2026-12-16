@@ -55,7 +55,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -116,7 +115,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -185,7 +183,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -251,7 +248,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -346,7 +342,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -400,7 +395,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -470,6 +464,10 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("ProviderReceipt")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("ProviderReference")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -477,7 +475,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -501,11 +498,15 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerReference")
-                        .IsUnique();
+                    b.HasIndex("ProviderReceipt")
+                        .IsUnique()
+                        .HasFilter("\"ProviderReceipt\" IS NOT NULL");
 
                     b.HasIndex("ProviderReference")
                         .HasFilter("\"ProviderReference\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CustomerReference")
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique()
@@ -551,7 +552,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -673,7 +673,6 @@ namespace LS.Persistence.Features.Shared.DataContext.Migrations.SharedPostgreSql
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 

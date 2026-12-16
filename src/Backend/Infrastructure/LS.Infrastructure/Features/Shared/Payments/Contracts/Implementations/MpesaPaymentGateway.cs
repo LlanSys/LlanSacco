@@ -1,5 +1,6 @@
 using LS.Application.Features.Shared.Payments.Contracts.Interfaces;
 using LS.Domain.Features.Shared.Payments.Entities;
+using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Configuration;
 using LS.Infrastructure.Features.Shared.Payments.Contracts.Implementations.Mpesa;
 using LS.Infrastructure.Logging;
@@ -18,9 +19,18 @@ namespace LS.Infrastructure.Features.Shared.Payments.Contracts.Implementations;
 internal sealed class MpesaPaymentGateway(
     IHttpClientFactory httpClientFactory,
     IOptions<PaymentSettings> options,
+    ICurrentTenantProvider tenantProvider,
     ILogger<MpesaPaymentGateway> logger) : IPaymentGateway, IMpesaC2BService
 {
     private readonly MpesaPaymentSettings _settings = options.Value.Mpesa;
+
+    /// <summary>The current workspace's PayBill; empty, so "not configured", when it has none.</summary>
+    private MpesaWorkspaceSettings PayBill => _settings.ForWorkspace(tenantProvider.TenantId) ?? new MpesaWorkspaceSettings();
+
+    public bool IsPaidToThisWorkspace(string? shortCode) =>
+        !string.IsNullOrWhiteSpace(shortCode)
+        && (string.Equals(shortCode.Trim(), PayBill.DirectPaymentShortCode.Trim(), StringComparison.Ordinal)
+            || string.Equals(shortCode.Trim(), PayBill.ShortCode.Trim(), StringComparison.Ordinal));
 
     public async Task<AppResponse<PaymentInitiationResponse>> InitiateAsync(
         PaymentRecord record,
@@ -44,6 +54,7 @@ internal sealed class MpesaPaymentGateway(
         try
         {
             var accessToken = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+
             if (string.IsNullOrWhiteSpace(accessToken))
             {
                 return AppResponses.Failure<PaymentInitiationResponse>(
@@ -52,26 +63,27 @@ internal sealed class MpesaPaymentGateway(
 
             var timestamp = DateTimeOffset.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
             var password = Convert.ToBase64String(
-                Encoding.UTF8.GetBytes($"{_settings.ShortCode}{_settings.PassKey}{timestamp}"));
+                Encoding.UTF8.GetBytes($"{PayBill.ShortCode}{PayBill.PassKey}{timestamp}"));
 
             var normalizedPhoneNumber = NormalizeMpesaPhone(request.PayerPhoneNumber);
             var accountRef = string.IsNullOrWhiteSpace(record.CustomerReference)
-                ? _settings.AccountReference
+                ? PayBill.AccountReference
                 : record.CustomerReference;
+
             var transactionDesc = string.IsNullOrWhiteSpace(record.Description)
                 ? "Payment"
                 : record.Description;
 
             var providerRequest = new MpesaStkPushRequest(
-                _settings.ShortCode,
+                PayBill.ShortCode,
                 password,
                 timestamp,
                 "CustomerPayBillOnline",
                 decimal.ToInt32(decimal.Round(record.Amount.Amount, 0, MidpointRounding.AwayFromZero)),
                 normalizedPhoneNumber,
-                _settings.ShortCode,
+                PayBill.ShortCode,
                 normalizedPhoneNumber,
-                string.IsNullOrWhiteSpace(_settings.CallbackUrlBase) ? request.CallbackUrl : $"{_settings.CallbackUrlBase.TrimEnd('/')}/api/v1/shared/payments/mobile-money/stk-callback",
+                CallbackUrl("stk-callback"),
                 accountRef.Length > 12 ? accountRef[^12..] : accountRef,
                 transactionDesc.Length > 13 ? transactionDesc[..13] : transactionDesc);
 
@@ -98,6 +110,7 @@ internal sealed class MpesaPaymentGateway(
             using var stream = await response.Content
                 .ReadAsStreamAsync(cancellationToken)
                 .ConfigureAwait(false);
+
             var providerResponse = await JsonSerializer
                 .DeserializeAsync<MpesaStkPushResponse>(stream, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
@@ -141,6 +154,7 @@ internal sealed class MpesaPaymentGateway(
         try
         {
             var accessToken = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+
             if (string.IsNullOrWhiteSpace(accessToken))
             {
                 return AppResponses.Failure<PaymentStatusResponse>(
@@ -149,9 +163,10 @@ internal sealed class MpesaPaymentGateway(
 
             var timestamp = DateTimeOffset.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
             var password = Convert.ToBase64String(
-                Encoding.UTF8.GetBytes($"{_settings.ShortCode}{_settings.PassKey}{timestamp}"));
+                Encoding.UTF8.GetBytes($"{PayBill.ShortCode}{PayBill.PassKey}{timestamp}"));
+
             var providerRequest = new MpesaStkQueryRequest(
-                _settings.ShortCode,
+                PayBill.ShortCode,
                 password,
                 timestamp,
                 paymentReference);
@@ -178,6 +193,7 @@ internal sealed class MpesaPaymentGateway(
             using var stream = await response.Content
                 .ReadAsStreamAsync(cancellationToken)
                 .ConfigureAwait(false);
+
             var providerResponse = await JsonSerializer
                 .DeserializeAsync<MpesaStkQueryResponse>(stream, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
@@ -211,16 +227,17 @@ internal sealed class MpesaPaymentGateway(
         try
         {
             var accessToken = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+
             if (string.IsNullOrWhiteSpace(accessToken))
             {
                 return AppResponses.Failure<string>("M-Pesa authentication failed.");
             }
 
-            var validationUrl = $"{_settings.CallbackUrlBase.TrimEnd('/')}/api/v1/shared/payments/mobile-money/c2b-validation";
-            var confirmationUrl = $"{_settings.CallbackUrlBase.TrimEnd('/')}/api/v1/shared/payments/mobile-money/c2b-confirmation";
+            var validationUrl = CallbackUrl("c2b-validation");
+            var confirmationUrl = CallbackUrl("c2b-confirmation");
 
             var request = new MpesaC2BRegisterUrlRequest(
-                _settings.C2BShortCode,
+                PayBill.DirectPaymentShortCode,
                 "Completed",
                 confirmationUrl,
                 validationUrl);
@@ -259,13 +276,14 @@ internal sealed class MpesaPaymentGateway(
         try
         {
             var accessToken = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+
             if (string.IsNullOrWhiteSpace(accessToken))
             {
                 return AppResponses.Failure<string>("M-Pesa authentication failed.");
             }
 
             var request = new MpesaC2BSimulateRequest(
-                _settings.C2BShortCode,
+                PayBill.DirectPaymentShortCode,
                 "CustomerPayBillOnline",
                 decimal.ToInt32(decimal.Round(amount, 0, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture),
                 NormalizeMpesaPhone(phoneNumber),
@@ -299,7 +317,8 @@ internal sealed class MpesaPaymentGateway(
     {
         using var httpClient = httpClientFactory.CreateClient("Payments.Mpesa.Auth");
         var credentials = Convert.ToBase64String(
-            Encoding.UTF8.GetBytes($"{_settings.ConsumerKey}:{_settings.ConsumerSecret}"));
+            Encoding.UTF8.GetBytes($"{PayBill.ConsumerKey}:{PayBill.ConsumerSecret}"));
+
         httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", credentials);
 
         using var response = await httpClient
@@ -320,6 +339,7 @@ internal sealed class MpesaPaymentGateway(
         using var stream = await response.Content
             .ReadAsStreamAsync(cancellationToken)
             .ConfigureAwait(false);
+
         var providerResponse = await JsonSerializer
             .DeserializeAsync<MpesaAccessTokenResponse>(stream, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
@@ -327,31 +347,41 @@ internal sealed class MpesaPaymentGateway(
         return providerResponse?.AccessToken;
     }
 
+    /// <summary>
+    /// The address M-Pesa reports to. It names the workspace, because M-Pesa sends nothing else that does.
+    /// </summary>
+    private string CallbackUrl(string action) =>
+        $"{_settings.CallbackUrlBase.TrimEnd('/')}/api/v1/shared/payments/mobile-money/{action}/{tenantProvider.TenantId}";
+
     private bool IsConfiguredForInitiation() =>
+        IsConfiguredForStk() &&
+        Uri.TryCreate(_settings.CallbackUrlBase, UriKind.Absolute, out _);
+
+    private bool IsConfiguredForStk() =>
         IsAuthConfigured() &&
-        !string.IsNullOrWhiteSpace(_settings.ShortCode) &&
-        !string.IsNullOrWhiteSpace(_settings.PassKey) &&
+        !string.IsNullOrWhiteSpace(PayBill.ShortCode) &&
+        !string.IsNullOrWhiteSpace(PayBill.PassKey) &&
         !string.IsNullOrWhiteSpace(_settings.StkPushEndpoint);
 
     private bool IsConfiguredForStatus() =>
-        IsConfiguredForInitiation() &&
+        IsConfiguredForStk() &&
         !string.IsNullOrWhiteSpace(_settings.StkQueryEndpoint);
 
     private bool IsAuthConfigured() =>
-        !string.IsNullOrWhiteSpace(_settings.ConsumerKey) &&
-        !string.IsNullOrWhiteSpace(_settings.ConsumerSecret) &&
+        !string.IsNullOrWhiteSpace(PayBill.ConsumerKey) &&
+        !string.IsNullOrWhiteSpace(PayBill.ConsumerSecret) &&
         !string.IsNullOrWhiteSpace(_settings.AuthEndpoint) &&
         !string.IsNullOrWhiteSpace(_settings.BaseUrl);
 
     private bool IsConfiguredForC2BRegistration() =>
         IsAuthConfigured() &&
-        !string.IsNullOrWhiteSpace(_settings.C2BShortCode) &&
+        !string.IsNullOrWhiteSpace(PayBill.DirectPaymentShortCode) &&
         !string.IsNullOrWhiteSpace(_settings.C2BRegisterUrlEndpoint) &&
         !string.IsNullOrWhiteSpace(_settings.CallbackUrlBase);
 
     private bool IsConfiguredForC2BSimulation() =>
         IsAuthConfigured() &&
-        !string.IsNullOrWhiteSpace(_settings.C2BShortCode) &&
+        !string.IsNullOrWhiteSpace(PayBill.DirectPaymentShortCode) &&
         !string.IsNullOrWhiteSpace(_settings.C2BSimulateEndpoint);
 
     private static string NormalizeMpesaPhone(string phoneNumber)

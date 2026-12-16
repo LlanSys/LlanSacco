@@ -60,6 +60,7 @@ internal static partial class LogDefinitions
 
     [LoggerMessage(EventId = 2317, Level = LogLevel.Warning, Message = "Failed to deliver OTP email for {Purpose} to {UserId}: {Message}")]
     public static partial void LogEmailOtpFailedToDeliver(ILogger logger, string purpose, string userId, string message);
+
     [LoggerMessage(EventId = 2317, Level = LogLevel.Error, Message = "Error fetching dashboard summary")]
     public static partial void LogDashboardSummaryFetchFailed(ILogger logger, Exception ex);
 
@@ -103,7 +104,13 @@ internal static partial class LogDefinitions
     [LoggerMessage(EventId = 2329, Level = LogLevel.Information, Message = "M-Pesa STK Callback processed successfully for CheckoutRequestID: {CheckoutRequestId} with ResultCode: {ResultCode}")]
     public static partial void LogMpesaStkCallbackProcessed(ILogger logger, string checkoutRequestId, int resultCode);
 
+    [LoggerMessage(EventId = 2345, Level = LogLevel.Information, Message = "M-Pesa receipt {Receipt} moved to payment {PaymentId}; the separate record {RecordedPaymentId} was removed.")]
+    public static partial void LogMpesaStkReceiptTakenOver(ILogger logger, string receipt, Guid paymentId, Guid recordedPaymentId);
+
     // Mpesa C2B Confirmation
+    [LoggerMessage(EventId = 2346, Level = LogLevel.Warning, Message = "M-Pesa C2B Confirmation {TransId} was paid to a PayBill that is not this workspace's. Not recorded.")]
+    public static partial void LogMpesaC2bWrongPayBill(ILogger logger, string transId);
+
     [LoggerMessage(EventId = 2330, Level = LogLevel.Information, Message = "M-Pesa C2B Confirmation received for TransID: {TransId}, BillRefNumber: {BillRefNumber}")]
     public static partial void LogMpesaC2bConfirmationReceived(ILogger logger, string transId, string billRefNumber);
 

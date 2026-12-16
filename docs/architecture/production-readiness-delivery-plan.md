@@ -74,6 +74,17 @@ Implementation and automated evidence are tracked in the [Phase 1 verification a
 - [ ] Reconcile provider receipts and statements to member postings, control accounts, and settlement bank entries, including fees and approved timing differences. Give Finance an exception queue, safe replay, and evidence of how an exception was resolved. Verify repeat imports, partial settlement, duplicate receipts and controlled reversals. Use provider status queries to recover uncertain transactions and settlement records to prove reconciliation.
 - [ ] Exercise PostgreSQL and the configured messaging transport. Verify sandbox and authorized controlled live scenarios for the routes used at launch. Obtain provider credentials through the approved configuration, verify callback setup and ownership, and reconcile the approved live transactions with Finance. For B2C, prove payout confirmation, retries, and exception handling whenever it is an approved payout rail. [Safaricom Daraja](https://developer.safaricom.co.ke/) · [Transaction Status API](https://developer.safaricom.co.ke/apis/TransactionStatus)
 
+Foundations in place, with nothing posted yet:
+
+- Each workspace has its own PayBill, and provider reports reach the workspace they are about (`IWebhookWorkspace`). The reconciliation worker sweeps every Active workspace.
+- `PaymentRecord.ProviderReceipt` holds M-Pesa's receipt number, which the STK callback (`MpesaReceiptNumber`) and the C2B confirmation (`TransID`) share. It is unique in the database, so the two reports of one payment give one record in either order (`PaymentWorkspaceTests_PostgreSql`).
+
+Still to close before posting:
+
+- M-Pesa callbacks are unsigned: anyone who knows an address can send a false report. Verify each one with the provider before posting.
+- Key posting on the receipt. A payment the reconciliation worker completes has no receipt until a callback or confirmation brings it, because the STK query does not return one.
+- Confirm in Daraja's sandbox that both reports carry the same receipt number. This was read in a copy of Safaricom's documentation, not observed.
+
 ### Phase 4 — Complete automated dividends
 
 - [ ] Implement a tenant-scoped, versioned calculation against approved as-of membership and historical share and savings balances. Capture calculation inputs, rules, eligible dates, rounding, withholding, and totals. Compare per-member allocations and aggregate liabilities with a Finance-approved worked example. Replay the calculation to produce identical results from the same inputs.

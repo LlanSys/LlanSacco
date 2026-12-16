@@ -45,27 +45,48 @@ internal sealed class ProcessPaymentWebhookCommandHandler(
             return AppResponses.Success("Webhook verified, but no customer reference was found.", data);
         }
 
-        var paymentRecord = await sharedUnitOfWork.PaymentRecordRepository
-            .FirstOrDefaultAsync(r => r.CustomerReference == data.CustomerReference, cancellationToken)
-            .ConfigureAwait(false);
+        var status = ReportedStatus(data);
 
-        if (paymentRecord is null)
+        // Read again on each attempt: the reconciliation worker or a repeated webhook may save first.
+        var found = await sharedUnitOfWork.ExecuteInTransactionWithRetryAsync(
+            async () =>
+            {
+                var paymentRecord = await sharedUnitOfWork.PaymentRecordRepository
+                    .FirstOrDefaultAsync(r => r.CustomerReference == data.CustomerReference, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (paymentRecord is null)
+                {
+                    return false;
+                }
+
+                if (status is { } reported && paymentRecord.UpdateStatus(reported, data.PaymentReference))
+                {
+                    await sharedUnitOfWork.PaymentRecordRepository.UpdateAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
+                }
+
+                return true;
+            },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        if (!found)
         {
             return AppResponses.Failure<PaymentWebhookVerificationResponse>(
                 $"Payment record not found for customer reference: {data.CustomerReference}");
         }
 
-        if (string.Equals(data.EventType, "checkout.session.completed", StringComparison.OrdinalIgnoreCase))
-        {
-            paymentRecord.UpdateStatus(PaymentStatus.Success, data.PaymentReference);
-            await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-        }
-        else if (string.Equals(data.EventType, "checkout.session.async_payment_failed", StringComparison.OrdinalIgnoreCase))
-        {
-            paymentRecord.UpdateStatus(PaymentStatus.Failed, data.PaymentReference);
-            await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-        }
-
         return AppResponses.Success("Webhook processed successfully.", data);
     }
+
+    /// <summary>
+    /// The status the event reports, or null when it settles nothing. A completed checkout can still be unpaid: delayed
+    /// payment methods report the outcome later, in one of the async events.
+    /// </summary>
+    private static PaymentStatus? ReportedStatus(PaymentWebhookVerificationResponse data) => data.EventType switch
+    {
+        "checkout.session.completed" when !string.Equals(data.Status, "unpaid", StringComparison.OrdinalIgnoreCase) => PaymentStatus.Success,
+        "checkout.session.async_payment_succeeded" => PaymentStatus.Success,
+        "checkout.session.async_payment_failed" => PaymentStatus.Failed,
+        _ => null
+    };
 }

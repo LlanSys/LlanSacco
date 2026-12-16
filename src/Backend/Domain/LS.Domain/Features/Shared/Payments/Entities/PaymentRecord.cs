@@ -55,12 +55,15 @@ public class PaymentRecord : BaseEntity, IAuditable, ISoftDeletable, IHasDomainE
         Status = status;
     }
 
-    public void UpdateStatus(PaymentStatus status, string? providerReference = null, string? statusMessage = null)
+    /// <summary>
+    /// Moves the payment to <paramref name="status"/>. Returns false, changing nothing, when the payment already has a final
+    /// status, so a repeated or late report neither announces the payment again nor undoes it.
+    /// </summary>
+    public bool UpdateStatus(PaymentStatus status, string? providerReference = null, string? statusMessage = null)
     {
         if (Status == PaymentStatus.Success || Status == PaymentStatus.Failed || Status == PaymentStatus.Cancelled)
         {
-            // Already in a terminal state, ignore updates to ensure strict idempotency
-            return;
+            return false;
         }
 
         Status = status;
@@ -85,6 +88,8 @@ public class PaymentRecord : BaseEntity, IAuditable, ISoftDeletable, IHasDomainE
         {
             RaiseDomainEvent(new PaymentCancelledEvent(Id, CustomerReference, Provider, Amount, StatusMessage ?? "Asynchronous payment was cancelled."));
         }
+
+        return true;
     }
 
     public void SetCheckoutUrl(string? checkoutUrl)

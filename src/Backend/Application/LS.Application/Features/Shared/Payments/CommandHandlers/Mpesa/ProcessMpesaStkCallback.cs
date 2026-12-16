@@ -37,31 +37,41 @@ internal sealed class ProcessMpesaStkCallbackCommandHandler(
                 return AppResponses.Failure<string>("CheckoutRequestID is missing.");
             }
 
-            var paymentRecord = await sharedUnitOfWork.PaymentRecordRepository
-                .FirstOrDefaultAsync(x => x.ProviderReference == checkoutRequestId, cancellationToken)
-                .ConfigureAwait(false);
+            var status = resultCode switch
+            {
+                0 => PaymentStatus.Success,
+                1032 => PaymentStatus.Cancelled,
+                _ => PaymentStatus.Failed
+            };
 
-            if (paymentRecord == null)
+            // Read again on each attempt: the reconciliation worker or a repeated callback may save first.
+            var found = await sharedUnitOfWork.ExecuteInTransactionWithRetryAsync(
+                async () =>
+                {
+                    var paymentRecord = await sharedUnitOfWork.PaymentRecordRepository
+                        .FirstOrDefaultAsync(x => x.ProviderReference == checkoutRequestId, cancellationToken)
+                        .ConfigureAwait(false);
+
+                    if (paymentRecord is null)
+                    {
+                        return false;
+                    }
+
+                    if (paymentRecord.UpdateStatus(status, statusMessage: resultDesc))
+                    {
+                        await sharedUnitOfWork.PaymentRecordRepository.UpdateAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    return true;
+                },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            if (!found)
             {
                 LogDefinitions.LogMpesaStkUnknownCheckoutRequestId(logger, checkoutRequestId);
                 return AppResponses.Failure<string>("Payment record not found.");
             }
 
-            if (resultCode == 0)
-            {
-                paymentRecord.UpdateStatus(PaymentStatus.Success, statusMessage: resultDesc);
-            }
-            else if (resultCode == 1032)
-            {
-                paymentRecord.UpdateStatus(PaymentStatus.Cancelled, statusMessage: resultDesc);
-            }
-            else
-            {
-                paymentRecord.UpdateStatus(PaymentStatus.Failed, statusMessage: resultDesc);
-            }
-
-            await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-            
             LogDefinitions.LogMpesaStkCallbackProcessed(logger, checkoutRequestId, resultCode);
 
             return AppResponses.Success("STK callback processed successfully.");

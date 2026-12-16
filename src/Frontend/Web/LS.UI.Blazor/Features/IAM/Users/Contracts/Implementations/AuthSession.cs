@@ -1,4 +1,5 @@
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.IAM.Users;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using LS.UI.Blazor.Features.Shared.Messaging;
 using LS.UI.Blazor.Logging;
@@ -42,7 +43,7 @@ internal sealed class AuthSession(IAuthService authService, ITokenStorage storag
 
     public string? LastError { get; private set; }
 
-    public bool HasFullAccess => IsInRole("System Administrator");
+    public bool HasFullAccess => IsInRole(RoleAccessRules.TenantAdministratorRole) || IsInRole(RoleAccessRules.BootstrapRole);
 
     public bool MfaEnrollmentRequired => CurrentUser?.MfaEnrollmentRequired == true;
 

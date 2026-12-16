@@ -1,5 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Domain.Features.ControlPlane.Contracts;
+using LS.Domain.Features.ControlPlane.Modules.Contracts.Repositories;
 using LS.Domain.Features.ControlPlane.Tenants.Contracts.Repositories;
 using LS.Domain.Features.ControlPlane.Tenants.Entities;
 using LS.Domain.Features.ControlPlane.Tenants.Enums;
@@ -8,6 +9,7 @@ using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.Persistence.Common.Interceptors;
 using LS.Persistence.Features.ControlPlane;
 using LS.Persistence.Features.ControlPlane.DataContext;
+using LS.Persistence.Features.ControlPlane.Modules.Repositories;
 using LS.Persistence.Features.ControlPlane.Tenants.Repositories;
 using LS.Persistence.Features.Shared.DataContext;
 using Microsoft.EntityFrameworkCore;
@@ -58,6 +60,9 @@ public class TenantConnectionResolverIntegrationTests
 
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IDeploymentStampRepository, DeploymentStampRepository>();
+        services.AddScoped<IModuleDefinitionRepository, ModuleDefinitionRepository>();
+        services.AddScoped<IModuleCatalogueRepository, ModuleCatalogueRepository>();
+        services.AddScoped<IModuleFeatureFlagRepository, ModuleFeatureFlagRepository>();
         // Add fake impersonation repo just to satisfy UnitOfWork
         var impersonationMock = NSubstitute.Substitute.For<LS.Domain.Features.ControlPlane.Auditing.Contracts.Repositories.IImpersonationRecordRepository>();
         services.AddScoped(_ => impersonationMock);

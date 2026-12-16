@@ -49,12 +49,52 @@ public sealed class TenantScopedRoleTests : IAsyncDisposable
         await provisioner.EnsureDefaultRolesAsync(TenantB, "role-test", CancellationToken.None);
         await provisioner.EnsureDefaultRolesAsync(TenantA, "role-test", CancellationToken.None);
 
-        var expected = Enum.GetValues<SystemRoles>().Length;
+        // Tenant Administrator comes from its template, not from the job-role list.
+        var expected = Enum.GetValues<SystemRoles>().Length + 1;
         await using var scope = Scope(TenantA);
         var iam = scope.ServiceProvider.GetRequiredService<IamDBContext>();
         Assert.Equal(expected, await iam.Roles.CountAsync());
         Assert.All(await iam.Roles.ToListAsync(), role => Assert.Equal(TenantA, role.TenantId));
         Assert.Equal(expected * 2, await iam.Roles.IgnoreQueryFilters().CountAsync());
+    }
+
+    [Fact]
+    public async Task The_tenant_administrator_role_holds_every_workspace_permission_and_gains_new_ones()
+    {
+        var provisioner = _provider.GetRequiredService<TenantRoleProvisioner>();
+        await AddPermissionAsync(TenantA, "members", "view", "membership");
+        await AddPermissionAsync(TenantA, "library", "view", module: null);
+        await AddPermissionAsync(TenantA, "control_plane", "view_tenants", module: null);
+        await provisioner.EnsureDefaultRolesAsync(TenantA, "role-test", CancellationToken.None);
+        await provisioner.EnsureDefaultRolesAsync(TenantB, "role-test", CancellationToken.None);
+
+        // Built-in permissions belong to every workspace; one that a workspace added stays its own.
+        Assert.Equal(["library.view", "members.view"], await AdministratorPermissionsAsync(TenantA));
+        Assert.Equal(["members.view"], await AdministratorPermissionsAsync(TenantB));
+
+        await AddPermissionAsync(TenantA, "members", "approve", "membership");
+        await provisioner.EnsureDefaultRolesAsync(TenantB, "role-test", CancellationToken.None);
+
+        Assert.Equal(["members.approve", "members.view"], await AdministratorPermissionsAsync(TenantB));
+    }
+
+    private async Task AddPermissionAsync(Guid tenant, string resource, string action, string? module)
+    {
+        await using var scope = Scope(tenant);
+        var iam = scope.ServiceProvider.GetRequiredService<IamDBContext>();
+        var permission = LS.Domain.Features.IAM.Permissions.Entities.Permission.Create(null, "Test", resource, action, "Test", "role-test");
+        permission.SetModule(module);
+        iam.Permissions.Add(permission);
+        await iam.SaveChangesAsync();
+    }
+
+    private async Task<string[]> AdministratorPermissionsAsync(Guid tenant)
+    {
+        await using var scope = Scope(tenant);
+        var iam = scope.ServiceProvider.GetRequiredService<IamDBContext>();
+        var role = await iam.Roles.SingleAsync(item => item.Name == "Tenant Administrator");
+        Assert.Equal("iam-administrator", role.TemplateKey);
+        return await iam.RoleClaims.Where(claim => claim.RoleId == role.Id).Select(claim => claim.ClaimValue!).OrderBy(key => key).ToArrayAsync();
     }
 
     [Fact]

@@ -1,9 +1,11 @@
 using LS.Persistence.Features.Shared.Migrations.Generators;
 using LS.Domain.Features.ControlPlane.Auditing.Contracts.Repositories;
 using LS.Domain.Features.ControlPlane.Contracts;
+using LS.Domain.Features.ControlPlane.Modules.Contracts.Repositories;
 using LS.Domain.Features.ControlPlane.Tenants.Contracts.Repositories;
 using LS.Persistence.Features.ControlPlane.Auditing.Repositories;
 using LS.Persistence.Features.ControlPlane.DataContext;
+using LS.Persistence.Features.ControlPlane.Modules.Repositories;
 using LS.Persistence.Features.ControlPlane.Tenants.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -49,6 +51,9 @@ public static class ControlPlanePersistenceDI
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IDeploymentStampRepository, DeploymentStampRepository>();
         services.AddScoped<IImpersonationRecordRepository, ImpersonationRecordRepository>();
+        services.AddScoped<IModuleDefinitionRepository, ModuleDefinitionRepository>();
+        services.AddScoped<IModuleCatalogueRepository, ModuleCatalogueRepository>();
+        services.AddScoped<IModuleFeatureFlagRepository, ModuleFeatureFlagRepository>();
         services.AddScoped<IControlPlaneUnitOfWork, ControlPlaneUnitOfWork>();
 
         return services;

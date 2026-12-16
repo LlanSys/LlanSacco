@@ -1,4 +1,5 @@
 using LS.Application.Features.IAM.Users.Commands;
+using LS.Infrastructure.Features.IAM.Authorization;
 using LS.Infrastructure.Logging;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
@@ -19,6 +20,11 @@ internal sealed class CreateRole(RoleManager<AppRole> roleManager, ILogger<Creat
             if (string.IsNullOrWhiteSpace(roleName))
             {
                 return AppResponses.Failure<AdminRoleListResponse>("Role name is required.");
+            }
+
+            if (IamDelegation.IsProtectedRole(roleName))
+            {
+                return AppResponses.Failure<AdminRoleListResponse>(AppError.Forbidden(DelegationMessages.AdministratorRoleChange));
             }
 
             if (await roleManager.RoleExistsAsync(roleName).ConfigureAwait(false))

@@ -8,19 +8,18 @@ using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.Infrastructure.Features.IAM.Provisioning;
 using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using LS.SharedKernel.Dtos.Common;
-using LS.SharedKernel.Extensions;
+using LS.SharedKernel.Features.IAM.Users;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using SystemRoles = LS.Domain.Features.IAM.Users.Enums.Roles;
 
 namespace LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers;
 
 /// <summary>
 /// A platform operator invites a tenant's administrator. Everything identity-related runs in the target tenant's own
 /// scope, so tenant ownership and the identity write boundary apply to that tenant. The account gets the tenant's
-/// own System Administrator role and a one-time set-password link on the tenant's UI; the existing password-change
+/// own Tenant Administrator role and a one-time set-password link on the tenant's UI; the existing password-change
 /// and MFA-enrolment gates hold it until both are done. Inviting again re-issues the link while the account is not
 /// yet active.
 /// </summary>
@@ -67,7 +66,7 @@ internal sealed class InviteTenantAdministratorCommandHandler(
                 "IAM provisioning is not configured. Set EmailSettings:ClientBaseUrl so activation links can be sent."));
         }
 
-        var adminRole = SystemRoles.SysAdmin.ToDisplayString();
+        var adminRole = RoleAccessRules.TenantAdministratorRole;
         var email = request.Email.Trim();
         AppUser? user = null;
         var created = false;
@@ -87,7 +86,7 @@ internal sealed class InviteTenantAdministratorCommandHandler(
                 }
 
                 // A deactivated account was switched off deliberately. Inviting must not quietly bring it back as the
-                // tenant's System Administrator; it has to be reactivated in the tenant first.
+                // tenant's administrator; it has to be reactivated in the tenant first.
                 if (user is { DeactivatedAt: not null })
                 {
                     return AppResponses.Failure<bool>(AppError.Conflict(

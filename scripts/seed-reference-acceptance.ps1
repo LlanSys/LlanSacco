@@ -26,7 +26,7 @@
       - PowerShell 7+.
       - The API running in Development (default http://localhost:8090) with
         PostgreSQL, messaging and migrations applied, and the development
-        identity seed enabled (admin sysadmin@llansacco.local, "System Administrator").
+        identity seed enabled (admin sysadmin@llansacco.local, "Tenant Administrator").
       - The admin password (pass as SecureString; it is never printed or stored).
       - If the admin has TOTP enabled, a current 6-digit code (-AdminTotpCode or prompt).
         If MFA enrollment is enforced and the admin has NOT enrolled, every admin

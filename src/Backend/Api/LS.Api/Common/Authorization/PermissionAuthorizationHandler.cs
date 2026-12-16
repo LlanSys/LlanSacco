@@ -1,5 +1,6 @@
 using LS.Infrastructure.Configuration;
 using LS.SharedKernel.Features.ControlPlane;
+using LS.SharedKernel.Features.IAM.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -27,7 +28,7 @@ internal sealed class PermissionAuthorizationHandler(IOptions<OrgSettings> orgSe
             return Task.CompletedTask;
         }
 
-        if (context.User.IsInRole(PermissionAuthorizationConstants.SystemAdministratorRole)
+        if (RoleAccessRules.HasFullWorkspaceAccess(context.User)
             || context.User.Claims.Any(claim =>
                 string.Equals(claim.Type, PermissionAuthorizationConstants.ClaimType, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(claim.Value, requirement.Permission, StringComparison.OrdinalIgnoreCase)))

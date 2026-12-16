@@ -1,3 +1,4 @@
+using LS.SharedKernel.Features.IAM.Users;
 using Microsoft.AspNetCore.Authorization;
 
 namespace LS.UI.Blazor.Components.Security;
@@ -28,7 +29,7 @@ public static class SaccoOperationPolicies
                 permission,
                 policy => policy
                     .RequireAuthenticatedUser()
-                    .RequireAssertion(context => context.User.IsInRole("System Administrator")
+                    .RequireAssertion(context => RoleAccessRules.HasFullWorkspaceAccess(context.User)
                         || context.User.Claims.Any(claim =>
                             string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
                             && string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase))));

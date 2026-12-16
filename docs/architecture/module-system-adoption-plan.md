@@ -164,7 +164,7 @@ Done:
 - The `Roles` values `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`. New workspaces get these four roles, without permissions like the others. Existing workspaces do not get them yet.
 - `Member` replaces the `Customer (Member)` role, which portal access gives to members (migration `ReplaceCustomerRoleWithMember`):
   - People who hold the old role keep it under the new name. Permissions an administrator had added to it are removed, because they are staff permissions.
-  - A workspace's own role named Member becomes `Member (custom)` and keeps its people and permissions. If it has no permissions and there is no Customer role, it stays as the Member role.
+  - A workspace's own role named Member that has permissions, or stands beside a Customer role, stops the upgrade with a message naming the workspace: someone renames or deletes it first (decided 2026-12-16; no "(custom)" copies). Without permissions and without a Customer role, it stays as the Member role.
   - The role cannot be renamed, deleted or given permissions. Applying a role template (phase 5) must refuse it too.
   - What members can do is limited to the `[MemberSelfService]` actions, all about guarantees. Each finds the signed-in member through `ICurrentMemberResolver`, and tests check that another member's records are refused.
 - The dependency check, as `ContextDependencyTests.Product_Modules_Depend_Only_On_The_Modules_They_Declare`. The backend matches the table.
@@ -203,6 +203,27 @@ Original scope:
 - Check the code dependencies between product areas against the table, and record any mismatch.
 
 ### Phase 3: policy, without enforcement
+As built:
+- `EffectiveModulePolicy` decides what a workspace may use: assigned, active, not expired, every dependency available, not switched off by a flag, and the workspace active.
+- `ModulePolicyObserver` logs the warning `ModuleAccessWouldBeRefused` with the endpoint, permission, reason, workspace and user. It never changes the answer.
+- `AssignModulesToExistingWorkspaces` gives every existing workspace every module. It switches inactive and expired assignments back on, because today they do not restrict anything. An end date still to come stays, so **operators should check assignments with an end date before phase 4**.
+- `MoveAdministratorsToTenantAdministrator` creates Tenant Administrator in each workspace with every workspace permission, moves the System Administrators to it, and links the job roles to their templates by name. Linked roles have `TemplateVersion` 0: never applied, no permission added. A workspace's own role already called "Tenant Administrator" stops the upgrade with a message naming the workspace, before anything changes, because taking it over would give its people full access.
+- Until phase 4, Tenant Administrator also passes permission checks by name, like System Administrator.
+- Each menu now requires its real module. A menu an administrator had changed keeps their choice.
+- `ShowcaseSettings` is gone (D5): Showcase follows the workspace's modules.
+- The API required four `tenant-settings.*` permissions that were never seeded, which the System Administrator bypass hid. They are seeded now, under `core`.
+- Adding or removing a workspace's module is now saved. The handlers loaded the workspace untracked, so the Control Panel reported success and nothing changed. Adding an expired module renews it.
+- Brought forward from phase 5, so that no new System Administrators appear after the migration: the administrator invitation, `TenantRoleProvisioner` and the development seed all use Tenant Administrator, and both administrator roles always need MFA.
+
+The log does not cover:
+- endpoints without `[RequirePermission]`: two guarantor actions, one loan application action, and some IAM and payment endpoints. Phase 4's `[RequireModule]` must cover them;
+- permissions administrators created themselves, which the policy counts as `iam`.
+
+Fix in phase 4: permissions and menus are seeded only under the first workspace, and their query filter hides them from every other one. Other workspaces therefore have no menus, and their administrators cannot grant built-in permissions. Navigation and the access catalogue should come from the module catalogue.
+
+**First item of phase 4: menus and pages follow the user's permissions.** Signed in as a Teller with the template's permissions, the sidebar shows Accounting, HR, Loans and Membership, whose menus name no permission, and hides Banking, where the Teller desk is, because that menu asks for `banking-products.view`. The API refuses what the role lacks, so nothing is exposed, but the menus mislead. A section should appear when the user can open at least one page in it, and each page should name the permission it needs (about 25 pages have only `[Authorize]`).
+
+Original scope:
 - Port `IEffectiveModulePolicy`, `EffectiveModuleAccess` and `EffectiveModulePolicy` unchanged. Expiry and dependency resolution come with them.
 - Make `TenantModuleResolver` wrap the policy, as in the template.
 - Data migration for existing workspaces, as decided in D1 and D2:
@@ -221,7 +242,7 @@ Original scope:
 ### Phase 5: workspace provisioning and administrator access
 - Port `TenantWorkspaceProvisioner`, `IWorkspaceAdministratorAccess`, `WorkspaceAdministratorAccess` and `WorkspaceAdministratorAccessWorker`, together with `RoleAccessRules`.
 - New workspaces get the essential modules and the Tenant Administrator role.
-- `InviteTenantAdministratorCommandHandler` assigns Tenant Administrator instead of System Administrator.
+- `InviteTenantAdministratorCommandHandler` assigns Tenant Administrator instead of System Administrator (done in phase 3).
 - Provisioning applies the SACCO role templates of the enabled modules. Enabling a module applies its templates.
 - `TenantRoleProvisioner` stops creating 17 empty roles. Roles come from templates; existing roles are linked to them by name (D6).
 - Port the IAM "apply role template" endpoint and `RoleTemplateDialog`. Show workspace administrators when a newer template version is available.

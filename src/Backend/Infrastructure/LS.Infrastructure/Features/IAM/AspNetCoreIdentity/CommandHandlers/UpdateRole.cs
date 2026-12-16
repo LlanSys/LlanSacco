@@ -30,13 +30,12 @@ internal sealed class UpdateRole(RoleManager<AppRole> roleManager, ILogger<Updat
                 return AppResponses.Failure<AdminRoleListResponse>("Role name is required.");
             }
 
-            // System Administrator's full access is tied to its name, so that role keeps it and no other role takes it.
+            // Full access is tied to the administrator roles' names, so they keep them and no other role takes them.
             var renaming = !string.Equals(role.Name, name, StringComparison.OrdinalIgnoreCase);
 
             if (renaming && (IamDelegation.IsProtectedRole(role.Name) || IamDelegation.IsProtectedRole(name)))
             {
-                return AppResponses.Failure<AdminRoleListResponse>(AppError.Forbidden(
-                    $"The {IamDelegation.ProtectedRole} role can't be renamed, and no other role can take its name."));
+                return AppResponses.Failure<AdminRoleListResponse>(AppError.Forbidden(DelegationMessages.AdministratorRoleChange));
             }
 
             if (IamDelegation.IsMemberRole(role.Name) || IamDelegation.IsMemberRole(name))

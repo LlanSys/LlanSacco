@@ -12,6 +12,7 @@ namespace LS.Tests.Integration;
 public sealed class KeyNormalizationMigrationTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>
 {
     private const string Before = "_NumberTenantCustomerReferences";
+    private const string UnderTest = "_NormalizeTenantKeys";
     private readonly string _connection = new NpgsqlConnectionStringBuilder(fixture.GetConnectionString())
     {
         Database = $"key_case_{Guid.CreateVersion7():N}"
@@ -27,7 +28,8 @@ public sealed class KeyNormalizationMigrationTests_PostgreSql(PostgreSqlDbFixtur
         await InsertModuleAsync(db, tenantId, "Loans", active: true);
         await InsertModuleAsync(db, tenantId, " Payroll ", active: false);
 
-        await db.Database.MigrateAsync();
+        // Stop at the migration under test: a later one assigns every module to each existing workspace.
+        await MigrateToAsync(db, UnderTest);
 
         // Read the stored text itself: the entity setters would hide a row the migration missed.
         Assert.Equal(["jamii-demo|jamii.example.com"], await StoredAsync(db,

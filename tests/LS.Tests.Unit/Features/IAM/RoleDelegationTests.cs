@@ -194,6 +194,33 @@ public sealed class RoleDelegationTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TenantAdministratorIsProtectedLikeSystemAdministrator()
+    {
+        const string Administrator = LS.SharedKernel.Features.IAM.Users.RoleAccessRules.TenantAdministratorRole;
+        var iam = _scope.ServiceProvider.GetRequiredService<IamDBContext>();
+        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, Administrator)], "test"));
+        var create = await new CreateRole(RoleManager, NullLogger<CreateRole>.Instance)
+            .Handle(new CreateRoleCommand(new CreateRoleRequest(Administrator, null), "test-actor"), CancellationToken.None);
+        Assert.False(create.IsSuccess);
+
+        var role = await AddRoleAsync(Administrator);
+        Assert.False(await Delegation.CanChangeRolesAsync([], [Administrator], CancellationToken.None));
+        Assert.False(await Delegation.CanChangeRolesAsync([Administrator], [], CancellationToken.None));
+        Assert.False((await new UpdateRole(RoleManager, NullLogger<UpdateRole>.Instance).Handle(
+            new UpdateRoleCommand(role.Id, new UpdateRoleRequest("Administrators", null), "test-actor"), CancellationToken.None)).IsSuccess);
+        Assert.False((await new DeleteRole(RoleManager, iam, NullLogger<DeleteRole>.Instance)
+            .Handle(new DeleteRoleCommand(role.Id, "test-actor"), CancellationToken.None)).IsSuccess);
+
+        var permissions = await new UpdateRolePermissions(RoleManager, iam, Delegation, NullLogger<UpdateRolePermissions>.Instance).Handle(
+            new UpdateRolePermissionsCommand(role.Id, new UpdateRolePermissionsRequest([]), "test-actor"), CancellationToken.None);
+        Assert.Equal(DelegationMessages.AdministratorRolePermissions, permissions.Error?.Message);
+
+        // They can still hand out any workspace permission, as a System Administrator could, but no platform one.
+        Assert.True(Delegation.CanDelegate(["members.view"]));
+        Assert.False(Delegation.CanDelegate([PlatformPermissions.ViewTenants]));
+    }
+
+    [Fact]
     public async Task TheMemberRoleNeverGetsPermissionsAndCannotBeChangedOrDeleted()
     {
         var member = await AddRoleAsync(IamDelegation.MemberRole);

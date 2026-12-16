@@ -133,9 +133,7 @@ internal sealed class ExchangeSsoCode(
 
     private bool IsMfaEnrollmentRequired(IEnumerable<string> roles)
     {
-        var settings = mfaSettings.Value;
-        return settings.Enabled && settings.EnforceEnrollment
-            && roles.Any(role => settings.RequiredRoles.Contains(role, StringComparer.OrdinalIgnoreCase));
+        return mfaSettings.Value.AppliesTo(roles);
     }
 
     private static AppUserResponse ToUserResponse(AppUser user, IEnumerable<string> roles, bool twoFactorEnabled)

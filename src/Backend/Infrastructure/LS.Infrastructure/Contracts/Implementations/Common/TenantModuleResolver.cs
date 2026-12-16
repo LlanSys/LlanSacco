@@ -1,60 +1,33 @@
-using System;
-using LS.Domain.Shared;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using LS.Domain.Features.ControlPlane.Contracts;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Domain.Shared.Contracts.Common;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using LS.Infrastructure.Configuration;
 
 namespace LS.Infrastructure.Contracts.Implementations.Common;
 
+/// <summary>The modules the current workspace can use now: assigned, not expired, and with everything they depend on.</summary>
 internal sealed class TenantModuleResolver(
     ICurrentTenantProvider tenantProvider,
-    IServiceProvider serviceProvider,
-    Microsoft.Extensions.Options.IOptions<LS.Infrastructure.Configuration.ShowcaseSettings> showcaseSettings) : ITenantModuleResolver
+    IEffectiveModulePolicy policy) : ITenantModuleResolver
 {
-    private readonly ICurrentTenantProvider _tenantProvider = tenantProvider;
-    private readonly IServiceProvider _serviceProvider = serviceProvider;
-    private readonly ShowcaseSettings _showcaseSettings = showcaseSettings.Value;
-
     public async Task<IReadOnlyList<string>> GetEnabledModulesAsync(CancellationToken cancellationToken = default)
     {
-        var globalModules = new List<string>();
-        if (_showcaseSettings.EnableGlobalShowcase)
+        if (!HasTenant())
         {
-            globalModules.Add(ModuleKeys.Normalize("Showcase"));
+            return [];
         }
 
-        Guid tenantId;
+        var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
+        return [.. access.Modules];
+    }
+
+    private bool HasTenant()
+    {
         try
         {
-            tenantId = _tenantProvider.TenantId;
+            return tenantProvider.TenantId != Guid.Empty;
         }
         catch (InvalidOperationException)
         {
-            return globalModules;
+            return false;
         }
-
-        if (tenantId == Guid.Empty)
-        {
-            return globalModules;
-        }
-
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var unitOfWork = scope.ServiceProvider.GetRequiredService<IControlPlaneUnitOfWork>();
-
-        var modules = await unitOfWork.TenantRepository.FindAll()
-            .Where(t => t.Id == tenantId)
-            .SelectMany(t => t.Modules)
-            .Where(m => m.IsActive)
-            .Select(m => m.ModuleKey)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        return modules.Concat(globalModules).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 }

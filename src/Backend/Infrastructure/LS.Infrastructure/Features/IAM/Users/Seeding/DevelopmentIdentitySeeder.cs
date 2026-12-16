@@ -1,11 +1,10 @@
 using System.Security.Claims;
 using LS.SharedKernel.Features.ControlPlane;
 using LS.Domain.Features.IAM.Users.Entities;
-using LS.Domain.Features.IAM.Users.Enums;
 using LS.Infrastructure.Configuration;
 using LS.Infrastructure.Features.IAM.Provisioning;
 using LS.Infrastructure.Logging;
-using LS.SharedKernel.Extensions;
+using LS.SharedKernel.Features.IAM.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -253,7 +252,7 @@ internal sealed class DevelopmentIdentitySeeder(
 
     private async Task EnsureAdminRoleAsync(AppUser user)
     {
-        var adminRole = Roles.SysAdmin.ToDisplayString();
+        var adminRole = RoleAccessRules.TenantAdministratorRole;
 
         if (await userManager.IsInRoleAsync(user, adminRole).ConfigureAwait(false))
         {

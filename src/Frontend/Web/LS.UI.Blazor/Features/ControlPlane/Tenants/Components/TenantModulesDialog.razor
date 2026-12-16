@@ -1,3 +1,4 @@
+@using LS.SharedKernel.Features.ControlPlane.Modules
 @inject ITenantService TenantService
 @inject ISnackbar Snackbar
 
@@ -31,14 +32,10 @@
                                Label="Module"
                                Variant="Variant.Outlined"
                                Disabled="_isBusy">
-                        <MudSelectItem T="string"
-                                       Value="@("IAM")">IAM</MudSelectItem>
-                        <MudSelectItem T="string"
-                                       Value="@("HR")">HR</MudSelectItem>
-                        <MudSelectItem T="string"
-                                       Value="@("Banking")">Banking</MudSelectItem>
-                        <MudSelectItem T="string"
-                                       Value="@("Shared")">Shared</MudSelectItem>
+                        @foreach (var module in DeployedModuleManifest.Modules.Order(StringComparer.Ordinal))
+                        {
+                            <MudSelectItem T="string" Value="@module">@module</MudSelectItem>
+                        }
                     </MudSelect>
                     <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"

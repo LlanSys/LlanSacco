@@ -84,7 +84,10 @@ public sealed class ModuleDataModelTests_PostgreSql(PostgreSqlDbFixture fixture)
 
         Assert.True(permissionsBefore > 0);
         Assert.Equal(permissionsBefore, await CountAsync(db, "SELECT COUNT(*)::int AS \"Value\" FROM \"Permissions\" WHERE \"ModuleKey\" IS NULL"));
-        var role = await db.Roles.SingleAsync(row => row.Id == roleId);
+        // Read only the columns this migration added: the current model has later ones this schema lacks.
+        var role = await db.Roles.Where(row => row.Id == roleId)
+            .Select(row => new { row.ModuleKey, row.TemplateKey, row.TemplateVersion })
+            .SingleAsync();
         Assert.Null(role.ModuleKey);
         Assert.Null(role.TemplateKey);
         Assert.Equal(0, role.TemplateVersion);

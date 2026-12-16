@@ -8,7 +8,8 @@ using LS.Persistence.Features.IAM.Permissions.Seeds;
 namespace LS.Persistence.Features.ControlPlane.EntityConfigurations;
 
 /// <summary>
-/// The pages and permissions each module provides, taken from the menu and permission seeds so they cannot drift apart.
+/// The pages, permissions and role templates each module provides. Pages and permissions come from the menu and permission
+/// seeds, so they cannot drift apart; the SACCO job roles come from <see cref="RoleTemplateSeed"/>.
 /// Control Panel pages and <c>control_plane.*</c> permissions belong to the platform, not to a module, and are left out.
 /// </summary>
 internal static class ModuleCatalogueSeed
@@ -28,6 +29,7 @@ internal static class ModuleCatalogueSeed
             [
                 .. menus.Select(menu => ToEntry(menu, menu.ParentId is { } parent ? keys[parent] : null)),
                 .. permissions,
+                .. RoleTemplateSeed.Items,
                 new ModuleCatalogueEntry
                 {
                     Id = Guid.Parse("01a27b72-0e2f-7af9-a13b-0fee85f3cadb"),

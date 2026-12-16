@@ -22,6 +22,7 @@ internal sealed class ModuleCatalogueEntryConfiguration : IEntityTypeConfigurati
         builder.Property(entry => entry.Placement).HasMaxLength(40);
         builder.Property(entry => entry.FeatureFlag).HasMaxLength(120);
         builder.PrimitiveCollection(entry => entry.PermissionKeys).IsRequired();
+        builder.PrimitiveCollection(entry => entry.OptionalPermissionKeys).IsRequired();
         builder.PrimitiveCollection(entry => entry.RoleNames).IsRequired();
 
         builder.Property(entry => entry.CreatedBy).HasMaxLength(128).IsRequired();

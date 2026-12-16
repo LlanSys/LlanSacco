@@ -1,6 +1,8 @@
 using LS.Domain.Shared.Contracts.Common;
+using LS.Domain.Shared.Entities;
 using LS.Persistence.Features.Shared.DataContext;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -31,24 +33,37 @@ public class MigrationCoverageGuardrailTests
     [MemberData(nameof(ProviderContexts))]
     public void ProviderContext_ShouldNotHavePendingModelChanges(Type contextType)
     {
-        var services = new ServiceCollection();
-
-        typeof(MigrationCoverageGuardrailTests)
-            .GetMethod(nameof(AddContext), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .MakeGenericMethod(contextType)
-            .Invoke(null, [services]);
-
-        services.AddScoped<ICurrentTenantProvider, DummyTenantProvider>();
-        services.AddScoped<ICurrentActorProvider, DummyActorProvider>();
-        services.AddLogging();
-
-        using var provider = services.BuildServiceProvider();
+        using var provider = BuildProvider(contextType);
         using var scope = provider.CreateScope();
         var context = (DbContext)scope.ServiceProvider.GetRequiredService(contextType);
 
         Assert.False(
             context.Database.HasPendingModelChanges(),
             $"The model for {contextType.Name} has changed since its last migration. Add a migration for every supported provider.");
+    }
+
+    /// <summary>
+    /// PostgreSQL does not fill a bytea row version. Unless EF is told the application writes it, the stamped value is
+    /// dropped and concurrent edits overwrite each other.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ProviderContexts))]
+    public void ProviderContext_ShouldWriteItsOwnRowVersions(Type contextType)
+    {
+        using var provider = BuildProvider(contextType);
+        using var scope = provider.CreateScope();
+        var context = (DbContext)scope.ServiceProvider.GetRequiredService(contextType);
+
+        var rowVersions = context.Model.GetEntityTypes()
+            .Where(entity => entity.ClrType.Assembly == typeof(BaseEntity).Assembly)
+            .Select(entity => entity.FindProperty(nameof(BaseEntity.RowVersion)))
+            .OfType<IProperty>()
+            .ToList();
+
+        Assert.NotEmpty(rowVersions);
+        Assert.Empty(rowVersions
+            .Where(property => !property.IsConcurrencyToken || property.ValueGenerated != ValueGenerated.Never)
+            .Select(property => property.DeclaringType.DisplayName()));
     }
 
     [Fact]
@@ -76,6 +91,21 @@ public class MigrationCoverageGuardrailTests
 
         Assert.Equal(listed.Count, listed.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(ContextNames(PostgreSqlSuffix), listed.Order(StringComparer.Ordinal).ToList());
+    }
+
+    private static ServiceProvider BuildProvider(Type contextType)
+    {
+        var services = new ServiceCollection();
+
+        typeof(MigrationCoverageGuardrailTests)
+            .GetMethod(nameof(AddContext), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .MakeGenericMethod(contextType)
+            .Invoke(null, [services]);
+
+        services.AddScoped<ICurrentTenantProvider, DummyTenantProvider>();
+        services.AddScoped<ICurrentActorProvider, DummyActorProvider>();
+        services.AddLogging();
+        return services.BuildServiceProvider();
     }
 
     private static void AddContext<TContext>(IServiceCollection services) where TContext : DbContext

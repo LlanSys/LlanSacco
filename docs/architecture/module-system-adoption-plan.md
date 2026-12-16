@@ -149,7 +149,7 @@ Each phase is one pull request that leaves `main` working. Phases 1–3 change n
   - `Permission.ModuleKey` is nullable and has no default. The template defaults it to `iam`, which would mislabel every permission until phase 2, and `control_plane.*` permissions have no module at all.
   - The three Control Plane tables start empty. Phase 2 seeds them.
   - `NavigationOverrides` is unique per workspace and page among rows that are not deleted, so a removed override can be added again.
-  - The `RowVersion` columns have an empty default, because PostgreSQL does not fill them.
+  - The `RowVersion` columns have an empty default so rows can be inserted. The application writes the row version on every save; the default alone does not detect conflicts.
   - Repositories for these tables come with the first phase that uses them.
 - Write new LlanSacco PostgreSQL migrations for these. Do not copy the template's migrations: the starting schemas differ.
 - Put new migrations in one folder per context. Today IAM and CheckOff migrations are split across two folders. Note this in the PR, without moving the old ones.

@@ -109,6 +109,7 @@ public class IamDBContext : IdentityDbContext<AppUser, AppRole, string>, ITenant
             }
 
             DBContextHelper.UpdateAuditAndSoftDelete(ChangeTracker, _actorProvider?.ActorId ?? ICurrentActorProvider.SystemActor, CurrentTenantId);
+            DBContextHelper.StampPostgreSqlConcurrency(this);
 
             var result = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 

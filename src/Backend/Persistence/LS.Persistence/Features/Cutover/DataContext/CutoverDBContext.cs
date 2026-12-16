@@ -86,9 +86,7 @@ public class CutoverDBContext : DbContext, ITenantFilteredDBContext, IDomainEven
             }
 
             DBContextHelper.UpdateAuditAndSoftDelete(ChangeTracker, _actorProvider?.ActorId ?? ICurrentActorProvider.SystemActor, CurrentTenantId);
-            if (Database.IsNpgsql())
-                foreach (var entry in ChangeTracker.Entries<BaseEntity>().Where(e => e.State is EntityState.Added or EntityState.Modified))
-                    entry.Entity.RowVersion = Guid.CreateVersion7().ToByteArray();
+            DBContextHelper.StampPostgreSqlConcurrency(this);
             var result = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             _collectedDomainEvents ??= [];
             _collectedDomainEvents.AddRange(domainEvents);

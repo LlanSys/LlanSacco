@@ -141,6 +141,21 @@ public sealed class Phase4ResponseContractTests
         Assert.Equal(["Provide an employee name."], result.Error!.ValidationErrors!["Name"]);
     }
 
+    [Fact]
+    public async Task Unhandled_save_conflict_is_a_409_the_user_can_act_on()
+    {
+        await using var server = await CreateHostAsync(
+            _ => throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("expected to affect 1 row(s)"));
+        using var client = server.GetTestClient();
+        using var http = await client.GetAsync("/", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Conflict, http.StatusCode);
+
+        var result = await Backend(client).SendAsync<bool>(HttpMethod.Get, "/", requiresAuthentication: false);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Conflict, result.Error?.Type);
+        Assert.Equal("Someone else changed this record while you were saving it. Reload and try again.", result.Error?.Message);
+    }
+
     private static BackendApiClient Backend(HttpClient client)
         => new(
             client,

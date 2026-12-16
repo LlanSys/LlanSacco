@@ -78,14 +78,6 @@ public class LoansDBContext : DbContext, ITenantFilteredDBContext, IDomainEventB
                     !(type.Namespace?.Contains("PostgreSql") == true));
 
         DBContextHelper.ApplyStandardModelConventions(modelBuilder, this);
-
-        if (Database.IsNpgsql())
-        {
-            foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(t => typeof(LS.Domain.Shared.Entities.BaseEntity).IsAssignableFrom(t.ClrType)))
-            {
-                modelBuilder.Entity(entityType.ClrType).Property(nameof(LS.Domain.Shared.Entities.BaseEntity.RowVersion)).ValueGeneratedNever();
-            }
-        }
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -101,13 +93,7 @@ public class LoansDBContext : DbContext, ITenantFilteredDBContext, IDomainEventB
 
             DBContextHelper.UpdateAuditAndSoftDelete(ChangeTracker, _actorProvider?.ActorId ?? ICurrentActorProvider.SystemActor, CurrentTenantId);
 
-            if (Database.IsNpgsql())
-            {
-                foreach (var entry in ChangeTracker.Entries<LS.Domain.Shared.Entities.BaseEntity>().Where(e => e.State is EntityState.Added or EntityState.Modified))
-                {
-                    entry.Entity.RowVersion = Guid.CreateVersion7().ToByteArray();
-                }
-            }
+            DBContextHelper.StampPostgreSqlConcurrency(this);
 
             var result = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             _collectedDomainEvents ??= [];

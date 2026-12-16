@@ -5,6 +5,7 @@ using LS.Domain.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security;
 using System.Security.Authentication;
 using System.Security.Cryptography;
@@ -104,6 +105,12 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 status = StatusCodes.Status409Conflict;
                 title = "Conflict";
                 detail = "A resource with the same identifier already exists.";
+                break;
+
+            case DbUpdateConcurrencyException:
+                status = StatusCodes.Status409Conflict;
+                title = "Conflict";
+                detail = "Someone else changed this record while you were saving it. Reload and try again.";
                 break;
 
             case DomainException:

@@ -137,7 +137,26 @@ internal sealed class SessionService(
             await _unitOfWork.SessionRepository.CreateAsync(newSession, cancellationToken).ConfigureAwait(false);
         }
 
+        if (activeSessions.Count > 0)
+        {
+            // Save here, inside the caller's transaction, so a session another request extended meanwhile throws and the
+            // caller retries. Left to UserManager's save, the conflict would be reported as a failed account update.
+            await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return AppResponses.Success("Session created successfully", sessionId);
+    }
+
+    /// <summary>
+    /// Forgets a change that lost a race. The request goes on using this context, and its next save would otherwise send the
+    /// stale change again and fail.
+    /// </summary>
+    private static void StopTracking(DbUpdateConcurrencyException exception)
+    {
+        foreach (var entry in exception.Entries)
+        {
+            entry.State = EntityState.Detached;
+        }
     }
 
     public async Task<AppResponse<bool>> RevokeSessionAsync(string sessionId, CancellationToken cancellationToken = default)
@@ -149,20 +168,25 @@ internal sealed class SessionService(
                 return AppResponses.Failure<bool>("Invalid session id");
             }
 
-            var session = await _unitOfWork.SessionRepository
-                .GetTrackedByIdAsync(sessionGuid, cancellationToken)
+            // The session may be in use: a request extending it at the same moment must not stop it from being ended.
+            return await _unitOfWork.ExecuteInTransactionWithRetryAsync(
+                async () =>
+                {
+                    var session = await _unitOfWork.SessionRepository
+                        .GetTrackedByIdAsync(sessionGuid, cancellationToken)
+                        .ConfigureAwait(false);
+
+                    if (session == null)
+                    {
+                        return AppResponses.Success("Session not found", true);
+                    }
+
+                    session.Revoke("Session revoked by request");
+                    await _unitOfWork.SessionRepository.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
+                    return AppResponses.Success("Session ended successfully", true);
+                },
+                cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
-
-            if (session == null)
-            {
-                return AppResponses.Success("Session not found", true);
-            }
-
-            session.Revoke("Session revoked by request");
-
-            await _unitOfWork.SessionRepository.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
-            await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-            return AppResponses.Success("Session ended successfully", true);
         }
         catch (Exception ex)
         {
@@ -175,33 +199,40 @@ internal sealed class SessionService(
     {
         try
         {
-            var activeSessions = await _unitOfWork.SessionRepository
-                .GetActiveSessionsByUserIdAsync(userId, cancellationToken)
-                .ConfigureAwait(false);
-
             Guid? excludeSessionGuid = null;
             if (!string.IsNullOrWhiteSpace(excludeSessionId) && Guid.TryParse(excludeSessionId, out var parsedExcludeSessionGuid))
             {
                 excludeSessionGuid = parsedExcludeSessionGuid;
             }
 
-            var sessionsToEnd = excludeSessionGuid.HasValue
-                ? activeSessions.Where(s => s.Id != excludeSessionGuid.Value).ToList()
-                : activeSessions;
-
-            if (sessionsToEnd.Any())
-            {
-                foreach (var session in sessionsToEnd)
+            // Sessions in use are extended by other requests, so reload and try again instead of leaving them active.
+            return await _unitOfWork.ExecuteInTransactionWithRetryAsync(
+                async () =>
                 {
-                    session.Revoke("Concurrent session limit exceeded");
-                }
+                    var activeSessions = await _unitOfWork.SessionRepository
+                        .GetActiveSessionsByUserIdAsync(userId, cancellationToken)
+                        .ConfigureAwait(false);
 
-                await _unitOfWork.SessionRepository.UpdateRangeAsync(new Collection<AppUserSession>(sessionsToEnd), cancellationToken).ConfigureAwait(false);
+                    var sessionsToEnd = excludeSessionGuid.HasValue
+                        ? activeSessions.Where(s => s.Id != excludeSessionGuid.Value).ToList()
+                        : activeSessions;
 
-                await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
-            }
+                    if (sessionsToEnd.Count > 0)
+                    {
+                        foreach (var session in sessionsToEnd)
+                        {
+                            session.Revoke("Concurrent session limit exceeded");
+                        }
 
-            return AppResponses.Success($"Ended {sessionsToEnd.Count} sessions", true);
+                        await _unitOfWork.SessionRepository
+                            .UpdateRangeAsync(new Collection<AppUserSession>(sessionsToEnd), cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+
+                    return AppResponses.Success($"Ended {sessionsToEnd.Count} sessions", true);
+                },
+                cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -312,9 +343,10 @@ internal sealed class SessionService(
 
             return AppResponses.Success("Session is valid", true);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException exception)
         {
             ServiceLogDefinitions.LogSessionConcurrencyConflict(_logger, sessionId);
+            StopTracking(exception);
 
             // Fetch a fresh copy from DB without tracking to verify state
             var freshSession = await _unitOfWork.SessionRepository
@@ -381,9 +413,10 @@ internal sealed class SessionService(
 
             return AppResponses.Success("Session is valid", true);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException exception)
         {
             ServiceLogDefinitions.LogSessionConcurrencyConflict(_logger, sessionId);
+            StopTracking(exception);
 
             // Fetch a fresh copy from DB without tracking to verify state
             var freshSession = await _unitOfWork.SessionRepository

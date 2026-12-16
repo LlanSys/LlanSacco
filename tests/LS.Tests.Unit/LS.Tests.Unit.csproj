@@ -44,6 +44,8 @@
     <Compile Include="../../src/Frontend/Web/LS.UI.Blazor/Components/Layout/PageErrorMessages.cs" Link="PageErrorMessages.cs" />
     <Compile Include="../../src/Frontend/Web/LS.UI.Blazor/Components/Layout/PageErrorMessage.cs" Link="PageErrorMessage.cs" />
     <Compile Include="../../src/Frontend/Web/LS.UI.Blazor/Features/IAM/ExternalSignIn/SignInBindingOutcome.cs" Link="SignInBindingOutcome.cs" />
+    <Compile Include="../../src/Frontend/Web/LS.UI.Blazor/Features/Shared/Payments/CheckoutOutcome.cs" Link="CheckoutOutcome.cs" />
+    <Compile Include="../../src/Frontend/Web/LS.UI.Blazor/Features/Shared/Payments/PaymentCheckoutRules.cs" Link="PaymentCheckoutRules.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 

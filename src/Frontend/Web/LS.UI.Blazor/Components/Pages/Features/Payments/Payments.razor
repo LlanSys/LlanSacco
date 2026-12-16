@@ -1,6 +1,7 @@
 @page "/features/payments"
 
 @rendermode InteractiveServer
+@using LS.UI.Blazor.Features.Shared.Payments
 @inject IAuthSession AuthSession
 @inject IPaymentCheckoutService PaymentCheckoutService
 @inject NavigationManager Navigation
@@ -89,12 +90,13 @@
                                             }
 
                                             <MudItem xs="12" sm="8">
-                                                <MudNumericField Margin="Margin.Dense" T="decimal"
+                                                <MudNumericField @key="_selectedProvider" Margin="Margin.Dense" T="decimal"
                                                                  Label="Amount"
                                                                  Min="1"
                                                                  Variant="Variant.Outlined"
-                                                                
-                                                                 Format="N2"
+                                                                 Format="@(IsMpesaSelected ? "#,##0.##" : "N2")"
+                                                                 HelperText="@(IsMpesaSelected ? "Whole shillings only, no cents" : null)"
+                                                                 Validation="@(new Func<decimal, string?>(amount => PaymentCheckoutRules.AmountError(_selectedProvider, amount)))"
                                                                  HideSpinButtons="true"
                                                                  @bind-Value="_amount"
                                                                  Required="true" />
@@ -106,7 +108,8 @@
                                                           
                                                            Value="@_currency"
                                                            ValueChanged="OnCurrencyChanged"
-                                                           Disabled="@(_selectedProvider == "Mpesa")"
+                                                           Disabled="IsMpesaSelected"
+                                                           HelperText="@(IsMpesaSelected ? "KES only" : null)"
                                                            Required="true">
                                                     <MudSelectItem Value="@("USD")">🇺🇸 USD</MudSelectItem>
                                                     <MudSelectItem Value="@("KES")">🇰🇪 KES</MudSelectItem>
@@ -358,6 +361,8 @@
     private PaymentProviderCapabilityResponse? _selectedCapability;
     private string? _phoneNumber;
 
+    private bool IsMpesaSelected => PaymentCheckoutRules.IsMpesa(_selectedProvider);
+
     // History State
     private MudTable<PaymentHistoryItemResponse>? _table;
     private bool _isLoadingHistory;
@@ -456,7 +461,7 @@
     private void UpdateSelectedCapability()
     {
         _selectedCapability = _capabilities.FirstOrDefault(c => c.Provider == _selectedProvider);
-        if (_selectedCapability != null && _selectedCapability.Provider == "Mpesa")
+        if (_selectedCapability != null && IsMpesaSelected)
         {
             _currency = "KES";
         }
@@ -510,6 +515,7 @@
         if (!_checkoutForm.IsValid) return;
 
         _isSubmitting = true;
+        var redirectsToCheckout = _selectedCapability?.SupportsRedirectCheckout != false;
         var callbackUrl = Navigation.ToAbsoluteUri("/payments/success").ToString();
         var request = new PaymentInitiationRequest(
             _amount,
@@ -520,14 +526,20 @@
             Provider: _selectedProvider);
 
         var response = await PaymentCheckoutService.CreateCheckoutAsync(request);
-        if (!response.IsSuccess || response.Data is null || string.IsNullOrWhiteSpace(response.Data.CheckoutUrl))
+        var outcome = PaymentCheckoutRules.OutcomeOf(response, request, redirectsToCheckout);
+        if (outcome.RedirectUrl is not null)
         {
-            Snackbar.Add(response.Message ?? "Payment checkout could not be started.", Severity.Error);
-            _isSubmitting = false;
+            Navigation.NavigateTo(outcome.RedirectUrl, forceLoad: true);
             return;
         }
 
-        Navigation.NavigateTo(response.Data.CheckoutUrl, forceLoad: true);
+        Snackbar.Add(outcome.Message!, outcome.IsStarted ? Severity.Info : Severity.Error);
+        _isSubmitting = false;
+
+        if (outcome.IsStarted)
+        {
+            await LoadHistoryAsync();
+        }
     }
 
     private async Task LookupStatusAsync()

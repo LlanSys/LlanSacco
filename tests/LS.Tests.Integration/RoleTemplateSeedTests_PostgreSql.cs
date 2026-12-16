@@ -76,8 +76,8 @@ public sealed class RoleTemplateSeedTests_PostgreSql(PostgreSqlDbFixture fixture
         var (catalogue, _) = await LoadAsync();
         var titles = JobRoles(catalogue).Select(template => template.Title).ToArray();
 
-        // System Administrator is the bootstrap role, and Customer is for members, not staff.
-        var staffRoles = Enum.GetValues<Roles>().Except([Roles.SysAdmin, Roles.Customer]).Select(role => role.ToDisplayString());
+        // System Administrator is the bootstrap role, and Member is for members, not staff.
+        var staffRoles = Enum.GetValues<Roles>().Except([Roles.SysAdmin, Roles.Member]).Select(role => role.ToDisplayString());
 
         Assert.Equal(titles.Length, titles.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Empty(staffRoles.Except(titles, StringComparer.Ordinal));

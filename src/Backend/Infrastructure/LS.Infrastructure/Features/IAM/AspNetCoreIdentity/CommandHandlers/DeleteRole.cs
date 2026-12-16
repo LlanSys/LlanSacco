@@ -30,6 +30,11 @@ internal sealed class DeleteRole(RoleManager<AppRole> roleManager, IamDBContext 
                 return AppResponses.Failure<bool>(AppError.Forbidden($"The {IamDelegation.ProtectedRole} role can't be deleted."));
             }
 
+            if (IamDelegation.IsMemberRole(role.Name))
+            {
+                return AppResponses.Failure<bool>(AppError.Forbidden(DelegationMessages.MemberRoleChange));
+            }
+
             var assignedUserCount = await context.UserRoles
                 .AsNoTracking()
                 .CountAsync(userRole => userRole.RoleId == role.Id, cancellationToken)

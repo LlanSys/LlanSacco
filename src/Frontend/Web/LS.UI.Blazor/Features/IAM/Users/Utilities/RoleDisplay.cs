@@ -2,6 +2,9 @@ namespace LS.UI.Blazor.Features.IAM.Users.Utilities;
 
 internal static class RoleDisplay
 {
+    /// <summary>The role members get with portal access. The API refuses to change it or give it permissions.</summary>
+    public const string MemberRole = "Member";
+
     private static readonly Dictionary<string, int> RolePriority = new(StringComparer.OrdinalIgnoreCase)
     {
         ["System Administrator"] = 0,
@@ -13,8 +16,10 @@ internal static class RoleDisplay
         ["Manager"] = 100,
         ["Supervisor"] = 110,
         ["Employee"] = 900,
-        ["Customer"] = 1000
+        [MemberRole] = 1000
     };
+
+    public static bool IsMemberRole(string? role) => string.Equals(role?.Trim(), MemberRole, StringComparison.OrdinalIgnoreCase);
 
     public static string SelectPrimaryRole(IEnumerable<string>? roles, string fallback = "Signed in")
     {

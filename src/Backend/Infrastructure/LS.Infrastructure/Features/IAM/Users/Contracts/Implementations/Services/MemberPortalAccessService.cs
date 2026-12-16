@@ -30,7 +30,7 @@ internal sealed class MemberPortalAccessService(
     {
         var memberKey = memberId.ToString();
         var userKey = appUserId.ToString();
-        var memberRole = Roles.Customer.ToDisplayString();
+        var memberRole = Roles.Member.ToDisplayString();
 
         try
         {

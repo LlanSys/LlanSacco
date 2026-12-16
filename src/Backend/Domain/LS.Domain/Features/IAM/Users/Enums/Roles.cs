@@ -10,8 +10,8 @@ public enum Roles
     [Description("Employee (General)")]
     Employee,
 
-    [Description("Customer (Member)")]
-    Customer,
+    [Description("Member")]
+    Member,
 
     [Description("Teller")]
     Teller,

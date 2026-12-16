@@ -3,6 +3,7 @@ using LS.Application.Features.Banking.Ledger;
 using FluentValidation;
 using System.Text.Json;
 using LS.Application.Features.Loans.Guarantors.Commands;
+using LS.Application.Features.Loans.Guarantors.Queries;
 using LS.Application.Features.Loans.LoanApplications.Commands;
 using LS.Application.Features.Loans.LoanRepayments.Commands;
 using LS.Application.Features.Loans.Services;
@@ -1338,6 +1339,31 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         await loans.SaveChangesAsync();
         Assert.False((await SendAsync(services, new DisburseLoanCommand(unsecured.Id))).IsSuccess);
         Assert.Empty(await loans.LoanRepaymentSchedules.ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_member_sees_only_their_own_pledges_and_savings_accounts()
+    {
+        var first = await SeedAsync();
+        var second = await SeedAsync();
+        var loanId = await SeedLoanAsync(first.Member, second.Member);
+        var registrations = new ServiceCollection().AddLogging();
+        ConfigureServices(registrations);
+        registrations.AddSingleton(Substitute.For<IMemberDirectory>());
+        await using var services = registrations.BuildServiceProvider();
+
+        foreach (var member in new[] { first, second })
+        {
+            _memberResolver.MemberId = member.Member;
+            var mine = await SendAsync(services, new GetMyGuarantorPledgesQuery());
+
+            Assert.True(mine.IsSuccess, mine.Error?.Message);
+            Assert.Equal(await PledgeIdAsync(loanId, member.Member), Assert.Single(mine.Data!.Pledges).PledgeId);
+            Assert.Equal(member.Account, Assert.Single(mine.Data.Accounts).Id);
+        }
+
+        _memberResolver.MemberId = null;
+        Assert.Equal(ErrorType.NotFound, (await SendAsync(services, new GetMyGuarantorPledgesQuery())).Error?.Type);
     }
 
     [Fact]

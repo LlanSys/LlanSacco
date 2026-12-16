@@ -85,13 +85,13 @@ D1–D5 and D7 are accepted as recommended. D6 was changed: the SACCO role templ
 - **Existing workspaces:** their 17 roles are linked to the templates by name (`TemplateKey`), but the permissions are **not** added automatically. Adding them would give access to everyone who holds those roles today. Each workspace administrator reviews and applies them. The Control Panel shows which workspaces have not applied them yet.
 - **Segregation of duties:** whoever prepares or creates does not approve, in every template. Tests enforce this (phase 7).
 - The appendix follows a review against SACCO practice, which changed several roles:
-  - **Customer** is retired from staff roles. Members are owners, not staff. A Member role, limited to the member's own records, comes later with a member portal.
+  - **Customer** is replaced by **Member**, before phase 3 (decided 2026-12-16). Members are owners, not staff, so the role never holds permissions (see phase 2).
   - **New roles:** HR Officer, Payroll Officer and Payroll Approver. Whoever maintains employees does not run payroll, and whoever runs payroll does not approve it.
   - **Finance Manager (new)** makes the staff finance approvals: journals, opening balances and closing financial years. The **Treasurer**, often an elected board official in SACCOs, gets read-only oversight.
   - **Branch Manager** approves standard member applications. The Compliance Officer gets read access. Sending high-risk applications to Compliance needs a workflow LlanSacco does not have yet: politically exposed persons, watch-list or sanctions hits, corporate members. That is a follow-up feature, outside this plan.
   - **Duplicate payroll permissions:** `payroll.view` and `payroll.manage` are retired in favour of `hr.payroll.view/run/close/settings`, without moving anyone's claims (see phase 2).
   - Permission keys keep LlanSacco's `resource.action` form. Nothing is renamed, only de-duplicated.
-- The `Roles` enum changes to match: remove `Customer`, and add `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`.
+- The `Roles` enum changes to match: `Member` replaces `Customer`, and it gains `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`.
 
 **D6a. Roles that span modules (decided: option B, in StarterTemplate first).** Several SACCO job roles cross optional modules:
 - a Teller takes savings deposits (`banking`) and loan repayments (`loans`) in one visit at the window;
@@ -162,6 +162,11 @@ Done:
 - `payroll.view` and `payroll.manage` are retired: removed from the seeds, the catalogue, and the roles and users that held them. Nobody was given `hr.payroll.*` in exchange. No endpoint checked the old permissions, so moving their claims, as first planned below, would have granted new access to pay data and payroll runs (decided 2026-12-16).
 - The SACCO role templates from the appendix, in `RoleTemplateSeed`, with `ModuleCatalogueEntry.OptionalPermissionKeys` and `AppRole.PendingOptionalPermissionKeys` from D6a. They are data only: no role has them, and nothing can apply them until phase 5.
 - The `Roles` values `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`. New workspaces get these four roles, without permissions like the others. Existing workspaces do not get them yet.
+- `Member` replaces the `Customer (Member)` role, which portal access gives to members (migration `ReplaceCustomerRoleWithMember`):
+  - People who hold the old role keep it under the new name. Permissions an administrator had added to it are removed, because they are staff permissions.
+  - A workspace's own role named Member becomes `Member (custom)` and keeps its people and permissions. If it has no permissions and there is no Customer role, it stays as the Member role.
+  - The role cannot be renamed, deleted or given permissions. Applying a role template (phase 5) must refuse it too.
+  - What members can do is limited to the `[MemberSelfService]` actions, all about guarantees. Each finds the signed-in member through `ICurrentMemberResolver`, and tests check that another member's records are refused.
 - The dependency check, as `ContextDependencyTests.Product_Modules_Depend_Only_On_The_Modules_They_Declare`. The backend matches the table.
 
 As built:
@@ -174,7 +179,6 @@ As built:
 
 Held back, because the code differs from what this plan assumed:
 - **Menus keep `RequiredModule = core` until phase 3 has assigned modules.** Navigation already hides menus of modules a workspace does not have, so changing them first would hide Accounting, Loans, Membership and Checkoff. The catalogue already holds each page's real module.
-- **Removing the `Customer` role needs a decision.** `MemberPortalAccessService` gives it to members who are granted portal access.
 
 Fix before phase 4 enforces modules, because the browser app crosses modules the backend does not:
 - Member details (`membership`) embeds Banking's savings, shares and FOSA panels.
@@ -193,7 +197,7 @@ Original scope:
   - Move existing `payroll.view` claims to `hr.payroll.view`.
   - Move `payroll.manage` claims to `hr.payroll.run` only. The old permission also covered closing, which is now a separate person's job, so the migration lists the roles and users it changed for workspace administrators to review.
   - Then deactivate both old permissions.
-- `Roles` enum: remove `Customer`, and add `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`. Before removing `Customer` from a workspace, the migration reports any users who hold it, and leaves the role in place for them.
+- `Roles` enum: replace `Customer` with `Member`, and add `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`.
 - Use lowercase module keys everywhere new. Matching stays case-insensitive, as in the template.
 - Add Membership to the IAM permission-context reference data; it is missing today.
 - Check the code dependencies between product areas against the table, and record any mismatch.
@@ -350,5 +354,5 @@ Where salary payments go: paying salaries and posting them to the ledger stay in
 
 Out of scope here, to follow:
 - **Compliance escalation.** Route high-risk member applications to Compliance instead of the branch: politically exposed persons, watch-list or sanctions hits, corporate members.
-- **Member self-service.** A Member role limited to the member's own records, with a member portal.
+- **Member portal.** Members see and act on their own savings, shares, loans and profile. The Member role exists; the only self-service today is guarantees.
 - **Employee self-service.** Own payslips and leave. LlanSacco has no permission for this yet.

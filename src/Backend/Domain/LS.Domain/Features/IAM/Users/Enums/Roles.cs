@@ -53,5 +53,17 @@ public enum Roles
     MembershipOfficer,
 
     [Description("FOSA Officer")]
-    FosaOfficer
+    FosaOfficer,
+
+    [Description("Finance Manager")]
+    FinanceManager,
+
+    [Description("HR Officer")]
+    HrOfficer,
+
+    [Description("Payroll Officer")]
+    PayrollOfficer,
+
+    [Description("Payroll Approver")]
+    PayrollApprover
 }

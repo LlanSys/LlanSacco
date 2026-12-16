@@ -83,8 +83,8 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
             Assert.All(entry.PermissionKeys, key => Assert.Contains(owners[key], available));
         }
 
-        var administrator = Assert.Single(catalogue, entry => entry.Kind == ModuleCatalogueKind.RoleTemplate);
-        Assert.Equal("iam-administrator", administrator.Key);
+        var administrator = Assert.Single(catalogue, entry => entry.Key == "iam-administrator");
+        Assert.Equal(ModuleCatalogueKind.RoleTemplate, administrator.Kind);
         Assert.Equal(
             owners.Where(owner => owner.Value == "iam").Select(owner => owner.Key).Order(StringComparer.Ordinal),
             administrator.PermissionKeys.Order(StringComparer.Ordinal));
@@ -127,7 +127,7 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
         var tenantId = Guid.CreateVersion7();
         var roleId = Guid.CreateVersion7().ToString();
         var userId = Guid.CreateVersion7().ToString();
-        db.Roles.Add(new AppRole { Id = roleId, Name = "Payroll", NormalizedName = "PAYROLL", TenantId = tenantId });
+        await EarlierRoles.InsertAsync(db, new AppRole { Id = roleId, Name = "Payroll", NormalizedName = "PAYROLL", TenantId = tenantId });
         db.Users.Add(new AppUser { Id = userId, UserName = "demo.user", NormalizedUserName = "DEMO.USER", TenantId = tenantId });
         db.RoleClaims.AddRange(
             new IdentityRoleClaim<string> { RoleId = roleId, ClaimType = "permission", ClaimValue = "payroll.view" },

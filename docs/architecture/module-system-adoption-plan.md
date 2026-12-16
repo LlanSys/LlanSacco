@@ -1,6 +1,6 @@
 # Plan: move LlanSacco onto the template's module system
 
-Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is still to be built in StarterTemplate. Phase 1 (data model, #117) is merged. Phase 2 has started: the module registry and its seed data are done, and the rest is listed under phase 2. Nothing reads the module data yet.
+Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Nothing reads the module data yet.
 
 ## Why
 
@@ -160,17 +160,21 @@ Done:
 - `DeployedModuleManifest`, `ModuleImplementations`, `ModulePageBindings`, `ModuleDependencyGraph`.
 - Seeds: module definitions, the catalogue (pages, permissions and `iam-administrator`), the module of every permission, and the Membership permission context.
 - `payroll.view` and `payroll.manage` are retired: removed from the seeds, the catalogue, and the roles and users that held them. Nobody was given `hr.payroll.*` in exchange. No endpoint checked the old permissions, so moving their claims, as first planned below, would have granted new access to pay data and payroll runs (decided 2026-12-16).
+- The SACCO role templates from the appendix, in `RoleTemplateSeed`, with `ModuleCatalogueEntry.OptionalPermissionKeys` and `AppRole.PendingOptionalPermissionKeys` from D6a. They are data only: no role has them, and nothing can apply them until phase 5.
+- The `Roles` values `FinanceManager`, `HrOfficer`, `PayrollOfficer` and `PayrollApprover`. New workspaces get these four roles, without permissions like the others. Existing workspaces do not get them yet.
 - The dependency check, as `ContextDependencyTests.Product_Modules_Depend_Only_On_The_Modules_They_Declare`. The backend matches the table.
 
 As built:
 - Every module except `core` also depends on `core`, as in the template.
 - The Departments page belongs to `hr`, like its permissions. The table above places departments in `core`, but the appendix gives `departments.` to `hr`.
+- A template's title is the name workspaces already use for that role, such as "Internal Auditor" for Auditor, so phase 3 can link existing roles by name.
+- Nine appendix permissions do not exist yet, so the templates leave them out: `banking-transactions.reverse`, `banking-transactions.reverse.approve`, `checkoff.reverse`, `checkoff.reverse.approve`, `journal-approval-policy.manage`, `loans-transactions.reverse`, `loans-transactions.reverse.approve`, `transactions.approve.senior` and `transactions.reverse`. The change that adds one also adds it to its templates and raises their version. The separation-of-duties test already knows these pairs.
+- The D6a code that applies a template and grants its pending permissions comes with the services it extends: the policy in phase 3, the role editor and delegation rules in phase 4, and applying templates in phase 5.
 - Permissions administrators created themselves keep no module. Phase 4 must decide how they are treated before enforcement.
 
 Held back, because the code differs from what this plan assumed:
 - **Menus keep `RequiredModule = core` until phase 3 has assigned modules.** Navigation already hides menus of modules a workspace does not have, so changing them first would hide Accounting, Loans, Membership and Checkoff. The catalogue already holds each page's real module.
 - **Removing the `Customer` role needs a decision.** `MemberPortalAccessService` gives it to members who are granted portal access.
-- The SACCO role templates and the new `Roles` values wait for D6a.
 
 Fix before phase 4 enforces modules, because the browser app crosses modules the backend does not:
 - Member details (`membership`) embeds Banking's savings, shares and FOSA panels.

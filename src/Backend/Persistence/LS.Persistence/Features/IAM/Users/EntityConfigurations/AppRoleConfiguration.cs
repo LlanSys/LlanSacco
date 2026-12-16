@@ -21,6 +21,7 @@ internal sealed class AppRoleConfiguration : IEntityTypeConfiguration<AppRole>
 
         builder.Property(role => role.ModuleKey).HasMaxLength(80);
         builder.Property(role => role.TemplateKey).HasMaxLength(160);
+        builder.PrimitiveCollection(role => role.PendingOptionalPermissionKeys).IsRequired();
 
         builder.Property(role => role.DeletedBy)
             .HasMaxLength(100);

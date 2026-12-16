@@ -4516,6 +4516,10 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.PrimitiveCollection<string[]>("PendingOptionalPermissionKeys")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("TemplateKey")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");

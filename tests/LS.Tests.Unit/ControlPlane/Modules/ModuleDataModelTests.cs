@@ -50,7 +50,8 @@ public sealed class ModuleDataModelTests
             Title = "Loan Applications",
             ParentKey = "Loans.Home",
             FeatureFlag = " ",
-            PermissionKeys = ["Loans.View "],
+            PermissionKeys = ["Loans.View ", "loans.view", " "],
+            OptionalPermissionKeys = [" Members.View"],
             RoleNames = ["Loan Officer"],
             CreatedBy = "vendor"
         };
@@ -63,6 +64,7 @@ public sealed class ModuleDataModelTests
         Assert.Equal("loans.home", entry.ParentKey);
         Assert.Null(entry.FeatureFlag);
         Assert.Equal(["loans.view"], entry.PermissionKeys);
+        Assert.Equal(["members.view"], entry.OptionalPermissionKeys);
         Assert.Equal(["Loan Officer"], entry.RoleNames);
         Assert.Equal("Loan Applications", entry.Title);
         Assert.Equal("loans", flag.ModuleKey);
@@ -79,10 +81,11 @@ public sealed class ModuleDataModelTests
         permission.SetModule(null);
         Assert.Null(permission.ModuleKey);
 
-        var role = new AppRole { ModuleKey = "Loans", TemplateKey = " Loan-Officer " };
+        var role = new AppRole { ModuleKey = "Loans", TemplateKey = " Loan-Officer ", PendingOptionalPermissionKeys = ["Members.View "] };
         Assert.Equal("loans", role.ModuleKey);
         Assert.Equal("loan-officer", role.TemplateKey);
         Assert.Equal(0, role.TemplateVersion);
+        Assert.Equal(["members.view"], role.PendingOptionalPermissionKeys);
 
         var page = new NavigationOverride { PageKey = " Loans.Home", Title = "Loans", PermissionKeys = ["Loans.View"], CreatedBy = "fixture" };
         Assert.Equal("loans.home", page.PageKey);

@@ -7,7 +7,7 @@ namespace LS.Tests.Architecture.Guardrails;
 internal static class SourceArchitectureRules
 {
     internal static readonly string[] RuleIds =
-    ["UOW001", "UOW002", "UOW003", "UOW004", "DEP001", "VAL001", "LAY001", "LAY002", "ERR001", "CACHE001", "CACHE002", "RET001"];
+    ["UOW001", "UOW002", "UOW003", "UOW004", "DEP001", "VAL001", "LAY001", "LAY002", "ERR001", "CACHE001", "CACHE002", "RET001", "TRK001"];
 
     internal static Dictionary<string, string> RepositorySources() =>
         new[] { "src", "tests" }.SelectMany(folder => Directory.EnumerateFiles(
@@ -227,6 +227,11 @@ internal static class SourceArchitectureRules
                             7));
                     }
                 }
+            }
+
+            if (tree.FilePath.StartsWith("src/Backend/", StringComparison.Ordinal))
+            {
+                findings.AddRange(UntrackedChangeRule.Analyze(tree, compilation));
             }
 
             foreach (var creation in root.DescendantNodes().OfType<BaseObjectCreationExpressionSyntax>())

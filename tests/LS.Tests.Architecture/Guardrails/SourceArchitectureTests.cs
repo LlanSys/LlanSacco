@@ -30,6 +30,50 @@ public sealed class SourceArchitectureTests
         }
     }
 
+    [Theory]
+    [InlineData("var run = await runs.FirstOrDefaultAsync(r => r.Id == id); run!.Finish();", true)]
+    [InlineData("var run = await runs.FirstOrDefaultAsync(r => r.Id == id); run!.FinishTwice();", true)]
+    [InlineData("var run = await runs.FirstOrDefaultAsync(r => r.Id == id); run!.Name = string.Empty;", true)]
+    [InlineData("if (await runs.FirstOrDefaultAsync(r => r.Id == id) is { } run && run.Finish()) { }", true)]
+    [InlineData("foreach (var run in await runs.ListAsync()) { run.Finish(); }", true)]
+    [InlineData("var all = await runs.ListAsync(); var run = all.First(); run.Finish();", true)]
+    [InlineData("var run = await runs.FirstOrDefaultAsync(r => r.Id == id); var line = run!.Lines.First(); line.Paid = true;", true)]
+    [InlineData("var run = await runs.FirstOrDefaultAsync(r => r.Id == id); run!.Lines.Add(new ProbeLine());", true)]
+    [InlineData("var run = await runs.FirstOrDefaultAsync(r => r.Id == id); run!.Finish(); await runs.UpdateAsync(run);", false)]
+    [InlineData("var all = await runs.ListAsync(); foreach (var run in all) { run.Finish(); } await runs.UpdateRangeAsync([.. all]);", false)]
+    [InlineData("var run = await runs.FindByIdAsync(id); run!.Finish();", false)]
+    [InlineData("var all = await runs.ListAsync(q => q.AsTracking()); all[0].Finish();", false)]
+    [InlineData("var run = await runs.FirstOrDefaultAsync(r => r.Id == id); run!.Describe();", false)]
+    [InlineData("var all = await runs.ListAsync(); all.RemoveAt(0);", false)]
+    public void An_untracked_entity_that_is_changed_must_be_staged(string body, bool flagged)
+    {
+        var source = $$"""
+            using LS.Domain.Shared.Contracts.Repositories;
+            namespace LS.Domain.Features.Probe.Entities
+            {
+                public class ProbeLine { public bool Paid { get; set; } }
+                public class ProbeRun
+                {
+                    public Guid Id { get; private set; }
+                    public string Name { get; set; } = "";
+                    public List<ProbeLine> Lines { get; } = [];
+                    public bool Finish() { Name = "done"; return true; }
+                    public void FinishTwice() => Finish();
+                    public string Describe() { var text = Name; text = text + "."; return text; }
+                }
+            }
+            namespace LS.Application.Features.Probe
+            {
+                using LS.Domain.Features.Probe.Entities;
+                internal static class Queries { internal static IQueryable<T> AsTracking<T>(this IQueryable<T> query) => query; }
+                internal sealed class Probe(IRepository<ProbeRun> runs) { internal async Task RunAsync(Guid id) { {{body}} } }
+            }
+            """;
+
+        var findings = SourceArchitectureRules.Analyze(new Dictionary<string, string> { ["src/Backend/Probe.cs"] = source });
+        Assert.Equal(flagged, findings.Any(finding => finding.Rule == "TRK001"));
+    }
+
     [Fact]
     public void Retained_financial_records_cannot_be_removed_through_a_repository()
     {

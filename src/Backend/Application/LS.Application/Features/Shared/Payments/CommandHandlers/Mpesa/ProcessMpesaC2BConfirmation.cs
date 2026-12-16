@@ -2,11 +2,13 @@ using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Utilities;
 using LS.Domain.Features.Shared.Payments.Entities;
 using LS.Domain.Features.Shared.Payments.Enums;
+using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Globalization;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,8 +19,11 @@ public sealed record ProcessMpesaC2BConfirmationCommand(JsonElement Payload) : I
 
 internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
     ISharedUnitOfWork sharedUnitOfWork,
+    IWriteConflicts writeConflicts,
     ILogger<ProcessMpesaC2BConfirmationCommandHandler> logger) : IRequestHandler<ProcessMpesaC2BConfirmationCommand, AppResponse<string>>
 {
+    private const string Currency = "KES";
+
     public async Task<AppResponse<string>> Handle(ProcessMpesaC2BConfirmationCommand request, CancellationToken cancellationToken)
     {
         try
@@ -35,45 +40,21 @@ internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
 
             LogDefinitions.LogMpesaC2bConfirmationReceived(logger, transId, billRefNumber ?? "Unknown");
 
-            if (!decimal.TryParse(transAmount, out var amountValue))
+            if (!decimal.TryParse(transAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amountValue))
             {
                 amountValue = 0;
             }
 
-            // In C2B, the BillRefNumber is usually what the customer typed as the Account Number.
-            // Check if we have a pending PaymentRecord with this CustomerReference
-            var paymentRecord = await sharedUnitOfWork.PaymentRecordRepository
-                .FirstOrDefaultAsync(x => x.CustomerReference == billRefNumber && x.Status == PaymentStatus.Initiated, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (paymentRecord != null)
+            try
             {
-                // Update existing record
-                paymentRecord.UpdateStatus(PaymentStatus.Success, transId);
+                await RecordAsync(transId, billRefNumber, amountValue, cancellationToken).ConfigureAwait(false);
             }
-            else
+            catch (Exception ex) when (writeConflicts.IsConflict(ex))
             {
-                // Unsolicited C2B payment (e.g. they just sent money to the PayBill without checking out first)
-                var money = new Money(amountValue, "KES");
-                var newRecord = new PaymentRecord(
-                    id: Guid.CreateVersion7(),
-                    amount: money,
-                    description: "M-Pesa C2B Payment",
-                    customerReference: string.IsNullOrWhiteSpace(billRefNumber) ? transId : billRefNumber,
-                    provider: "Mpesa",
-                    idempotencyKey: transId, // Use TransID as idempotency to avoid duplicates
-                    status: PaymentStatus.Success)
-                {
-                    CreatedBy = "MpesaC2BWebhook"
-                };
-
-                // Explicitly set the provider reference
-                newRecord.UpdateStatus(PaymentStatus.Success, transId);
-
-                await sharedUnitOfWork.PaymentRecordRepository.CreateAsync(newRecord, cancellationToken).ConfigureAwait(false);
+                // Another confirmation took the same reference first. M-Pesa is always told "accepted", so it will not
+                // send this one again: record it now against what was saved.
+                await RecordAsync(transId, billRefNumber, amountValue, cancellationToken).ConfigureAwait(false);
             }
-
-            await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
             return AppResponses.Success("C2B confirmation processed successfully.");
         }
@@ -83,6 +64,54 @@ internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
             return AppResponses.Failure<string>("An error occurred while processing the C2B confirmation.");
         }
     }
+
+    private Task<bool> RecordAsync(string transId, string? billRefNumber, decimal amount, CancellationToken cancellationToken) =>
+        sharedUnitOfWork.ExecuteInTransactionWithRetryAsync(
+            async () =>
+            {
+                var payments = sharedUnitOfWork.PaymentRecordRepository;
+
+                // M-Pesa repeats confirmations; the transaction identifies the payment.
+                if (await payments.AnyAsync(x => x.IdempotencyKey == transId || x.ProviderReference == transId, cancellationToken)
+                    .ConfigureAwait(false))
+                {
+                    return false;
+                }
+
+                // In C2B, the BillRefNumber is what the customer typed as the account number.
+                var sameReference = string.IsNullOrWhiteSpace(billRefNumber)
+                    ? null
+                    : await payments.FirstOrDefaultAsync(x => x.CustomerReference == billRefNumber, cancellationToken).ConfigureAwait(false);
+
+                // Only the full amount completes a payment that is waiting.
+                if (sameReference is { Status: PaymentStatus.Initiated }
+                    && sameReference.Amount.Amount == amount
+                    && string.Equals(sameReference.Amount.Currency, Currency, StringComparison.OrdinalIgnoreCase)
+                    && sameReference.UpdateStatus(PaymentStatus.Success, transId))
+                {
+                    await payments.UpdateAsync(sameReference, cancellationToken).ConfigureAwait(false);
+                    return true;
+                }
+
+                // Money nobody asked for, for example sent straight to the PayBill. Customer references are unique, so a
+                // reference already in use goes in the description and the transaction identifies the receipt.
+                var referenceIsFree = !string.IsNullOrWhiteSpace(billRefNumber) && sameReference is null;
+                var received = new PaymentRecord(
+                    id: Guid.CreateVersion7(),
+                    amount: new Money(amount, Currency),
+                    description: sameReference is null ? "M-Pesa C2B Payment" : $"M-Pesa C2B Payment for {billRefNumber}",
+                    customerReference: referenceIsFree ? billRefNumber! : transId,
+                    provider: "Mpesa",
+                    idempotencyKey: transId)
+                {
+                    CreatedBy = "MpesaC2BWebhook"
+                };
+
+                received.UpdateStatus(PaymentStatus.Success, transId);
+                await payments.CreateAsync(received, cancellationToken).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken: cancellationToken);
 
     private static string? GetStringValue(JsonElement element, string propertyName)
     {

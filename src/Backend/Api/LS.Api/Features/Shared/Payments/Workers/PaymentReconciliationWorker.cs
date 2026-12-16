@@ -41,7 +41,7 @@ public sealed class PaymentReconciliationWorker(
         PaymentLogDefinitions.LogPaymentReconciliationWorkerStopping(logger);
     }
 
-    private async Task ReconcilePendingPaymentsAsync(CancellationToken cancellationToken)
+    internal async Task ReconcilePendingPaymentsAsync(CancellationToken cancellationToken)
     {
         using var scope = serviceProvider.CreateScope();
         var sharedUnitOfWork = scope.ServiceProvider.GetRequiredService<ISharedUnitOfWork>();
@@ -96,20 +96,10 @@ public sealed class PaymentReconciliationWorker(
                         continue;
                     }
 
-                    if (parsedStatus == PaymentStatus.Success)
+                    if (parsedStatus is PaymentStatus.Success or PaymentStatus.Failed or PaymentStatus.Cancelled
+                        && await SaveStatusAsync(sharedUnitOfWork, record.Id, parsedStatus, cancellationToken).ConfigureAwait(false))
                     {
-                        PaymentLogDefinitions.LogReconcilingPaymentStatus(logger, record.Id, "Success");
-                        record.UpdateStatus(PaymentStatus.Success, statusMessage: "Reconciled from background gateway check");
-                    }
-                    else if (parsedStatus == PaymentStatus.Failed)
-                    {
-                        PaymentLogDefinitions.LogReconcilingPaymentStatus(logger, record.Id, "Failed");
-                        record.UpdateStatus(PaymentStatus.Failed, statusMessage: "Reconciled from background gateway check");
-                    }
-                    else if (parsedStatus == PaymentStatus.Cancelled)
-                    {
-                        PaymentLogDefinitions.LogReconcilingPaymentStatus(logger, record.Id, "Cancelled");
-                        record.UpdateStatus(PaymentStatus.Cancelled, statusMessage: "Reconciled from background gateway check");
+                        PaymentLogDefinitions.LogReconcilingPaymentStatus(logger, record.Id, parsedStatus.ToString());
                     }
                 }
             }
@@ -118,8 +108,19 @@ public sealed class PaymentReconciliationWorker(
                 PaymentLogDefinitions.LogPaymentReconciliationFailed(logger, record.Id, record.Provider, ex);
             }
         }
-
-        // Commit the transaction to save all state transitions and dispatch domain events
-        await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Saves one payment on its own, so a payment that cannot be saved does not hold back the others. It is read again
+    /// because a callback may have settled it while the provider was being asked.
+    /// </summary>
+    private static Task<bool> SaveStatusAsync(
+        ISharedUnitOfWork sharedUnitOfWork, Guid paymentId, PaymentStatus status, CancellationToken cancellationToken) =>
+        sharedUnitOfWork.ExecuteInTransactionWithRetryAsync(
+            async () =>
+            {
+                var payment = await sharedUnitOfWork.PaymentRecordRepository.FindByIdAsync(paymentId, cancellationToken).ConfigureAwait(false);
+                return payment is not null && payment.UpdateStatus(status, statusMessage: "Reconciled from background gateway check");
+            },
+            cancellationToken: cancellationToken);
 }

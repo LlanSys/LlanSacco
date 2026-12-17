@@ -4,6 +4,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Features.ControlPlane.Tenants.Commands;
+using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.ControlPlane.Tenants;
 using LS.Domain.Features.ControlPlane.Tenants.Entities;
 using LS.SharedKernel.Dtos.Common;
@@ -87,6 +88,19 @@ public class CreateTenantCommandHandler(
             CreatedBy = _actorProvider.ActorId,
         };
         
+        // Without these nobody could sign in and use the workspace; the rest are assigned by an operator.
+        foreach (var moduleKey in ModuleDefinition.EssentialKeys)
+        {
+            tenant.Modules.Add(new TenantModule
+            {
+                Id = Guid.CreateVersion7(),
+                TenantId = tenant.Id,
+                ModuleKey = moduleKey,
+                IsActive = true,
+                CreatedBy = _actorProvider.ActorId
+            });
+        }
+
         tenant.SetCustomerReference(string.IsNullOrWhiteSpace(req.CustomerReference)
             ? CustomerReferenceFormat.Create(tenant.CreatedAt, await _unitOfWork.TenantRepository.NextCustomerNumberAsync(cancellationToken).ConfigureAwait(false))
             : req.CustomerReference);

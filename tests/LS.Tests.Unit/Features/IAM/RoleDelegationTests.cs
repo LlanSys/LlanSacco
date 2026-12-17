@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.IAM.Permissions.Commands;
 using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.IAM.Users.Queries;
+using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
@@ -11,7 +13,9 @@ using LS.Persistence.Features.IAM.DataContext;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.ControlPlane;
 using LS.SharedKernel.Features.IAM.Permissions.Dtos;
+using LS.SharedKernel.Features.IAM.Users;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
+using LS.Tests.Unit.Shared;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -34,6 +38,11 @@ public sealed class RoleDelegationTests : IAsyncDisposable
     private readonly ServiceProvider _provider;
     private readonly AsyncServiceScope _scope;
     private readonly DefaultHttpContext _http = new();
+    private readonly FixedModulePolicy _modules = new(
+        ["core", "iam", "membership", "banking", "loans"],
+        ("members.view", "membership"), ("savings.view", "banking"), ("deposits.create", "banking"), ("loans.approve", "loans"),
+        ("hr.payroll.view", "hr"), ("users.manage_roles", "iam"), ("users.manage_permissions", "iam"));
+
 
     public RoleDelegationTests()
     {
@@ -50,6 +59,7 @@ public sealed class RoleDelegationTests : IAsyncDisposable
             .AddEntityFrameworkStores<IamDBContext>();
 
         services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor { HttpContext = _http });
+        services.AddSingleton<IEffectiveModulePolicy>(_modules);
         services.AddScoped<IamDelegation>();
         _provider = services.BuildServiceProvider();
         _scope = _provider.CreateAsyncScope();
@@ -93,7 +103,7 @@ public sealed class RoleDelegationTests : IAsyncDisposable
     public async Task NobodyGrantsOrRemovesSystemAdministratorThroughRoleEdits()
     {
         await AddRoleAsync(IamDelegation.ProtectedRole);
-        SignInAsSystemAdministrator();
+        SignInAsAdministrator();
 
         Assert.False(await Delegation.CanChangeRolesAsync([], [IamDelegation.ProtectedRole], CancellationToken.None));
         Assert.False(await Delegation.CanChangeRolesAsync([IamDelegation.ProtectedRole], [], CancellationToken.None));
@@ -101,14 +111,93 @@ public sealed class RoleDelegationTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task SystemAdministratorHoldsEveryTenantPermissionButNoPlatformPermission()
+    public async Task AnAdministratorCanHandOutEveryPermissionTheyHoldButNoPlatformPermission()
     {
         await AddRoleAsync(LoanOfficer, "loans.approve");
-        SignInAsSystemAdministrator();
+        SignInAsAdministrator();
 
         Assert.True(await Delegation.CanChangeRolesAsync([], [LoanOfficer], CancellationToken.None));
         Assert.True(Delegation.CanDelegate(["loans.approve", "users.manage_permissions"]));
         Assert.False(Delegation.CanDelegate([PlatformPermissions.ViewTenants]));
+
+        // The role alone gives nothing to hand out.
+        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, IamDelegation.ProtectedRole)], "test"));
+        Assert.False(Delegation.CanDelegate(["loans.approve"]));
+    }
+
+    [Fact]
+    public async Task ARoleCanBeGivenOnlyWhileItsModulesAreEnabledButCanAlwaysBeTakenAway()
+    {
+        await AddRoleAsync("Payroll Clerk", "hr.payroll.view");
+        SignInAsAdministrator();
+
+        Assert.False(await Delegation.CanChangeRolesAsync([], ["Payroll Clerk"], CancellationToken.None));
+        Assert.True(await Delegation.CanChangeRolesAsync(["Payroll Clerk"], [], CancellationToken.None));
+
+        _modules.Modules.Add("hr");
+        Assert.True(await Delegation.CanChangeRolesAsync([], ["Payroll Clerk"], CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ARoleKeepsOptionalTemplatePermissionsThatWaitForAModule()
+    {
+        _modules.Catalogue.Add(new ModuleCatalogueEntry
+        {
+            ModuleKey = "banking",
+            Key = "teller",
+            Title = Teller,
+            Kind = ModuleCatalogueKind.RoleTemplate,
+            PermissionKeys = ["savings.view"],
+            OptionalPermissionKeys = ["hr.payroll.view"],
+            CreatedBy = "fixture"
+        });
+        var role = new AppRole { Name = Teller, TenantId = TenantId, TemplateKey = "teller" };
+        Assert.True((await RoleManager.CreateAsync(role)).Succeeded);
+        Assert.True((await RoleManager.AddClaimAsync(role, new Claim("permission", "hr.payroll.view"))).Succeeded);
+        SignInAsAdministrator();
+
+        Assert.True(await Delegation.CanChangeRolesAsync([], [Teller], CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RolePermissionsComeFromTheCatalogueAndAddedOnesNeedTheirModule()
+    {
+        // No permission row exists in this workspace: built-in ones are stored once, under the first workspace.
+        var role = await AddRoleAsync(Teller, "hr.payroll.view");
+        SignInAsAdministrator();
+        var handler = new UpdateRolePermissions(
+            RoleManager, _scope.ServiceProvider.GetRequiredService<IamDBContext>(), Delegation, NullLogger<UpdateRolePermissions>.Instance);
+        async Task<bool> SaveAsync(params string[] keys) => (await handler.Handle(
+            new UpdateRolePermissionsCommand(role.Id, new UpdateRolePermissionsRequest(keys), "test-actor"), CancellationToken.None)).IsSuccess;
+
+        // A permission that waits for its module stays when the role is saved, and can be taken away, but not added back.
+        Assert.True(await SaveAsync("hr.payroll.view", "savings.view"));
+        Assert.Equal(["hr.payroll.view", "savings.view"], (await RoleManager.GetClaimsAsync(role)).Select(claim => claim.Value).Order(StringComparer.Ordinal));
+        Assert.True(await SaveAsync("savings.view"));
+        Assert.False(await SaveAsync("hr.payroll.view", "savings.view"));
+        Assert.False(await SaveAsync("savings.view", "no-such.permission"));
+    }
+
+    [Fact]
+    public async Task AWorkspacesOwnPermissionReachesItsAdministratorsOnce()
+    {
+        var iam = _scope.ServiceProvider.GetRequiredService<IamDBContext>();
+        var administrator = new AppRole
+        {
+            Name = RoleAccessRules.TenantAdministratorRole,
+            TenantId = TenantId,
+            TemplateKey = RoleAccessRules.TenantAdministratorTemplateKey
+        };
+        Assert.True((await RoleManager.CreateAsync(administrator)).Succeeded);
+        var grants = new WorkspaceAdministratorGrants(iam);
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await grants.AddAsync("library.view", CancellationToken.None);
+            await iam.SaveChangesAsync();
+        }
+
+        Assert.Equal("library.view", Assert.Single(await RoleManager.GetClaimsAsync(administrator)).Value);
     }
 
     [Fact]
@@ -116,7 +205,7 @@ public sealed class RoleDelegationTests : IAsyncDisposable
     {
         var user = await AddUserAsync("host-staff");
         Assert.True((await UserManager.AddClaimAsync(user, new Claim("permission", PlatformPermissions.ViewTenants))).Succeeded);
-        SignInAsSystemAdministrator();
+        SignInAsAdministrator();
         var handler = new UpdateUserPermissions(
             UserManager,
             _scope.ServiceProvider.GetRequiredService<IamDBContext>(),
@@ -198,7 +287,7 @@ public sealed class RoleDelegationTests : IAsyncDisposable
     {
         const string Administrator = LS.SharedKernel.Features.IAM.Users.RoleAccessRules.TenantAdministratorRole;
         var iam = _scope.ServiceProvider.GetRequiredService<IamDBContext>();
-        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, Administrator)], "test"));
+        SignInAsAdministrator();
         var create = await new CreateRole(RoleManager, NullLogger<CreateRole>.Instance)
             .Handle(new CreateRoleCommand(new CreateRoleRequest(Administrator, null), "test-actor"), CancellationToken.None);
         Assert.False(create.IsSuccess);
@@ -228,7 +317,7 @@ public sealed class RoleDelegationTests : IAsyncDisposable
         var iam = _scope.ServiceProvider.GetRequiredService<IamDBContext>();
         iam.Permissions.Add(LS.Domain.Features.IAM.Permissions.Entities.Permission.Create(null, "Loans", "loans", "approve", "Approve loans", "test-actor"));
         await iam.SaveChangesAsync();
-        SignInAsSystemAdministrator();
+        SignInAsAdministrator();
         var permissions = new UpdateRolePermissions(RoleManager, iam, Delegation, NullLogger<UpdateRolePermissions>.Instance);
         var update = new UpdateRole(RoleManager, NullLogger<UpdateRole>.Instance);
         var delete = new DeleteRole(RoleManager, iam, NullLogger<DeleteRole>.Instance);
@@ -299,7 +388,11 @@ public sealed class RoleDelegationTests : IAsyncDisposable
             permissions.Select(static permission => new Claim("permission", permission)), "test"));
     }
 
-    private void SignInAsSystemAdministrator() => _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, IamDelegation.ProtectedRole)], "test"));
+    // As in production: an administrator has no shortcut and holds every workspace permission through the role.
+    private void SignInAsAdministrator()
+        => _http.User = new ClaimsPrincipal(new ClaimsIdentity(
+            _modules.Catalogue.Select(static entry => new Claim("permission", entry.Key))
+                .Append(new Claim(ClaimTypes.Role, RoleAccessRules.TenantAdministratorRole)), "test"));
 
     private sealed class FixedTenantProvider(Guid tenantId) : ICurrentTenantProvider
     {

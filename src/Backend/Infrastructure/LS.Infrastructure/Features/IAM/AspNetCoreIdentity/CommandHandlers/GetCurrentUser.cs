@@ -1,4 +1,5 @@
 using LS.SharedKernel.Extensions;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.HR.Employees.Mappings;
 using LS.Application.Features.IAM.Users.Mappings;
@@ -6,6 +7,7 @@ using LS.Application.Features.Shared.EmailTemplates.Mappings;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Logging;
 using LS.Infrastructure.Configuration;
+using LS.SharedKernel.Features.ControlPlane;
 using LS.SharedKernel.Features.IAM.Users.Dtos;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
@@ -21,6 +23,7 @@ internal sealed class GetCurrentUser(
     IHttpContextAccessor httpContextAccessor,
     UserManager<AppUser> userManager,
     IOptions<MfaSettings> mfaSettings,
+    IEffectiveModulePolicy policy,
     ILogger<GetCurrentUser> logger) : IRequestHandler<GetCurrentUserCommand, AppResponse<CurrentUserResponse>>
 {
     private readonly MfaSettings _mfaSettings = mfaSettings.Value;
@@ -60,10 +63,13 @@ internal sealed class GetCurrentUser(
             }
 
             bool? isAuthenticated = httpContextAccessor.HttpContext?.User.Identity?.IsAuthenticated ?? false;
+            // Only what works now: the UI shows actions and pages by these, and the API refuses the rest.
+            var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
             var permissions = httpContextAccessor.HttpContext?.User.Claims
                 .Where(static claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase))
                 .Select(static claim => claim.Value)
-                .Where(static value => !string.IsNullOrWhiteSpace(value))
+                .Where(value => !string.IsNullOrWhiteSpace(value)
+                    && (PlatformPermissions.IsDefined(value) || access.PermissionAvailable(value)))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Order(StringComparer.OrdinalIgnoreCase)
                 .ToList() ?? [];
@@ -93,7 +99,8 @@ internal sealed class GetCurrentUser(
                     sessionId,
                     mfaEnrollmentRequired,
                     ProfilePictureUrlMapping.ToCurrentUserRoute(appUser.ProfilePictureUrl),
-                    appUser.RequirePasswordChange));
+                    appUser.RequirePasswordChange,
+                    [.. access.Modules.Order(StringComparer.Ordinal)]));
         }
         catch (Exception ex)
         {

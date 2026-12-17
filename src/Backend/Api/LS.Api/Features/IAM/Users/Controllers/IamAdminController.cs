@@ -265,9 +265,7 @@ public sealed class IamAdminController(ISender sender) : BaseController
             permissionKeys.RemoveAll(static key => key.StartsWith("control_plane.", StringComparison.OrdinalIgnoreCase));
         }
 
-        var hasFullAccess = RoleAccessRules.HasFullWorkspaceAccess(User);
-
-        return HandleResponse(await sender.Send(new GetNavigationMenusQuery(placement, permissionKeys, userId, hasFullAccess)).ConfigureAwait(false));
+        return HandleResponse(await sender.Send(new GetNavigationMenusQuery(placement, permissionKeys, userId)).ConfigureAwait(false));
     }
 
     [HttpGet("menus/{menuId:guid}")]

@@ -16,6 +16,7 @@ namespace LS.Api.Features.Membership.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [ApiVersion("1.0")]
 [ApiController]
+[RequireModule("membership")]
 public class GuarantorsController(ISender mediator) : BaseController
 {
     private readonly ISender _mediator = mediator;

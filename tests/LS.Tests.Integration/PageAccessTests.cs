@@ -4,6 +4,7 @@ using Blazor::LS.UI.Blazor.Components.Security;
 using LS.Api.Common.Authorization;
 using LS.Api.Features.Accounting.Controllers;
 using LS.Api.Features.Membership.Controllers;
+using LS.SharedKernel.Features.ControlPlane.Modules;
 using LS.SharedKernel.Features.IAM.Menus;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
@@ -92,6 +93,37 @@ public sealed class PageAccessTests
                 }
             }
         }
+    }
+
+    /// <summary>A page without a permission rule would otherwise open in a workspace that does not have its module.</summary>
+    [Fact]
+    public void Open_pages_of_optional_modules_name_their_module()
+    {
+        // Providers send people back here after a payment that has already been made.
+        string[] afterPayment = ["/payments/cancel", "/payments/success"];
+        var expected = OpenPages.Except(afterPayment, StringComparer.Ordinal)
+            .Where(static route => DeployedModuleManifest.Pages.TryGetValue(route, out var module) && module is not ("core" or "iam"))
+            .Select(static route => $"{route}: {DeployedModuleManifest.Pages[route]}");
+        var actual = Pages.SelectMany(static page => page.Policies.OfType<RequireModuleAccessAttribute>()
+            .Select(attribute => $"{page.Route}: {attribute.ModuleKey}"));
+
+        Assert.Equal(expected.Order(StringComparer.Ordinal), actual.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_module_page_opens_only_where_the_module_is_enabled()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAuthorization(SaccoOperationPolicies.Configure);
+        await using var provider = services.BuildServiceProvider();
+        var authorization = provider.GetRequiredService<IAuthorizationService>();
+        var policy = RequireModuleAccessAttribute.PolicyFor("loans");
+        static ClaimsPrincipal With(string module) => new(new ClaimsIdentity([new Claim(RequireModuleAccessAttribute.ClaimType, module)], "test"));
+
+        Assert.True((await authorization.AuthorizeAsync(With("loans"), policy)).Succeeded);
+        Assert.False((await authorization.AuthorizeAsync(With("membership"), policy)).Succeeded);
+        Assert.Throws<ArgumentException>(static () => RequireModuleAccessAttribute.PolicyFor("library"));
     }
 
     [Fact]

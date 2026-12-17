@@ -6,7 +6,7 @@
 @inject NavigationManager NavigationManager
 @using CurrieTechnologies.Razor.SweetAlert2
 @inject SweetAlertService Swal
-@attribute [Authorize]
+@attribute [RequireModuleAccess("membership")]
 
 <PageTitle>Nominate Guarantor</PageTitle>
 

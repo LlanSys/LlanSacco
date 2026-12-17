@@ -12,6 +12,7 @@ namespace LS.Api.Features.Banking.Dividends.Controllers;
 /// <summary>The yearly dividend paid to members on their shares.</summary>
 [Authorize]
 [Route("api/banking/dividends")]
+[RequireModule("banking")]
 public class DividendsController(IMediator mediator) : BaseController
 {
     [HttpGet]

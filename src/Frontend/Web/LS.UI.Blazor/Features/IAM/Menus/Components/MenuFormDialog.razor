@@ -1,5 +1,6 @@
 @inject IIamAdminService IamAdminService
 @inject IDepartmentService DepartmentService
+@inject IAuthSession AuthSession
 @inject ISnackbar Snackbar
 
 <MudDialog>
@@ -197,6 +198,12 @@
 
     private async Task LoadDepartmentsAsync()
     {
+        // Departments come with HR, and scoping to one is optional.
+        if (!AuthSession.HasPermission("departments.view"))
+        {
+            return;
+        }
+
         var response = await DepartmentService.GetAsync();
         if (!response.IsSuccess || response.Data is null)
         {

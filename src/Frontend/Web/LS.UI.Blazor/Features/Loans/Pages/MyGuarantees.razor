@@ -5,7 +5,7 @@
 @using LS.UI.Blazor.Features.Shared.Messaging
 @inject ILoanService LoanService
 @inject ISnackbar Snackbar
-@attribute [Authorize]
+@attribute [RequireModuleAccess("loans")]
 @implements IAsyncDisposable
 
 <PageTitle>My loan guarantees</PageTitle>

@@ -18,7 +18,6 @@ public interface IAuthSession
     bool HasPendingTwoFactorChallenge { get; }
 
     string? LastError { get; }
-    bool HasFullAccess { get; }
     bool MfaEnrollmentRequired { get; }
     bool PasswordChangeRequired { get; }
 
@@ -33,6 +32,9 @@ public interface IAuthSession
     Task<AppResponse<VerifyOtpResponse>> CompleteTwoFactorAsync(VerifyOtpRequest request);
     Task<AppResponse<bool>> SignOutAsync();
     bool HasPermission(string permission);
+
+    /// <summary>True when the workspace can use the module now.</summary>
+    bool HasModule(string moduleKey);
     bool HasAnyPermission(params string[] permissions);
     bool IsInRole(string role);
 }

@@ -58,16 +58,25 @@ internal sealed class UpdateRolePermissions(
                 return AppResponses.Failure<RolePermissionsResponse>($"Platform permission(s) cannot be assigned to roles: {string.Join(", ", platformKeys)}.");
             }
 
-            var validKeys = await context.Permissions
+            var existingClaims = (await roleManager.GetClaimsAsync(role).ConfigureAwait(false))
+                .Where(static claim => claim.Type == "permission")
+                .ToList();
+
+            var addedKeys = requestedKeys
+                .Except(existingClaims.Select(static claim => claim.Value), StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            // Only added permissions must work now, so saving keeps those that wait for a module to return. Built-in
+            // permissions come from the module catalogue; the workspace's own rows can also be inactive or scoped to another department.
+            var blockedKeys = await context.Permissions
                 .AsNoTracking()
-                .Where(permission => requestedKeys.Contains(permission.Key) && permission.IsActive)
-                .Where(permission => permission.DepartmentId == null || permission.DepartmentId == role.DepartmentId)
+                .Where(permission => addedKeys.Contains(permission.Key) && (!permission.IsActive || (permission.DepartmentId != null && permission.DepartmentId != role.DepartmentId)))
                 .Select(static permission => permission.Key)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
-
-            var invalidKeys = requestedKeys
-                .Except(validKeys, StringComparer.OrdinalIgnoreCase)
+            var invalidKeys = (await delegation.FindUnavailableAsync(addedKeys, cancellationToken).ConfigureAwait(false))
+                .Union(blockedKeys, StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.Ordinal)
                 .ToList();
 
             if (invalidKeys.Count > 0)
@@ -75,12 +84,7 @@ internal sealed class UpdateRolePermissions(
                 return AppResponses.Failure<RolePermissionsResponse>($"Unknown, inactive, or out-of-scope permission(s): {string.Join(", ", invalidKeys)}.");
             }
 
-            var existingClaims = (await roleManager.GetClaimsAsync(role).ConfigureAwait(false))
-                .Where(static claim => claim.Type == "permission")
-                .ToList();
-
-            var changedKeys = requestedKeys
-                .Except(existingClaims.Select(static claim => claim.Value), StringComparer.OrdinalIgnoreCase)
+            var changedKeys = addedKeys
                 .Concat(existingClaims.Select(static claim => claim.Value)
                     .Except(requestedKeys, StringComparer.OrdinalIgnoreCase));
 

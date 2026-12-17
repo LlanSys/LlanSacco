@@ -201,7 +201,6 @@ public static class DependencyInjection
         services.AddScoped<ICurrentTenantProvider, CurrentTenantProvider>();
         services.AddScoped<ITenantConnectionResolver, TenantConnectionResolver>();
         services.AddScoped<LS.Application.Features.ControlPlane.Modules.IEffectiveModulePolicy, LS.Infrastructure.Features.ControlPlane.Modules.EffectiveModulePolicy>();
-        services.AddScoped<ITenantModuleResolver, TenantModuleResolver>();
         services.AddScoped<ICurrentActorProvider, CurrentActorProvider>();
         services.AddScoped<IFeatureFlagService, ConfigurationFeatureFlagService>();
         services.AddScoped<IPdfReportService, QuestPdfReportService>();

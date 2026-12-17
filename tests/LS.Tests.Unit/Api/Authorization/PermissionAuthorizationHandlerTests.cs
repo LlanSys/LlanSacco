@@ -1,49 +1,57 @@
-using LS.Api.Common.Authorization;
-using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
+using LS.Api.Common.Authorization;
+using LS.Infrastructure.Configuration;
+using LS.Tests.Unit.Shared;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 
 namespace LS.Tests.Unit.Api.Authorization;
 
 public sealed class PermissionAuthorizationHandlerTests
 {
-    [Fact]
-    public async Task HandleAsync_Should_Succeed_When_User_Has_Required_Permission()
+    private readonly FixedModulePolicy _policy = new(["core", "iam"], ("users.edit", "iam"), ("applications.view", "loans"));
+
+    [Theory]
+    [InlineData("users.edit")]
+    [InlineData("Users.Edit")]
+    public async Task A_user_with_the_permission_is_allowed(string held)
     {
-        var user = CreatePrincipal(new Claim(PermissionAuthorizationConstants.ClaimType, "users.edit"));
-        var requirement = new PermissionRequirement("users.edit");
-        var context = new AuthorizationHandlerContext([requirement], user, resource: null);
-
-        await new PermissionAuthorizationHandler(Microsoft.Extensions.Options.Options.Create(new LS.Infrastructure.Configuration.OrgSettings())).HandleAsync(context);
-
-        Assert.True(context.HasSucceeded);
+        Assert.True(await AuthorizeAsync("users.edit", Permission(held)));
     }
 
     [Fact]
-    public async Task HandleAsync_Should_Succeed_For_System_Administrator()
+    public async Task A_user_without_the_permission_is_refused_without_reading_the_modules()
     {
-        var user = CreatePrincipal(new Claim(ClaimTypes.Role, PermissionAuthorizationConstants.SystemAdministratorRole));
-        var requirement = new PermissionRequirement("roles.delete");
-        var context = new AuthorizationHandlerContext([requirement], user, resource: null);
+        Assert.False(await AuthorizeAsync("users.edit", Permission("users.view")));
+        Assert.Equal(0, _policy.Calls);
+    }
 
-        await new PermissionAuthorizationHandler(Microsoft.Extensions.Options.Options.Create(new LS.Infrastructure.Configuration.OrgSettings())).HandleAsync(context);
-
-        Assert.True(context.HasSucceeded);
+    [Theory]
+    [InlineData("Tenant Administrator")]
+    [InlineData("System Administrator")]
+    public async Task An_administrator_role_allows_nothing_by_itself(string role)
+    {
+        Assert.False(await AuthorizeAsync("users.edit", new Claim(ClaimTypes.Role, role)));
+        Assert.True(await AuthorizeAsync("users.edit", new Claim(ClaimTypes.Role, role), Permission("users.edit")));
     }
 
     [Fact]
-    public async Task HandleAsync_Should_Not_Succeed_When_Permission_Is_Missing()
+    public async Task A_permission_works_only_while_its_module_is_enabled()
     {
-        var user = CreatePrincipal(new Claim(PermissionAuthorizationConstants.ClaimType, "users.view"));
-        var requirement = new PermissionRequirement("users.edit");
-        var context = new AuthorizationHandlerContext([requirement], user, resource: null);
+        Assert.False(await AuthorizeAsync("applications.view", Permission("applications.view")));
 
-        await new PermissionAuthorizationHandler(Microsoft.Extensions.Options.Options.Create(new LS.Infrastructure.Configuration.OrgSettings())).HandleAsync(context);
+        _policy.Modules.Add("loans");
 
-        Assert.False(context.HasSucceeded);
+        Assert.True(await AuthorizeAsync("applications.view", Permission("applications.view")));
     }
 
-    private static ClaimsPrincipal CreatePrincipal(params Claim[] claims)
+    private static Claim Permission(string key) => new(PermissionAuthorizationConstants.ClaimType, key);
+
+    private async Task<bool> AuthorizeAsync(string permission, params Claim[] claims)
     {
-        return new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Test"));
+        var user = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Test"));
+        var context = new AuthorizationHandlerContext([new PermissionRequirement(permission)], user, resource: null);
+        await new PermissionAuthorizationHandler(Options.Create(new OrgSettings()), _policy).HandleAsync(context);
+        return context.HasSucceeded;
     }
 }

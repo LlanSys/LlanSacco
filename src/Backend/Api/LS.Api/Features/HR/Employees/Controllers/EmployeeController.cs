@@ -16,6 +16,7 @@ namespace LS.Api.Features.HR.Employees.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/hr/employees")]
 [ApiController]
+[RequireModule("hr")]
 public sealed class EmployeeController(ISender sender) : BaseController
 {
     [HttpGet]

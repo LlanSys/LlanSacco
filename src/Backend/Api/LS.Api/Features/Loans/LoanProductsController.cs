@@ -17,6 +17,7 @@ namespace LS.Api.Features.Loans;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/loans/products")]
+[RequireModule("loans")]
 public class LoanProductsController(ISender sender) : BaseController
 {
     [HttpPost]

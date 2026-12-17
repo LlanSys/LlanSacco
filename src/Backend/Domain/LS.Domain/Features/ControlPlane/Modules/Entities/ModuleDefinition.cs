@@ -6,8 +6,8 @@ namespace LS.Domain.Features.ControlPlane.Modules.Entities;
 /// <summary>A product module an operator can assign to workspaces, and the modules it needs to work.</summary>
 public sealed class ModuleDefinition : IAuditable
 {
-    private const string CoreKey = "core";
-    private const string IamKey = "iam";
+    /// <summary>The modules every workspace has from the start and cannot lose.</summary>
+    public static IReadOnlyList<string> EssentialKeys { get; } = Array.AsReadOnly(["core", "iam"]);
 
     private string _key = string.Empty;
     private string[] _dependencyKeys = [];
@@ -21,7 +21,7 @@ public sealed class ModuleDefinition : IAuditable
     public bool IsRetired { get; private set; }
 
     /// <summary>Every workspace has the essential modules; they cannot be disabled or retired.</summary>
-    public bool IsEssential => Key is CoreKey or IamKey;
+    public bool IsEssential => EssentialKeys.Contains(Key, StringComparer.Ordinal);
 
     public DateTimeOffset CreatedAt { get; set; }
     public required string CreatedBy { get; set; }

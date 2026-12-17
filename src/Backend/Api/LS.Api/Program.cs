@@ -389,6 +389,8 @@ try
 
     app.UseAuthorization();
 
+    app.UseMiddleware<ModuleAvailabilityMiddleware>();
+
     app.UseHangfireDashboard();
 
     if (app.Environment.IsDevelopment())

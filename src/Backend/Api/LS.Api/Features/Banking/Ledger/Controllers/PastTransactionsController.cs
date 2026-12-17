@@ -11,6 +11,7 @@ namespace LS.Api.Features.Banking.Ledger.Controllers;
 /// <summary>Member transactions made before they posted to the ledger.</summary>
 [Authorize]
 [Route("api/banking/past-transactions")]
+[RequireModule("banking")]
 public class PastTransactionsController(IMediator mediator) : BaseController
 {
     [HttpGet]

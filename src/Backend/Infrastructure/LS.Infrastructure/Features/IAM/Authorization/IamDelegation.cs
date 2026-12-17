@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Domain.Features.IAM.Users.Enums;
 using LS.Persistence.Features.IAM.DataContext;
@@ -13,13 +14,14 @@ namespace LS.Infrastructure.Features.IAM.Authorization;
 
 /// <summary>
 /// Decides whether the signed-in actor may hand out access. An actor can only delegate tenant permissions they hold
-/// themselves (a workspace administrator holds every tenant permission), never platform permissions, and nobody changes
+/// themselves, and that their workspace can use now, never platform permissions, and nobody changes
 /// who holds an administrator role through ordinary role edits: it comes only from the control plane's administrator
 /// invitation. Ported from StarterTemplate and fitted to LlanSacco's tenant-scoped roles.
 /// </summary>
 internal sealed class IamDelegation(
     IamDBContext iam,
     IHttpContextAccessor http,
+    IEffectiveModulePolicy modules,
     RoleManager<AppRole> roleManager)
 {
     internal const string ManageRolesPermission = "users.manage_roles";
@@ -58,7 +60,8 @@ internal sealed class IamDelegation(
     /// <summary>
     /// True when the actor may move a user from <paramref name="previous"/> to <paramref name="requested"/> roles:
     /// they hold <c>users.manage_roles</c>, no administrator role is among the changes, every changed role
-    /// exists in this workspace, and the actor holds every permission those roles carry.
+    /// exists in this workspace and belongs to a module it can use, and the actor holds every permission those roles carry.
+    /// Permissions a template lists as optional may wait for a module the workspace does not have.
     /// </summary>
     public async Task<bool> CanChangeRolesAsync(
         IEnumerable<string> previous,
@@ -86,29 +89,49 @@ internal sealed class IamDelegation(
 
         // Roles are tenant-scoped; the query filter limits this to the current workspace.
         var names = changed.Select(roleManager.NormalizeKey).ToArray();
-        var roleIds = await iam.Roles.AsNoTracking()
+        var roles = await iam.Roles.AsNoTracking()
             .Where(role => names.Contains(role.NormalizedName))
-            .Select(role => role.Id)
+            .Select(role => new { role.Id, role.Name, role.TemplateKey })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        if (roleIds.Count != changed.Length)
+        if (roles.Count != changed.Length)
         {
             return false;
         }
 
-        var keys = await iam.RoleClaims.AsNoTracking()
+        var roleIds = roles.Select(role => role.Id).ToArray();
+
+        var claims = await iam.RoleClaims.AsNoTracking()
             .Where(claim => roleIds.Contains(claim.RoleId) && claim.ClaimType == "permission" && claim.ClaimValue != null)
-            .Select(claim => claim.ClaimValue!)
-            .Distinct()
+            .Select(claim => new { claim.RoleId, Key = claim.ClaimValue! })
             .ToArrayAsync(cancellationToken).ConfigureAwait(false);
 
-        return CanDelegate(keys);
+        if (!CanDelegate(claims.Select(claim => claim.Key)))
+        {
+            return false;
+        }
+
+        // Taking a role away never needs its module. Giving one whose permissions would not work does.
+        var access = await modules.GetAsync(cancellationToken).ConfigureAwait(false);
+        var added = roles.Where(role => newRoles.Contains(role.Name!) && !oldRoles.Contains(role.Name!))
+            .ToDictionary(role => role.Id, role => role.TemplateKey, StringComparer.Ordinal);
+
+        return claims.Where(claim => added.ContainsKey(claim.RoleId)).All(claim =>
+            CanGrant(access, claim.Key) || access.IsDormantOptional(added[claim.RoleId], claim.Key));
     }
+
+    /// <summary>The permissions among <paramref name="keys"/> that this workspace does not have or cannot use now.</summary>
+    public async Task<IReadOnlyList<string>> FindUnavailableAsync(IEnumerable<string> keys, CancellationToken cancellationToken)
+    {
+        var access = await modules.GetAsync(cancellationToken).ConfigureAwait(false);
+        return [.. keys.Where(key => !CanGrant(access, key))];
+    }
+
+    private static bool CanGrant(EffectiveModuleAccess access, string key) => access.PermissionRegistered(key) && access.PermissionAvailable(key);
 
     private static bool Holds(ClaimsPrincipal actor, string permission)
     {
-        return RoleAccessRules.HasFullWorkspaceAccess(actor)
-            || actor.HasClaim(claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
+        return actor.HasClaim(claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase));
     }
 

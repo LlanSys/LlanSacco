@@ -12,6 +12,7 @@ namespace LS.Api.Features.Banking.Shares.Controllers;
 [ApiController]
 [Route("api/v1/banking/shares")]
 [Authorize]
+[RequireModule("banking")]
 public class SharesController(ISender mediator) : BaseController
 {
     private readonly ISender _mediator = mediator;

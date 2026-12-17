@@ -1,9 +1,11 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.IAM.Menus.Mappings;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Menus.Entities;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.ControlPlane;
 using LS.SharedKernel.Features.IAM.Menus.Dtos;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -17,7 +19,10 @@ public sealed record CreateMenuCommand(CreateMenuRequest Request, string UserId)
     public IReadOnlyList<string> GroupVersionKeysToInvalidate => [CacheKeys.GroupVersion("menus")];
 }
 
-internal sealed class CreateMenuCommandHandler(IIamUnitOfWork unitOfWork, ILogger<CreateMenuCommandHandler> logger)
+internal sealed class CreateMenuCommandHandler(
+    IIamUnitOfWork unitOfWork,
+    IEffectiveModulePolicy policy,
+    ILogger<CreateMenuCommandHandler> logger)
     : IRequestHandler<CreateMenuCommand, AppResponse<MenuResponse>>
 {
     public async Task<AppResponse<MenuResponse>> Handle(CreateMenuCommand command, CancellationToken cancellationToken)
@@ -25,7 +30,7 @@ internal sealed class CreateMenuCommandHandler(IIamUnitOfWork unitOfWork, ILogge
         try
         {
             var request = command.Request;
-            var catalogError = await ValidateCatalogAsync(unitOfWork, request.Placement, request.Icon, request.Url, request.RequiredPermissionKey, cancellationToken)
+            var catalogError = await ValidateCatalogAsync(unitOfWork, policy, request.Placement, request.Icon, request.Url, request.RequiredPermissionKey, cancellationToken)
                 .ConfigureAwait(false);
             if (catalogError is not null)
             {
@@ -75,6 +80,7 @@ internal sealed class CreateMenuCommandHandler(IIamUnitOfWork unitOfWork, ILogge
 
     private static async Task<string?> ValidateCatalogAsync(
         IIamUnitOfWork unitOfWork,
+        IEffectiveModulePolicy policy,
         string placement,
         string icon,
         string url,
@@ -116,11 +122,11 @@ internal sealed class CreateMenuCommandHandler(IIamUnitOfWork unitOfWork, ILogge
             return null;
         }
 
-        var normalizedPermissionKey = requiredPermissionKey.Trim().ToLowerInvariant();
-        var permissionExists = await unitOfWork.PermissionRepository
-            .AnyAsync(item => item.IsActive && item.Key == normalizedPermissionKey, cancellationToken)
-            .ConfigureAwait(false);
+        var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
 
-        return permissionExists ? null : $"Required permission '{requiredPermissionKey}' is not registered.";
+        return PlatformPermissions.IsDefined(requiredPermissionKey.Trim())
+            || (access.PermissionRegistered(requiredPermissionKey.Trim()) && access.PermissionAvailable(requiredPermissionKey.Trim()))
+                ? null
+                : $"Required permission '{requiredPermissionKey}' is not registered, or its module is not enabled.";
     }
 }

@@ -12,6 +12,7 @@ namespace LS.Api.Features.Banking.Savings.Controllers;
 /// <summary>The yearly interest paid to members on their savings.</summary>
 [Authorize]
 [Route("api/banking/savings-interest")]
+[RequireModule("banking")]
 public class SavingsInterestController(IMediator mediator) : BaseController
 {
     [HttpGet]

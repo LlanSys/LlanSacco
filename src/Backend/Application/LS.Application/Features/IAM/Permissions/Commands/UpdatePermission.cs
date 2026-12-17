@@ -1,9 +1,11 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.IAM.Permissions.Mappings;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Permissions.Entities;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.ControlPlane;
 using LS.SharedKernel.Features.IAM.Permissions.Dtos;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -18,7 +20,11 @@ public sealed record UpdatePermissionCommand(Guid Id, UpdatePermissionRequest Re
     public IReadOnlyList<string> GroupVersionKeysToInvalidate => [CacheKeys.GroupVersion("permissions")];
 }
 
-internal sealed class UpdatePermissionCommandHandler(IIamUnitOfWork unitOfWork, ILogger<UpdatePermissionCommandHandler> logger)
+internal sealed class UpdatePermissionCommandHandler(
+    IIamUnitOfWork unitOfWork,
+    IEffectiveModulePolicy policy,
+    IWorkspaceAdministratorGrants administrators,
+    ILogger<UpdatePermissionCommandHandler> logger)
     : IRequestHandler<UpdatePermissionCommand, AppResponse<PermissionResponse>>
 {
     public async Task<AppResponse<PermissionResponse>> Handle(UpdatePermissionCommand command, CancellationToken cancellationToken)
@@ -38,6 +44,11 @@ internal sealed class UpdatePermissionCommandHandler(IIamUnitOfWork unitOfWork, 
                 return AppResponses.NotFound<PermissionResponse>("Permission not found.");
             }
 
+            if (permission.ModuleKey is not null || PlatformPermissions.IsDefined(permission.Key))
+            {
+                return AppResponses.Failure<PermissionResponse>(AppError.Forbidden(PermissionMessages.BuiltIn));
+            }
+
             var draft = Permission.Create(
                 command.Request.DepartmentId,
                 command.Request.Context,
@@ -46,7 +57,9 @@ internal sealed class UpdatePermissionCommandHandler(IIamUnitOfWork unitOfWork, 
                 command.Request.Description,
                 command.UserId);
 
-            var duplicate = await unitOfWork.PermissionRepository
+            var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
+            var keyChanged = !string.Equals(draft.Key, permission.Key, StringComparison.OrdinalIgnoreCase);
+            var duplicate = (keyChanged && access.PermissionRegistered(draft.Key)) || await unitOfWork.PermissionRepository
                 .AnyAsync(existing => existing.Id != command.Id && existing.Key == draft.Key, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -65,6 +78,7 @@ internal sealed class UpdatePermissionCommandHandler(IIamUnitOfWork unitOfWork, 
                 command.UserId);
 
             await unitOfWork.PermissionRepository.UpdateAsync(permission, cancellationToken).ConfigureAwait(false);
+            await administrators.AddAsync(permission.Key, cancellationToken).ConfigureAwait(false);
             var saved = await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false) > 0;
 
             return saved

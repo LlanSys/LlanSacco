@@ -15,6 +15,7 @@ namespace LS.Api.Features.HR.Payroll.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/hr/payroll")]
 [ApiController]
+[RequireModule("hr")]
 public sealed class PayrollController(ISender sender) : BaseController
 {
     [HttpPost("run")]

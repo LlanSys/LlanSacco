@@ -11,6 +11,7 @@ namespace LS.Api.Features.Banking.Settings.Controllers;
 
 [Authorize]
 [Route("api/banking/settings")]
+[RequireModule("banking")]
 public class BankingSettingsController(IMediator mediator) : BaseController
 {
     [HttpGet]

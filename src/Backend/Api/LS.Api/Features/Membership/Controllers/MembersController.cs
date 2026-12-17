@@ -21,6 +21,7 @@ namespace LS.Api.Features.Membership.Controllers;
 [Route("api/v{version:apiVersion}/members")]
 [ApiVersion("1.0")]
 [ApiController]
+[RequireModule("membership")]
 public class MembersController(ISender sender) : BaseController
 {
     /// <summary>

@@ -13,6 +13,7 @@ namespace LS.Api.Features.Banking.Savings.Controllers;
 
 [Authorize]
 [Route("api/banking/savings-products")]
+[RequireModule("banking")]
 public class SavingsProductsController(IMediator mediator) : BaseController
 {
     [HttpPut("{id:guid}/security-policy")]

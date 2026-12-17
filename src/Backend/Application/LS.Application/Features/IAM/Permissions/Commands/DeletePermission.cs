@@ -2,6 +2,7 @@ using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.ControlPlane;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -26,6 +27,11 @@ internal sealed class DeletePermissionCommandHandler(IIamUnitOfWork unitOfWork, 
             if (permission is null)
             {
                 return AppResponses.NotFound<bool>("Permission not found.");
+            }
+
+            if (permission.ModuleKey is not null || PlatformPermissions.IsDefined(permission.Key))
+            {
+                return AppResponses.Failure<bool>(AppError.Forbidden(PermissionMessages.BuiltIn));
             }
 
             permission.MarkAsDeleted(command.UserId);

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 
 namespace LS.Api.Features.Banking.Deposits.Controllers;
 
+[RequireModule("banking")]
 public class DepositsController(IMediator mediator) : BaseController
 {
     [HttpPost("products")]

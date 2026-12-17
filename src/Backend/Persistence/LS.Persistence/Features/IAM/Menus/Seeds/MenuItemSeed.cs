@@ -35,7 +35,9 @@ internal static class MenuItemSeed
         Create(HrId, null, null, "hr", "HR & Payroll", "Human resources and payroll processing.", "/hr", "Badge", "Sidebar", null, "hr", 20),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c70101", HrId, null, "hr-payroll", "Payroll", "Run and manage payroll.", "/hr/payroll", "Payments", "Hr", "hr.payroll.view", "hr", 10),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c70102", HrId, null, "hr-payroll-settings", "Payroll Settings", "Configure payroll parameters.", "/hr/payroll/settings", "Settings", "Hr", "hr.payroll.settings", "hr", 20),
-        Create("018fd81d-2c94-7ad0-a4a3-f1edb9c70103", HrId, null, "hr-checkoff", "Checkoff", "Manage employer checkoff batches.", "/checkoff/batches", "FactCheck", "Hr", "checkoff.view", "checkoff", 30),
+
+        // On its own in the sidebar: a workspace can have Checkoff without HR.
+        Create(Guid.Parse("018fd81d-2c94-7ad0-a4a3-f1edb9c70103"), null, null, "hr-checkoff", "Checkoff", "Manage employer checkoff batches.", "/checkoff/batches", "FactCheck", "Sidebar", "checkoff.view", "checkoff", 25),
 
         Create(LoansId, null, null, "loans", "Loans", "Loan operations and management.", "/loans", "Money", "Sidebar", null, "loans", 30),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c60101", LoansId, null, "loans-products", "Loan Products", "Manage loan products.", "/loans/products", "Category", "Loans", "products.view", "loans", 10),

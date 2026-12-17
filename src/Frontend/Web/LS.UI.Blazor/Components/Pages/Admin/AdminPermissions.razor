@@ -93,8 +93,8 @@
                                          OnEdit="@(() => OpenFormDialogAsync(context))"
                                          OnDelete="@(() => ConfirmDeleteAsync(context))"
                                          CanView="@AuthSession.HasPermission("roles.manage_permissions")"
-                                         CanEdit="@AuthSession.HasPermission("roles.manage_permissions")"
-                                         CanDelete="@AuthSession.HasPermission("roles.manage_permissions")"
+                                         CanEdit="@(IsOwn(context) && AuthSession.HasPermission("roles.manage_permissions"))"
+                                         CanDelete="@(IsOwn(context) && AuthSession.HasPermission("roles.manage_permissions"))"
                                          ExtraActions="@(["Review role usage"])"
                                          OnExtraAction="@((action) => HandlePermissionActionAsync(context, action))" />
                     </MudTd>
@@ -116,6 +116,10 @@
         </div>
 
 @code {
+    // Built-in permissions belong to their module; only those the workspace added itself can be changed.
+    private static bool IsOwn(PermissionResponse permission)
+        => permission.ModuleKey is null && !LS.SharedKernel.Features.ControlPlane.PlatformPermissions.IsDefined(permission.Key);
+
     public Task OpenCreateDialogAsync() => OpenFormDialogAsync(null);
 
     private readonly List<PermissionResponse> _permissions = [];
@@ -172,6 +176,12 @@
 
     private async Task LoadDepartmentsAsync()
     {
+        // Departments come with HR, and scoping to one is optional.
+        if (!AuthSession.HasPermission("departments.view"))
+        {
+            return;
+        }
+
         var response = await DepartmentService.GetAsync();
         if (response.IsSuccess && response.Data is not null)
         {

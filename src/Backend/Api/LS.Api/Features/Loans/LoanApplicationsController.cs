@@ -22,6 +22,7 @@ namespace LS.Api.Features.Loans;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/loans/applications")]
+[RequireModule("loans")]
 public class LoanApplicationsController(ISender sender) : BaseController
 {
     [HttpGet("{id:guid}/guarantor-summary")]

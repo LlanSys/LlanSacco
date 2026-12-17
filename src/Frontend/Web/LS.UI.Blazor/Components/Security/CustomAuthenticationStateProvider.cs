@@ -68,6 +68,11 @@ internal sealed class CustomAuthenticationStateProvider : AuthenticationStatePro
             }
         }
 
+        foreach (var module in user.EnabledModules ?? [])
+        {
+            claims.Add(new Claim(RequireModuleAccessAttribute.ClaimType, module));
+        }
+
         var identity = new ClaimsIdentity(claims, authenticationType: "LlanSacco.Session");
         return new AuthenticationState(new ClaimsPrincipal(identity));
     }

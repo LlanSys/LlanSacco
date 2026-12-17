@@ -1,20 +1,17 @@
-using System.Collections.ObjectModel;
-using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.IAM.Permissions.Mappings;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
-using LS.Domain.Features.IAM.Permissions.Entities;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Permissions.Dtos;
-using LS.SharedKernel.Extensions;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace LS.Application.Features.IAM.Permissions.Queries;
 
-
-
-internal sealed class SearchPermissionsQueryHandler(IIamUnitOfWork unitOfWork, ILogger<SearchPermissionsQueryHandler> logger)
+internal sealed class SearchPermissionsQueryHandler(
+    IIamUnitOfWork unitOfWork,
+    IEffectiveModulePolicy policy,
+    ILogger<SearchPermissionsQueryHandler> logger)
     : IRequestHandler<SearchPermissionsQuery, AppResponse<PagedResponse<PermissionResponse, Guid>>>
 {
     public async Task<AppResponse<PagedResponse<PermissionResponse, Guid>>> Handle(SearchPermissionsQuery query, CancellationToken cancellationToken)
@@ -24,77 +21,24 @@ internal sealed class SearchPermissionsQueryHandler(IIamUnitOfWork unitOfWork, I
             var request = query.SearchRequest;
             var pageSize = Math.Clamp(request.PageSize, 1, 50);
 
-            IQueryable<Permission> ApplyFilters(IQueryable<Permission> permissions)
-            {
-                if (!string.IsNullOrWhiteSpace(request.GlobalSearch))
-                {
-                    permissions = unitOfWork.PermissionRepository.WhereAnyContains(permissions, request.GlobalSearch,
-                        permission => permission.Key, permission => permission.Context, permission => permission.Resource,
-                        permission => permission.Action, permission => permission.Description);
-                }
+            bool Matches(string value) => string.IsNullOrWhiteSpace(request.GlobalSearch)
+                || value.Contains(request.GlobalSearch.Trim(), StringComparison.OrdinalIgnoreCase);
 
-                if (!string.IsNullOrWhiteSpace(request.Context))
-                {
-                    permissions = permissions.Where(permission => permission.Context == request.Context);
-                }
+            static bool Is(string? filter, string value) => string.IsNullOrWhiteSpace(filter)
+                || string.Equals(filter.Trim(), value, StringComparison.OrdinalIgnoreCase);
 
-                if (!string.IsNullOrWhiteSpace(request.Resource))
-                {
-                    permissions = permissions.Where(permission => permission.Resource == request.Resource);
-                }
-
-                if (request.DepartmentId.HasValue)
-                {
-                    permissions = permissions.Where(permission => permission.DepartmentId == null || permission.DepartmentId == request.DepartmentId.Value);
-                }
-
-                if (request.IsActive.HasValue)
-                {
-                    permissions = permissions.Where(permission => permission.IsActive == request.IsActive.Value);
-                }
-
-                return permissions;
-            }
-
-            var totalCount = await unitOfWork.PermissionRepository.CountAsync(ApplyFilters, cancellationToken).ConfigureAwait(false);
-
-            IQueryable<Permission> ApplyPaging(IQueryable<Permission> permissions)
-            {
-                permissions = ApplyFilters(permissions);
-
-                if (request.Cursor.HasValue && request.Cursor != Guid.Empty)
-                {
-                    permissions = permissions.Where(permission => permission.Id.CompareTo(request.Cursor.Value) > 0);
-                }
-
-                return permissions
-                    .OrderBy(static permission => permission.Id)
-                    .Take(pageSize + 1);
-            }
-
-            var page = await unitOfWork.PermissionRepository.ListAsync(ApplyPaging, cancellationToken).ConfigureAwait(false);
-
-            var hasNextPage = page.Count > pageSize;
-            if (hasNextPage)
-            {
-                page.RemoveAt(page.Count - 1);
-            }
-
-            var items = page
-                .Select(static permission => permission.ToPermissionResponse())
-                .OrderBy(static permission => permission.Context, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(static permission => permission.Resource, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(static permission => permission.Action, StringComparer.OrdinalIgnoreCase)
+            var permissions = (await WorkspacePermissions.ListAsync(unitOfWork, policy, cancellationToken).ConfigureAwait(false))
+                .Where(permission => Matches(permission.Key) || Matches(permission.Context) || Matches(permission.Resource)
+                    || Matches(permission.Action) || Matches(permission.Description))
+                .Where(permission => Is(request.Context, permission.Context) && Is(request.Resource, permission.Resource))
+                .Where(permission => !request.DepartmentId.HasValue || permission.DepartmentId is null || permission.DepartmentId == request.DepartmentId)
+                .Where(permission => !request.IsActive.HasValue || permission.IsActive == request.IsActive)
                 .ToList();
 
-            var nextCursor = hasNextPage ? page[^1].Id : (Guid?)null;
-            var result = new PagedResponse<PermissionResponse, Guid>(
-                new Collection<PermissionResponse>(items),
-                totalCount,
-                1,
-                pageSize,
-                request.Cursor is null || request.Cursor == Guid.Empty,
-                nextCursor ?? Guid.Empty);
+            var result = permissions.ToCursorPage(static permission => permission.Id, request.Cursor, pageSize,
+                static page => page.OrderBy(static permission => permission.Context, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(static permission => permission.Resource, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(static permission => permission.Action, StringComparer.OrdinalIgnoreCase));
 
             return AppResponses.Success(result);
         }

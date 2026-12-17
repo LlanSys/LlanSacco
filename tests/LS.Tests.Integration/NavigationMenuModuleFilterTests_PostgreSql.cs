@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Features.IAM.Menus;
 using LS.Application.Features.IAM.Menus.Queries;
+using LS.Application.Features.IAM.ReferenceData;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Menus.Entities;
 using LS.Domain.Shared.Contracts.Common;
@@ -18,8 +20,8 @@ using Xunit;
 namespace LS.Tests.Integration;
 
 /// <summary>
-/// The navigation module filter runs in SQL, where PostgreSQL string equality is case-sensitive. Menus store
-/// the module they require normalized, so the enabled modules are normalized before the query whatever their case.
+/// Menus a workspace added itself are shown only while the module they require is enabled, whatever case either is
+/// written in, and only to people who may open them.
 /// </summary>
 public sealed class NavigationMenuModuleFilterTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>
 {
@@ -35,6 +37,15 @@ public sealed class NavigationMenuModuleFilterTests_PostgreSql(PostgreSqlDbFixtu
 
     private static FixedModulePolicy Modules(params string[] modules)
         => new(modules, ("loans.view", "loans"), ("employees.view", "hr"));
+
+    private static EffectiveNavigation Navigation(IamDBContext context, FixedModulePolicy policy)
+    {
+        var unitOfWork = Substitute.For<IIamUnitOfWork>();
+        unitOfWork.MenuRepository.Returns(new IamMenuRepository(context));
+        unitOfWork.NavigationOverrideRepository.Returns(new NavigationOverrideRepository(context));
+
+        return new EffectiveNavigation(unitOfWork, policy, Substitute.For<IWorkspaceReferenceData>());
+    }
 
     [Fact]
     public async Task Navigation_matches_required_modules_case_insensitively()
@@ -52,10 +63,8 @@ public sealed class NavigationMenuModuleFilterTests_PostgreSql(PostgreSqlDbFixtu
             MenuItem.Create(null, null, $"open-{tenantId:N}", "Open", "", "/open", "icon", placement, null, null, 4, "test"));
         await context.SaveChangesAsync();
 
-        var unitOfWork = Substitute.For<IIamUnitOfWork>();
-        unitOfWork.MenuRepository.Returns(new IamMenuRepository(context));
         var handler = new GetNavigationMenusQueryHandler(
-            unitOfWork, Modules("Core"), NullLogger<GetNavigationMenusQueryHandler>.Instance);
+            Navigation(context, Modules("Core")), Modules("Core"), NullLogger<GetNavigationMenusQueryHandler>.Instance);
 
         var result = await handler.Handle(new GetNavigationMenusQuery(placement, [], "user"), CancellationToken.None);
 
@@ -81,12 +90,10 @@ public sealed class NavigationMenuModuleFilterTests_PostgreSql(PostgreSqlDbFixtu
         context.MenuItems.Add(MenuItem.Create(lockedParent.Id, null, $"child-{tenantId:N}", "Child", "", "/locked/child", "icon", placement, null, null, 1, "test"));
         await context.SaveChangesAsync();
 
-        var unitOfWork = Substitute.For<IIamUnitOfWork>();
-        unitOfWork.MenuRepository.Returns(new IamMenuRepository(context));
         var handler = new GetNavigationMenusQueryHandler(
-            unitOfWork, Modules("core", "hr", "loans"), NullLogger<GetNavigationMenusQueryHandler>.Instance);
+            Navigation(context, Modules("core", "hr", "loans")), Modules("core", "hr", "loans"), NullLogger<GetNavigationMenusQueryHandler>.Instance);
         var coreOnly = new GetNavigationMenusQueryHandler(
-            unitOfWork, Modules("core"), NullLogger<GetNavigationMenusQueryHandler>.Instance);
+            Navigation(context, Modules("core")), Modules("core"), NullLogger<GetNavigationMenusQueryHandler>.Instance);
 
         async Task<string[]> TopLevelAsync(GetNavigationMenusQueryHandler reader, params string[] permissions)
         {

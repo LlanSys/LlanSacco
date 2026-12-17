@@ -10,14 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace LS.Application.Features.IAM.Permissions.Queries;
 
 
-public sealed record GetPermissionByIdQuery(Guid Id, string UserId) : IRequest<AppResponse<PermissionResponse>>, ICachableRequest
+public sealed record GetPermissionByIdQuery(Guid Id, string UserId) : IRequest<AppResponse<PermissionResponse>>, IUncachedQuery
 {
-    public string CacheGroup => "permissions";
-
-    public string Discriminator => CacheKeys.Entity("permissions", Id.ToString());
-
-    public string? CacheUserId => null;
-
-    public bool IsVersioned => true;
+    string IUncachedQuery.CacheBypassReason => "Permissions come from the module catalogue and the workspace.";
 }
-

@@ -296,6 +296,14 @@ public sealed class IamAdminController(ISender sender) : BaseController
         return HandleResponse(await sender.Send(new UpdateMenuCommand(menuId, request with { Id = menuId }, userId)).ConfigureAwait(false));
     }
 
+    [HttpPost("menus/{menuId:guid}/reset")]
+    [RequirePermission("menus.edit")]
+    public async Task<IActionResult> ResetMenu(Guid menuId)
+    {
+        var userId = GetActorId();
+        return HandleResponse(await sender.Send(new ResetMenuCommand(menuId, userId)).ConfigureAwait(false));
+    }
+
     [HttpDelete("menus/{menuId:guid}")]
     [RequirePermission("menus.delete")]
     public async Task<IActionResult> DeleteMenu(Guid menuId)

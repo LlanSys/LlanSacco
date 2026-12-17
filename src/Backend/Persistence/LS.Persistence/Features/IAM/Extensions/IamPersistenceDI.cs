@@ -69,6 +69,7 @@ public static class IamPersistenceDI
         services.AddScoped<ITempTotpSecretRepository, IamTempTotpSecretRepository>();
         services.AddScoped<IPermissionRepository, IamPermissionRepository>();
         services.AddScoped<IMenuRepository, IamMenuRepository>();
+        services.AddScoped<INavigationOverrideRepository, NavigationOverrideRepository>();
         services.AddScoped<IPermissionContextRepository, PermissionContextRepository>();
         services.AddScoped<IPermissionResourceRepository, PermissionResourceRepository>();
         services.AddScoped<IPermissionActionRepository, PermissionActionRepository>();

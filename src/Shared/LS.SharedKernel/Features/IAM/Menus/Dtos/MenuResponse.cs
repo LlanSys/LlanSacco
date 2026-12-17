@@ -14,4 +14,14 @@ public sealed record MenuResponse(
     string? RequiredModule,
     int DisplayOrder,
     bool IsActive,
-    IReadOnlyList<MenuResponse> Children);
+    IReadOnlyList<MenuResponse> Children)
+{
+    /// <summary>The entry comes from a module. The workspace can change how it is shown, but not which page it opens.</summary>
+    public bool IsBuiltIn { get; init; }
+
+    /// <summary>The workspace changed this built-in entry.</summary>
+    public bool IsOverride { get; init; }
+
+    /// <summary>Send this back as <see cref="UpdateMenuRequest.ExpectedVersion"/>, so one person's change does not undo another's.</summary>
+    public int OverrideVersion { get; init; }
+}

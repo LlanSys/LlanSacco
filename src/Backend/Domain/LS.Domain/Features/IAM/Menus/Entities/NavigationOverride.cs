@@ -25,6 +25,15 @@ public sealed class NavigationOverride : BaseEntity, ISoftDeletable
     public DateTimeOffset? DeletedAt { get; set; }
     public string? DeletedBy { get; set; }
 
+    /// <summary>Starts a new version, so that a person who still sees the old one cannot overwrite this change.</summary>
+    public void MarkChanged(string changedBy)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(changedBy);
+
+        Version++;
+        SetUpdatedInfo(changedBy);
+    }
+
     public void MarkAsDeleted(string deletedBy)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deletedBy);

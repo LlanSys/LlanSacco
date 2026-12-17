@@ -52,6 +52,7 @@ internal static class ModuleCatalogueSeed
         ModuleKey = PageModule(menu.Url),
         Key = menu.Key,
         Title = menu.Title,
+        Description = menu.Description,
         Kind = ModuleCatalogueKind.Page,
         Path = menu.Url,
         ParentKey = parentKey,

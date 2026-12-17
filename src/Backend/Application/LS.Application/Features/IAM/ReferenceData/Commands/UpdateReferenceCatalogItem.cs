@@ -15,7 +15,10 @@ public sealed record UpdateReferenceCatalogItemCommand(string CatalogType, Guid 
     public IReadOnlyList<string> GroupVersionKeysToInvalidate => [CacheKeys.GroupVersion("iam-reference-data")];
 }
 
-internal sealed class UpdateReferenceCatalogItemCommandHandler(IIamUnitOfWork unitOfWork, ILogger<UpdateReferenceCatalogItemCommandHandler> logger)
+internal sealed class UpdateReferenceCatalogItemCommandHandler(
+    IIamUnitOfWork unitOfWork,
+    IWorkspaceReferenceData referenceData,
+    ILogger<UpdateReferenceCatalogItemCommandHandler> logger)
     : IRequestHandler<UpdateReferenceCatalogItemCommand, AppResponse<ReferenceCatalogItemResponse>>
 {
     public async Task<AppResponse<ReferenceCatalogItemResponse>> Handle(UpdateReferenceCatalogItemCommand command, CancellationToken cancellationToken)
@@ -117,15 +120,16 @@ internal sealed class UpdateReferenceCatalogItemCommandHandler(IIamUnitOfWork un
 
     private async Task<string?> ValidateParentChangeAsync(UpdateReferenceCatalogItemCommand command, CancellationToken cancellationToken)
     {
+        var parentError = await ReferenceParentValidation.ValidateAsync(referenceData, command.CatalogType, command.Request, cancellationToken).ConfigureAwait(false);
+        if (parentError is not null)
+        {
+            return parentError;
+        }
+
         if (command.CatalogType.Equals(ReferenceCatalogTypes.PermissionResources, StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(command.Request.ParentKey))
-            {
-                return "Permission resource requires a permission context.";
-            }
-
             var item = await unitOfWork.PermissionResourceRepository.FindByIdAsync(command.Id, cancellationToken).ConfigureAwait(false);
-            if (item is not null && !string.Equals(item.ContextKey, command.Request.ParentKey.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (item is not null && !string.Equals(item.ContextKey, command.Request.ParentKey?.Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 var used = await unitOfWork.PermissionRepository
                     .AnyAsync(permission => permission.Context == item.ContextKey && permission.Resource == item.Key, cancellationToken)
@@ -136,25 +140,14 @@ internal sealed class UpdateReferenceCatalogItemCommandHandler(IIamUnitOfWork un
                     return "This resource is already used by permissions, so its context cannot be changed.";
                 }
             }
-
-            var contextExists = await unitOfWork.PermissionContextRepository
-                .AnyAsync(context => context.IsActive && context.Key == command.Request.ParentKey.Trim(), cancellationToken)
-                .ConfigureAwait(false);
-
-            return contextExists ? null : $"Permission context '{command.Request.ParentKey}' is not registered.";
         }
 
         if (command.CatalogType.Equals(ReferenceCatalogTypes.MenuRoutes, StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(command.Request.ParentKey) || string.IsNullOrWhiteSpace(command.Request.Url))
-            {
-                return "Menu route requires a placement and URL.";
-            }
-
             var item = await unitOfWork.MenuRouteRepository.FindByIdAsync(command.Id, cancellationToken).ConfigureAwait(false);
             if (item is not null
-                && (!string.Equals(item.PlacementKey, command.Request.ParentKey.Trim(), StringComparison.OrdinalIgnoreCase)
-                    || !string.Equals(item.Url, command.Request.Url.Trim(), StringComparison.OrdinalIgnoreCase)))
+                && (!string.Equals(item.PlacementKey, command.Request.ParentKey?.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(item.Url, command.Request.Url?.Trim(), StringComparison.OrdinalIgnoreCase)))
             {
                 var used = await unitOfWork.MenuRepository
                     .AnyAsync(menu => menu.Placement == item.PlacementKey && menu.Url == item.Url, cancellationToken)
@@ -165,12 +158,6 @@ internal sealed class UpdateReferenceCatalogItemCommandHandler(IIamUnitOfWork un
                     return "This route is already used by menus, so its placement or URL cannot be changed.";
                 }
             }
-
-            var placementExists = await unitOfWork.MenuPlacementRepository
-                .AnyAsync(placement => placement.IsActive && placement.Key == command.Request.ParentKey.Trim(), cancellationToken)
-                .ConfigureAwait(false);
-
-            return placementExists ? null : $"Menu placement '{command.Request.ParentKey}' is not registered.";
         }
 
         return null;

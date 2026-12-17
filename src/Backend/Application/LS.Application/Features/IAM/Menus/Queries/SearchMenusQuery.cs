@@ -13,11 +13,7 @@ namespace LS.Application.Features.IAM.Menus.Queries;
 
 
 public sealed record SearchMenusQuery(MenuSearchRequest SearchRequest, string UserId)
-    : IRequest<AppResponse<PagedResponse<MenuResponse, Guid>>>, ICachableRequest
+    : IRequest<AppResponse<PagedResponse<MenuResponse, Guid>>>, IUncachedQuery
 {
-    public string CacheGroup => "menus";
-    public string Discriminator => CacheKeys.Discriminator(SearchRequest);
-    public string? CacheUserId => null;
-    public bool IsVersioned => true;
+    string IUncachedQuery.CacheBypassReason => "The menus depend on the modules the workspace has now.";
 }
-

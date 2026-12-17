@@ -18,10 +18,20 @@
                 </MudItem>
                 <MudItem xs="12"
                          sm="4">
-                    <MudTextField Value="@GeneratedKey"
-                                  Label="Generated key"
-                                  ReadOnly="true"
-                                  HelperText="Generated from the title. Use lowercase words separated by hyphens." />
+                    @if (IsBuiltIn)
+                    {
+                        <MudTextField Value="@ExistingMenu!.Key"
+                                      Label="Key"
+                                      ReadOnly="true"
+                                      HelperText="This menu comes with the application, so its key never changes." />
+                    }
+                    else
+                    {
+                        <MudTextField Value="@GeneratedKey"
+                                      Label="Generated key"
+                                      ReadOnly="true"
+                                      HelperText="Generated from the title. Use lowercase words separated by hyphens." />
+                    }
                 </MudItem>
                 <MudItem xs="12"
                          sm="4">
@@ -32,12 +42,14 @@
                                Label="Placement"
                                Variant="Variant.Outlined"
                                Required>
-                        @foreach (var placement in _referenceData.MenuPlacements)
+                        @foreach (var placement in PlacementOptions)
                         {
                             <MudSelectItem Value="@placement.Key">@placement.Label</MudSelectItem>
                         }
                     </MudSelect>
                 </MudItem>
+                @if (!IsBuiltIn)
+                {
                 <MudItem xs="12"
                          sm="6">
                     <MudSelect Margin="Margin.Dense"
@@ -56,6 +68,7 @@
                         }
                     </MudSelect>
                 </MudItem>
+                }
                 <MudItem xs="12"
                          sm="6">
                     <MudSelect Margin="Margin.Dense"
@@ -74,16 +87,25 @@
                 </MudItem>
                 <MudItem xs="12"
                          sm="6">
-                    <MudSelect Margin="Margin.Dense"
-                               @bind-Value="_model.Url"
-                               Label="Route"
-                               Variant="Variant.Outlined"
-                               Clearable="true">
-                        @foreach (var route in RouteOptions)
-                        {
-                            <MudSelectItem Value="@route.Key">@route.Label (@route.Key)</MudSelectItem>
-                        }
-                    </MudSelect>
+                    @if (IsBuiltIn)
+                    {
+                        <MudTextField Value="@_model.Url"
+                                      Label="Route"
+                                      ReadOnly="true" />
+                    }
+                    else
+                    {
+                        <MudSelect Margin="Margin.Dense"
+                                   @bind-Value="_model.Url"
+                                   Label="Route"
+                                   Variant="Variant.Outlined"
+                                   Clearable="true">
+                            @foreach (var route in RouteOptions)
+                            {
+                                <MudSelectItem Value="@route.Key">@route.Label (@route.Key)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
                 </MudItem>
                 <MudItem xs="12"
                          sm="6">
@@ -91,7 +113,7 @@
                                @bind-Value="_model.Icon"
                                Label="Icon"
                                Variant="Variant.Outlined">
-                        @foreach (var option in _referenceData.MenuIcons)
+                        @foreach (var option in IconOptions)
                         {
                             <MudSelectItem Value="@option.Key">
                                 <MudIcon Icon="@MenuIconMapper.Resolve(option.Key)"
@@ -105,6 +127,7 @@
                     <MudSelect Margin="Margin.Dense"
                                @bind-Value="_model.RequiredPermissionKey"
                                Label="Required Permission"
+                               HelperText="@(IsBuiltIn ? "The page's own permission is always needed. Choose another one to ask for both." : null)"
                                Variant="Variant.Outlined"
                                Clearable="true">
                         @foreach (var permission in _permissions)
@@ -113,16 +136,26 @@
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12">
-                    <MudTextField @bind-Value="_model.RequiredModule"
-                                  Label="Required Module (e.g. HR, Banking)"
-                                  Clearable="true" />
+                <MudItem xs="12"
+                         sm="6">
+                    <MudNumericField @bind-Value="_model.DisplayOrder"
+                                     Label="Display order"
+                                     HelperText="Lower numbers come first." />
                 </MudItem>
-                <MudItem xs="12">
-                    <MudTextField @bind-Value="_model.Description"
-                                  Label="Description"
-                                  Lines="3" />
-                </MudItem>
+                @if (!IsBuiltIn)
+                {
+                    <MudItem xs="12"
+                             sm="6">
+                        <MudTextField @bind-Value="_model.RequiredModule"
+                                      Label="Required Module (e.g. HR, Banking)"
+                                      Clearable="true" />
+                    </MudItem>
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="_model.Description"
+                                      Label="Description"
+                                      Lines="3" />
+                    </MudItem>
+                }
                 @if (ExistingMenu is not null)
                 {
                     <MudItem xs="12">
@@ -164,11 +197,25 @@
     private string SaveLabel => ExistingMenu is null ? "Create" : "Update";
     private string GeneratedKey => Slugify(_model.Title);
 
+    private bool IsBuiltIn => ExistingMenu?.IsBuiltIn == true;
+
+    // A menu may keep a value that is no longer offered to new ones.
+    private IReadOnlyList<CatalogOptionResponse> PlacementOptions => WithCurrent(_referenceData.MenuPlacements, ExistingMenu?.Placement);
+
+    private IReadOnlyList<CatalogOptionResponse> IconOptions => WithCurrent(_referenceData.MenuIcons, ExistingMenu?.Icon);
+
+    private bool IsCurrentParent(MenuResponse menu)
+        => ExistingMenu is not null
+            && menu.Id == ExistingMenu.ParentId
+            && ExistingMenu.Placement.Equals(_model.Placement, StringComparison.OrdinalIgnoreCase)
+            && ExistingMenu.DepartmentId == _model.DepartmentId;
+
     private IReadOnlyList<MenuResponse> ParentOptions =>
         [.. Menus.Where(menu =>
-                (ExistingMenu is null || menu.Id != ExistingMenu.Id)
-                && menu.Placement.Equals(_model.Placement, StringComparison.OrdinalIgnoreCase)
-                && menu.DepartmentId == _model.DepartmentId)
+                IsCurrentParent(menu)
+                || ((ExistingMenu is null || menu.Id != ExistingMenu.Id)
+                    && menu.Placement.Equals(_model.Placement, StringComparison.OrdinalIgnoreCase)
+                    && menu.DepartmentId == _model.DepartmentId))
             .OrderBy(menu => menu.Title)];
 
     private IReadOnlyList<CatalogOptionResponse> RouteOptions =>
@@ -256,7 +303,7 @@
     {
         _model.Placement = placement;
         _model.ParentId = null;
-        if (!RouteOptions.Any(route => string.Equals(route.Key, _model.Url, StringComparison.OrdinalIgnoreCase)))
+        if (!IsBuiltIn && !RouteOptions.Any(route => string.Equals(route.Key, _model.Url, StringComparison.OrdinalIgnoreCase)))
         {
             _model.Url = string.Empty;
         }
@@ -277,6 +324,11 @@
 
         return Menus.FirstOrDefault(menu => menu.Id == parentId.Value)?.Title ?? "Current parent";
     }
+
+    private static IReadOnlyList<CatalogOptionResponse> WithCurrent(IReadOnlyList<CatalogOptionResponse> options, string? current)
+        => string.IsNullOrWhiteSpace(current) || options.Any(option => option.Key.Equals(current, StringComparison.OrdinalIgnoreCase))
+            ? options
+            : [.. options, new CatalogOptionResponse(current, current)];
 
     private static string Slugify(string? value)
     {
@@ -304,6 +356,8 @@
         public string Placement { get; set; } = "AdminCenter";
         public string? RequiredPermissionKey { get; set; }
         public string? RequiredModule { get; set; }
+        public int DisplayOrder { get; set; }
+        public int? ExpectedVersion { get; set; }
         public bool IsActive { get; set; } = true;
 
         public static MenuFormModel From(MenuResponse menu)
@@ -319,6 +373,8 @@
                 Placement = menu.Placement,
                 RequiredPermissionKey = menu.RequiredPermissionKey,
                 RequiredModule = menu.RequiredModule,
+                DisplayOrder = menu.DisplayOrder,
+                ExpectedVersion = menu.IsBuiltIn ? menu.OverrideVersion : null,
                 IsActive = menu.IsActive
             };
 
@@ -333,7 +389,8 @@
                 Icon = Icon,
                 Placement = Placement,
                 RequiredPermissionKey = RequiredPermissionKey,
-                RequiredModule = RequiredModule
+                RequiredModule = RequiredModule,
+                DisplayOrder = DisplayOrder
             };
 
         public UpdateMenuRequest ToUpdateRequest()
@@ -349,6 +406,8 @@
                 Placement = Placement,
                 RequiredPermissionKey = RequiredPermissionKey,
                 RequiredModule = RequiredModule,
+                DisplayOrder = DisplayOrder,
+                ExpectedVersion = ExpectedVersion,
                 IsActive = IsActive
             };
     }

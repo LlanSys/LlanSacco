@@ -17,7 +17,7 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
             .HasMaxLength(160)
             .IsRequired();
 
-        builder.HasIndex(permission => permission.Key)
+        builder.HasIndex(permission => new { permission.TenantId, permission.Key })
             .IsUnique()
             .HasDatabaseName("UX_Permissions_Key");
 

@@ -17,6 +17,7 @@ public interface IIamUnitOfWork : ITransactionalUnitOfWork
     ITempTotpSecretRepository TempTotpSecretRepository { get; }
     IPermissionRepository PermissionRepository { get; }
     IMenuRepository MenuRepository { get; }
+    INavigationOverrideRepository NavigationOverrideRepository { get; }
     IPermissionContextRepository PermissionContextRepository { get; }
     IPermissionResourceRepository PermissionResourceRepository { get; }
     IPermissionActionRepository PermissionActionRepository { get; }

@@ -1,3 +1,4 @@
+using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.IAM.Permissions.Entities;
 using LS.SharedKernel.Features.IAM.Permissions.Dtos;
 
@@ -20,4 +21,29 @@ public static class PermissionMapping
             permission.IsActive,
             permission.ModuleKey);
     }
+
+    /// <summary>A built-in permission from the module catalogue, in the shape of a stored one.</summary>
+    public static PermissionResponse ToPermissionResponse(this ModuleCatalogueEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        // Keys are "resource.action", and a resource may itself contain dots, as in "hr.payroll.run".
+        var separator = entry.Key.LastIndexOf('.');
+        var resource = separator > 0 ? entry.Key[..separator] : entry.Key;
+        var action = separator > 0 ? entry.Key[(separator + 1)..] : entry.Key;
+
+        return new PermissionResponse(entry.Id, null, entry.Key, Context(entry.ModuleKey, resource), resource, action, entry.Title, entry.IsActive, entry.ModuleKey);
+    }
+
+    // The catalogue does not store contexts. ModuleSeedTests_PostgreSql checks these against the stored permissions.
+    private static string Context(string moduleKey, string resource) => (moduleKey, resource) switch
+    {
+        (_, "menus") => "Platform",
+        (_, "dividends") => "Dividends",
+        ("core" or "payments", _) => "Shared",
+        ("iam", _) => "IAM",
+        ("hr", _) => "HR",
+        ("checkoff", _) => "CheckOff",
+        _ => string.Concat(char.ToUpperInvariant(moduleKey[0]).ToString(), moduleKey.AsSpan(1))
+    };
 }

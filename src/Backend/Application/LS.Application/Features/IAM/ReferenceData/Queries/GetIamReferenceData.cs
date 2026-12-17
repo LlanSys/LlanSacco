@@ -1,6 +1,5 @@
-using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Utilities;
-using LS.Domain.Features.IAM.Contracts;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.ReferenceData.Dtos;
 using MediatR;
@@ -8,72 +7,33 @@ using Microsoft.Extensions.Logging;
 
 namespace LS.Application.Features.IAM.ReferenceData.Queries;
 
-
-
-internal sealed class GetIamReferenceDataQueryHandler(IIamUnitOfWork unitOfWork, ILogger<GetIamReferenceDataQueryHandler> logger)
+internal sealed class GetIamReferenceDataQueryHandler(
+    IWorkspaceReferenceData referenceData,
+    IEffectiveModulePolicy policy,
+    ILogger<GetIamReferenceDataQueryHandler> logger)
     : IRequestHandler<GetIamReferenceDataQuery, AppResponse<IamReferenceDataResponse>>
 {
     public async Task<AppResponse<IamReferenceDataResponse>> Handle(GetIamReferenceDataQuery query, CancellationToken cancellationToken)
     {
         try
         {
-            var contexts = await unitOfWork.PermissionContextRepository
-                .ListAsync(
-                    items => items
-                        .Where(static item => item.IsActive)
-                        .OrderBy(static item => item.Label)
-                        .Select(static item => new CatalogOptionResponse(item.Key, item.Label, item.Description)),
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
 
-            var resources = await unitOfWork.PermissionResourceRepository
-                .ListAsync(
-                    items => items
-                        .Where(static item => item.IsActive)
-                        .OrderBy(static item => item.ContextKey)
-                        .ThenBy(static item => item.Label)
-                        .Select(static item => new CatalogOptionResponse(item.Key, item.Label, item.Description, item.ContextKey)),
-                    cancellationToken)
-                .ConfigureAwait(false);
+            async Task<IReadOnlyList<CatalogOptionResponse>> OptionsAsync(string catalogType) =>
+            [
+                .. (await referenceData.ListAsync(catalogType, cancellationToken).ConfigureAwait(false))
+                    .Where(item => item.IsActive && (item.Url is null || access.PageModuleEnabled(item.Url)))
+                    .Select(static item => new CatalogOptionResponse(item.Url ?? item.Key, item.Label, item.Description, item.ParentKey))
+            ];
 
-            var actions = await unitOfWork.PermissionActionRepository
-                .ListAsync(
-                    items => items
-                        .Where(static item => item.IsActive)
-                        .OrderBy(static item => item.Label)
-                        .Select(static item => new CatalogOptionResponse(item.Key, item.Label, item.Description)),
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var response = new IamReferenceDataResponse(
+                await OptionsAsync(ReferenceCatalogTypes.PermissionContexts).ConfigureAwait(false),
+                await OptionsAsync(ReferenceCatalogTypes.PermissionResources).ConfigureAwait(false),
+                await OptionsAsync(ReferenceCatalogTypes.PermissionActions).ConfigureAwait(false),
+                await OptionsAsync(ReferenceCatalogTypes.MenuPlacements).ConfigureAwait(false),
+                await OptionsAsync(ReferenceCatalogTypes.MenuIcons).ConfigureAwait(false),
+                await OptionsAsync(ReferenceCatalogTypes.MenuRoutes).ConfigureAwait(false));
 
-            var placements = await unitOfWork.MenuPlacementRepository
-                .ListAsync(
-                    items => items
-                        .Where(static item => item.IsActive)
-                        .OrderBy(static item => item.Label)
-                        .Select(static item => new CatalogOptionResponse(item.Key, item.Label, item.Description)),
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            var icons = await unitOfWork.MenuIconRepository
-                .ListAsync(
-                    items => items
-                        .Where(static item => item.IsActive)
-                        .OrderBy(static item => item.Label)
-                        .Select(static item => new CatalogOptionResponse(item.Key, item.Label, item.Description)),
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            var routes = await unitOfWork.MenuRouteRepository
-                .ListAsync(
-                    items => items
-                        .Where(static item => item.IsActive)
-                        .OrderBy(static item => item.PlacementKey)
-                        .ThenBy(static item => item.Label)
-                        .Select(static item => new CatalogOptionResponse(item.Url, item.Label, item.Description, item.PlacementKey)),
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            var response = new IamReferenceDataResponse(contexts, resources, actions, placements, icons, routes);
             return AppResponses.Success("IAM reference data loaded.", response);
         }
         catch (Exception ex)

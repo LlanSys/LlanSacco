@@ -16,6 +16,7 @@ internal sealed class ModuleCatalogueEntryConfiguration : IEntityTypeConfigurati
         builder.Property(entry => entry.ModuleKey).HasMaxLength(80).IsRequired();
         builder.HasIndex(entry => new { entry.ModuleKey, entry.Kind });
         builder.Property(entry => entry.Title).HasMaxLength(120).IsRequired();
+        builder.Property(entry => entry.Description).HasMaxLength(300).IsRequired().HasDefaultValue(string.Empty);
         builder.Property(entry => entry.Path).HasMaxLength(240);
         builder.Property(entry => entry.ParentKey).HasMaxLength(160);
         builder.Property(entry => entry.Icon).HasMaxLength(80);

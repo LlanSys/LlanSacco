@@ -48,9 +48,10 @@
                        Label="Placement"
                        Variant="Variant.Outlined"
                        Clearable="true">
-                <MudSelectItem Value="@("Sidebar")">Sidebar</MudSelectItem>
-                <MudSelectItem Value="@("AdminCenter")">Admin Center</MudSelectItem>
-                <MudSelectItem Value="@("ControlPanel")">Control Panel</MudSelectItem>
+                @foreach (var placement in _menus.Select(static menu => menu.Placement).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
+                {
+                    <MudSelectItem Value="@placement">@placement</MudSelectItem>
+                }
             </MudSelect>
             <MudSelect Margin="Margin.Dense"
                        T="Guid?"
@@ -124,7 +125,9 @@
                                          OnDelete="@(() => ConfirmDeleteAsync(context))"
                                          CanView="@AuthSession.HasPermission("menus.view")"
                                          CanEdit="@AuthSession.HasPermission("menus.edit")"
-                                         CanDelete="@AuthSession.HasPermission("menus.delete")" />
+                                         CanDelete="@(!context.IsBuiltIn && AuthSession.HasPermission("menus.delete"))"
+                                         ExtraActions="@(context.IsBuiltIn && AuthSession.HasPermission("menus.edit") ? ResetActions : [])"
+                                         OnExtraAction="@(_ => ConfirmResetAsync(context))" />
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>
@@ -146,6 +149,8 @@
 </section>
 
 @code {
+    private static readonly string[] ResetActions = ["Reset to default"];
+
     private readonly List<MenuResponse> _menus = [];
     private readonly List<DepartmentResponse> _departments = [];
     private bool _isLoading = true;
@@ -270,6 +275,30 @@
         }
 
         Snackbar.Add("Menu deleted.", Severity.Success);
+        await LoadMenusAsync();
+    }
+
+    private async Task ConfirmResetAsync(MenuResponse menu)
+    {
+        var confirmed = await Swal.FireConfirmAsync(
+            title: "Reset menu",
+            text: $"Reset {menu.Title} to its default? Your changes to this menu are lost.",
+            confirmButtonText: "Reset",
+            isDestructive: true);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        var response = await IamAdminService.ResetMenuAsync(menu.Id);
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Message ?? "Menu reset failed.", Severity.Warning);
+            return;
+        }
+
+        Snackbar.Add("Menu reset.", Severity.Success);
         await LoadMenusAsync();
     }
 

@@ -139,6 +139,7 @@ internal sealed class DeleteReferenceCatalogItemCommandHandler(IIamUnitOfWork un
         var item = await unitOfWork.MenuPlacementRepository.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
         if (item is null) return null;
         var used = await unitOfWork.MenuRepository.AnyAsync(menu => menu.Placement == item.Key, cancellationToken).ConfigureAwait(false)
+            || await unitOfWork.NavigationOverrideRepository.AnyAsync(change => !change.UsePlatformDefaults && change.Placement == item.Key, cancellationToken).ConfigureAwait(false)
             || await unitOfWork.MenuRouteRepository.AnyAsync(route => route.PlacementKey == item.Key, cancellationToken).ConfigureAwait(false);
         return used ? "This placement is used by menus or routes and cannot be deactivated." : null;
     }
@@ -147,7 +148,8 @@ internal sealed class DeleteReferenceCatalogItemCommandHandler(IIamUnitOfWork un
     {
         var item = await unitOfWork.MenuIconRepository.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
         if (item is null) return null;
-        var used = await unitOfWork.MenuRepository.AnyAsync(menu => menu.Icon == item.Key, cancellationToken).ConfigureAwait(false);
+        var used = await unitOfWork.MenuRepository.AnyAsync(menu => menu.Icon == item.Key, cancellationToken).ConfigureAwait(false)
+            || await unitOfWork.NavigationOverrideRepository.AnyAsync(change => !change.UsePlatformDefaults && change.Icon == item.Key, cancellationToken).ConfigureAwait(false);
         return used ? "This icon is used by menus and cannot be deactivated." : null;
     }
 

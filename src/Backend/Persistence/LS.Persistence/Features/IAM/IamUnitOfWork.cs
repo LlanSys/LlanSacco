@@ -24,6 +24,7 @@ public sealed class IamUnitOfWork(
     ITempTotpSecretRepository tempTotpSecretRepository,
     IPermissionRepository permissionRepository,
     IMenuRepository menuRepository,
+    INavigationOverrideRepository navigationOverrideRepository,
     IPermissionContextRepository permissionContextRepository,
     IPermissionResourceRepository permissionResourceRepository,
     IPermissionActionRepository permissionActionRepository,
@@ -46,6 +47,7 @@ public sealed class IamUnitOfWork(
     public ITempTotpSecretRepository TempTotpSecretRepository { get; } = tempTotpSecretRepository;
     public IPermissionRepository PermissionRepository { get; } = permissionRepository;
     public IMenuRepository MenuRepository { get; } = menuRepository;
+    public INavigationOverrideRepository NavigationOverrideRepository { get; } = navigationOverrideRepository;
     public IPermissionContextRepository PermissionContextRepository { get; } = permissionContextRepository;
     public IPermissionResourceRepository PermissionResourceRepository { get; } = permissionResourceRepository;
     public IPermissionActionRepository PermissionActionRepository { get; } = permissionActionRepository;

@@ -14,7 +14,7 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder.HasKey(menu => menu.Id);
 
         builder.Property(menu => menu.Key).HasMaxLength(120).IsRequired();
-        builder.HasIndex(menu => menu.Key).IsUnique().HasDatabaseName("UX_MenuItems_Key");
+        builder.HasIndex(menu => new { menu.TenantId, menu.Key }).IsUnique().HasDatabaseName("UX_MenuItems_Key");
 
         builder.Property(menu => menu.Title).HasMaxLength(120).IsRequired();
         builder.Property(menu => menu.Description).HasMaxLength(300).IsRequired();
@@ -32,10 +32,7 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder.HasIndex(menu => new { menu.Placement, menu.ParentId, menu.DepartmentId, menu.Title })
             .HasDatabaseName("IX_MenuItems_Placement_Parent_Department_Title");
 
-        builder.HasOne<MenuItem>()
-            .WithMany()
-            .HasForeignKey(menu => menu.ParentId)
-            .OnDelete(DeleteBehavior.Restrict);
+        // ParentId may name a built-in entry, which has no row of its own in most workspaces, so it is not a foreign key.
 
         builder.HasData(MenuItemSeed.Items);
     }

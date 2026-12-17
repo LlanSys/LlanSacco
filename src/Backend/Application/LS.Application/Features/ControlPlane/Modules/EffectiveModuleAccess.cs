@@ -1,4 +1,5 @@
 using LS.Domain.Features.ControlPlane.Modules.Entities;
+using LS.SharedKernel.Features.ControlPlane.Modules;
 namespace LS.Application.Features.ControlPlane.Modules;
 public sealed class EffectiveModuleAccess
 {
@@ -66,6 +67,9 @@ public sealed class EffectiveModuleAccess
             && !PermissionAvailable(key)
             && RoleTemplate(templateKey)?.OptionalPermissionKeys.Contains(key, StringComparer.OrdinalIgnoreCase) == true;
     }
+
+    /// <summary>False when the page belongs to a module that is off. A path this deployment does not know has no module.</summary>
+    public bool PageModuleEnabled(string path) => DeployedModuleManifest.FindModule(path) is not { } owner || Modules.Contains(owner);
 
     public IReadOnlyList<ModuleCatalogueEntry> AvailablePages => Catalogue.Where(x => x.Kind == ModuleCatalogueKind.Page && EntryAvailable(x)).ToArray();
 }

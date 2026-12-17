@@ -1,3 +1,4 @@
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
@@ -16,7 +17,10 @@ public sealed record DeletePermissionCommand(Guid Id, string UserId)
     public IReadOnlyList<string> GroupVersionKeysToInvalidate => [CacheKeys.GroupVersion("permissions")];
 }
 
-internal sealed class DeletePermissionCommandHandler(IIamUnitOfWork unitOfWork, ILogger<DeletePermissionCommandHandler> logger)
+internal sealed class DeletePermissionCommandHandler(
+    IIamUnitOfWork unitOfWork,
+    IEffectiveModulePolicy policy,
+    ILogger<DeletePermissionCommandHandler> logger)
     : IRequestHandler<DeletePermissionCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(DeletePermissionCommand command, CancellationToken cancellationToken)
@@ -26,7 +30,11 @@ internal sealed class DeletePermissionCommandHandler(IIamUnitOfWork unitOfWork, 
             var permission = await unitOfWork.PermissionRepository.FindByIdAsync(command.Id, cancellationToken).ConfigureAwait(false);
             if (permission is null)
             {
-                return AppResponses.NotFound<bool>("Permission not found.");
+                var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
+
+                return WorkspacePermissions.IsBuiltIn(access, command.Id)
+                    ? AppResponses.Failure<bool>(AppError.Forbidden(PermissionMessages.BuiltIn))
+                    : AppResponses.NotFound<bool>("Permission not found.");
             }
 
             if (permission.ModuleKey is not null || PlatformPermissions.IsDefined(permission.Key))

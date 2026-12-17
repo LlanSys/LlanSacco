@@ -16,7 +16,10 @@ public sealed record CreateReferenceCatalogItemCommand(string CatalogType, Refer
     public IReadOnlyList<string> GroupVersionKeysToInvalidate => [CacheKeys.GroupVersion("iam-reference-data")];
 }
 
-internal sealed class CreateReferenceCatalogItemCommandHandler(IIamUnitOfWork unitOfWork, ILogger<CreateReferenceCatalogItemCommandHandler> logger)
+internal sealed class CreateReferenceCatalogItemCommandHandler(
+    IIamUnitOfWork unitOfWork,
+    IWorkspaceReferenceData referenceData,
+    ILogger<CreateReferenceCatalogItemCommandHandler> logger)
     : IRequestHandler<CreateReferenceCatalogItemCommand, AppResponse<ReferenceCatalogItemResponse>>
 {
     public async Task<AppResponse<ReferenceCatalogItemResponse>> Handle(CreateReferenceCatalogItemCommand command, CancellationToken cancellationToken)
@@ -28,14 +31,14 @@ internal sealed class CreateReferenceCatalogItemCommandHandler(IIamUnitOfWork un
                 return AppResponses.Failure<ReferenceCatalogItemResponse>($"Catalog '{command.CatalogType}' is not supported.");
             }
 
-            var duplicate = await KeyExistsAsync(unitOfWork, command.CatalogType, command.Request.Key, command.Request.ParentKey, cancellationToken)
+            var duplicate = await KeyExistsAsync(command.CatalogType, command.Request.Key, command.Request.ParentKey, cancellationToken)
                 .ConfigureAwait(false);
             if (duplicate)
             {
                 return AppResponses.Conflict<ReferenceCatalogItemResponse>($"Catalog key '{command.Request.Key}' already exists.");
             }
 
-            var validationError = await ValidateParentAsync(unitOfWork, command.CatalogType, command.Request, cancellationToken).ConfigureAwait(false);
+            var validationError = await ReferenceParentValidation.ValidateAsync(referenceData, command.CatalogType, command.Request, cancellationToken).ConfigureAwait(false);
             if (validationError is not null)
             {
                 return AppResponses.Failure<ReferenceCatalogItemResponse>(validationError);
@@ -106,56 +109,14 @@ internal sealed class CreateReferenceCatalogItemCommandHandler(IIamUnitOfWork un
         return item.ToResponse();
     }
 
-    private static async Task<bool> KeyExistsAsync(IIamUnitOfWork unitOfWork, string catalogType, string key, string? parentKey, CancellationToken cancellationToken)
+    private async Task<bool> KeyExistsAsync(string catalogType, string key, string? parentKey, CancellationToken cancellationToken)
     {
-        var normalizedKey = key.Trim();
-        return catalogType.ToLowerInvariant() switch
-        {
-            ReferenceCatalogTypes.PermissionContexts => await unitOfWork.PermissionContextRepository.AnyAsync(item => item.Key == normalizedKey, cancellationToken).ConfigureAwait(false),
-            ReferenceCatalogTypes.PermissionResources => await unitOfWork.PermissionResourceRepository.AnyAsync(item => item.ContextKey == (parentKey ?? string.Empty).Trim() && item.Key == normalizedKey.ToLowerInvariant().Replace(' ', '_'), cancellationToken).ConfigureAwait(false),
-            ReferenceCatalogTypes.PermissionActions => await unitOfWork.PermissionActionRepository.AnyAsync(item => item.Key == normalizedKey.ToLowerInvariant().Replace(' ', '_'), cancellationToken).ConfigureAwait(false),
-            ReferenceCatalogTypes.MenuPlacements => await unitOfWork.MenuPlacementRepository.AnyAsync(item => item.Key == normalizedKey, cancellationToken).ConfigureAwait(false),
-            ReferenceCatalogTypes.MenuIcons => await unitOfWork.MenuIconRepository.AnyAsync(item => item.Key == normalizedKey, cancellationToken).ConfigureAwait(false),
-            ReferenceCatalogTypes.MenuRoutes => await unitOfWork.MenuRouteRepository.AnyAsync(item => item.Key == normalizedKey.ToLowerInvariant().Replace(' ', '-'), cancellationToken).ConfigureAwait(false),
-            _ => false
-        };
-    }
+        var separator = catalogType.Equals(ReferenceCatalogTypes.MenuRoutes, StringComparison.OrdinalIgnoreCase) ? '-' : '_';
+        var candidate = key.Trim().Replace(' ', separator);
+        var isResource = catalogType.Equals(ReferenceCatalogTypes.PermissionResources, StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<string?> ValidateParentAsync(IIamUnitOfWork unitOfWork, string catalogType, ReferenceCatalogItemRequest request, CancellationToken cancellationToken)
-    {
-        if (catalogType.Equals(ReferenceCatalogTypes.PermissionResources, StringComparison.OrdinalIgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(request.ParentKey))
-            {
-                return "Permission resource requires a permission context.";
-            }
-
-            var contextExists = await unitOfWork.PermissionContextRepository
-                .AnyAsync(item => item.IsActive && item.Key == request.ParentKey.Trim(), cancellationToken)
-                .ConfigureAwait(false);
-
-            return contextExists ? null : $"Permission context '{request.ParentKey}' is not registered.";
-        }
-
-        if (catalogType.Equals(ReferenceCatalogTypes.MenuRoutes, StringComparison.OrdinalIgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(request.ParentKey))
-            {
-                return "Menu route requires a placement.";
-            }
-
-            if (string.IsNullOrWhiteSpace(request.Url))
-            {
-                return "Menu route requires a URL.";
-            }
-
-            var placementExists = await unitOfWork.MenuPlacementRepository
-                .AnyAsync(item => item.IsActive && item.Key == request.ParentKey.Trim(), cancellationToken)
-                .ConfigureAwait(false);
-
-            return placementExists ? null : $"Menu placement '{request.ParentKey}' is not registered.";
-        }
-
-        return null;
+        return (await referenceData.ListAsync(catalogType, cancellationToken).ConfigureAwait(false)).Any(item =>
+            (string.Equals(item.Key, candidate, StringComparison.OrdinalIgnoreCase) || string.Equals(item.Key, key.Trim(), StringComparison.OrdinalIgnoreCase))
+            && (!isResource || string.Equals(item.ParentKey, parentKey?.Trim(), StringComparison.OrdinalIgnoreCase)));
     }
 }

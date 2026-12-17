@@ -176,6 +176,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
         await using var iam = await IamBeforeAsync();
         var templates = await plane.ModuleCatalogue.AsNoTracking()
             .Where(entry => entry.Kind == LS.Domain.Features.ControlPlane.Modules.Entities.ModuleCatalogueKind.RoleTemplate && entry.Key != "iam-administrator")
+            .Select(entry => new { entry.Title, entry.Key, entry.ModuleKey }) // This database is at an older migration, without newer columns.
             .ToListAsync();
         foreach (var template in templates)
         {

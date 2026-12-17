@@ -347,6 +347,16 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
             unavailableMessage: "The IAM administration service is unavailable. Please try again.",
             timeoutMessage: "The IAM administration service timed out. Please try again.");
 
+    public Task<AppResponse<MenuResponse>> ResetMenuAsync(Guid menuId)
+        => apiClient.SendAsync<MenuResponse>(
+            HttpMethod.Post,
+            EndpointFormatter.Format(
+                _apiSettings.Endpoints.Iam.Admin.MenuReset,
+                _apiSettings.Version,
+                new Dictionary<string, string> { ["menuId"] = menuId.ToString() }),
+            unavailableMessage: "The IAM administration service is unavailable. Please try again.",
+            timeoutMessage: "The IAM administration service timed out. Please try again.");
+
     public Task<AppResponse<bool>> DeleteMenuAsync(Guid menuId)
         => apiClient.SendAsync<bool>(
             HttpMethod.Delete,

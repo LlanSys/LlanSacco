@@ -13,14 +13,7 @@ namespace LS.Application.Features.IAM.Permissions.Queries;
 
 
 public sealed record SearchPermissionsQuery(PermissionSearchRequest SearchRequest, string UserId)
-    : IRequest<AppResponse<PagedResponse<PermissionResponse, Guid>>>, ICachableRequest
+    : IRequest<AppResponse<PagedResponse<PermissionResponse, Guid>>>, IUncachedQuery
 {
-    public string CacheGroup => "permissions";
-
-    public string Discriminator => CacheKeys.Discriminator(SearchRequest);
-
-    public string? CacheUserId => null;
-
-    public bool IsVersioned => true;
+    string IUncachedQuery.CacheBypassReason => "Permissions come from the module catalogue and the workspace.";
 }
-

@@ -219,7 +219,7 @@ The log does not cover:
 - endpoints without `[RequirePermission]`: two guarantor actions, one loan application action, and some IAM and payment endpoints. Phase 4's `[RequireModule]` must cover them;
 - permissions administrators created themselves, which the policy counts as `iam`.
 
-Fix in phase 4: permissions and menus are seeded only under the first workspace, and their query filter hides them from every other one. Other workspaces therefore have no menus, and their administrators cannot grant built-in permissions. Navigation and the access catalogue should come from the module catalogue.
+Fixed in phase 4: permissions and menus are seeded only under the first workspace, and their query filter hides them from every other one. Other workspaces therefore have no menus, and their administrators cannot grant built-in permissions. Navigation and the access catalogue should come from the module catalogue.
 
 **Menus and pages follow the user's permissions (first part of phase 4, built).** `PageAccess` in the shared kernel lists the permissions each shipped page needs to load its data. Menus and pages both use it: a section appears when the user can open at least one page in it, and a page refuses the same users its menu is hidden from. A Teller now sees Banking and Membership, and no longer sees Accounting, HR or Loans. Section pages show only the buttons and statistics the user may use. A permission set on a menu entry still applies on top. `PageAccessTests` fails when a page has no rule.
 
@@ -244,7 +244,14 @@ As built:
 - **Brought forward from phase 5:** a new workspace gets `core` and `iam`. Without them nobody could use it. They cannot be removed or given an end date. `AssignEssentialModules` gives them to workspaces that lack them, and `GrantAdministratorsEveryPermission` gives Tenant Administrator any permission added since the role was created.
 - Checkoff has its own sidebar entry, because it was reachable only through HR & Payroll and a workspace can have it without HR.
 
-Still to do in phase 4: menus, and the permission list in the role and user dialogs, are read from rows stored under the first workspace, so other workspaces see neither. Both should come from the module catalogue. Until then, the administrators of another workspace can open pages only by their address. `MenuVisibilityValidation` comes with that change. So does menu editing: entries outside the Sidebar and Admin Center, and entries inside Admin, cannot be saved today.
+**Menus, permissions and choices for every workspace (last part of phase 4, built).**
+- `IEffectiveNavigation` builds a workspace's menus from the pages in the module catalogue, the workspace's `NavigationOverrides`, and the menus it added itself. Permission lists and the choices for new permissions and menus (contexts, resources, actions, placements, icons, routes) come from the catalogue in the same way (`WorkspacePermissions`, `IWorkspaceReferenceData`).
+- A workspace can rename, move, reorder, hide or reset a built-in menu. It cannot delete it or point it at another page. The permission of the page always applies; a permission chosen for the menu is asked for as well.
+- `ExpectedVersion` refuses a change made from an old copy of the menu.
+- Every built-in menu can now be saved, including those inside Admin. A menu may keep the parent and placement it has; a new parent must share its placement.
+- The first workspace still has stored rows from before the catalogue. They count as its changes until it saves or resets the menu. A built-in menu that its administrator had deleted stays hidden: `ScopeIamKeysToWorkspaces` turns it into a hidden override.
+- Keys of permissions, menus and choices are unique per workspace instead of across all workspaces.
+- Left out, compared with the template: `NavigationOverride.RoleNames` is stored but not offered, because roles already decide through their permissions. Adding a menu for a page that has a built-in one makes a second link instead of changing the built-in one.
 
 ### Phase 5: workspace provisioning and administrator access
 - Port `TenantWorkspaceProvisioner`, `IWorkspaceAdministratorAccess`, `WorkspaceAdministratorAccess` and `WorkspaceAdministratorAccessWorker`, together with `RoleAccessRules`.

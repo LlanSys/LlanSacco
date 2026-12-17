@@ -14,7 +14,7 @@ namespace LS.Application.Features.IAM.Menus.Queries;
 
 
 
-internal sealed class SearchMenusQueryHandler(IIamUnitOfWork unitOfWork, ILogger<SearchMenusQueryHandler> logger)
+internal sealed class SearchMenusQueryHandler(IEffectiveNavigation navigation, ILogger<SearchMenusQueryHandler> logger)
     : IRequestHandler<SearchMenusQuery, AppResponse<PagedResponse<MenuResponse, Guid>>>
 {
     public async Task<AppResponse<PagedResponse<MenuResponse, Guid>>> Handle(SearchMenusQuery query, CancellationToken cancellationToken)
@@ -24,75 +24,22 @@ internal sealed class SearchMenusQueryHandler(IIamUnitOfWork unitOfWork, ILogger
             var request = query.SearchRequest;
             var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-            IQueryable<MenuItem> ApplyFilters(IQueryable<MenuItem> menus)
-            {
-                if (!string.IsNullOrWhiteSpace(request.GlobalSearch))
-                {
-                    menus = unitOfWork.MenuRepository.WhereAnyContains(menus, request.GlobalSearch,
-                        menu => menu.Key, menu => menu.Title, menu => menu.Description, menu => menu.Url);
-                }
+            bool Matches(string value) => string.IsNullOrWhiteSpace(request.GlobalSearch)
+                || value.Contains(request.GlobalSearch.Trim(), StringComparison.OrdinalIgnoreCase);
 
-                if (!string.IsNullOrWhiteSpace(request.Placement))
-                {
-                    menus = menus.Where(menu => menu.Placement == request.Placement);
-                }
-
-                if (request.ParentId.HasValue)
-                {
-                    menus = menus.Where(menu => menu.ParentId == request.ParentId.Value);
-                }
-
-                if (request.DepartmentId.HasValue)
-                {
-                    menus = menus.Where(menu => menu.DepartmentId == request.DepartmentId.Value);
-                }
-
-                if (request.IsActive.HasValue)
-                {
-                    menus = menus.Where(menu => menu.IsActive == request.IsActive.Value);
-                }
-
-                return menus;
-            }
-
-            var totalCount = await unitOfWork.MenuRepository.CountAsync(ApplyFilters, cancellationToken).ConfigureAwait(false);
-
-            IQueryable<MenuItem> ApplyPaging(IQueryable<MenuItem> menus)
-            {
-                menus = ApplyFilters(menus);
-
-                if (request.Cursor.HasValue && request.Cursor != Guid.Empty)
-                {
-                    menus = menus.Where(menu => menu.Id.CompareTo(request.Cursor.Value) > 0);
-                }
-
-                return menus
-                    .OrderBy(static menu => menu.Id)
-                    .Take(pageSize + 1);
-            }
-
-            var page = await unitOfWork.MenuRepository.ListAsync(ApplyPaging, cancellationToken).ConfigureAwait(false);
-
-            var hasNextPage = page.Count > pageSize;
-            if (hasNextPage)
-            {
-                page.RemoveAt(page.Count - 1);
-            }
-
-            var items = page
-                .Select(static menu => menu.ToMenuResponse())
-                .OrderBy(static menu => menu.Placement, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(static menu => menu.Title, StringComparer.OrdinalIgnoreCase)
+            var menus = (await navigation.GetAsync(cancellationToken).ConfigureAwait(false))
+                .Where(static row => row.Available)
+                .Select(static row => row.ToResponse())
+                .Where(menu => Matches(menu.Key) || Matches(menu.Title) || Matches(menu.Description) || Matches(menu.Url))
+                .Where(menu => string.IsNullOrWhiteSpace(request.Placement) || string.Equals(menu.Placement, request.Placement.Trim(), StringComparison.OrdinalIgnoreCase))
+                .Where(menu => !request.ParentId.HasValue || menu.ParentId == request.ParentId)
+                .Where(menu => !request.DepartmentId.HasValue || menu.DepartmentId == request.DepartmentId)
+                .Where(menu => !request.IsActive.HasValue || menu.IsActive == request.IsActive)
                 .ToList();
 
-            var nextCursor = hasNextPage ? page[^1].Id : (Guid?)null;
-            var result = new PagedResponse<MenuResponse, Guid>(
-                new Collection<MenuResponse>(items),
-                totalCount,
-                1,
-                pageSize,
-                request.Cursor is null || request.Cursor == Guid.Empty,
-                nextCursor ?? Guid.Empty);
+            var result = menus.ToCursorPage(static menu => menu.Id, request.Cursor, pageSize,
+                static page => page.OrderBy(static menu => menu.Placement, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(static menu => menu.Title, StringComparer.OrdinalIgnoreCase));
 
             return AppResponses.Success(result);
         }

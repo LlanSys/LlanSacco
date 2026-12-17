@@ -33,4 +33,8 @@
     <ProjectReference Include="..\..\Domain\LS.Domain\LS.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="LS.Tests.Integration" />
+  </ItemGroup>
+
 </Project>

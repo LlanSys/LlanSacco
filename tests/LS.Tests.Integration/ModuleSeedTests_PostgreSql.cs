@@ -1,6 +1,7 @@
 using System.Reflection;
 using LS.Api.Common.Authorization;
 using LS.Application.Features.ControlPlane.Modules;
+using LS.Application.Features.IAM.Permissions.Mappings;
 using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.IAM.Permissions.Entities;
 using LS.Domain.Features.IAM.Users.Entities;
@@ -67,6 +68,11 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
                 .Select(permission => $"{permission.Key}|{permission.ModuleKey}").Order(StringComparer.Ordinal),
             catalogue.Where(entry => entry.Kind == ModuleCatalogueKind.Permission)
                 .Select(entry => $"{entry.Key}|{entry.ModuleKey}").Order(StringComparer.Ordinal));
+
+        // Other workspaces read permissions from the catalogue, which must describe them as the stored rows do.
+        Assert.Equal(
+            permissions.Where(permission => permission.ModuleKey is not null).Select(PermissionMapping.ToPermissionResponse).OrderBy(permission => permission.Id),
+            catalogue.Where(entry => entry.Kind == ModuleCatalogueKind.Permission).Select(PermissionMapping.ToPermissionResponse).OrderBy(permission => permission.Id));
     }
 
     [Fact]

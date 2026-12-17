@@ -169,6 +169,8 @@ internal sealed class IamAdminEndpointSettings
 
     public string MenuDelete { get; init; } = "api/v{version}/iam/admin/menus/{menuId}";
 
+    public string MenuReset { get; init; } = "api/v{version}/iam/admin/menus/{menuId}/reset";
+
     public string UserDevices { get; init; } = "api/v{version}/iam/admin/user-devices";
 
     public string UserDeviceRevoke { get; init; } = "api/v{version}/iam/admin/user-devices/{deviceId}/revoke";

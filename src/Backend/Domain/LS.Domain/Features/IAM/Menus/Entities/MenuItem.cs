@@ -103,6 +103,8 @@ public sealed class MenuItem : BaseEntity, ISoftDeletable
         SetUpdatedInfo(updatedBy);
     }
 
+    public void SetActive(bool isActive) => IsActive = isActive;
+
     public void MarkAsDeleted(string deletedBy)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deletedBy);

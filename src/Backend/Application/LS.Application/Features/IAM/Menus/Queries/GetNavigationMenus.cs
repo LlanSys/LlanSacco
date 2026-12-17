@@ -18,7 +18,7 @@ namespace LS.Application.Features.IAM.Menus.Queries;
 
 
 internal sealed class GetNavigationMenusQueryHandler(
-    IIamUnitOfWork unitOfWork, 
+    IEffectiveNavigation navigation,
     IEffectiveModulePolicy policy,
     ILogger<GetNavigationMenusQueryHandler> logger)
     : IRequestHandler<GetNavigationMenusQuery, AppResponse<IReadOnlyList<MenuResponse>>>
@@ -32,30 +32,20 @@ internal sealed class GetNavigationMenusQueryHandler(
             var permissionSet = query.PermissionKeys
                 .Where(key => PlatformPermissions.IsDefined(key) || access.PermissionAvailable(key))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            // Menus store the module they require normalized, so compare normalized keys: PostgreSQL string equality is
-            // case-sensitive.
-            var moduleKeys = access.Modules.Select(ModuleKeys.Normalize).Distinct(StringComparer.Ordinal).ToList();
-
-            // Load every active menu of an enabled module, so ancestors outside the requested placement still
-            // decide whether their children are visible.
-            var menus = await unitOfWork.MenuRepository
-                .ListAsync(
-                    menus => menus
-                        .Where(menu => menu.IsActive)
-                        .Where(menu => menu.RequiredModule == null || moduleKeys.Contains(menu.RequiredModule))
-                        .OrderBy(static menu => menu.DisplayOrder).ThenBy(static menu => menu.Title),
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var rows = await navigation.GetAsync(cancellationToken).ConfigureAwait(false);
+            var byId = rows.ToDictionary(row => row.Menu.Id);
 
             bool Permitted(MenuItem menu) =>
-                (menu.RequiredPermissionKey is null || permissionSet.Contains(menu.RequiredPermissionKey))
+                byId[menu.Id] is { Available: true } row
+                && menu.IsActive
+                && (menu.RequiredPermissionKey is null || permissionSet.Contains(menu.RequiredPermissionKey))
+                && (row.Definition is null || row.Definition.PermissionKeys.All(permissionSet.Contains))
                 && PageAccess.CanOpen(menu.Url, permissionSet)
-                && (DeployedModuleManifest.FindModule(menu.Url) is not { } module || access.Modules.Contains(module))
                 && (!string.Equals(menu.Url, "/control-panel", StringComparison.OrdinalIgnoreCase) || PlatformPermissions.OpensControlPanel(permissionSet));
 
-            var visible = NavigationHierarchy.Visible(menus, Permitted).ToHashSet();
-            var placed = menus
-                .Where(menu => visible.Contains(menu) && string.Equals(menu.Placement, query.Placement, StringComparison.OrdinalIgnoreCase))
+            // Ancestors outside the requested placement still decide whether their children are visible.
+            var placed = NavigationHierarchy.Visible(rows.Select(static row => row.Menu), Permitted)
+                .Where(menu => string.Equals(menu.Placement, query.Placement, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
             return AppResponses.Success<IReadOnlyList<MenuResponse>>(placed.ToTree());

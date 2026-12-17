@@ -268,11 +268,9 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Key")
+                    b.HasIndex("TenantId", "Key")
                         .IsUnique()
                         .HasDatabaseName("UX_MenuItems_Key");
-
-                    b.HasIndex("ParentId");
 
                     b.HasIndex("Placement", "ParentId", "DepartmentId", "Title")
                         .HasDatabaseName("IX_MenuItems_Placement_Parent_Department_Title");
@@ -1181,7 +1179,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                     b.HasIndex("DepartmentId")
                         .HasDatabaseName("IX_Permissions_DepartmentId");
 
-                    b.HasIndex("Key")
+                    b.HasIndex("TenantId", "Key")
                         .IsUnique()
                         .HasDatabaseName("UX_Permissions_Key");
 
@@ -2722,7 +2720,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Key")
+                    b.HasIndex("TenantId", "Key")
                         .IsUnique()
                         .HasDatabaseName("UX_MenuIcons_Key");
 
@@ -2972,7 +2970,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Key")
+                    b.HasIndex("TenantId", "Key")
                         .IsUnique()
                         .HasDatabaseName("UX_MenuPlacements_Key");
 
@@ -3089,11 +3087,11 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Key")
+                    b.HasIndex("TenantId", "Key")
                         .IsUnique()
                         .HasDatabaseName("UX_MenuRoutes_Key");
 
-                    b.HasIndex("Url")
+                    b.HasIndex("TenantId", "Url")
                         .IsUnique()
                         .HasDatabaseName("UX_MenuRoutes_Url");
 
@@ -3431,7 +3429,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Key")
+                    b.HasIndex("TenantId", "Key")
                         .IsUnique()
                         .HasDatabaseName("UX_PermissionActions_Key");
 
@@ -3941,7 +3939,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Key")
+                    b.HasIndex("TenantId", "Key")
                         .IsUnique()
                         .HasDatabaseName("UX_PermissionContexts_Key");
 
@@ -4173,7 +4171,7 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                     b.HasIndex("Key")
                         .HasDatabaseName("IX_PermissionResources_Key");
 
-                    b.HasIndex("ContextKey", "Key")
+                    b.HasIndex("TenantId", "ContextKey", "Key")
                         .IsUnique()
                         .HasDatabaseName("UX_PermissionResources_Context_Key");
 
@@ -5595,14 +5593,6 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("UserTokens", (string)null);
-                });
-
-            modelBuilder.Entity("LS.Domain.Features.IAM.Menus.Entities.MenuItem", b =>
-                {
-                    b.HasOne("LS.Domain.Features.IAM.Menus.Entities.MenuItem", null)
-                        .WithMany()
-                        .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("LS.Domain.Features.IAM.Users.Entities.AppUserDevice", b =>

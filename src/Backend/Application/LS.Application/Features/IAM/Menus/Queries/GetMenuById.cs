@@ -11,17 +11,18 @@ namespace LS.Application.Features.IAM.Menus.Queries;
 
 
 
-internal sealed class GetMenuByIdQueryHandler(IIamUnitOfWork unitOfWork, ILogger<GetMenuByIdQueryHandler> logger)
+internal sealed class GetMenuByIdQueryHandler(IEffectiveNavigation navigation, ILogger<GetMenuByIdQueryHandler> logger)
     : IRequestHandler<GetMenuByIdQuery, AppResponse<MenuResponse>>
 {
     public async Task<AppResponse<MenuResponse>> Handle(GetMenuByIdQuery query, CancellationToken cancellationToken)
     {
         try
         {
-            var menu = await unitOfWork.MenuRepository.FindByIdAsync(query.Id, cancellationToken).ConfigureAwait(false);
+            var menu = (await navigation.GetAsync(cancellationToken).ConfigureAwait(false))
+                .FirstOrDefault(row => row.Menu.Id == query.Id && row.Available);
             return menu is null
                 ? AppResponses.NotFound<MenuResponse>("Menu not found.")
-                : AppResponses.Success(menu.ToMenuResponse());
+                : AppResponses.Success(menu.ToResponse());
         }
         catch (Exception ex)
         {

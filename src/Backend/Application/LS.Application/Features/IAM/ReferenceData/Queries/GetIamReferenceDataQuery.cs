@@ -9,11 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace LS.Application.Features.IAM.ReferenceData.Queries;
 
 
-public sealed record GetIamReferenceDataQuery : IRequest<AppResponse<IamReferenceDataResponse>>, ICachableRequest
+public sealed record GetIamReferenceDataQuery : IRequest<AppResponse<IamReferenceDataResponse>>, IUncachedQuery
 {
-    public string CacheGroup => "iam-reference-data";
-    public string Discriminator => CacheKeys.Discriminator("all");
-    public string? CacheUserId => null;
-    public bool IsVersioned => true;
+    string IUncachedQuery.CacheBypassReason => "The choices depend on the modules the workspace has now.";
 }
-

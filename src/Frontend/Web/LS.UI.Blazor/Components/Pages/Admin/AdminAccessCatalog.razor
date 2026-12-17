@@ -91,9 +91,11 @@
                                  Color="@(context.IsActive ? Color.Success : Color.Default)">@(context.IsActive ? "Active" : "Inactive")</MudChip>
                     </MudTd>
                     <MudTd DataLabel="Actions">
-                        <TableRowActions OnView="@(() => Snackbar.Add(context.Description, Severity.Info))"
+                        <TableRowActions OnView="@(() => Snackbar.Add(string.IsNullOrWhiteSpace(context.Description) ? context.Label : context.Description, Severity.Info))"
                                          OnEdit="@(() => EditAsync(context))"
-                                         OnDelete="@(() => DeactivateAsync(context))" />
+                                         OnDelete="@(() => DeactivateAsync(context))"
+                                         CanEdit="@(!context.IsBuiltIn)"
+                                         CanDelete="@(!context.IsBuiltIn)" />
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>

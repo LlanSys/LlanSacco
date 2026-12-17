@@ -10,11 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace LS.Application.Features.IAM.Menus.Queries;
 
 
-public sealed record GetMenuByIdQuery(Guid Id, string UserId) : IRequest<AppResponse<MenuResponse>>, ICachableRequest
+public sealed record GetMenuByIdQuery(Guid Id, string UserId) : IRequest<AppResponse<MenuResponse>>, IUncachedQuery
 {
-    public string CacheGroup => "menus";
-    public string Discriminator => CacheKeys.Entity("menus", Id.ToString());
-    public string? CacheUserId => null;
-    public bool IsVersioned => true;
+    string IUncachedQuery.CacheBypassReason => "The menus depend on the modules the workspace has now.";
 }
-

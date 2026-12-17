@@ -1,6 +1,7 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.IAM.Permissions.Mappings;
+using LS.Application.Features.IAM.ReferenceData;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Permissions.Entities;
@@ -22,6 +23,7 @@ public sealed record CreatePermissionCommand(CreatePermissionRequest Request, st
 internal sealed class CreatePermissionCommandHandler(
     IIamUnitOfWork unitOfWork,
     IEffectiveModulePolicy policy,
+    IWorkspaceReferenceData referenceData,
     IWorkspaceAdministratorGrants administrators,
     ILogger<CreatePermissionCommandHandler> logger)
     : IRequestHandler<CreatePermissionCommand, AppResponse<PermissionResponse>>
@@ -30,7 +32,7 @@ internal sealed class CreatePermissionCommandHandler(
     {
         try
         {
-            var catalogError = await ValidateCatalogAsync(unitOfWork, command.Request.Context, command.Request.Resource, command.Request.Action, cancellationToken)
+            var catalogError = await PermissionPartsValidation.ValidateAsync(referenceData, command.Request.Context, command.Request.Resource, command.Request.Action, cancellationToken)
                 .ConfigureAwait(false);
             if (catalogError is not null)
             {
@@ -69,37 +71,5 @@ internal sealed class CreatePermissionCommandHandler(
             LogDefinitions.LogPipelineException(logger, nameof(CreatePermissionCommandHandler), ex);
             throw;
         }
-    }
-
-    private static async Task<string?> ValidateCatalogAsync(
-        IIamUnitOfWork unitOfWork,
-        string context,
-        string resource,
-        string action,
-        CancellationToken cancellationToken)
-    {
-        var contextExists = await unitOfWork.PermissionContextRepository
-            .AnyAsync(item => item.IsActive && item.Key == context.Trim(), cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!contextExists)
-        {
-            return $"Permission context '{context}' is not registered.";
-        }
-
-        var resourceExists = await unitOfWork.PermissionResourceRepository
-            .AnyAsync(item => item.IsActive && item.ContextKey == context.Trim() && item.Key == resource.Trim().ToLowerInvariant().Replace(' ', '_'), cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!resourceExists)
-        {
-            return $"Permission resource '{resource}' is not registered for context '{context}'.";
-        }
-
-        var actionExists = await unitOfWork.PermissionActionRepository
-            .AnyAsync(item => item.IsActive && item.Key == action.Trim().ToLowerInvariant().Replace(' ', '_'), cancellationToken)
-            .ConfigureAwait(false);
-
-        return actionExists ? null : $"Permission action '{action}' is not registered.";
     }
 }

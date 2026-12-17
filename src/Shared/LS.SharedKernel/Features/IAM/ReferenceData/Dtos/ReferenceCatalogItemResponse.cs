@@ -8,4 +8,8 @@ public sealed record ReferenceCatalogItemResponse(
     string Description,
     string? ParentKey,
     string? Url,
-    bool IsActive);
+    bool IsActive)
+{
+    /// <summary>The item comes with the application, so it has no id and cannot be changed.</summary>
+    public bool IsBuiltIn { get; init; }
+}

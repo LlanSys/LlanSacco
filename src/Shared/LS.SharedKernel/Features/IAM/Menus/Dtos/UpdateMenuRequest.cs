@@ -3,6 +3,10 @@ namespace LS.SharedKernel.Features.IAM.Menus.Dtos;
 public sealed record UpdateMenuRequest
 {
     public required Guid Id { get; init; }
+
+    /// <summary>For a built-in entry: the version that was edited. Null skips the check.</summary>
+    public int? ExpectedVersion { get; init; }
+
     public Guid? ParentId { get; init; }
     public Guid? DepartmentId { get; init; }
     public required string Title { get; init; }

@@ -73,6 +73,7 @@ public interface IIamAdminService
 
     Task<AppResponse<MenuResponse>> UpdateMenuAsync(Guid menuId, UpdateMenuRequest request);
 
+    Task<AppResponse<MenuResponse>> ResetMenuAsync(Guid menuId);
     Task<AppResponse<bool>> DeleteMenuAsync(Guid menuId);
 
     Task<AppResponse<IReadOnlyList<AdminUserDeviceResponse>>> GetUserDevicesAsync();

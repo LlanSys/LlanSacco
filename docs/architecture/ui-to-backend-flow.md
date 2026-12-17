@@ -44,7 +44,7 @@ Document the exception before using it.
 
 Check-off uses separate grants for viewing batches, preparing uploads, and posting deductions. Payroll uses separate read, run, close, and settings grants. The corresponding Blazor routes and action visibility use the API permission keys. The accounting integration error page separates viewing failures from retrying them. The API returns a sanitized error summary and keeps provider details in the diagnostic record.
 
-IAM role mappings remain tenant-owned. Apply the provider catalog migrations to populate the default tenant's definitions. For other tenants, register the required context, resource and action in the access catalog, create the matching permission, and grant it to the relevant operator roles. Refresh the operator session after granting access. No existing role receives these new grants through the migration.
+IAM role mappings remain tenant-owned. Built-in permissions come from the module catalogue, so every tenant has them once the migrations have run; grant them to the relevant operator roles. Refresh the operator session after granting access. No existing role receives these new grants through the migration.
 
 The member self-service policy requires an authenticated actor. Guarantor handlers resolve the active membership linked to that actor inside the current tenant and apply ownership checks before returning data or staging a write.
 

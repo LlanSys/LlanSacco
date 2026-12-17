@@ -14,22 +14,29 @@ public sealed record DeleteMenuCommand(Guid Id, string UserId)
     public IReadOnlyList<string> GroupVersionKeysToInvalidate => [CacheKeys.GroupVersion("menus")];
 }
 
-internal sealed class DeleteMenuCommandHandler(IIamUnitOfWork unitOfWork, ILogger<DeleteMenuCommandHandler> logger)
+internal sealed class DeleteMenuCommandHandler(
+    IIamUnitOfWork unitOfWork,
+    IEffectiveNavigation navigation,
+    ILogger<DeleteMenuCommandHandler> logger)
     : IRequestHandler<DeleteMenuCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(DeleteMenuCommand command, CancellationToken cancellationToken)
     {
         try
         {
+            var rows = await navigation.GetAsync(cancellationToken).ConfigureAwait(false);
+            if (rows.Any(row => row.Menu.Id == command.Id && row.Definition is not null))
+            {
+                return AppResponses.Failure<bool>("Built-in menus can't be deleted. Make this one inactive to hide it.");
+            }
+
             var menu = await unitOfWork.MenuRepository.FindByIdAsync(command.Id, cancellationToken).ConfigureAwait(false);
             if (menu is null)
             {
                 return AppResponses.NotFound<bool>("Menu not found.");
             }
 
-            var hasChildren = await unitOfWork.MenuRepository
-                .AnyAsync(child => child.ParentId == command.Id, cancellationToken)
-                .ConfigureAwait(false);
+            var hasChildren = rows.Any(row => row.Menu.ParentId == command.Id);
 
             if (hasChildren)
             {

@@ -17,6 +17,10 @@ public sealed class ModuleCatalogueEntry : IAuditable
     public required string ModuleKey { get => _moduleKey; set => _moduleKey = ModuleKeys.Normalize(value); }
     public required string Key { get => _key; set => _key = ModuleKeys.Normalize(value); }
     public required string Title { get; set; }
+
+    /// <summary>What a page is for, shown under its title. Empty for permissions and role templates.</summary>
+    public string Description { get; set; } = string.Empty;
+
     public ModuleCatalogueKind Kind { get; set; }
     public string Path { get; set; } = string.Empty;
     public string? ParentKey { get => _parentKey; set => _parentKey = ModuleKeys.NormalizeOptional(value); }

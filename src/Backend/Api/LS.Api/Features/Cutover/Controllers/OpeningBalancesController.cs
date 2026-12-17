@@ -18,6 +18,7 @@ namespace LS.Api.Features.Cutover.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/cutover/opening-balances")]
+[RequireModule("cutover")]
 public class OpeningBalancesController(ISender sender) : BaseController
 {
     [HttpGet]

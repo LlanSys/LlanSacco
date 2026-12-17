@@ -1,14 +1,20 @@
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Infrastructure.Configuration;
 using LS.SharedKernel.Features.ControlPlane;
-using LS.SharedKernel.Features.IAM.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
 namespace LS.Api.Common.Authorization;
 
-internal sealed class PermissionAuthorizationHandler(IOptions<OrgSettings> orgSettings) : AuthorizationHandler<PermissionRequirement>
+/// <summary>
+/// Allows a workspace permission only when the user holds it and the workspace can use its module now. No role passes
+/// without the permission: administrators hold theirs through the Tenant Administrator role.
+/// </summary>
+internal sealed class PermissionAuthorizationHandler(
+    IOptions<OrgSettings> orgSettings,
+    IEffectiveModulePolicy policy) : AuthorizationHandler<PermissionRequirement>
 {
-    protected override Task HandleRequirementAsync(
+    protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         PermissionRequirement requirement)
     {
@@ -25,17 +31,22 @@ internal sealed class PermissionAuthorizationHandler(IOptions<OrgSettings> orgSe
                 context.Succeed(requirement);
             }
 
-            return Task.CompletedTask;
+            return;
         }
 
-        if (RoleAccessRules.HasFullWorkspaceAccess(context.User)
-            || context.User.Claims.Any(claim =>
+        if (!context.User.HasClaim(claim =>
                 string.Equals(claim.Type, PermissionAuthorizationConstants.ClaimType, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(claim.Value, requirement.Permission, StringComparison.OrdinalIgnoreCase)))
         {
-            context.Succeed(requirement);
+            return;
         }
 
-        return Task.CompletedTask;
+        var cancellationToken = (context.Resource as HttpContext)?.RequestAborted ?? CancellationToken.None;
+        var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
+
+        if (access.PermissionAvailable(requirement.Permission))
+        {
+            context.Succeed(requirement);
+        }
     }
 }

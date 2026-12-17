@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace LS.Application.Features.IAM.Menus.Queries;
 
 
-public sealed record GetNavigationMenusQuery(string Placement, IReadOnlyList<string> PermissionKeys, string UserId, bool HasFullAccess = false)
+public sealed record GetNavigationMenusQuery(string Placement, IReadOnlyList<string> PermissionKeys, string UserId)
     : IRequest<AppResponse<IReadOnlyList<MenuResponse>>>, IUncachedQuery
 {
     string IUncachedQuery.CacheBypassReason => "Navigation reflects current grants, menu assignments and access policy.";

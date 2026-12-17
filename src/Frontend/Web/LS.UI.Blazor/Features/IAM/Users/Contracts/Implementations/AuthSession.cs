@@ -43,7 +43,6 @@ internal sealed class AuthSession(IAuthService authService, ITokenStorage storag
 
     public string? LastError { get; private set; }
 
-    public bool HasFullAccess => IsInRole(RoleAccessRules.TenantAdministratorRole) || IsInRole(RoleAccessRules.BootstrapRole);
 
     public bool MfaEnrollmentRequired => CurrentUser?.MfaEnrollmentRequired == true;
 
@@ -357,9 +356,10 @@ internal sealed class AuthSession(IAuthService authService, ITokenStorage storag
                 && CurrentUser.Permissions?.Contains(permission, StringComparer.OrdinalIgnoreCase) == true;
         }
 
-        return HasFullAccess
-            || CurrentUser?.Permissions?.Contains(permission, StringComparer.OrdinalIgnoreCase) == true;
+        return CurrentUser?.Permissions?.Contains(permission, StringComparer.OrdinalIgnoreCase) == true;
     }
+
+    public bool HasModule(string moduleKey) => CurrentUser?.EnabledModules?.Contains(moduleKey, StringComparer.OrdinalIgnoreCase) == true;
 
     public bool HasAnyPermission(params string[] permissions) => permissions.Length == 0 || permissions.Any(HasPermission);
 

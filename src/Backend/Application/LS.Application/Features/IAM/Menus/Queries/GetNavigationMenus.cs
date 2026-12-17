@@ -1,14 +1,15 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.IAM.Menus.Mappings;
 using LS.Domain.Features.IAM.Menus.Entities;
 using LS.SharedKernel.Features.ControlPlane;
+using LS.SharedKernel.Features.ControlPlane.Modules;
 using LS.SharedKernel.Features.IAM.Menus;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Shared;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Menus.Dtos;
-using LS.Domain.Shared.Contracts.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +19,7 @@ namespace LS.Application.Features.IAM.Menus.Queries;
 
 internal sealed class GetNavigationMenusQueryHandler(
     IIamUnitOfWork unitOfWork, 
-    ITenantModuleResolver moduleResolver,
+    IEffectiveModulePolicy policy,
     ILogger<GetNavigationMenusQueryHandler> logger)
     : IRequestHandler<GetNavigationMenusQuery, AppResponse<IReadOnlyList<MenuResponse>>>
 {
@@ -26,11 +27,14 @@ internal sealed class GetNavigationMenusQueryHandler(
     {
         try
         {
-            var permissionSet = query.PermissionKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var enabledModules = await moduleResolver.GetEnabledModulesAsync(cancellationToken).ConfigureAwait(false);
+            var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
+            // Platform permissions belong to no workspace module; PlatformPermissions and the API decide those.
+            var permissionSet = query.PermissionKeys
+                .Where(key => PlatformPermissions.IsDefined(key) || access.PermissionAvailable(key))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             // Menus store the module they require normalized, so compare normalized keys: PostgreSQL string equality is
             // case-sensitive.
-            var moduleKeys = enabledModules.Select(ModuleKeys.Normalize).Distinct(StringComparer.Ordinal).ToList();
+            var moduleKeys = access.Modules.Select(ModuleKeys.Normalize).Distinct(StringComparer.Ordinal).ToList();
 
             // Load every active menu of an enabled module, so ancestors outside the requested placement still
             // decide whether their children are visible.
@@ -44,10 +48,9 @@ internal sealed class GetNavigationMenusQueryHandler(
                 .ConfigureAwait(false);
 
             bool Permitted(MenuItem menu) =>
-                (menu.RequiredPermissionKey is { } key && key.StartsWith("control_plane.", StringComparison.OrdinalIgnoreCase)
-                    ? permissionSet.Contains(key)
-                    : query.HasFullAccess || menu.RequiredPermissionKey is null || permissionSet.Contains(menu.RequiredPermissionKey))
-                && (query.HasFullAccess || PageAccess.CanOpen(menu.Url, permissionSet))
+                (menu.RequiredPermissionKey is null || permissionSet.Contains(menu.RequiredPermissionKey))
+                && PageAccess.CanOpen(menu.Url, permissionSet)
+                && (DeployedModuleManifest.FindModule(menu.Url) is not { } module || access.Modules.Contains(module))
                 && (!string.Equals(menu.Url, "/control-panel", StringComparison.OrdinalIgnoreCase) || PlatformPermissions.OpensControlPanel(permissionSet));
 
             var visible = NavigationHierarchy.Visible(menus, Permitted).ToHashSet();

@@ -53,6 +53,20 @@ public sealed class TenantModuleCommandTests_PostgreSql(PostgreSqlDbFixture fixt
         Assert.Equal((true, null), await StoredAsync(workspace, "hr"));
     }
 
+    [Theory]
+    [InlineData("core")]
+    [InlineData(" IAM ")]
+    public async Task A_workspace_cannot_lose_an_essential_module(string module)
+    {
+        var workspace = await CreateWorkspaceAsync();
+
+        Assert.False(await AddAsync(workspace, module, DateTimeOffset.UtcNow.AddYears(1)));
+        Assert.True(await AddAsync(workspace, module));
+        Assert.False(await RemoveAsync(workspace, module));
+
+        Assert.Equal((true, null), await StoredAsync(workspace, module.Trim().ToLowerInvariant()));
+    }
+
     private async Task<bool> AddAsync(Guid workspace, string module, DateTimeOffset? expires = null)
     {
         await using var plane = CreateControlPlane();

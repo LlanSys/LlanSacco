@@ -1,5 +1,6 @@
 @inject IIamAdminService IamAdminService
 @inject IDepartmentService DepartmentService
+@inject IAuthSession AuthSession
 @inject ISnackbar Snackbar
 
 <MudDialog>
@@ -131,10 +132,14 @@
 
     private async Task LoadReferenceDataAsync()
     {
-        var departmentsResponse = await DepartmentService.GetAsync();
-        if (departmentsResponse.IsSuccess && departmentsResponse.Data is not null)
+        // Departments come with HR, and scoping to one is optional.
+        if (AuthSession.HasPermission("departments.view"))
         {
-            _departments.AddRange(departmentsResponse.Data.Where(static department => department.IsActive).OrderBy(static department => department.Name));
+            var departmentsResponse = await DepartmentService.GetAsync();
+            if (departmentsResponse.IsSuccess && departmentsResponse.Data is not null)
+            {
+                _departments.AddRange(departmentsResponse.Data.Where(static department => department.IsActive).OrderBy(static department => department.Name));
+            }
         }
 
         var referenceResponse = await IamAdminService.GetReferenceDataAsync();

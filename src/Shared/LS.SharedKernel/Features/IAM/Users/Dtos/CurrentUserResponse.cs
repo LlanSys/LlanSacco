@@ -20,4 +20,5 @@ public record CurrentUserResponse(
     string? SessionId = null,
     bool MfaEnrollmentRequired = false,
     Uri? ProfilePictureUrl = null,
-    bool PasswordChangeRequired = false);
+    bool PasswordChangeRequired = false,
+    List<string>? EnabledModules = null);

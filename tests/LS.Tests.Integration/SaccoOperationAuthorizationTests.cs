@@ -7,6 +7,8 @@ using LS.Api.Features.Banking.Savings.Controllers;
 using LS.Api.Features.CheckOff.Controllers;
 using LS.Api.Features.HR.Payroll.Controllers;
 using LS.Api.Features.Loans;
+using LS.Application.Features.ControlPlane.Modules;
+using LS.Tests.Integration.TestFixtures;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
@@ -41,6 +43,7 @@ public sealed class SaccoOperationAuthorizationTests
         services.AddAuthorization(SaccoOperationPolicies.Configure);
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionAuthorizationPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+        services.AddSingleton<IEffectiveModulePolicy>(new FixedModulePolicy(["core"], (readPermission, "core"), (writePermission, "core")));
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
@@ -54,7 +57,8 @@ public sealed class SaccoOperationAuthorizationTests
             Assert.False((await authorization.AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), policy)).Succeeded);
             Assert.False((await authorization.AuthorizeAsync(operatorWithoutRead, policy)).Succeeded);
             Assert.True((await authorization.AuthorizeAsync(reader, policy)).Succeeded);
-            Assert.True((await authorization.AuthorizeAsync(administrator, policy)).Succeeded);
+            // An administrator role opens nothing by itself; its holders have the permission too.
+            Assert.False((await authorization.AuthorizeAsync(administrator, policy)).Succeeded);
         }
 
         Assert.False((await authorization.AuthorizeAsync(reader, writePermission)).Succeeded);

@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace LS.Api.Features.Loans.Controllers;
 
 [Route("api/v1/loans/collections")]
+[RequireModule("loans")]
 public class CollectionsController(ISender sender) : BaseController
 {
     [HttpPost("cases")]

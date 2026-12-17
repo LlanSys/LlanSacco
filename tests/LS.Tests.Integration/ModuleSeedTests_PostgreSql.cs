@@ -1,3 +1,5 @@
+using System.Reflection;
+using LS.Api.Common.Authorization;
 using LS.Application.Features.ControlPlane.Modules;
 using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.IAM.Permissions.Entities;
@@ -35,7 +37,8 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
 
         Assert.Equal(DeployedModuleManifest.Modules.Order(StringComparer.Ordinal), modules.Select(module => module.Key).Order(StringComparer.Ordinal));
         Assert.All(modules, module => Assert.True(module.IsActive && !module.IsRetired));
-        Assert.Equal(["core", "iam"], modules.Where(module => module.IsEssential).Select(module => module.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(ModuleDefinition.EssentialKeys, modules.Where(module => module.IsEssential).Select(module => module.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(ModuleDefinition.EssentialKeys, DeployedModuleManifest.EssentialModules.Order(StringComparer.Ordinal));
         Assert.True(ModuleDependencyGraph.IsAcyclic(Dependencies(modules)));
     }
 
@@ -88,6 +91,31 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
         Assert.Equal(
             owners.Where(owner => owner.Value == "iam").Select(owner => owner.Key).Order(StringComparer.Ordinal),
             administrator.PermissionKeys.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>Otherwise an action would be refused because of a module it does not belong to.</summary>
+    [Fact]
+    public async Task Each_controller_asks_only_for_permissions_its_module_can_rely_on()
+    {
+        await using var db = CreateControlPlane();
+        await db.Database.MigrateAsync();
+        var dependencies = Dependencies(await db.ModuleDefinitions.AsNoTracking().ToListAsync());
+        var owners = (await db.ModuleCatalogue.AsNoTracking().Where(entry => entry.Kind == ModuleCatalogueKind.Permission).ToListAsync())
+            .ToDictionary(entry => entry.Key, entry => entry.ModuleKey, StringComparer.Ordinal);
+
+        var uses = typeof(RequireModuleAttribute).Assembly.GetTypes()
+            .Where(type => type.IsDefined(typeof(RequireModuleAttribute), inherit: true))
+            .SelectMany(type => type.GetMethods().Cast<MemberInfo>().Append(type)
+                .SelectMany(member => member.GetCustomAttributes<RequirePermissionAttribute>())
+                .Select(attribute => (type.GetCustomAttribute<RequireModuleAttribute>()!.ModuleKey, type.Name,
+                    Permission: attribute.Policy![PermissionAuthorizationConstants.PolicyPrefix.Length..])))
+            .Distinct()
+            .ToArray();
+
+        Assert.NotEmpty(uses);
+        Assert.Empty(uses
+            .Where(use => !WithDependencies(use.ModuleKey, dependencies).Contains(owners[use.Permission]))
+            .Select(use => $"{use.Name} ({use.ModuleKey}) asks for {use.Permission} ({owners[use.Permission]})"));
     }
 
     [Fact]

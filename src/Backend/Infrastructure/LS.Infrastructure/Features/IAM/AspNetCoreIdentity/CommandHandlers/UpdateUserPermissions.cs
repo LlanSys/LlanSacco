@@ -46,26 +46,33 @@ internal sealed class UpdateUserPermissions(
                 return AppResponses.Failure<UserPermissionsResponse>(AppError.Forbidden(DelegationMessages.PlatformPermissions));
             }
 
-            var validKeys = await context.Permissions
+            var existingClaims = (await userManager.GetClaimsAsync(user).ConfigureAwait(false))
+                .Where(static claim => claim.Type == "permission" && !PlatformPermissions.IsDefined(claim.Value))
+                .ToList();
+
+            var addedKeys = requestedKeys
+                .Except(existingClaims.Select(static claim => claim.Value), StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            // Only added permissions must work now, so saving keeps those that wait for a module to return. Built-in
+            // permissions come from the module catalogue; the workspace's own rows can also be inactive.
+            var blockedKeys = await context.Permissions
                 .AsNoTracking()
-                .Where(permission => requestedKeys.Contains(permission.Key) && permission.IsActive)
+                .Where(permission => addedKeys.Contains(permission.Key) && !permission.IsActive)
                 .Select(static permission => permission.Key)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
-
-            var invalidKeys = requestedKeys.Except(validKeys, StringComparer.OrdinalIgnoreCase).ToList();
+            var invalidKeys = (await delegation.FindUnavailableAsync(addedKeys, cancellationToken).ConfigureAwait(false))
+                .Union(blockedKeys, StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.Ordinal)
+                .ToList();
 
             if (invalidKeys.Count > 0)
             {
                 return AppResponses.Failure<UserPermissionsResponse>($"Unknown or inactive permission(s): {string.Join(", ", invalidKeys)}.");
             }
 
-            var existingClaims = (await userManager.GetClaimsAsync(user).ConfigureAwait(false))
-                .Where(static claim => claim.Type == "permission" && !PlatformPermissions.IsDefined(claim.Value))
-                .ToList();
-
-            var changedKeys = requestedKeys
-                .Except(existingClaims.Select(static claim => claim.Value), StringComparer.OrdinalIgnoreCase)
+            var changedKeys = addedKeys
                 .Concat(existingClaims.Select(static claim => claim.Value)
                     .Except(requestedKeys, StringComparer.OrdinalIgnoreCase));
 

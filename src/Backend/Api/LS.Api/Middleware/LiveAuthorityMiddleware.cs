@@ -11,7 +11,8 @@ namespace LS.Api.Middleware;
 /// <summary>
 /// Re-reads the signed-in account on every request and rebuilds its authority claims, so a deactivated account,
 /// a revoked role or permission, or a cleared password-change flag takes effect immediately instead of when the
-/// access token expires. Ported from StarterTemplate (without its module policy, which LlanSacco does not have).
+/// access token expires. Ported from StarterTemplate;
+/// <c>PermissionAuthorizationHandler</c> checks the module policy.
 /// </summary>
 internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
 {

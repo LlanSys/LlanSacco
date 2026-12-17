@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.IAM.Permissions.Mappings;
 using LS.Application.Utilities;
 using LS.Domain.Features.IAM.Contracts;
@@ -18,7 +19,11 @@ public sealed record CreatePermissionCommand(CreatePermissionRequest Request, st
     public IReadOnlyList<string> GroupVersionKeysToInvalidate => [CacheKeys.GroupVersion("permissions")];
 }
 
-internal sealed class CreatePermissionCommandHandler(IIamUnitOfWork unitOfWork, ILogger<CreatePermissionCommandHandler> logger)
+internal sealed class CreatePermissionCommandHandler(
+    IIamUnitOfWork unitOfWork,
+    IEffectiveModulePolicy policy,
+    IWorkspaceAdministratorGrants administrators,
+    ILogger<CreatePermissionCommandHandler> logger)
     : IRequestHandler<CreatePermissionCommand, AppResponse<PermissionResponse>>
 {
     public async Task<AppResponse<PermissionResponse>> Handle(CreatePermissionCommand command, CancellationToken cancellationToken)
@@ -40,7 +45,9 @@ internal sealed class CreatePermissionCommandHandler(IIamUnitOfWork unitOfWork, 
                 command.Request.Description,
                 command.UserId);
 
-            var duplicate = await unitOfWork.PermissionRepository
+            // Built-in permissions are stored once for every workspace, so the catalogue knows keys this workspace cannot see.
+            var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
+            var duplicate = access.PermissionRegistered(permission.Key) || await unitOfWork.PermissionRepository
                 .AnyAsync(existing => existing.Key == permission.Key, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -50,6 +57,7 @@ internal sealed class CreatePermissionCommandHandler(IIamUnitOfWork unitOfWork, 
             }
 
             await unitOfWork.PermissionRepository.CreateAsync(permission, cancellationToken).ConfigureAwait(false);
+            await administrators.AddAsync(permission.Key, cancellationToken).ConfigureAwait(false);
             var saved = await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false) > 0;
 
             return saved

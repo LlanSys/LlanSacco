@@ -8,4 +8,5 @@ public sealed record PermissionResponse(
     string Resource,
     string Action,
     string Description,
-    bool IsActive);
+    bool IsActive,
+    string? ModuleKey = null);

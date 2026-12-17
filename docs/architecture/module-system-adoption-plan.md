@@ -1,6 +1,6 @@
 # Plan: move LlanSacco onto the template's module system
 
-Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Nothing reads the module data yet.
+Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Phase 3 (#127) and the first part of phase 4 (menus and pages, #133) are merged. Modules are enforced since the second part of phase 4.
 
 ## Why
 
@@ -233,11 +233,18 @@ Original scope:
 - Log, without refusing, any request that would be refused once enforcement is on. Run this way in development and staging until the log is empty for normal use.
 
 ### Phase 4: enforcement
-- `PermissionAuthorizationHandler`: require an available permission plus its claim, as in the template. Remove the System Administrator bypass for workspace permissions (D2).
-- Add `[RequireModule]` and `ModuleAvailabilityMiddleware` to module controllers.
-- Navigation: `GetNavigationMenus`, `MenuVisibilityValidation` and `CreateMenu` use the policy.
-- Permission writes: `UpdateRolePermissions`, `UpdateUserPermissions`, `Create/Update/DeletePermission` and `IamDelegation.CanChangeRolesAsync` reject unavailable permissions.
-- `GetCurrentUser` returns only available permissions and pages. In Blazor, build page and module policies from the manifest.
+As built:
+- `PermissionAuthorizationHandler` allows a workspace permission only when the user holds it and its module is available. No role passes without the permission; administrators hold theirs through Tenant Administrator. `ModulePolicyObserver` and `RoleAccessRules.HasFullWorkspaceAccess` are gone.
+- `[RequireModule]` is on every controller of an optional module, and `ModuleAvailabilityMiddleware` refuses signed-in requests to a module that is off. This covers member self-service, which needs no permission. Provider callbacks have no session and still pass, so a payment already made is recorded.
+- `GetCurrentUser` returns only permissions that work now, plus the workspace's modules. Menus, pages and buttons follow them. Pages without a permission use `[RequireModuleAccess]`.
+- Navigation also hides an entry whose page belongs to a module that is off, whatever module the entry itself names.
+- Added role, user and menu permissions must exist in the catalogue and be available. Ones already held may stay while their module is off. A role can be given only when its permissions work, except those its template lists as optional; it can always be taken away.
+- Built-in permissions are checked against the module catalogue, so administrators of every workspace can grant them, not only those of the first one. They cannot be changed or deleted.
+- Permissions a workspace adds itself count as `iam`, as in the template, and go to its Tenant Administrator role when created (`IWorkspaceAdministratorGrants`).
+- **Brought forward from phase 5:** a new workspace gets `core` and `iam`. Without them nobody could use it. They cannot be removed or given an end date. `AssignEssentialModules` gives them to workspaces that lack them, and `GrantAdministratorsEveryPermission` gives Tenant Administrator any permission added since the role was created.
+- Checkoff has its own sidebar entry, because it was reachable only through HR & Payroll and a workspace can have it without HR.
+
+Still to do in phase 4: menus, and the permission list in the role and user dialogs, are read from rows stored under the first workspace, so other workspaces see neither. Both should come from the module catalogue. Until then, the administrators of another workspace can open pages only by their address. `MenuVisibilityValidation` comes with that change. So does menu editing: entries outside the Sidebar and Admin Center, and entries inside Admin, cannot be saved today.
 
 ### Phase 5: workspace provisioning and administrator access
 - Port `TenantWorkspaceProvisioner`, `IWorkspaceAdministratorAccess`, `WorkspaceAdministratorAccess` and `WorkspaceAdministratorAccessWorker`, together with `RoleAccessRules`.

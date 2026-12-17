@@ -1,5 +1,6 @@
 @inject IIamAdminService IamAdminService
 @inject ISnackbar Snackbar
+@inject IAuthSession AuthSession
 
 <MudDialog>
     <DialogContent>
@@ -89,11 +90,15 @@
             return;
         }
 
-        _permissions.AddRange(permissionsResponse.Data);
         foreach (var key in userPermissionsResponse.Data.PermissionKeys)
         {
             _selectedKeys.Add(key);
         }
+
+        // Offer what can be granted now, and keep showing what is already held.
+        _permissions.AddRange(permissionsResponse.Data.Where(permission => (permission.ModuleKey is null && !LS.SharedKernel.Features.ControlPlane.PlatformPermissions.IsDefined(permission.Key))
+            || AuthSession.HasModule(permission.ModuleKey)
+            || _selectedKeys.Contains(permission.Key)));
 
         _isLoading = false;
     }

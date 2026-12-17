@@ -187,7 +187,9 @@ public sealed class CreateTenantCommandHandlerTests
             Arg.Is<Tenant>(t =>
                 t.Status == TenantStatus.PendingKYC &&
                 t.Identifier == "test-tenant" &&
-                t.DatabaseConnectionString == "encrypted-string"),
+                t.DatabaseConnectionString == "encrypted-string" &&
+                t.Modules.Select(module => module.ModuleKey).SequenceEqual(new[] { "core", "iam" }) &&
+                t.Modules.All(module => module.IsActive && module.ExpiresAt == null)),
             Arg.Any<CancellationToken>());
 
         await _unitOfWork.Received(1).CompleteAsync(Arg.Any<CancellationToken>());

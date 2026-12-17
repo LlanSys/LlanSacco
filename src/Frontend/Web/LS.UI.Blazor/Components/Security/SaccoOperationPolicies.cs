@@ -1,5 +1,5 @@
+using LS.SharedKernel.Features.ControlPlane.Modules;
 using LS.SharedKernel.Features.IAM.Menus;
-using LS.SharedKernel.Features.IAM.Users;
 using Microsoft.AspNetCore.Authorization;
 
 namespace LS.UI.Blazor.Components.Security;
@@ -30,10 +30,9 @@ public static class SaccoOperationPolicies
                 permission,
                 policy => policy
                     .RequireAuthenticatedUser()
-                    .RequireAssertion(context => RoleAccessRules.HasFullWorkspaceAccess(context.User)
-                        || context.User.Claims.Any(claim =>
-                            string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
-                            && string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase))));
+                    .RequireAssertion(context => context.User.HasClaim(claim =>
+                        string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase))));
         }
 
         foreach (var route in PageAccess.Routes)
@@ -42,10 +41,20 @@ public static class SaccoOperationPolicies
                 PageAccess.Policy(route),
                 policy => policy
                     .RequireAuthenticatedUser()
-                    .RequireAssertion(context => RoleAccessRules.HasFullWorkspaceAccess(context.User)
-                        || PageAccess.CanOpen(route, context.User.Claims
-                            .Where(static claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase))
-                            .Select(static claim => claim.Value))));
+                    .RequireAssertion(context => PageAccess.CanOpen(route, context.User.Claims
+                        .Where(static claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase))
+                        .Select(static claim => claim.Value))));
+        }
+
+        foreach (var module in DeployedModuleManifest.Modules)
+        {
+            options.AddPolicy(
+                RequireModuleAccessAttribute.PolicyFor(module),
+                policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(context => context.User.HasClaim(claim =>
+                        string.Equals(claim.Type, RequireModuleAccessAttribute.ClaimType, StringComparison.Ordinal)
+                        && string.Equals(claim.Value, module, StringComparison.OrdinalIgnoreCase))));
         }
     }
 }

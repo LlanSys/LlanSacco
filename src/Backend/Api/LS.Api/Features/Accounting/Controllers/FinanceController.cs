@@ -21,6 +21,7 @@ namespace LS.Api.Features.Accounting.Controllers;
 [Route("api/v{version:apiVersion}/finance")]
 [ApiVersion("1.0")]
 [ApiController]
+[RequireModule("accounting")]
 public class FinanceController(ISender sender) : BaseController
 {
     /// <summary>

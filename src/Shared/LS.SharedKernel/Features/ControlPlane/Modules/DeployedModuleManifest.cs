@@ -14,6 +14,9 @@ public static class DeployedModuleManifest
         "core", "iam", "accounting", "membership", "banking", "loans", "checkoff", "hr", "cutover", "payments", "showcase"
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The modules every workspace has from the start and cannot lose.</summary>
+    public static IReadOnlySet<string> EssentialModules { get; } = new[] { "core", "iam" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Page paths without route parameters. A detail page belongs to the module of its nearest listed parent path.</summary>
     public static IReadOnlyDictionary<string, string> Pages { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -78,4 +81,20 @@ public static class DeployedModuleManifest
 
         ["/counter"] = "showcase"
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The module of a page, or of the nearest listed page above it. Null for a path this deployment does not know.</summary>
+    public static string? FindModule(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        for (var route = path.Split('?', '#')[0].TrimEnd('/'); route.Length > 0; route = route[..Math.Max(route.LastIndexOf('/'), 0)])
+        {
+            if (Pages.TryGetValue(route, out var module))
+            {
+                return module;
+            }
+        }
+
+        return null;
+    }
 }

@@ -1,3 +1,4 @@
+using LS.Application.Features.IAM.Permissions;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Configuration;
 using LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
@@ -55,6 +56,7 @@ public static class IamModuleDI
         services.AddScoped<IStaffUserDirectory, LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.StaffUserDirectory>();
         services.AddScoped<IamAccessActivator>();
         services.AddScoped<IamDelegation>();
+        services.AddScoped<IWorkspaceAdministratorGrants, WorkspaceAdministratorGrants>();
         services.AddScoped<SsoCodeStore>();
         services.AddScoped<SignInChallengeFactory>();
         services.AddScoped<LS.Application.Features.IAM.ExternalSignIn.Contracts.Interfaces.ISignInDirectoryPolicy, LS.Infrastructure.Features.IAM.ExternalSignIn.Services.SignInDirectoryPolicy>();

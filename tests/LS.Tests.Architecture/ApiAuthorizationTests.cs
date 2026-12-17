@@ -102,6 +102,36 @@ public sealed class ApiAuthorizationTests
         Guardrails.ArchitectureDebt.AssertMembers("AUTH001", actionsWithoutPermissions, "Feature action lacks RequirePermission; Authorize alone is insufficient", 7);
     }
 
+    /// <summary>
+    /// A permission ties an action to its module, but member self-service needs none, so every controller of an optional
+    /// module names it.
+    /// </summary>
+    [Fact]
+    public void Controllers_Of_Optional_Modules_Should_Name_Their_Module()
+    {
+        (string Feature, string? Module)[] owners =
+        [
+            ("Accounting", "accounting"), ("Banking", "banking"), ("CheckOff", "checkoff"), ("Cutover", "cutover"), ("HR", "hr"),
+            ("Loans", "loans"), ("Membership", "membership"), ("Shared.Payments", "payments"),
+            ("ControlPlane", null), ("IAM", null), ("Shared.Branches", null), ("Shared.OrgSettings", null)
+        ];
+
+        var problems = new List<string>();
+        foreach (var controller in GetControllerActions().Select(static action => action.Controller).Distinct())
+        {
+            var feature = controller.Namespace!["LS.Api.Features.".Length..] + ".";
+            var owner = owners.Where(owner => feature.StartsWith(owner.Feature + ".", StringComparison.Ordinal)).ToArray();
+            var module = controller.GetCustomAttribute<RequireModuleAttribute>()?.ModuleKey;
+
+            if (owner.Length != 1 || module != owner[0].Module)
+            {
+                problems.Add($"{controller.FullName} names '{module}'. Add its feature to this test if it is new.");
+            }
+        }
+
+        Assert.Empty(problems);
+    }
+
     /// <summary>ASP.NET Core answers 500, not 403, when an action names a policy that nothing registers.</summary>
     [Fact]
     public void Controller_Actions_Should_Only_Name_Registered_Policies()

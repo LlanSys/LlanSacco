@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Features.ControlPlane.Tenants.Commands;
+using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.ControlPlane.Tenants.Entities;
 using LS.SharedKernel.Dtos.Common;
 using LS.Domain.Features.ControlPlane.Contracts;
@@ -42,6 +43,12 @@ public class AddTenantModuleCommandHandler(
         }
 
         var moduleKey = ModuleKeys.Normalize(request.Request.ModuleKey);
+
+        if (request.Request.ExpiresAt is not null && ModuleDefinition.EssentialKeys.Contains(moduleKey, StringComparer.Ordinal))
+        {
+            return AppResponses.Failure<TenantResponse>($"Every workspace needs module '{moduleKey}', so it can't have an end date.");
+        }
+
         var existingModule = tenant.Modules.FirstOrDefault(m => string.Equals(m.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase));
 
         if (existingModule != null)

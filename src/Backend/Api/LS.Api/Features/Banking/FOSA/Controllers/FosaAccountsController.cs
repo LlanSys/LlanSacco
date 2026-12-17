@@ -16,6 +16,7 @@ namespace LS.Api.Features.Banking.FOSA.Controllers;
 [ApiController]
 [Route("api/banking/fosa/accounts")]
 [Authorize]
+[RequireModule("banking")]
 public class FosaAccountsController(IMediator mediator) : BaseController
 {
     [HttpGet("members/{memberId:guid}")]

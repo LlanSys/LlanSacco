@@ -12,6 +12,7 @@ namespace LS.Api.Features.CheckOff.Controllers;
 
 [Route("api/checkoff")]
 [Authorize]
+[RequireModule("checkoff")]
 public class CheckOffController(IMediator mediator) : BaseController
 {
     [HttpGet("employers")]

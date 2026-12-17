@@ -25,6 +25,7 @@ namespace LS.Api.Features.Shared.Payments.Controllers;
 [Route("api/v{version:apiVersion}/shared/payments")]
 [ApiController]
 [Authorize]
+[RequireModule("payments")]
 public sealed class PaymentsController(
     ISender sender,
     IWebhookWorkspace webhookWorkspace,

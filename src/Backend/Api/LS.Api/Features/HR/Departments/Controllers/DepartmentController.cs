@@ -15,6 +15,7 @@ namespace LS.Api.Features.HR.Departments.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/hr/departments")]
 [ApiController]
+[RequireModule("hr")]
 public sealed class DepartmentController(ISender sender) : BaseController
 {
     [HttpGet]

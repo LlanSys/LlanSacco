@@ -69,8 +69,7 @@ public static class PageAccess
         ["/accounting"] = ["/accounting/"],
         ["/admin"] = ["/admin/", "/features/payments"],
         ["/banking"] = ["/banking/"],
-        // Checkoff is opened from HR & Payroll.
-        ["/hr"] = ["/hr/", "/checkoff/"],
+        ["/hr"] = ["/hr/"],
         ["/loans"] = ["/loans/"],
         ["/membership"] = ["/membership/"],
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);

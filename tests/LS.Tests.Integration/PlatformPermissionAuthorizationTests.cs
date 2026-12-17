@@ -2,6 +2,7 @@ using System.Security.Claims;
 using LS.Api.Common.Authorization;
 using LS.Infrastructure.Configuration;
 using LS.SharedKernel.Features.ControlPlane;
+using LS.Tests.Integration.TestFixtures;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -9,7 +10,7 @@ namespace LS.Tests.Integration;
 
 /// <summary>
 /// Platform permissions are honoured only when granted explicitly, to host-tenant staff, on an MFA-enrolled
-/// session. A tenant's System Administrator role keeps its tenant-wide bypass but never reaches the platform.
+/// session. No role implies a permission, platform or workspace.
 /// </summary>
 public sealed class PlatformPermissionAuthorizationTests
 {
@@ -46,9 +47,10 @@ public sealed class PlatformPermissionAuthorizationTests
     }
 
     [Fact]
-    public async Task Tenant_permissions_keep_the_system_administrator_bypass()
+    public async Task Tenant_permissions_come_from_grants_not_from_an_administrator_role()
     {
-        Assert.True(await Authorize("dividends.approve", User(Guid.CreateVersion7(), mfa: false, roles: ["System Administrator"])));
+        Assert.False(await Authorize("dividends.approve", User(Guid.CreateVersion7(), mfa: false, roles: ["System Administrator"])));
+        Assert.True(await Authorize("dividends.approve", User(Guid.CreateVersion7(), mfa: false, permissions: ["dividends.approve"], roles: ["Tenant Administrator"])));
         Assert.False(await Authorize("dividends.approve", User(Guid.CreateVersion7(), mfa: false)));
     }
 
@@ -56,7 +58,9 @@ public sealed class PlatformPermissionAuthorizationTests
     {
         var requirement = new PermissionRequirement(permission);
         var context = new AuthorizationHandlerContext([requirement], user, null);
-        var handler = new PermissionAuthorizationHandler(Options.Create(new OrgSettings { DefaultTenantId = HostTenant }));
+        var handler = new PermissionAuthorizationHandler(
+            Options.Create(new OrgSettings { DefaultTenantId = HostTenant }),
+            new FixedModulePolicy(["core", "banking"], ("dividends.approve", "banking")));
         await handler.HandleAsync(context);
         return context.HasSucceeded;
     }

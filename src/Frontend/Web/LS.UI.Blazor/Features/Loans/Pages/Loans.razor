@@ -1,9 +1,10 @@
 @page "/loans"
+@attribute [RequirePageAccess("/loans")]
 @using LS.SharedKernel.Features.Loans.Dtos
 @using LS.UI.Blazor.Features.Loans.Contracts.Interfaces
 @inject ILoanService LoanService
 @inject ISnackbar Snackbar
-@attribute [Authorize]
+@inject IAuthSession AuthSession
 
 <PageTitle>Loans Dashboard | LlanSacco</PageTitle>
 
@@ -13,16 +14,32 @@
         <MudText Typo="Typo.body2" Color="Color.Surface">Overview of loan portfolio and applications.</MudText>
     </div>
     <div>
-        <MudButton Variant="Variant.Outlined" Href="/loans/applications" Color="Color.Info" StartIcon="@Icons.Material.Filled.List" Class="me-2">
-            View Applications
-        </MudButton>
-        <MudButton Variant="Variant.Filled" Href="/loans/products" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Category">
-            Manage Products
-        </MudButton>
+        <AuthorizeView Policy="@PageAccess.Policy("/loans/applications")"
+                       Context="link">
+            <MudButton Variant="Variant.Outlined" Href="/loans/applications" Color="Color.Info" StartIcon="@Icons.Material.Filled.List" Class="me-2">
+                View Applications
+            </MudButton>
+        </AuthorizeView>
+        <AuthorizeView Policy="@PageAccess.Policy("/loans/products")"
+                       Context="link">
+            <MudButton Variant="Variant.Filled" Href="/loans/products" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Category">
+                Manage Products
+            </MudButton>
+        </AuthorizeView>
+        <AuthorizeView Policy="@PageAccess.Policy("/loans/apply")"
+                       Context="link">
+            <MudButton Variant="Variant.Outlined" Href="/loans/apply" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Class="ms-2">
+                Apply For Loan
+            </MudButton>
+        </AuthorizeView>
     </div>
 </div>
 
-@if (IsLoading)
+@if (!CanViewStats)
+{
+    <MudText Typo="Typo.body2">Choose where to start above.</MudText>
+}
+else if (IsLoading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
 }
@@ -76,10 +93,15 @@ else
 @code {
     private LoanDashboardStatsResponse? Stats { get; set; }
     private bool IsLoading { get; set; } = true;
+    private bool CanViewStats { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadStats();
+        CanViewStats = AuthSession.HasPermission("applications.view");
+        if (CanViewStats)
+        {
+            await LoadStats();
+        }
     }
 
     private async Task LoadStats()

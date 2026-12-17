@@ -23,8 +23,37 @@ public sealed class NavigationRulesTests
     [InlineData("/admin", "employees.view", true)]
     [InlineData("/admin", "control_plane.view_tenants", false)]
     [InlineData("/Admin/Menus/?tab=1", "menus.view", true)]
-    [InlineData("/loans/applications", "anything", true)]
-    public void Shipped_administration_pages_require_a_read_operation(string path, string permission, bool allowed) => Assert.Equal(allowed, AdministrationPageAccess.CanOpen(path, [permission]));
+    [InlineData("/admin", "branches.view", true)]
+    [InlineData("/admin/org-settings", "tenant-settings.view", true)]
+    [InlineData("/loans/applications", "anything", false)]
+    [InlineData("/loans/applications", "applications.view", true)]
+    [InlineData("/accounting", "members.view", false)]
+    [InlineData("/accounting", "gl-mappings.view", true)]
+    [InlineData("/accounting/journal-entry", "transactions.create", false)]
+    [InlineData("/banking", "banking-accounts.view", true)]
+    [InlineData("/banking", "members.view", false)]
+    [InlineData("/hr", "checkoff.view", true)]
+    [InlineData("/loans", "repayments.create", false)]
+    [InlineData("/dashboard", "anything", true)]
+    [InlineData("/custom/link", "anything", true)]
+    public void Shipped_pages_require_the_permission_that_loads_them(string path, string permission, bool allowed) => Assert.Equal(allowed, PageAccess.CanOpen(path, [permission]));
+
+    [Fact]
+    public void A_page_that_needs_several_permissions_opens_only_with_all_of_them()
+    {
+        Assert.True(PageAccess.CanOpen("/accounting/journal-entry", ["transactions.create", "transactions.view"]));
+        Assert.False(PageAccess.CanOpen("/accounting/journal-entry", ["transactions.view"]));
+        Assert.Throws<ArgumentException>(() => PageAccess.Policy("/accounting/unknown"));
+    }
+
+    [Fact]
+    public void A_teller_sees_banking_and_membership_but_no_other_section()
+    {
+        string[] teller = ["members.view", "banking-accounts.view", "banking-transactions.post", "repayments.create"];
+        string[] sections = ["/accounting", "/admin", "/banking", "/hr", "/loans", "/membership"];
+
+        Assert.Equal(["/banking", "/membership"], sections.Where(section => PageAccess.CanOpen(section, teller)));
+    }
 
     [Fact]
     public void A_child_is_hidden_when_any_ancestor_is_not_permitted()

@@ -1,10 +1,10 @@
 @page "/accounting/trial-balance"
+@attribute [RequirePageAccess("/accounting/trial-balance")]
 @using LS.SharedKernel.Features.Accounting.Dtos
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
 @inject TimeProvider Clock
-@attribute [Authorize]
 
 <PageTitle>Trial Balance</PageTitle>
 

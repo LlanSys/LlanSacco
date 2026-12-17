@@ -1,11 +1,11 @@
 @page "/accounting/journals/pending"
+@attribute [RequirePageAccess("/accounting/journals/pending")]
 @using LS.SharedKernel.Features.Accounting.Dtos
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @using CurrieTechnologies.Razor.SweetAlert2
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
 @inject SweetAlertService Swal
-@attribute [Authorize]
 
 <PageTitle>Journals Awaiting Approval</PageTitle>
 

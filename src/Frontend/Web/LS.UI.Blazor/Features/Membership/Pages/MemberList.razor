@@ -1,4 +1,5 @@
 @page "/membership/list"
+@attribute [RequirePageAccess("/membership/list")]
 @using LS.SharedKernel.Features.Membership.Dtos
 @using LS.UI.Blazor.Features.Membership.Contracts.Interfaces
 @using CurrieTechnologies.Razor.SweetAlert2
@@ -8,7 +9,6 @@
 @inject SweetAlertService Swal
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
-@attribute [Authorize]
 
 <PageTitle>Members List | LlanSacco</PageTitle>
 
@@ -31,18 +31,24 @@
     </MudText>
 
     <div class="d-flex flex-wrap gap-2">
-        <MudButton Variant="Variant.Outlined"
-                   Href="/membership/pending-approvals"
-                   Color="Color.Warning"
-                   StartIcon="@Icons.Material.Filled.PendingActions">
-            Pending Approvals
-        </MudButton>
-        <MudButton Variant="Variant.Filled"
-                   Href="/membership/onboarding"
-                   Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.PersonAdd">
-            Onboard New Member
-        </MudButton>
+        <AuthorizeView Policy="@PageAccess.Policy("/membership/pending-approvals")"
+                       Context="link">
+            <MudButton Variant="Variant.Outlined"
+                       Href="/membership/pending-approvals"
+                       Color="Color.Warning"
+                       StartIcon="@Icons.Material.Filled.PendingActions">
+                Pending Approvals
+            </MudButton>
+        </AuthorizeView>
+        <AuthorizeView Policy="@PageAccess.Policy("/membership/onboarding")"
+                       Context="link">
+            <MudButton Variant="Variant.Filled"
+                       Href="/membership/onboarding"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.PersonAdd">
+                Onboard New Member
+            </MudButton>
+        </AuthorizeView>
     </div>
 </div>
 

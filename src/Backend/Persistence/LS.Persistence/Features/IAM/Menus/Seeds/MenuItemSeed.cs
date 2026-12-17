@@ -41,7 +41,7 @@ internal static class MenuItemSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c60101", LoansId, null, "loans-products", "Loan Products", "Manage loan products.", "/loans/products", "Category", "Loans", "products.view", "loans", 10),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c60102", LoansId, null, "loans-applications", "Loan Applications", "Manage loan applications.", "/loans/applications", "Assignment", "Loans", "applications.view", "loans", 20),
 
-        Create(BankingId, null, null, "banking", "Banking", "Savings and share products.", "/banking", "Savings", "Sidebar", "banking-products.view", "banking", 35),
+        Create(BankingId, null, null, "banking", "Banking", "Savings and share products.", "/banking", "Savings", "Sidebar", null, "banking", 35),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c11002", BankingId, null, "banking-savings-products", "Savings Products", "Manage savings products.", "/banking/savings-products", "Savings", "Banking", "banking-products.view", "banking", 10),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c11003", BankingId, null, "banking-share-products", "Share Products", "Manage share products.", "/banking/share-products", "PieChart", "Banking", "banking-products.view", "banking", 20),
 

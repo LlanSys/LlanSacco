@@ -1,4 +1,5 @@
 @page "/accounting"
+@attribute [RequirePageAccess("/accounting")]
 
 @rendermode InteractiveServer
 @using LS.SharedKernel.Features.Accounting.Dtos
@@ -26,6 +27,15 @@
                     <h1>Accounting Dashboard</h1>
                     <MudText Typo="Typo.body2">Financial overview and workspace modules.</MudText>
                 </div>
+                <AuthorizeView Policy="@PageAccess.Policy("/accounting/gl-mappings")"
+                               Context="link">
+                    <MudButton Variant="Variant.Outlined"
+                               Href="/accounting/gl-mappings"
+                               Color="Color.Info"
+                               StartIcon="@Icons.Material.Filled.AccountTree">
+                        GL Mappings
+                    </MudButton>
+                </AuthorizeView>
             </div>
 
             @if (_balanceCheck is not null)
@@ -129,7 +139,9 @@
         await AuthSession.InitializeAsync();
         if (AuthSession.IsAuthenticated)
         {
-            await Task.WhenAll(LoadModulesAsync(), LoadStatsAsync(), LoadBalanceCheckAsync());
+            await Task.WhenAll(AuthSession.HasPermission("transactions.view")
+                ? [LoadModulesAsync(), LoadStatsAsync(), LoadBalanceCheckAsync()]
+                : [LoadModulesAsync()]);
             _isReady = true;
             StateHasChanged();
         }

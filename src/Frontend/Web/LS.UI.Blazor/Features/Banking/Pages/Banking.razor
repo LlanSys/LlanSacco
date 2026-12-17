@@ -1,5 +1,5 @@
 @page "/banking"
-@attribute [Authorize(Policy = "banking-products.view")]
+@attribute [RequirePageAccess("/banking")]
 
 <PageTitle>Banking | LlanSacco</PageTitle>
 
@@ -12,46 +12,49 @@
 </div>
 
 <MudGrid>
-    <MudItem xs="12"
-             sm="6"
-             md="3">
-        <MudCard Elevation="2"
-                 Style="border-radius: 12px;">
-            <MudCardContent>
-                <MudIcon Icon="@Icons.Material.Filled.Savings"
-                         Size="Size.Large"
-                         Color="Color.Primary"
-                         Class="mb-2" />
-                <MudText Typo="Typo.h6">Savings Products</MudText>
-                <MudText Typo="Typo.body2">Manage savings products.</MudText>
-            </MudCardContent>
-            <MudCardActions>
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Primary"
-                           Href="/banking/savings-products">Open</MudButton>
-            </MudCardActions>
-        </MudCard>
-    </MudItem>
-    <MudItem xs="12"
-             sm="6"
-             md="3">
-        <MudCard Elevation="2"
-                 Style="border-radius: 12px;">
-            <MudCardContent>
-                <MudIcon Icon="@Icons.Material.Filled.PieChart"
-                         Size="Size.Large"
-                         Color="Color.Primary"
-                         Class="mb-2" />
-                <MudText Typo="Typo.h6">Share Products</MudText>
-                <MudText Typo="Typo.body2">Manage share products.</MudText>
-            </MudCardContent>
-            <MudCardActions>
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Primary"
-                           Href="/banking/share-products">Open</MudButton>
-            </MudCardActions>
-        </MudCard>
-    </MudItem>
+    <AuthorizeView Policy="@PageAccess.Policy("/banking/savings-products")"
+                   Context="cardPermission">
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudCard Elevation="2"
+                     Style="border-radius: 12px;">
+                <MudCardContent>
+                    <MudIcon Icon="@Icons.Material.Filled.Savings"
+                             Size="Size.Large"
+                             Color="Color.Primary"
+                             Class="mb-2" />
+                    <MudText Typo="Typo.h6">Savings Products</MudText>
+                    <MudText Typo="Typo.body2">Manage savings products.</MudText>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Href="/banking/savings-products">Open</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudCard Elevation="2"
+                     Style="border-radius: 12px;">
+                <MudCardContent>
+                    <MudIcon Icon="@Icons.Material.Filled.PieChart"
+                             Size="Size.Large"
+                             Color="Color.Primary"
+                             Class="mb-2" />
+                    <MudText Typo="Typo.h6">Share Products</MudText>
+                    <MudText Typo="Typo.body2">Manage share products.</MudText>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Href="/banking/share-products">Open</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    </AuthorizeView>
     <AuthorizeView Policy="banking-accounts.view"
                    Context="cardPermission">
         <MudItem xs="12"

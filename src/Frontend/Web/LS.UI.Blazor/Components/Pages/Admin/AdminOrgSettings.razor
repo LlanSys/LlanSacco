@@ -1,5 +1,5 @@
 @page "/admin/org-settings"
-@attribute [Authorize]
+@attribute [RequirePageAccess("/admin/org-settings")]
 @rendermode InteractiveServer
 @inject IOrgSettingsService OrgSettingsService
 @inject IDialogService DialogService

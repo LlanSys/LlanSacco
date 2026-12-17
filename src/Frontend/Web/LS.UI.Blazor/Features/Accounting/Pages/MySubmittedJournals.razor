@@ -1,18 +1,19 @@
 @page "/accounting/journals/mine"
+@attribute [RequirePageAccess("/accounting/journals/mine")]
 @using LS.SharedKernel.Features.Accounting.Dtos
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
+@inject IAuthSession AuthSession
 @inject NavigationManager NavigationManager
-@attribute [Authorize]
 
 <PageTitle>My Submitted Journals</PageTitle>
 
 <MudButton Variant="Variant.Text"
-           Href="/accounting/journal-entry"
+           Href="@(AuthSession.CanOpen("/accounting/journal-entry") ? "/accounting/journal-entry" : "/accounting")"
            Class="px-0 mb-3"
            Color="Color.Primary"
-           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Journal Entry</MudButton>
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To @(AuthSession.CanOpen("/accounting/journal-entry") ? "Journal Entry" : "Accounting")</MudButton>
 
 <div class="d-flex align-center justify-space-between mb-4">
     <MudText Typo="Typo.h6">My Submitted Journals</MudText>
@@ -94,7 +95,7 @@
                                      CanEdit="false"
                                      CanDelete="false"
                                      OnView="@(() => ToggleLines(context))"
-                                     ExtraActions="@(CanCorrect(context) ? CorrectActions : [])"
+                                     ExtraActions="@(CanCorrect(context) && AuthSession.CanOpen("/accounting/journal-entry") ? CorrectActions : [])"
                                      OnExtraAction="@(_ => Correct(context))" />
                 </MudTd>
             </RowTemplate>

@@ -1,9 +1,10 @@
 @page "/membership"
+@attribute [RequirePageAccess("/membership")]
 @using LS.SharedKernel.Features.Membership.Dtos
 @using LS.UI.Blazor.Features.Membership.Contracts.Interfaces
 @inject IMembershipService MembershipService
 @inject ISnackbar Snackbar
-@attribute [Authorize]
+@inject IAuthSession AuthSession
 
 <PageTitle>Membership Dashboard | LlanSacco</PageTitle>
 
@@ -16,23 +17,43 @@
                  Color="Color.Surface">Overview of membership statistics and key metrics.</MudText>
     </div>
     <div>
-        <MudButton Variant="Variant.Outlined"
-                   Href="/membership/list"
-                   Color="Color.Info"
-                   StartIcon="@Icons.Material.Filled.People"
-                   Class="me-2">
-            View All Members
-        </MudButton>
-        <MudButton Variant="Variant.Filled"
-                   Href="/membership/onboarding"
-                   Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.PersonAdd">
-            Onboard Member
-        </MudButton>
+        <AuthorizeView Policy="@PageAccess.Policy("/membership/list")"
+                       Context="link">
+            <MudButton Variant="Variant.Outlined"
+                       Href="/membership/list"
+                       Color="Color.Info"
+                       StartIcon="@Icons.Material.Filled.People"
+                       Class="me-2">
+                View All Members
+            </MudButton>
+        </AuthorizeView>
+        <AuthorizeView Policy="@PageAccess.Policy("/membership/onboarding")"
+                       Context="link">
+            <MudButton Variant="Variant.Filled"
+                       Href="/membership/onboarding"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.PersonAdd">
+                Onboard Member
+            </MudButton>
+        </AuthorizeView>
+        <AuthorizeView Policy="@PageAccess.Policy("/membership/pending-approvals")"
+                       Context="link">
+            <MudButton Variant="Variant.Outlined"
+                       Href="/membership/pending-approvals"
+                       Color="Color.Warning"
+                       StartIcon="@Icons.Material.Filled.PendingActions"
+                       Class="ms-2">
+                Pending Approvals
+            </MudButton>
+        </AuthorizeView>
     </div>
 </div>
 
-@if (IsLoading)
+@if (!CanViewStats)
+{
+    <MudText Typo="Typo.body2">Choose where to start above.</MudText>
+}
+else if (IsLoading)
 {
     <MudProgressLinear Indeterminate="true"
                        Color="Color.Primary"
@@ -62,7 +83,7 @@ else
                            Value="@Stats.PendingApprovals.ToString("N0")"
                            Label="Pending Approvals"
                            Theme="warning"
-                           Href="/membership/pending-approvals" />
+                           Href="@(AuthSession.CanOpen("/membership/pending-approvals") ? "/membership/pending-approvals" : null)" />
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
             <DashboardTile Icon="@Icons.Material.Filled.TrendingUp"
@@ -88,10 +109,15 @@ else
 @code {
     private MembershipDashboardStatsResponse? Stats { get; set; }
     private bool IsLoading { get; set; } = true;
+    private bool CanViewStats { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadStats();
+        CanViewStats = AuthSession.HasPermission("members.view");
+        if (CanViewStats)
+        {
+            await LoadStats();
+        }
     }
 
     private async Task LoadStats()

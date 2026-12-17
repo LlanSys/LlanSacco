@@ -659,7 +659,6 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             Key = "banking",
                             Placement = "Sidebar",
                             RequiredModule = "banking",
-                            RequiredPermissionKey = "banking-products.view",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
                             Title = "Banking",

@@ -1,10 +1,11 @@
 @page "/membership/onboarding"
+@attribute [RequirePageAccess("/membership/onboarding")]
 @using LS.SharedKernel.Features.Membership.Dtos
 @using LS.UI.Blazor.Features.Membership.Contracts.Interfaces
 @inject IMembershipService MembershipService
 @inject ISnackbar Snackbar
+@inject IAuthSession AuthSession
 @inject NavigationManager NavigationManager
-@attribute [Authorize]
 
 <PageTitle>Member Onboarding</PageTitle>
 
@@ -138,7 +139,7 @@
             if (response.IsSuccess)
             {
                 Snackbar.Add("Member successfully onboarded and is pending approval.", Severity.Success);
-                NavigationManager.NavigateTo("/membership/pending-approvals");
+                NavigationManager.NavigateTo(AuthSession.CanOpen("/membership/pending-approvals") ? "/membership/pending-approvals" : "/membership");
             }
             else
             {

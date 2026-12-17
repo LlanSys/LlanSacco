@@ -221,7 +221,7 @@ The log does not cover:
 
 Fix in phase 4: permissions and menus are seeded only under the first workspace, and their query filter hides them from every other one. Other workspaces therefore have no menus, and their administrators cannot grant built-in permissions. Navigation and the access catalogue should come from the module catalogue.
 
-**First item of phase 4: menus and pages follow the user's permissions.** Signed in as a Teller with the template's permissions, the sidebar shows Accounting, HR, Loans and Membership, whose menus name no permission, and hides Banking, where the Teller desk is, because that menu asks for `banking-products.view`. The API refuses what the role lacks, so nothing is exposed, but the menus mislead. A section should appear when the user can open at least one page in it, and each page should name the permission it needs (about 25 pages have only `[Authorize]`).
+**Menus and pages follow the user's permissions (first part of phase 4, built).** `PageAccess` in the shared kernel lists the permissions each shipped page needs to load its data. Menus and pages both use it: a section appears when the user can open at least one page in it, and a page refuses the same users its menu is hidden from. A Teller now sees Banking and Membership, and no longer sees Accounting, HR or Loans. Section pages show only the buttons and statistics the user may use. A permission set on a menu entry still applies on top. `PageAccessTests` fails when a page has no rule.
 
 Original scope:
 - Port `IEffectiveModulePolicy`, `EffectiveModuleAccess` and `EffectiveModulePolicy` unchanged. Expiry and dependency resolution come with them.

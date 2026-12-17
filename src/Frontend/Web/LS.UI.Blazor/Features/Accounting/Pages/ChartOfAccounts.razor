@@ -1,9 +1,9 @@
 @page "/accounting/chart-of-accounts"
+@attribute [RequirePageAccess("/accounting/chart-of-accounts")]
 @using LS.SharedKernel.Features.Accounting.Dtos
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
-@attribute [Authorize]
 
 <PageTitle>Chart of Accounts</PageTitle>
 

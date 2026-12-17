@@ -621,7 +621,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "banking",
                             OptionalPermissionKeys = new string[0],
                             Path = "/banking",
-                            PermissionKeys = new[] { "banking-products.view" },
+                            PermissionKeys = new string[0],
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],

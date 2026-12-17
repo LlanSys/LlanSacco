@@ -1,4 +1,5 @@
 @page "/membership/pending-approvals"
+@attribute [RequirePageAccess("/membership/pending-approvals")]
 @using LS.SharedKernel.Features.Membership.Dtos
 @using LS.UI.Blazor.Features.Membership.Contracts.Interfaces
 @using CurrieTechnologies.Razor.SweetAlert2
@@ -7,7 +8,6 @@
 @inject ISnackbar Snackbar
 @inject SweetAlertService Swal
 @inject IAuthSession AuthSession
-@attribute [Authorize]
 
 <PageTitle>Pending Member Approvals</PageTitle>
 

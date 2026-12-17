@@ -6,6 +6,7 @@
 @inject ISavingsService SavingsService
 @inject IBankingOperationsService BankingOperations
 @inject ISnackbar Snackbar
+@inject IAuthSession AuthSession
 @inject IDialogService DialogService
 @inject TimeProvider Clock
 @attribute [Authorize(Policy = "dividends.view")]
@@ -15,8 +16,8 @@
 <MudButton Variant="Variant.Text"
            Color="Color.Primary"
            StartIcon="@Icons.Material.Filled.ArrowBack"
-           Href="/banking/savings-products"
-           Class="px-0 mb-3">Back To Savings Products</MudButton>
+           Href="@(AuthSession.CanOpen("/banking/savings-products") ? "/banking/savings-products" : "/banking")"
+           Class="px-0 mb-3">Back To @(AuthSession.CanOpen("/banking/savings-products") ? "Savings Products" : "Banking")</MudButton>
 <div class="d-flex justify-space-between align-center mb-4">
     <div>
         <MudText Typo="Typo.h5">Yearly Savings Interest</MudText>

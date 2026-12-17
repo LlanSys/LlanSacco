@@ -1,10 +1,10 @@
 @page "/membership/members/{Id:guid}"
+@attribute [RequirePageAccess("/membership/members/{Id:guid}")]
 @using LS.SharedKernel.Features.Membership.Dtos
 @using LS.UI.Blazor.Features.Membership.Contracts.Interfaces
 @inject IMembershipService MembershipService
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
-@attribute [Authorize]
 
 <PageTitle>Member Details</PageTitle>
 

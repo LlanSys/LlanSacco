@@ -1,4 +1,5 @@
 @page "/admin/branches"
+@attribute [RequirePageAccess("/admin/branches")]
 @using LS.SharedKernel.Features.Shared.Branches.Dtos
 @using LS.UI.Rcl.Features.Shared.Branches.Contracts.Interfaces
 @using LS.UI.Blazor.Features.Shared.Branches.Components
@@ -8,7 +9,6 @@
 @inject IDialogService DialogService
 @inject SweetAlertService Swal
 @inject ISnackbar Snackbar
-@attribute [Authorize]
 
 <PageTitle>Branches | LlanSacco</PageTitle>
 

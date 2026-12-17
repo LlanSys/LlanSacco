@@ -47,7 +47,7 @@ internal sealed class GetNavigationMenusQueryHandler(
                 (menu.RequiredPermissionKey is { } key && key.StartsWith("control_plane.", StringComparison.OrdinalIgnoreCase)
                     ? permissionSet.Contains(key)
                     : query.HasFullAccess || menu.RequiredPermissionKey is null || permissionSet.Contains(menu.RequiredPermissionKey))
-                && (query.HasFullAccess || AdministrationPageAccess.CanOpen(menu.Url, permissionSet))
+                && (query.HasFullAccess || PageAccess.CanOpen(menu.Url, permissionSet))
                 && (!string.Equals(menu.Url, "/control-panel", StringComparison.OrdinalIgnoreCase) || PlatformPermissions.OpensControlPanel(permissionSet));
 
             var visible = NavigationHierarchy.Visible(menus, Permitted).ToHashSet();

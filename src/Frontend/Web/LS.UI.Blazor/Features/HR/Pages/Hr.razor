@@ -1,11 +1,12 @@
 @page "/hr"
+@attribute [RequirePageAccess("/hr")]
 
 @rendermode InteractiveServer
 @using LS.SharedKernel.Features.HR.Payroll.Dtos
 @using LS.UI.Rcl.Features.HR.Payroll.Contracts.Interfaces
 @inject IPayrollService PayrollService
 @inject ISnackbar Snackbar
-@attribute [Authorize]
+@inject IAuthSession AuthSession
 
 <PageTitle>HR & Payroll | LlanSacco</PageTitle>
 
@@ -17,13 +18,32 @@
                 <MudText Typo="Typo.body2" Color="Color.Surface">Overview of personnel and payroll metrics.</MudText>
             </div>
             <div>
-                <MudButton Variant="Variant.Filled" Href="/hr/payroll" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Payments">
-                    Manage Payroll
-                </MudButton>
+                <AuthorizeView Policy="@PageAccess.Policy("/hr/payroll")"
+                               Context="link">
+                    <MudButton Variant="Variant.Filled" Href="/hr/payroll" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Payments">
+                        Manage Payroll
+                    </MudButton>
+                </AuthorizeView>
+                <AuthorizeView Policy="@PageAccess.Policy("/hr/payroll/settings")"
+                               Context="link">
+                    <MudButton Variant="Variant.Outlined" Href="/hr/payroll/settings" Color="Color.Info" StartIcon="@Icons.Material.Filled.Settings" Class="ms-2">
+                        Payroll Settings
+                    </MudButton>
+                </AuthorizeView>
+                <AuthorizeView Policy="@PageAccess.Policy("/checkoff/batches")"
+                               Context="link">
+                    <MudButton Variant="Variant.Outlined" Href="/checkoff/batches" Color="Color.Info" StartIcon="@Icons.Material.Filled.FactCheck" Class="ms-2">
+                        Checkoff
+                    </MudButton>
+                </AuthorizeView>
             </div>
         </div>
 
-        @if (IsLoading)
+        @if (!CanViewStats)
+        {
+            <MudText Typo="Typo.body2">Choose where to start above.</MudText>
+        }
+        else if (IsLoading)
         {
             <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
         }
@@ -77,10 +97,15 @@
 @code {
     private HrDashboardStatsResponse? Stats { get; set; }
     private bool IsLoading { get; set; } = true;
+    private bool CanViewStats { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadStats();
+        CanViewStats = AuthSession.HasPermission("hr.payroll.view");
+        if (CanViewStats)
+        {
+            await LoadStats();
+        }
     }
 
     private async Task LoadStats()

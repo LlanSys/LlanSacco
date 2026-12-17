@@ -1,10 +1,10 @@
 @page "/accounting/balance-sheet"
+@attribute [RequirePageAccess("/accounting/balance-sheet")]
 @using LS.SharedKernel.Features.Accounting.Dtos
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
 @inject TimeProvider Clock
-@attribute [Authorize]
 
 <PageTitle>Balance Sheet</PageTitle>
 

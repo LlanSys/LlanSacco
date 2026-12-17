@@ -39,11 +39,11 @@ public sealed class BlazorAuthorizationTests
     }
 
     [Theory]
-    [InlineData(typeof(LS.UI.Blazor.Features.Banking.Pages.Banking), "banking-products.view")]
+    [InlineData(typeof(LS.UI.Blazor.Features.Banking.Pages.Banking), "page:/banking")]
     [InlineData(typeof(LS.UI.Blazor.Features.Banking.Pages.SavingsProducts), "banking-products.view")]
     [InlineData(typeof(LS.UI.Blazor.Features.Banking.Pages.ShareProducts), "banking-products.view")]
     [InlineData(typeof(LS.UI.Blazor.Features.Loans.Pages.LoanProducts), "products.view")]
-    [InlineData(typeof(LS.UI.Blazor.Features.Loans.Pages.ApplyForLoan), "applications.create")]
+    [InlineData(typeof(LS.UI.Blazor.Features.Loans.Pages.ApplyForLoan), "page:/loans/apply")]
     public void Sacco_Product_Pages_Use_Their_Tenant_Permission_Policy(Type page, string policy)
     {
         Assert.Equal(policy, Assert.Single(page.GetCustomAttributes<AuthorizeAttribute>()).Policy);

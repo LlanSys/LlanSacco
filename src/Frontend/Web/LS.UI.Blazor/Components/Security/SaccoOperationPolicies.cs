@@ -1,3 +1,4 @@
+using LS.SharedKernel.Features.IAM.Menus;
 using LS.SharedKernel.Features.IAM.Users;
 using Microsoft.AspNetCore.Authorization;
 
@@ -33,6 +34,18 @@ public static class SaccoOperationPolicies
                         || context.User.Claims.Any(claim =>
                             string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
                             && string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase))));
+        }
+
+        foreach (var route in PageAccess.Routes)
+        {
+            options.AddPolicy(
+                PageAccess.Policy(route),
+                policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(context => RoleAccessRules.HasFullWorkspaceAccess(context.User)
+                        || PageAccess.CanOpen(route, context.User.Claims
+                            .Where(static claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase))
+                            .Select(static claim => claim.Value))));
         }
     }
 }

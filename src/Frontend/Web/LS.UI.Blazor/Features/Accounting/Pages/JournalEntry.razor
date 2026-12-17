@@ -1,11 +1,11 @@
 @page "/accounting/journal-entry"
+@attribute [RequirePageAccess("/accounting/journal-entry")]
 @using LS.SharedKernel.Features.Accounting.Dtos
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
 @inject SweetAlertService Swal
-@attribute [Authorize]
 
 <PageTitle>New Journal Entry</PageTitle>
 

@@ -380,10 +380,6 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, cancellation.Token));
         }
-        else if (mode == "cancel")
-        {
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => handler.Handle(command, cancellation.Token));
-        }
         else
         {
             Assert.True((await handler.Handle(command, cancellation.Token)).IsSuccess);
@@ -394,7 +390,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             Assert.True((await handler.Handle(command, cancellation.Token)).IsSuccess);
         }
 
-        var committed = mode is not ("failure" or "cancel");
+        // "cancel": the client disconnects while the commit runs. Revocation ignores that cancellation and still commits.
+        var committed = mode != "failure";
         Assert.Equal(committed ? mode == "repeat" ? 2 : 1 : 0, cookieSignOuts);
 
         if (committed)
@@ -965,10 +962,6 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         if (mode == "failure")
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, cancellation.Token));
-        }
-        else if (mode == "cancel")
-        {
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => handler.Handle(command, cancellation.Token));
         }
         else
         {

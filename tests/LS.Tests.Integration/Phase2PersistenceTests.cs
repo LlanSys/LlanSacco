@@ -963,6 +963,10 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, cancellation.Token));
         }
+        else if (mode == "cancel")
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => handler.Handle(command, cancellation.Token));
+        }
         else
         {
             Assert.Equal(mode is not ("role-rejection" or "missing-member"), (await handler.Handle(command, cancellation.Token)).IsSuccess);

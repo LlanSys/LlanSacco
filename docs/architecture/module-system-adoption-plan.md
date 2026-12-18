@@ -1,6 +1,6 @@
 # Plan: move LlanSacco onto the template's module system
 
-Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Phase 3 (#127) and the first part of phase 4 (menus and pages, #133) are merged. Phase 4 is done (#133, #134, #135): modules are enforced, and every workspace has its menus and permissions. Phase 5 (#137) is merged. Phase 6 is built.
+Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Phase 3 (#127) and the first part of phase 4 (menus and pages, #133) are merged. Phase 4 is done (#133, #134, #135): modules are enforced, and every workspace has its menus and permissions. Phases 5 (#137) and 6 (#138) are merged. Phase 7 is built, which completes the plan. What it leaves for other work is listed under [After this plan](#after-this-plan).
 
 ## Why
 
@@ -72,6 +72,7 @@ D1–D5 and D7 are accepted as recommended. D6 was changed: the SACCO role templ
 **D3. IAM and HR.** IAM's infrastructure uses HR employees (granting system access to an employee). If HR can be disabled, that path must still work, or HR must be essential.
 - Options: make `hr` essential, or have IAM tolerate a missing HR module (employee access only offered when `hr` is available).
 - Recommended: make HR optional and hide employee-based access when HR is off. Not every SACCO runs payroll in LlanSacco.
+- As built: without `hr`, nobody can give an employee access or link a new account to one; without `membership`, the same goes for members. Access can always be revoked. IAM's code still refers to HR types, see [After this plan](#after-this-plan).
 
 **D4. Cutover.** Is Cutover a module operators sell and switch, or an onboarding tool every new workspace needs for a while?
 - Recommended: a normal module, enabled for a workspace while it migrates its data in.
@@ -262,14 +263,30 @@ How it works is described in [module-rollout.md](module-rollout.md), with the di
 - Administrators apply role templates from the Roles page, which says when a template has permissions a role lacks (D6).
 - Tenant Administrator now gains only permissions of modules the workspace has. Administrators who already hold others keep them; they have no effect while the module is off.
 
-### Phase 6: Control Panel (built)
+### Phase 6: Control Panel (merged, #138)
 
 How it works is described in [module-rollout.md](module-rollout.md), with the differences from the template. The migration gives the new permissions to existing staff according to their profile.
 - Port the Modules and Module Catalogue pages and the `ModulesController`.
 - Replace the hard-coded list in `TenantModulesDialog` with the module definitions, showing dependencies and expiry.
 - Add the platform permissions for viewing and managing modules to the matching platform staff profiles.
 
-### Phase 7: tests and documentation
+### Phase 7: tests and documentation (built)
+
+Where each point is tested:
+
+| Point | Test |
+|---|---|
+| Each module that is off refuses its API with 403 and hides its menus, with the modules that need it, and nothing else changes. Both for a removed and an expired module. | `ModuleSwitchOffTests_PostgreSql` |
+| A Teller takes repayments only while Loans is on, without anyone applying the role again | `ModuleSwitchOffTests_PostgreSql` |
+| The upgrade from before modules keeps what everyone could do | `AdministratorMoveMigrationTests_PostgreSql`, and a run against the demo database backup |
+| Accounts link to employees and members only while that module is on (D3) | `LinkedAccountModuleTests` |
+| Roles, templates and administrators when modules change | `ModuleRolloutTests_PostgreSql`, `RoleTemplateApplicationTests_PostgreSql`, `ModuleManagementTests_PostgreSql` |
+| Role templates use permissions that exist, and keep duties apart | `RoleTemplateSeedTests_PostgreSql`; the pairs are in `SeparatedDuties` |
+| The preparer is refused (D8) | `MemberApprovalIndependenceTests`, `GuarantorReservationTests` (loan approval), `DisburseLoanIndependenceTests`, `PostCheckoffBatchIndependenceTests`, `JournalApprovalTests`, `ApproveOpeningBalanceBatchTests`, `SavingsLedgerPostingTests` (dividends, savings interest), `Phase2PersistenceTests` (payroll) |
+
+The template's tests map to `PermissionAuthorizationHandlerTests`, `ModuleDependencyGraphTests` and `NavigationRulesTests` (hierarchy and visibility), `ModuleDataModelTests` (lifecycle), `ModuleRolloutTests_PostgreSql`, and `ModulePolicyTests_PostgreSql` with `WorkspaceMenusAndPermissionsTests_PostgreSql` (policy matrix). Its tests of menu audiences by role are not ported, because LlanSacco's menus follow permissions only.
+
+Original scope:
 - Port the template's tests and adapt them to LlanSacco modules:
   - `PermissionAuthorizationHandlerTests`, `ModuleHierarchyTests`, `ModuleLifecycleTests`, `MenuVisibilityTests`;
   - `ModuleRolloutTests`, `ModulePolicyMatrixTests`.
@@ -301,6 +318,12 @@ How it works is described in [module-rollout.md](module-rollout.md), with the di
   - Applying a template to an existing role only adds permissions.
 - Update the existing tests that assume System Administrator passes everything, or that menus need only `core`, and say why in each PR.
 - Add `docs/architecture/module-rollout.md` for LlanSacco, link it from `AGENTS.md`, and record any deviation from the template there.
+
+## After this plan
+
+- **IAM's code still depends on HR and Membership types** (`AppUser`, sign-in and employee access). It works with both modules off, so this is a matter of code structure. `ContextDependencyTests.Iam_Does_Not_Depend_On_Product_Features` stays skipped until it is done.
+- **Nine appendix permissions do not exist yet** (see phase 2). They come with the [journal controls programme](journal-controls-programme.md) and the reversal work, which also add them to their templates.
+- **High-risk member applications** need a workflow that sends them to Compliance (D6).
 
 ## Verification before each merge
 

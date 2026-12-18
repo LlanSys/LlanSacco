@@ -1,3 +1,4 @@
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.HR.Employees.Contracts.Dtos;
 using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.HR.Employees.Mappings;
@@ -25,6 +26,7 @@ namespace LS.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 internal sealed class CreateAppUser(
     UserManager<AppUser> userManager,
     IEmployeeAccountDirectory employees,
+    IEffectiveModulePolicy modules,
     IMemberDirectory members,
     IIamUnitOfWork iamUnitOfWork,
     ICurrentTenantProvider tenantProvider,
@@ -52,6 +54,14 @@ internal sealed class CreateAppUser(
                     if (req.EmployeeId.HasValue && req.MemberId.HasValue)
                     {
                         return AppResponses.Failure<AppUserResponse>("A user account can be linked to either an employee or a member, not both.");
+                    }
+
+                    if ((req.EmployeeId.HasValue || req.MemberId.HasValue)
+                        && !(await modules.GetAsync(ct).ConfigureAwait(false)).Modules.Contains(req.EmployeeId.HasValue ? "hr" : "membership"))
+                    {
+                        return AppResponses.Failure<AppUserResponse>(AppError.Forbidden(req.EmployeeId.HasValue
+                            ? "HR and payroll is not enabled for your workspace, so an account can't be linked to an employee."
+                            : "Membership is not enabled for your workspace, so an account can't be linked to a member."));
                     }
 
                     EmployeeAccountProfile? employee = null;

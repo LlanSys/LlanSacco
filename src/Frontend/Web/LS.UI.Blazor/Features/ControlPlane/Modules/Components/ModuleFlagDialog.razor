@@ -1,0 +1,147 @@
+@inject IModuleService ModuleService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12">
+                <MudSelect T="Guid"
+                           @bind-Value="_scope"
+                           Label="Applies to"
+                           Disabled="@(Flag is not null)"
+                           ToStringFunc="@ScopeName"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense">
+                    <MudSelectItem T="Guid" Value="Guid.Empty">@ScopeName(Guid.Empty)</MudSelectItem>
+                    @foreach (var workspace in Workspaces)
+                    {
+                        <MudSelectItem T="Guid" Value="workspace.Id">@workspace.DisplayName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            @if (_scope == Guid.Empty || Flag is not null)
+            {
+                <MudItem xs="12"
+                         sm="6">
+                    <MudTextField @bind-Value="_key"
+                                  Immediate="true"
+                                  Label="Key"
+                                  MaxLength="120"
+                                  Disabled="@(Flag is not null)"
+                                  HelperText="@KeyHelp"
+                                  HelperTextOnFocus="false"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12"
+                         sm="6">
+                    <MudTextField @bind-Value="_name"
+                                  Immediate="true"
+                                  Label="Name"
+                                  MaxLength="120"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+            }
+            else
+            {
+                <MudItem xs="12">
+                    <MudSelect T="string"
+                               Value="_key"
+                               ValueChanged="SelectDefault"
+                               Label="Flag"
+                               ToStringFunc="@(key => Defaults.FirstOrDefault(flag => flag.Key == key)?.Name ?? string.Empty)"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense">
+                        @foreach (var flag in Defaults)
+                        {
+                            <MudSelectItem T="string" Value="@flag.Key">@flag.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            }
+            <MudItem xs="12">
+                <MudSwitch @bind-Value="_isEnabled"
+                           Label="Enabled"
+                           Color="Color.Primary" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())"
+                      Disabled="_isSaving" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   OnClick="SaveAsync"
+                   Disabled="@(_isSaving || string.IsNullOrWhiteSpace(_key) || string.IsNullOrWhiteSpace(_name))"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : "Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _isSaving;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The flag to change, or null for a new one.</summary>
+    [Parameter]
+    public ModuleFlagResponse? Flag { get; set; }
+
+    [Parameter, EditorRequired]
+    public string ModuleKey { get; set; } = string.Empty;
+
+    /// <summary>The module's platform defaults; a workspace can only override one of these.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ModuleFlagResponse> Defaults { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TenantResponse> Workspaces { get; set; } = [];
+
+    private Guid _scope;
+    private string _key = string.Empty;
+    private string _name = string.Empty;
+    private bool _isEnabled = true;
+
+    private string? KeyHelp => Flag is null ? "Use the key \"enabled\" to switch the whole module on or off." : null;
+
+    protected override void OnInitialized()
+    {
+        if (Flag is { } flag)
+        {
+            (_scope, _key, _name, _isEnabled) = (flag.TenantId, flag.Key, flag.Name, flag.IsEnabled);
+        }
+    }
+
+    private string ScopeName(Guid id) => id == Guid.Empty
+        ? "Every workspace"
+        : Workspaces.FirstOrDefault(workspace => workspace.Id == id)?.DisplayName ?? Flag?.WorkspaceName ?? string.Empty;
+
+    private void SelectDefault(string key)
+    {
+        _key = key;
+
+        if (Defaults.FirstOrDefault(flag => flag.Key == key) is { } chosen)
+        {
+            (_name, _isEnabled) = (chosen.Name, !chosen.IsEnabled);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_isSaving) return;
+
+        _isSaving = true;
+        var response = await ModuleService.SaveFlagAsync(ModuleKey, new SaveModuleFlagRequest(_scope, _key.Trim(), _name.Trim(), _isEnabled));
+        _isSaving = false;
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Message ?? "The flag could not be saved.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add("Flag saved.", Severity.Success);
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+}

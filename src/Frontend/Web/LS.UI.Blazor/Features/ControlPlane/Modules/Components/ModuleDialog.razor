@@ -1,0 +1,68 @@
+@inject IModuleService ModuleService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_name"
+                              Immediate="true"
+                              Label="Name"
+                              MaxLength="120"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_description"
+                              Immediate="true"
+                              Label="Description"
+                              MaxLength="500"
+                              Lines="3"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())"
+                      Disabled="_isSaving" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   OnClick="SaveAsync"
+                   Disabled="@(_isSaving || string.IsNullOrWhiteSpace(_name))"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : "Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _isSaving;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public ModuleResponse Module { get; set; } = default!;
+
+    private string _name = string.Empty;
+    private string _description = string.Empty;
+
+    protected override void OnInitialized() => (_name, _description) = (Module.Name, Module.Description);
+
+    private async Task SaveAsync()
+    {
+        if (_isSaving) return;
+
+        _isSaving = true;
+        var response = await ModuleService.SaveAsync(Module.Id, new SaveModuleRequest(_name.Trim(), _description.Trim()));
+        _isSaving = false;
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Message ?? "The module could not be saved.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add("Module saved.", Severity.Success);
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+}

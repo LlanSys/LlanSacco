@@ -1,3 +1,4 @@
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.IAM.Users.Enums;
 using LS.Persistence.Features.ControlPlane.DataContext;
@@ -11,28 +12,6 @@ namespace LS.Tests.Integration;
 /// <summary>The SACCO role templates the migrations seed: what they may contain, and who may not hold what together.</summary>
 public sealed class RoleTemplateSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>
 {
-    // Whoever holds the first permission prepares what the second one approves or pays out. Some of these permissions come
-    // with later work and are listed already, so a template cannot combine them when they arrive. One line per pair.
-    private static readonly (string Prepares, string Approves)[] SeparatedDuties =
-    [
-        ("members.create", "members.approve"),
-        ("applications.create", "applications.approve"),
-        ("applications.approve", "applications.disburse"),
-        ("transactions.create", "transactions.approve"),
-        ("transactions.create", "transactions.approve.senior"),
-        ("transactions.reverse", "transactions.approve"),
-        ("transactions.reverse", "transactions.approve.senior"),
-        ("banking-transactions.reverse", "banking-transactions.reverse.approve"),
-        ("loans-transactions.reverse", "loans-transactions.reverse.approve"),
-        ("checkoff.reverse", "checkoff.reverse.approve"),
-        ("opening-balances.prepare", "opening-balances.approve"),
-        ("checkoff.prepare", "checkoff.post"),
-        ("dividends.manage", "dividends.approve"),
-        ("hr.payroll.run", "hr.payroll.close"),
-        ("employees.create", "hr.payroll.run"),
-        ("employees.edit", "hr.payroll.run")
-    ];
-
     // The administrator holds every permission of the workspace by design.
     private const string Administrator = "iam-administrator";
 
@@ -42,12 +21,8 @@ public sealed class RoleTemplateSeedTests_PostgreSql(PostgreSqlDbFixture fixture
         var (catalogue, _) = await LoadAsync();
 
         var conflicts = JobRoles(catalogue).SelectMany(template =>
-        {
-            var held = template.PermissionKeys.Concat(template.OptionalPermissionKeys).ToHashSet(StringComparer.Ordinal);
-            return SeparatedDuties
-                .Where(pair => held.Contains(pair.Prepares) && held.Contains(pair.Approves))
-                .Select(pair => $"{template.Key}: {pair.Prepares} and {pair.Approves}");
-        });
+            SeparatedDuties.FindConflicts(template.PermissionKeys.Concat(template.OptionalPermissionKeys))
+                .Select(pair => $"{template.Key}: {pair.Prepares} and {pair.Approves}"));
 
         Assert.Empty(conflicts);
     }

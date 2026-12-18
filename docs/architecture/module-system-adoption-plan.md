@@ -1,6 +1,6 @@
 # Plan: move LlanSacco onto the template's module system
 
-Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Phase 3 (#127) and the first part of phase 4 (menus and pages, #133) are merged. Phase 4 is done (#133, #134, #135): modules are enforced, and every workspace has its menus and permissions. Phase 5 is built.
+Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Phase 3 (#127) and the first part of phase 4 (menus and pages, #133) are merged. Phase 4 is done (#133, #134, #135): modules are enforced, and every workspace has its menus and permissions. Phase 5 (#137) is merged. Phase 6 is built.
 
 ## Why
 
@@ -253,7 +253,7 @@ As built:
 - Keys of permissions, menus and choices are unique per workspace instead of across all workspaces.
 - Left out, compared with the template: `NavigationOverride.RoleNames` is stored but not offered, because roles already decide through their permissions. Adding a menu for a page that has a built-in one makes a second link instead of changing the built-in one.
 
-### Phase 5: workspace provisioning and administrator access (built)
+### Phase 5: workspace provisioning and administrator access (merged, #137)
 How it works is described in [module-rollout.md](module-rollout.md), with the differences from the template.
 - `IWorkspaceAdministratorAccess`, `WorkspaceAdministratorAccess` and `WorkspaceAdministratorAccessWorker` are ported. They also create the job roles of the enabled modules' templates. `TenantWorkspaceProvisioner` is not ported: activation and the administrator invitation already do its work.
 - `TenantRoleProvisioner` creates only Member and Tenant Administrator. New workspaces no longer get the unused System Administrator role.
@@ -262,7 +262,9 @@ How it works is described in [module-rollout.md](module-rollout.md), with the di
 - Administrators apply role templates from the Roles page, which says when a template has permissions a role lacks (D6).
 - Tenant Administrator now gains only permissions of modules the workspace has. Administrators who already hold others keep them; they have no effect while the module is off.
 
-### Phase 6: Control Panel
+### Phase 6: Control Panel (built)
+
+How it works is described in [module-rollout.md](module-rollout.md), with the differences from the template. The migration gives the new permissions to existing staff according to their profile.
 - Port the Modules and Module Catalogue pages and the `ModulesController`.
 - Replace the hard-coded list in `TenantModulesDialog` with the module definitions, showing dependencies and expiry.
 - Add the platform permissions for viewing and managing modules to the matching platform staff profiles.

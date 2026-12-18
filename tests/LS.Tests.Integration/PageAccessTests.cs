@@ -27,7 +27,7 @@ public sealed class PageAccessTests
         // Member self-service: the API limits each to the signed-in member.
         "/loans/my-guarantees", "/membership/guarantors/nominate", "/membership/guarantors/requests",
         // Platform pages: ControlPlaneLayout and PlatformAccess decide.
-        "/control-panel", "/control-panel/impersonation", "/control-panel/stamps", "/control-panel/tenants",
+        "/control-panel", "/control-panel/impersonation", "/control-panel/modules", "/control-panel/modules/{ModuleKey}", "/control-panel/stamps", "/control-panel/tenants",
     };
 
     /// <summary>Pages opened from a list, not from a menu. They name their permission themselves.</summary>

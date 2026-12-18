@@ -21,7 +21,7 @@
                            ToStringFunc="@(key => _templates.FirstOrDefault(template => template.Key == key)?.Title ?? string.Empty)">
                     @foreach (var template in _templates)
                     {
-                        <MudSelectItem T="string" Value="@template.Key">@template.Title@(RolesToReview(template).Any() ? " (new permissions)" : string.Empty)</MudSelectItem>
+                        <MudSelectItem T="string" Value="@template.Key">@template.Title@(template.RolesToReview().Any() ? " (new permissions)" : string.Empty)</MudSelectItem>
                     }
                 </MudSelect>
 
@@ -90,10 +90,6 @@
     private RoleTemplateUseResponse? LinkedRole => Selected?.Roles.FirstOrDefault(role =>
         string.Equals(role.RoleName, _name.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Roles the template was never applied to, or whose template has changed since.</summary>
-    internal static IEnumerable<RoleTemplateUseResponse> RolesToReview(RoleTemplateResponse template)
-        => template.Roles.Where(role => role.AppliedVersion < template.Version && role.MissingPermissions.Count > 0);
-
     protected override async Task OnInitializedAsync()
     {
         var response = await IamAdminService.GetRoleTemplatesAsync();
@@ -117,7 +113,7 @@
     {
         _key = key;
         _name = Selected is { } template
-            ? (RolesToReview(template).FirstOrDefault() ?? template.Roles.FirstOrDefault())?.RoleName ?? template.Title
+            ? (template.RolesToReview().FirstOrDefault() ?? template.Roles.FirstOrDefault())?.RoleName ?? template.Title
             : string.Empty;
     }
 

@@ -1,102 +1,143 @@
-@using LS.SharedKernel.Features.ControlPlane.Modules
 @inject ITenantService TenantService
 @inject ISnackbar Snackbar
+@inject TimeProvider Clock
 
 <MudDialog>
     <DialogContent>
-        <MudGrid Spacing="2">
-            <MudItem xs="12">
-                <MudText Typo="Typo.body2">Manage modules enabled for <strong>@ExistingTenant.DisplayName</strong>.</MudText>
-            </MudItem>
-
-            @if (_preview is { } preview)
+        @if (_isLoading)
+        {
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true" />
+        }
+        else if (_change is { } change)
+        {
+            <MudText Typo="Typo.h6">@Heading(change)</MudText>
+            @if (change.Kind == ChangeKind.Remove)
             {
-                <MudItem xs="12">
-                    <MudPaper Outlined="true"
-                              Elevation="0"
-                              Class="pa-4">
-                        <MudText Typo="Typo.subtitle2">Enable @_newModuleKey?</MudText>
-                        @if (!preview.CanListRoles)
-                        {
-                            <MudAlert Dense="true"
-                                      Severity="Severity.Warning"
-                                      Class="mt-2">This workspace's roles can't be listed here because it isn't active or runs on another deployment. Its Tenant Administrator, and roles made from templates that use this module, will gain permissions.</MudAlert>
-                        }
-                        else if (preview.Roles.Count == 0)
-                        {
-                            <MudText Typo="Typo.body2"
-                                     Class="mt-2">No role gains permissions.</MudText>
-                        }
-                        else
-                        {
-                            <div style="max-height: 18rem; overflow-y: auto;">
-                                @RoleGains("Everyone with these roles gains the permissions listed:", preview.Roles.Where(role => !role.IsNew))
-                                @RoleGains("These roles will be created. Nobody has them yet:", preview.Roles.Where(role => role.IsNew))
-                            </div>
-                        }
-                        <div class="d-flex justify-end gap-2 mt-3">
-                            <CancelButton OnClick="@(() => _preview = null)"
-                                          Disabled="_isBusy" />
-                            <MudButton Variant="Variant.Filled"
-                                       Color="Color.Success"
-                                       OnClick="AddModuleAsync"
-                                       Disabled="_isBusy"
-                                       StartIcon="@Icons.Material.Filled.Check">Enable Module</MudButton>
-                        </div>
-                    </MudPaper>
-                </MudItem>
+                <MudText Typo="Typo.body2"
+                         Class="mt-2">@ExistingTenant.DisplayName stops using it now and everyone there is signed out. Its records are kept.</MudText>
             }
             else
             {
-                @foreach (var module in _enabledModules)
+                @if (change.Preview is { } preview)
                 {
-                    <MudItem xs="12"
-                             Class="d-flex align-center">
-                        <MudText Typo="Typo.body1"
-                                 Class="flex-grow-1">@module</MudText>
+                    @if (!preview.CanListRoles)
+                    {
+                        <MudAlert Dense="true"
+                                  Severity="Severity.Warning"
+                                  Class="mt-2">This workspace's roles can't be listed here because it isn't active or runs on another deployment. Its Tenant Administrator, and roles made from templates that use this module, will gain permissions.</MudAlert>
+                    }
+                    else if (preview.Roles.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2"
+                                 Class="mt-2">No role gains permissions.</MudText>
+                    }
+                    else
+                    {
+                        <div style="max-height: 18rem; overflow-y: auto;">
+                            @RoleGains("Everyone with these roles gains the permissions listed:", preview.Roles.Where(role => !role.IsNew))
+                            @RoleGains("These roles will be created. Nobody has them yet:", preview.Roles.Where(role => role.IsNew))
+                        </div>
+                    }
+                }
+                <MudDatePicker @bind-Date="_lastDay"
+                               Label="Last day"
+                               HelperText="Leave empty for no end date."
+                               MinDate="ModuleEndDate.Today(Clock)"
+                               DateFormat="dd MMM yyyy"
+                               Clearable="true"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Class="mt-4" />
+            }
+        }
+        else
+        {
+            @if (_modules.Count == 0)
+            {
+                <MudAlert Severity="Severity.Error"
+                          Dense="true">We could not load the modules.</MudAlert>
+            }
+            @foreach (var module in _modules)
+            {
+                <div @key="module.Key"
+                     class="d-flex align-center gap-3 py-2"
+                     style="border-bottom: 1px solid var(--mud-palette-divider);">
+                    <div class="flex-grow-1">
+                        <MudText Typo="Typo.body1"><strong>@module.Name</strong></MudText>
+                        @if (module.Dependencies.Count > 0)
+                        {
+                            <MudText Typo="Typo.body2">Needs @string.Join(", ", module.Dependencies)</MudText>
+                        }
+                        @if (Ending(module) is { } ending)
+                        {
+                            <MudText Typo="Typo.body2">@ending</MudText>
+                        }
+                        @if (module.Problem is { } problem)
+                        {
+                            <MudText Typo="Typo.body2"
+                                     Color="@(module.State == TenantModuleState.Stopped ? Color.Error : Color.Default)">@problem</MudText>
+                        }
+                    </div>
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@StateColor(module)">@StateName(module)</MudChip>
+                    @if (!module.IsEssential && module.State is TenantModuleState.Working or TenantModuleState.Stopped)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Event"
+                                       Color="Color.Primary"
+                                       OnClick="@(() => StartEndDate(module))"
+                                       Disabled="_isBusy"
+                                       title="@($"Change the end date of {module.Name}")"
+                                       aria-label="@($"Change the end date of {module.Name}")" />
+                    }
+                    @if (module.State is TenantModuleState.NotEnabled or TenantModuleState.Ended)
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   OnClick="@(() => StartEnableAsync(module))"
+                                   Disabled="@(_isBusy || module.Problem is not null)"
+                                   aria-label="@($"Enable {module.Name}")">Enable</MudButton>
+                    }
+                    @if (!module.IsEssential && module.State != TenantModuleState.NotEnabled)
+                    {
                         <MudIconButton Icon="@Icons.Material.Filled.Delete"
                                        Color="Color.Error"
-                                       OnClick="@(() => RemoveModuleAsync(module))"
-                                       title="@(DeployedModuleManifest.EssentialModules.Contains(module) ? "Every workspace needs this module" : "Remove module")"
-                                       Disabled="@(_isBusy || DeployedModuleManifest.EssentialModules.Contains(module))" />
-                    </MudItem>
-                }
-
-                <MudItem xs="12"
-                         Class="mt-4">
-                    <div class="d-flex gap-2">
-                        <MudSelect Margin="Margin.Dense"
-                                   T="string"
-                                   @bind-Value="_newModuleKey"
-                                   Label="Module"
-                                   Variant="Variant.Outlined"
-                                   Disabled="_isBusy">
-                            @foreach (var module in DeployedModuleManifest.Modules.Except(_enabledModules, StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal))
-                            {
-                                <MudSelectItem T="string" Value="@module">@module</MudSelectItem>
-                            }
-                        </MudSelect>
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Primary"
-                                   Class="mt-1"
-                                   OnClick="PreviewModuleAsync"
-                                   Disabled="@(string.IsNullOrWhiteSpace(_newModuleKey) || _isBusy)"
-                                   StartIcon="@Icons.Material.Filled.Add">Add</MudButton>
-                    </div>
-                </MudItem>
+                                       OnClick="@(() => _change = new Change(ChangeKind.Remove, module))"
+                                       Disabled="_isBusy"
+                                       title="@($"Remove {module.Name}")"
+                                       aria-label="@($"Remove {module.Name}")" />
+                    }
+                </div>
             }
-        </MudGrid>
+        }
     </DialogContent>
     <DialogActions>
-        <CancelButton Text="Close" OnClick="Cancel" />
+        @if (_change is { } pending)
+        {
+            <CancelButton OnClick="@(() => _change = null)"
+                          Disabled="_isBusy" />
+            <MudButton Variant="Variant.Filled"
+                       Color="@(pending.Kind == ChangeKind.Remove ? Color.Error : Color.Success)"
+                       OnClick="@(() => ConfirmAsync(pending))"
+                       Disabled="_isBusy"
+                       StartIcon="@(pending.Kind == ChangeKind.Remove ? Icons.Material.Filled.Delete : Icons.Material.Filled.Check)">@ConfirmText(pending)</MudButton>
+        }
+        else
+        {
+            <CancelButton Text="Close"
+                          OnClick="Close" />
+        }
     </DialogActions>
 </MudDialog>
 
 @code {
-    private List<string> _enabledModules = [];
-    private string _newModuleKey = string.Empty;
+    private IReadOnlyList<TenantModuleResponse> _modules = [];
+    private Change? _change;
+    private DateTime? _lastDay;
+    private bool _isLoading = true;
     private bool _isBusy;
-    private ModuleAccessPreviewResponse? _preview;
 
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -104,10 +145,55 @@
     [Parameter, EditorRequired]
     public TenantResponse ExistingTenant { get; set; } = default!;
 
-    protected override void OnInitialized()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        _enabledModules = [.. ExistingTenant.EnabledModules];
+        _isLoading = true;
+        var response = await TenantService.GetModulesAsync(ExistingTenant.Id);
+        _isLoading = false;
+
+        // What the workspace has comes first, then what it can add.
+        _modules = [.. (response.Data ?? []).OrderBy(module => module.State == TenantModuleState.NotEnabled)];
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Message ?? "We could not load the modules.", Severity.Error);
+        }
     }
+
+    private static string Heading(Change change) => change.Kind switch
+    {
+        ChangeKind.Enable => $"Enable {change.Module.Name}?",
+        ChangeKind.Remove => $"Remove {change.Module.Name}?",
+        _ => $"End date for {change.Module.Name}"
+    };
+
+    private static string ConfirmText(Change change) => change.Kind switch
+    {
+        ChangeKind.Enable => "Enable Module",
+        ChangeKind.Remove => "Remove Module",
+        _ => "Save"
+    };
+
+    private static Color StateColor(TenantModuleResponse module) => module.State switch
+    {
+        TenantModuleState.Working => Color.Success,
+        TenantModuleState.Stopped => Color.Error,
+        _ => Color.Default
+    };
+
+    private static string StateName(TenantModuleResponse module) => module.State switch
+    {
+        TenantModuleState.Working => module.IsEssential ? "Always on" : "Enabled",
+        TenantModuleState.Stopped => "Not working",
+        TenantModuleState.Ended => "Ended",
+        _ => "Not enabled"
+    };
+
+    private static string? Ending(TenantModuleResponse module) => ModuleEndDate.ToLastDay(module.ExpiresAt) is { } day
+        ? $"{(module.State == TenantModuleState.Ended ? "Ended on" : "Last day")} {day:dd MMM yyyy}"
+        : null;
 
     private RenderFragment RoleGains(string heading, IEnumerable<ModuleRoleGainResponse> gains) =>
         @<text>
@@ -129,13 +215,17 @@
             }
         </text>;
 
-    /// <summary>Shows which roles gain permissions; the operator then confirms or cancels.</summary>
-    private async Task PreviewModuleAsync()
+    private void StartEndDate(TenantModuleResponse module)
     {
-        if (string.IsNullOrWhiteSpace(_newModuleKey)) return;
+        _lastDay = ModuleEndDate.ToLastDay(module.ExpiresAt);
+        _change = new Change(ChangeKind.EndDate, module);
+    }
 
+    /// <summary>Shows which roles gain permissions; the operator then confirms or cancels.</summary>
+    private async Task StartEnableAsync(TenantModuleResponse module)
+    {
         _isBusy = true;
-        var response = await TenantService.PreviewModuleAsync(ExistingTenant.Id, _newModuleKey.Trim());
+        var response = await TenantService.PreviewModuleAsync(ExistingTenant.Id, module.Key);
         _isBusy = false;
 
         if (!response.IsSuccess || response.Data is null)
@@ -144,71 +234,48 @@
             return;
         }
 
-        _preview = response.Data;
+        _lastDay = null;
+        _change = new Change(ChangeKind.Enable, module, response.Data);
     }
 
-    private async Task AddModuleAsync()
+    private async Task ConfirmAsync(Change change)
     {
-        if (string.IsNullOrWhiteSpace(_newModuleKey)) return;
+        if (_isBusy) return;
 
-        var key = _newModuleKey.Trim();
-        if (_enabledModules.Contains(key, StringComparer.OrdinalIgnoreCase))
+        var expiry = ModuleEndDate.ToExpiry(_lastDay);
+
+        if (change.Kind == ChangeKind.EndDate && expiry == change.Module.ExpiresAt)
         {
-            Snackbar.Add("Module is already enabled for this tenant.", Severity.Warning);
+            _change = null;
             return;
         }
 
         _isBusy = true;
-        var response = await TenantService.AddModuleAsync(ExistingTenant.Id, new AddTenantModuleRequest { ModuleKey = key });
+        var response = change.Kind == ChangeKind.Remove
+            ? await TenantService.RemoveModuleAsync(ExistingTenant.Id, change.Module.Key)
+            : await TenantService.AddModuleAsync(ExistingTenant.Id, new AddTenantModuleRequest { ModuleKey = change.Module.Key, ExpiresAt = expiry });
         _isBusy = false;
-        _preview = null;
 
         if (!response.IsSuccess)
         {
-            Snackbar.Add(response.Message ?? "Failed to add module.", Severity.Error);
+            Snackbar.Add(response.Message ?? "The module could not be changed.", Severity.Error);
             return;
         }
 
-        Snackbar.Add($"Module '{key}' added.", Severity.Success);
-        _newModuleKey = string.Empty;
-        if (response.Data is not null)
-        {
-            _enabledModules = [.. response.Data.EnabledModules];
-            ExistingTenant = response.Data;
-        }
-        else
-        {
-            _enabledModules.Add(key);
-        }
+        Snackbar.Add($"{change.Module.Name} {change.Kind switch { ChangeKind.Enable => "enabled", ChangeKind.Remove => "removed", _ => "saved" }}.", Severity.Success);
+        ExistingTenant = response.Data ?? ExistingTenant;
+        _change = null;
+        await LoadAsync();
     }
 
-    private async Task RemoveModuleAsync(string moduleKey)
+    private void Close() => MudDialog.Close(DialogResult.Ok(ExistingTenant));
+
+    private enum ChangeKind
     {
-        _isBusy = true;
-        var response = await TenantService.RemoveModuleAsync(ExistingTenant.Id, moduleKey);
-        _isBusy = false;
-
-        if (!response.IsSuccess)
-        {
-            Snackbar.Add(response.Message ?? "Failed to remove module.", Severity.Error);
-            return;
-        }
-
-        Snackbar.Add($"Module '{moduleKey}' removed.", Severity.Success);
-        if (response.Data is not null)
-        {
-            _enabledModules = [.. response.Data.EnabledModules];
-            ExistingTenant = response.Data;
-        }
-        else
-        {
-            _enabledModules.Remove(moduleKey);
-        }
+        Enable,
+        EndDate,
+        Remove
     }
 
-    private void Cancel() => MudDialog.Close(DialogResult.Ok(ExistingTenant));
+    private sealed record Change(ChangeKind Kind, TenantModuleResponse Module, ModuleAccessPreviewResponse? Preview = null);
 }
-
-
-
-

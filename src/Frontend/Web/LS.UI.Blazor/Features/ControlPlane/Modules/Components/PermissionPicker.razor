@@ -1,0 +1,80 @@
+<div>
+    <MudText Typo="Typo.subtitle2">@Label (@Values.Count chosen)</MudText>
+    @if (!string.IsNullOrWhiteSpace(Hint))
+    {
+        <MudText Typo="Typo.caption">@Hint</MudText>
+    }
+    <MudTextField @bind-Value="_search"
+                  Immediate="true"
+                  Clearable="true"
+                  Label="Search"
+                  Variant="Variant.Outlined"
+                  Margin="Margin.Dense" />
+    <div style="max-height: 14rem; overflow-y: auto;">
+        @foreach (var group in Shown)
+        {
+            <MudText Typo="Typo.caption"
+                     Class="mt-2">@group.Key</MudText>
+            @foreach (var permission in group)
+            {
+                <div @key="permission.Key">
+                    <MudCheckBox T="bool"
+                                 Value="@Values.Contains(permission.Key)"
+                                 ValueChanged="@(chosen => ToggleAsync(permission.Key, chosen))"
+                                 Dense="true"
+                                 Color="Color.Primary"
+                                 Label="@(permission.IsActive ? permission.Title : $"{permission.Title} (switched off)")" />
+                </div>
+            }
+        }
+        @if (!Shown.Any())
+        {
+            <MudText Typo="Typo.body2">No permissions found.</MudText>
+        }
+    </div>
+</div>
+
+@code {
+    private const string AlreadyChosen = "In the template now";
+
+    private string? _search;
+    private IReadOnlySet<string> _before = new HashSet<string>();
+
+    protected override void OnInitialized() => _before = Values;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Hint { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CatalogueEntryResponse> Options { get; set; } = [];
+
+    /// <summary>Module names by key, for the headings.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyDictionary<string, string> ModuleNames { get; set; } = new Dictionary<string, string>();
+
+    [Parameter, EditorRequired]
+    public IReadOnlySet<string> Values { get; set; } = new HashSet<string>();
+
+    [Parameter]
+    public EventCallback<IReadOnlySet<string>> ValuesChanged { get; set; }
+
+    // One that was switched off stays visible while it is chosen, so it can be taken out.
+    private IEnumerable<IGrouping<string, CatalogueEntryResponse>> Shown => Options
+        .Where(permission => permission.IsActive || Values.Contains(permission.Key))
+        .Where(permission => string.IsNullOrWhiteSpace(_search) || permission.Title.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .GroupBy(
+            permission => _before.Contains(permission.Key) ? AlreadyChosen : ModuleNames.GetValueOrDefault(permission.ModuleKey, permission.ModuleKey),
+            StringComparer.Ordinal)
+        .OrderByDescending(group => group.Key == AlreadyChosen)
+        .ThenBy(group => group.Key, StringComparer.CurrentCulture);
+
+    private Task ToggleAsync(string key, bool chosen)
+    {
+        var values = Values.ToHashSet(StringComparer.Ordinal);
+        _ = chosen ? values.Add(key) : values.Remove(key);
+        return ValuesChanged.InvokeAsync(values);
+    }
+}

@@ -1004,6 +1004,25 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
                             Title = "Stamps",
                             Url = "/control-panel/stamps"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a06"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Modules, role templates and feature flags.",
+                            DisplayOrder = 30,
+                            Icon = "Apps",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "control-panel-modules",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10501"),
+                            Placement = "ControlPanel",
+                            RequiredPermissionKey = "control_plane.view_modules",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Modules",
+                            Url = "/control-panel/modules"
                         });
                 });
 
@@ -1861,6 +1880,36 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "control_plane.manage_tenant_modules",
+                            Resource = "control_plane",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a01"),
+                            Action = "view_modules",
+                            Context = "ControlPlane",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "View the platform's modules and their catalogue.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "control_plane.view_modules",
+                            Resource = "control_plane",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a02"),
+                            Action = "manage_modules",
+                            Context = "ControlPlane",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Change modules, their catalogue, role templates and flags for every workspace.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "control_plane.manage_modules",
                             Resource = "control_plane",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
@@ -3340,6 +3389,21 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a05"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approved application route.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "control-panel-modules",
+                            Label = "Modules",
+                            PlacementKey = "ControlPanel",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Url = "/control-panel/modules"
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9d10619"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -3784,6 +3848,32 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "manage_tenant_modules",
                             Label = "Manage Tenant Modules",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a03"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "View the platform's modules and their catalogue.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "view_modules",
+                            Label = "View Modules",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a04"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Change modules, their catalogue, role templates and flags for every workspace.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "manage_modules",
+                            Label = "Manage Modules",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

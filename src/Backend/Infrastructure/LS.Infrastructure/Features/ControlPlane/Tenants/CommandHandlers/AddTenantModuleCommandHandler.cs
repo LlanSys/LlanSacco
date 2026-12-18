@@ -56,18 +56,22 @@ public partial class AddTenantModuleCommandHandler(
         var now = timeProvider.GetUtcNow();
         var definitions = await _unitOfWork.ModuleDefinitionRepository.ListAsync(ct: cancellationToken).ConfigureAwait(false);
 
-        if (ModuleAssignmentRules.FindEnableProblem(definitions, [.. tenant.Modules], moduleKey, now) is { } problem)
+        var existingModule = tenant.Modules.FirstOrDefault(m => string.Equals(m.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase));
+        var expiresAt = request.Request.ExpiresAt?.ToUniversalTime(); // PostgreSQL only stores UTC.
+
+        // Adding a module the workspace already has, with another end date, changes that date.
+        var changesEndDate = existingModule?.IsAvailable(now) == true && existingModule.ExpiresAt != expiresAt;
+
+        if (!changesEndDate && ModuleAssignmentRules.FindEnableProblem(definitions, [.. tenant.Modules], moduleKey, now) is { } problem)
         {
             return AppResponses.Failure<TenantResponse>(problem);
         }
-
-        var existingModule = tenant.Modules.FirstOrDefault(m => string.Equals(m.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase));
 
         if (existingModule != null)
         {
             // It was removed or has expired, so adding it again renews it.
             existingModule.IsActive = true;
-            existingModule.ExpiresAt = request.Request.ExpiresAt;
+            existingModule.ExpiresAt = expiresAt;
             existingModule.UpdatedAt = now;
             existingModule.UpdatedBy = _actorProvider.ActorId;
         }
@@ -79,7 +83,7 @@ public partial class AddTenantModuleCommandHandler(
                 TenantId = tenant.Id,
                 ModuleKey = moduleKey,
                 IsActive = true,
-                ExpiresAt = request.Request.ExpiresAt,
+                ExpiresAt = expiresAt,
                 CreatedBy = _actorProvider.ActorId
             });
         }

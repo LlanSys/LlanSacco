@@ -130,6 +130,7 @@ builder.Services.AddScoped<LS.UI.Blazor.Features.Banking.Contracts.Interfaces.ID
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAuthenticatorQrCodeService, AuthenticatorQrCodeService>();
 builder.Services.AddScoped<ITenantService, TenantService>();
+builder.Services.AddScoped<LS.UI.Blazor.Features.ControlPlane.Modules.Contracts.IModuleService, LS.UI.Blazor.Features.ControlPlane.Modules.Implementations.ModuleService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IDeploymentStampService, DeploymentStampService>();
 var httpClientBuilder = builder.Services.AddHttpClient<IBackendApiClient, BackendApiClient>((serviceProvider, client) =>

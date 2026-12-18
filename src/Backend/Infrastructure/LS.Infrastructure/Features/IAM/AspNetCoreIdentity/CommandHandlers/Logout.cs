@@ -30,24 +30,26 @@ internal sealed class Logout(
             string? revokedSessionId = null;
             if (!string.IsNullOrWhiteSpace(userId))
             {
+                // Revoking a user's tokens must finish even when the client disconnects: the user believes they are signed out.
+                // The retry helper saves with its own token, so None here also covers the commit.
                 await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
                 {
                     if (Guid.TryParse(sessionId, out var sessionGuid))
                     {
                         var session = await iamUnitOfWork.SessionRepository.FirstOrDefaultAsync(
-                            s => s.Id == sessionGuid && s.AppUserId == userId, cancellationToken).ConfigureAwait(false);
+                            s => s.Id == sessionGuid && s.AppUserId == userId, CancellationToken.None).ConfigureAwait(false);
                         revokedSessionId = session?.Id.ToString();
                         if (session is not null && !session.IsRevoked)
                         {
                             session.Revoke("User signed out");
-                            await iamUnitOfWork.SessionRepository.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
+                            await iamUnitOfWork.SessionRepository.UpdateAsync(session, CancellationToken.None).ConfigureAwait(false);
                         }
                     }
                     await iamUnitOfWork.TokenRepository
-                        .RevokeAllUserTokensAsync(userId, "User signed out", httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString(), cancellationToken)
+                        .RevokeAllUserTokensAsync(userId, "User signed out", httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString(), CancellationToken.None)
                         .ConfigureAwait(false);
                     return true;
-                }, cancellationToken: cancellationToken).ConfigureAwait(false);
+                }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
             }
 
             await signInManager.SignOutAsync().ConfigureAwait(false);

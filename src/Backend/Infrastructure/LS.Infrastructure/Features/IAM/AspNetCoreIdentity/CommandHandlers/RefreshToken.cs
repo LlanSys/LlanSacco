@@ -92,15 +92,16 @@ internal sealed class RefreshToken(
             if (storedRefreshToken.ExpiresAt <= DateTimeOffset.UtcNow)
             {
                 SecurityLogDefinitions.LogSecurityEvent(logger, "ExpiredRefreshToken", userId, "Expired refresh token used");
+                // Revocation must finish even when the client disconnects (the retry helper saves with this token too).
                 await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
                 {
                     var expiredToken = await iamUnitOfWork.TokenRepository
-                        .FirstOrDefaultAsync(token => token.Token == request.RefreshToken && token.AppUserId == userId, cancellationToken)
+                        .FirstOrDefaultAsync(token => token.Token == request.RefreshToken && token.AppUserId == userId, CancellationToken.None)
                         .ConfigureAwait(false);
                     if (expiredToken is not null && expiredToken.ExpiresAt <= DateTimeOffset.UtcNow)
                         await iamUnitOfWork.TokenRepository.RevokeRefreshTokenAsync(expiredToken, "Token expired").ConfigureAwait(false);
                     return true;
-                }, cancellationToken: cancellationToken).ConfigureAwait(false);
+                }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
 
                 return AppResponses.Failure<RefreshTokenResponse>("Refresh token has expired");
             }
@@ -114,11 +115,12 @@ internal sealed class RefreshToken(
             if (storedRefreshToken.IsUsed)
             {
                 SecurityLogDefinitions.LogSecurityEvent(logger, "TokenReuseDetected", userId, "Already used refresh token attempted");
+                // Revoking the whole family must finish even when the client disconnects.
                 await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
                 {
-                    await iamUnitOfWork.TokenRepository.RevokeAllUserTokensAsync(userId, "Token reuse detected", cancellationToken: cancellationToken).ConfigureAwait(false);
+                    await iamUnitOfWork.TokenRepository.RevokeAllUserTokensAsync(userId, "Token reuse detected", cancellationToken: CancellationToken.None).ConfigureAwait(false);
                     return true;
-                }, cancellationToken: cancellationToken).ConfigureAwait(false);
+                }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
 
                 return AppResponses.Failure<RefreshTokenResponse>("Refresh token has already been used");
             }

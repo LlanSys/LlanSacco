@@ -63,7 +63,7 @@ public sealed class ContextDependencyTests
     }
 
     [Fact(Skip = "IAM still depends on HR (and CreateAppUser on Membership): AppUser, sign-in and employee access. " +
-        "Module adoption plan decision D3 (#101) removes this; un-skip it there.")]
+        "It works with those modules off; see After this plan in docs/architecture/module-system-adoption-plan.md.")]
     public void Iam_Does_Not_Depend_On_Product_Features()
     {
         var productFeatures = ProductFeatureNamespaces();

@@ -102,6 +102,52 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
         await AssertNamesAreNormalizedAsync(iam);
     }
 
+    /// <summary>From the last release before modules to the newest, through the app's own policy.</summary>
+    [Fact]
+    public async Task Everyone_can_use_after_the_whole_upgrade_exactly_what_they_could_before()
+    {
+        string[] retired = ["payroll.view", "payroll.manage"]; // Nothing asked for them any more.
+        await using var plane = new ControlPlanePostgreSqlDBContext(new DbContextOptionsBuilder<ControlPlanePostgreSqlDBContext>().UseNpgsql(_connection).Options);
+        await MigrateToAsync(plane, "_NumberTenantCustomerReferences");
+        await using var iam = new IamPostgreSqlDBContext(new DbContextOptionsBuilder<IamPostgreSqlDBContext>().UseNpgsql(_connection).Options);
+        await MigrateToAsync(iam, "_SeedBranchPermissions");
+
+        // One role and person for each area of work, someone with two roles and a permission of their own, and an administrator.
+        var areas = (await iam.Database.SqlQuery<string>($"""SELECT "Context" || '|' || "Key" AS "Value" FROM "Permissions" WHERE "Key" NOT LIKE 'control_plane.%'""").ToListAsync())
+            .Select(row => row.Split('|')).GroupBy(row => row[0], row => row[1], StringComparer.Ordinal).ToArray();
+        Assert.True(areas.Length > 5);
+        var before = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var roles = new List<string>();
+        foreach (var area in areas)
+        {
+            roles.Add(await AddOldRoleAsync(iam, $"{area.Key} Clerk", [.. area]));
+            before[await AddOldUserAsync(iam, roles[^1])] = [.. area];
+        }
+
+        var several = await AddOldUserAsync(iam, roles[0], roles[1]);
+        await iam.Database.ExecuteSqlAsync($"""INSERT INTO "UserClaims" ("UserId", "ClaimType", "ClaimValue") VALUES ({several}, 'permission', {areas[2].First()})""");
+        before[several] = [.. areas[0], .. areas[1], areas[2].First()];
+        var administrator = await AddOldUserAsync(iam, await AddOldRoleAsync(iam, SystemAdministrator));
+
+        await plane.Database.MigrateAsync();
+        await iam.Database.MigrateAsync();
+
+        var access = await ModulePolicies.ReadAsync(_connection, Host);
+        foreach (var (user, could) in before)
+        {
+            var can = await UsableAsync(user);
+            Assert.Equal(could.Except(retired, StringComparer.Ordinal).Order(StringComparer.Ordinal), can);
+        }
+
+        Assert.Empty(RequiredPermissions.Except(await UsableAsync(administrator), StringComparer.Ordinal));
+
+        async Task<string[]> UsableAsync(string user)
+        {
+            var own = await iam.UserClaims.Where(claim => claim.UserId == user && claim.ClaimType == "permission").Select(claim => claim.ClaimValue!).ToListAsync();
+            return [.. (await PermissionsOfAsync(iam, user)).Concat(own).Where(access.PermissionAvailable).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        }
+    }
+
     [Fact]
     public async Task The_upgrade_stops_for_a_workspaces_own_tenant_administrator_role_and_continues_once_it_is_renamed()
     {
@@ -252,6 +298,33 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
         iam.Users.Add(new AppUser { Id = id, UserName = id, NormalizedUserName = id.ToUpperInvariant(), TenantId = workspace });
         iam.UserRoles.AddRange(roleIds.Select(roleId => new IdentityUserRole<string> { UserId = id, RoleId = roleId }));
         await iam.SaveChangesAsync();
+        return id;
+    }
+
+    // This database is older than the columns the model knows, so these write the rows themselves.
+    private static async Task<string> AddOldRoleAsync(IamDBContext iam, string name, params string[] permissions)
+    {
+        var id = Guid.CreateVersion7().ToString();
+        await iam.Database.ExecuteSqlAsync($"""
+            INSERT INTO "Roles" ("Id", "Name", "NormalizedName", "TenantId", "IsDeleted", "ConcurrencyStamp")
+            VALUES ({id}, {name}, {new UpperInvariantLookupNormalizer().NormalizeName(name)}, {Host}, false, {id})
+            """);
+        foreach (var permission in permissions)
+        {
+            await iam.Database.ExecuteSqlAsync($"""INSERT INTO "RoleClaims" ("RoleId", "ClaimType", "ClaimValue") VALUES ({id}, 'permission', {permission})""");
+        }
+
+        return id;
+    }
+
+    private static async Task<string> AddOldUserAsync(IamDBContext iam, params string[] roleIds)
+    {
+        var id = await AddUserAsync(iam, Host);
+        foreach (var role in roleIds)
+        {
+            await iam.Database.ExecuteSqlAsync($"""INSERT INTO "UserRoles" ("UserId", "RoleId") VALUES ({id}, {role})""");
+        }
+
         return id;
     }
 

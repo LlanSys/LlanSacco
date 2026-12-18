@@ -136,6 +136,7 @@ public sealed class IamAdminController(ISender sender) : BaseController
 
     [HttpPost("employees/{employeeId:guid}/grant-access")]
     [RequirePermission("users.create")]
+    [RequireModule("hr")]
     public async Task<IActionResult> GrantEmployeeSystemAccess(Guid employeeId, GrantEmployeeSystemAccessRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -144,6 +145,7 @@ public sealed class IamAdminController(ISender sender) : BaseController
         return HandleResponse(await sender.Send(new GrantEmployeeSystemAccessCommand(employeeId, request.Roles, userId)).ConfigureAwait(false));
     }
 
+    // Also works without HR: access can always be taken away.
     [HttpPatch("employees/{employeeId:guid}/revoke-access")]
     [RequirePermission("users.deactivate")]
     public async Task<IActionResult> RevokeEmployeeSystemAccess(Guid employeeId, DeactivateUserRequest request)

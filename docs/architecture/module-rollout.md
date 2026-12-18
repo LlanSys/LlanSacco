@@ -43,6 +43,19 @@ Control Panel → Modules (`ModulesController`) changes a module for **every** w
 
 A release that changes a seeded row writes the release's values over an operator's change to the same columns.
 
+## What stops when a module is off
+
+A module is off when it was removed, has expired, is switched off for everyone or by its flag, or needs a module that is off.
+
+- `ModuleAvailabilityMiddleware` refuses signed-in requests to its `[RequireModule]` actions with 403, and its permissions no
+  longer work anywhere. Provider callbacks have no session and still pass, so a payment already made is recorded.
+- Its menus and pages disappear for everyone, also for administrators.
+- Accounts can be linked to employees only while `hr` is on, and to members only while `membership` is on. Access already
+  given stays, and can always be revoked.
+
+`ModuleSwitchOffTests_PostgreSql` checks this for every module and lists what stops with each. A changed dependency, or a new
+module, must be added there.
+
 ## What the roles receive
 
 `IWorkspaceAdministratorAccess.GrantAvailableAsync` (roles: `WorkspaceRoleGrants`) runs when a workspace is activated, when its administrator is invited,

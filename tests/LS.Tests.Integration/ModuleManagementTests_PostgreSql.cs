@@ -141,6 +141,27 @@ public sealed class ModuleManagementTests_PostgreSql(WorkspaceHost host) : IClas
         Assert.Equal(2, await iam.RoleClaims.CountAsync(claim => claim.RoleId == role.Id));
     }
 
+    [Fact]
+    public async Task An_optional_permission_withdrawn_from_the_template_is_not_granted_when_its_module_arrives()
+    {
+        var workspace = await host.AddWorkspaceAsync("accounting", "membership", "banking");
+        var created = await SendAsync(new CreateRoleTemplateCommand("banking", new CreateRoleTemplateRequest(
+            "Mobile Cashier", "", ["members.view"], ["repayments.create", "applications.view"])));
+        Assert.True(created.IsSuccess, created.Message);
+        await GrantAsync(workspace);
+
+        var withdrawn = Request(created.Data!) with { OptionalPermissionKeys = ["applications.view"] };
+        Assert.True((await SendAsync(new SaveCatalogueEntryCommand("banking", created.Data!.Id, withdrawn))).IsSuccess);
+        Assert.True((await AssignAsync(workspace, "loans", null)).IsSuccess);
+        await GrantAsync(workspace);
+
+        await using var scope = host.Scope(workspace);
+        var iam = scope.ServiceProvider.GetRequiredService<IamDBContext>();
+        var role = await iam.Roles.SingleAsync(item => item.Name == "Mobile Cashier");
+        Assert.Equal(["applications.view", "members.view"],
+            await iam.RoleClaims.Where(claim => claim.RoleId == role.Id).Select(claim => claim.ClaimValue).OrderBy(key => key).ToListAsync());
+    }
+
     [Theory]
     [InlineData("Tenant Administrator", "members.view", null, "built-in role")]
     [InlineData("Member", "members.view", null, "built-in role")]

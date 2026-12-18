@@ -926,7 +926,7 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             }
         });
 
-        services.AddSingleton<LS.Application.Features.ControlPlane.Modules.IEffectiveModulePolicy>(new TestFixtures.FixedModulePolicy(["core", "iam"]));
+        services.AddSingleton<LS.Application.Features.ControlPlane.Modules.IEffectiveModulePolicy>(new TestFixtures.FixedModulePolicy(["core", "iam", "membership"]));
         services.AddScoped<LS.Infrastructure.Features.IAM.Authorization.IamDelegation>();
 
         if (mode == "role-rejection")

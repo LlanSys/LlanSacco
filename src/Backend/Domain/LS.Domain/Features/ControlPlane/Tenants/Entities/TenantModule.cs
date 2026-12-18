@@ -25,4 +25,7 @@ public class TenantModule : IAuditable
     [SuppressMessage("Performance", "CA1819:Properties should not return arrays", 
         Justification = "Required by Entity Framework Core for optimistic concurrency control")]
     public byte[] RowVersion { get; set; } = [];
+
+    /// <summary>True while the workspace may use the module: assigned, and not past its end date.</summary>
+    public bool IsAvailable(DateTimeOffset now) => IsActive && (ExpiresAt is null || ExpiresAt > now);
 }

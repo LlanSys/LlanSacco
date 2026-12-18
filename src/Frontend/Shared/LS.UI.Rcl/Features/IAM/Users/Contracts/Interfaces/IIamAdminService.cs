@@ -1,3 +1,4 @@
+using LS.SharedKernel.Features.ControlPlane.Modules.Dtos;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Menus.Dtos;
 using LS.SharedKernel.Features.IAM.Permissions.Dtos;
@@ -29,6 +30,10 @@ public interface IIamAdminService
     Task<AppResponse<bool>> RevokeEmployeeSystemAccessAsync(Guid employeeId, DeactivateUserRequest request);
 
     Task<AppResponse<IReadOnlyList<AdminRoleListResponse>>> GetRolesAsync();
+
+    Task<AppResponse<IReadOnlyList<RoleTemplateResponse>>> GetRoleTemplatesAsync();
+
+    Task<AppResponse<AdminRoleListResponse>> ApplyRoleTemplateAsync(ApplyRoleTemplateRequest request);
 
     Task<AppResponse<AdminRoleListResponse>> CreateRoleAsync(CreateRoleRequest request);
 

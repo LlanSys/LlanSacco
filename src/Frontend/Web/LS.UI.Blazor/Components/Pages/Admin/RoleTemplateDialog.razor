@@ -1,0 +1,152 @@
+@inject IIamAdminService IamAdminService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        @if (_isLoading)
+        {
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true" />
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                <MudText Typo="Typo.body2">A template gives a role the permissions its job needs. Applying it only adds permissions.</MudText>
+                <MudSelect T="string"
+                           Value="_key"
+                           ValueChanged="SelectTemplate"
+                           Label="Role template"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           ToStringFunc="@(key => _templates.FirstOrDefault(template => template.Key == key)?.Title ?? string.Empty)">
+                    @foreach (var template in _templates)
+                    {
+                        <MudSelectItem T="string" Value="@template.Key">@template.Title@(RolesToReview(template).Any() ? " (new permissions)" : string.Empty)</MudSelectItem>
+                    }
+                </MudSelect>
+
+                @if (Selected is { } selected)
+                {
+                    <MudTextField @bind-Value="_name"
+                                  Immediate="true"
+                                  MaxLength="120"
+                                  Label="Role name"
+                                  HelperText="@(LinkedRole is null ? "A new role with this name will be created." : "This role already uses the template.")"
+                                  HelperTextOnFocus="false"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+
+                    @if (LinkedRole is { } role)
+                    {
+                        @if (role.MissingPermissions.Count == 0)
+                        {
+                            <MudAlert Dense="true"
+                                      Severity="Severity.Success">@role.RoleName has every permission in this template.</MudAlert>
+                        }
+                        else
+                        {
+                            @Permissions($"{role.RoleName} gains", role.MissingPermissions)
+                        }
+                    }
+                    else
+                    {
+                        @Permissions("Permissions", selected.Permissions)
+                    }
+
+                    @if (selected.LaterPermissions.Count > 0)
+                    {
+                        @Permissions("Added later, when their module is enabled", selected.LaterPermissions)
+                    }
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   OnClick="ApplyAsync"
+                   Disabled="@(_isLoading || _isSaving || Selected is null || string.IsNullOrWhiteSpace(_name))"
+                   StartIcon="@Icons.Material.Filled.Check">@(_isSaving ? "Applying..." : "Apply Template")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private IReadOnlyList<RoleTemplateResponse> _templates = [];
+    private string _key = string.Empty;
+    private string _name = string.Empty;
+    private bool _isLoading = true;
+    private bool _isSaving;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The template to show first.</summary>
+    [Parameter]
+    public string? TemplateKey { get; set; }
+
+    private RoleTemplateResponse? Selected => _templates.FirstOrDefault(template => template.Key == _key);
+
+    private RoleTemplateUseResponse? LinkedRole => Selected?.Roles.FirstOrDefault(role =>
+        string.Equals(role.RoleName, _name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Roles the template was never applied to, or whose template has changed since.</summary>
+    internal static IEnumerable<RoleTemplateUseResponse> RolesToReview(RoleTemplateResponse template)
+        => template.Roles.Where(role => role.AppliedVersion < template.Version && role.MissingPermissions.Count > 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var response = await IamAdminService.GetRoleTemplatesAsync();
+        _isLoading = false;
+
+        if (!response.IsSuccess || response.Data is null)
+        {
+            Snackbar.Add(response.Message ?? "We could not load the role templates.", Severity.Error);
+            return;
+        }
+
+        _templates = response.Data;
+
+        if (TemplateKey is not null)
+        {
+            SelectTemplate(TemplateKey);
+        }
+    }
+
+    private void SelectTemplate(string key)
+    {
+        _key = key;
+        _name = Selected is { } template
+            ? (RolesToReview(template).FirstOrDefault() ?? template.Roles.FirstOrDefault())?.RoleName ?? template.Title
+            : string.Empty;
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (_isSaving || Selected is not { } selected) return;
+
+        _isSaving = true;
+        var response = await IamAdminService.ApplyRoleTemplateAsync(new ApplyRoleTemplateRequest(selected.Key, _name.Trim(), selected.Version));
+        _isSaving = false;
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Message ?? "The role template could not be applied.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add("Role template applied.", Severity.Success);
+        MudDialog.Close(DialogResult.Ok(response.Data));
+    }
+
+    private static RenderFragment Permissions(string heading, IReadOnlyList<string> permissions) =>
+        @<div>
+            <MudText Typo="Typo.subtitle2">@heading</MudText>
+            <ul class="ml-6" style="max-height: 14rem; overflow-y: auto;">
+                @foreach (var permission in permissions)
+                {
+                    <li><MudText Typo="Typo.body2">@permission</MudText></li>
+                }
+            </ul>
+        </div>;
+}

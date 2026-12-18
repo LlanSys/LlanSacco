@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using LS.Application.Features.ControlPlane.Tenants.Commands;
+using LS.Application.Features.ControlPlane.Tenants.Contracts;
 using LS.Application.Features.Shared.Notifications.Contracts.Interfaces;
 using LS.Domain.Features.ControlPlane.Contracts;
 using LS.Domain.Features.ControlPlane.Tenants.Contracts.Repositories;
@@ -170,6 +171,7 @@ public sealed class InviteTenantAdministratorTests : IAsyncDisposable
         var handler = new InviteTenantAdministratorCommandHandler(
             scope.ServiceProvider.GetRequiredService<IControlPlaneUnitOfWork>(),
             scope.ServiceProvider.GetRequiredService<TenantRoleProvisioner>(),
+            Substitute.For<IWorkspaceAdministratorAccess>(),
             _provider.GetRequiredService<IServiceScopeFactory>(),
             scope.ServiceProvider.GetRequiredService<ICurrentActorProvider>());
 

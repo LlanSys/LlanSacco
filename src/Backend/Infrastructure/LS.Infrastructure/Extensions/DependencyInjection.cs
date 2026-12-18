@@ -194,6 +194,10 @@ public static class DependencyInjection
         services.AddScoped<BackgroundExecutionContext>();
         services.AddScoped<LS.Application.Features.ControlPlane.Staff.Contracts.IPlatformStaffService, LS.Infrastructure.Features.ControlPlane.Staff.PlatformStaffService>();
         services.AddScoped<LS.Infrastructure.Features.IAM.Provisioning.TenantRoleProvisioner>();
+        services.AddScoped<LS.Infrastructure.Features.IAM.Provisioning.WorkspaceRoleGrants>();
+        services.AddScoped<LS.Application.Features.IAM.Permissions.Contracts.IRoleTemplates, LS.Infrastructure.Features.IAM.RoleTemplates.RoleTemplates>();
+        services.AddScoped<LS.Application.Features.ControlPlane.Tenants.Contracts.IWorkspaceAdministratorAccess, LS.Infrastructure.Features.ControlPlane.Provisioning.WorkspaceAdministratorAccess>();
+        services.AddHostedService<LS.Infrastructure.Features.ControlPlane.Provisioning.WorkspaceAdministratorAccessWorker>();
         services.AddScoped<LS.Domain.Features.IAM.Permissions.Contracts.IWorkspacePermissionDirectory, LS.Infrastructure.Features.IAM.Authorization.WorkspacePermissionDirectory>();
         services.AddScoped<LS.Domain.Features.ControlPlane.Tenants.Contracts.ITenantAccountLimits, LS.Infrastructure.Features.ControlPlane.Tenants.Services.TenantAccountLimits>();
         services.AddScoped<IBackgroundRequestSender, BackgroundRequestSender>();

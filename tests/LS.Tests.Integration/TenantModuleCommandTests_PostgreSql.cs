@@ -1,4 +1,5 @@
 using LS.Application.Features.ControlPlane.Tenants.Commands;
+using LS.Application.Features.ControlPlane.Tenants.Contracts;
 using LS.Domain.Features.ControlPlane.Auditing.Contracts.Repositories;
 using LS.Domain.Features.ControlPlane.Tenants.Contracts.Repositories;
 using LS.Domain.Features.ControlPlane.Tenants.Entities;
@@ -71,7 +72,8 @@ public sealed class TenantModuleCommandTests_PostgreSql(PostgreSqlDbFixture fixt
     {
         await using var plane = CreateControlPlane();
         await using var unit = CreateUnit(plane);
-        var response = await new AddTenantModuleCommandHandler(unit, NullLogger<AddTenantModuleCommandHandler>.Instance, Actor())
+        var response = await new AddTenantModuleCommandHandler(unit, NullLogger<AddTenantModuleCommandHandler>.Instance, Actor(),
+                Substitute.For<IWorkspaceAdministratorAccess>(), TimeProvider.System)
             .Handle(new AddTenantModuleCommand(workspace, new AddTenantModuleRequest { ModuleKey = module, ExpiresAt = expires }), CancellationToken.None);
         return response.IsSuccess;
     }
@@ -80,7 +82,7 @@ public sealed class TenantModuleCommandTests_PostgreSql(PostgreSqlDbFixture fixt
     {
         await using var plane = CreateControlPlane();
         await using var unit = CreateUnit(plane);
-        var response = await new RemoveTenantModuleCommandHandler(unit, NullLogger<RemoveTenantModuleCommandHandler>.Instance, Actor())
+        var response = await new RemoveTenantModuleCommandHandler(unit, NullLogger<RemoveTenantModuleCommandHandler>.Instance, Actor(), TimeProvider.System)
             .Handle(new RemoveTenantModuleCommand(workspace, new RemoveTenantModuleRequest { ModuleKey = module }), CancellationToken.None);
         return response.IsSuccess;
     }

@@ -23,6 +23,13 @@
                 <div class="d-flex align-center gap-3">
                     @if (_activeTab == 0 && AuthSession.HasPermission("roles.create"))
                     {
+                        @if (AuthSession.HasPermission("roles.manage_permissions"))
+                        {
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Filled.FactCheck"
+                                       OnClick="OpenRoleTemplateDialogAsync">Role templates</MudButton>
+                        }
                         <MudButton Variant="Variant.Filled"
                                    Color="Color.Primary"
                                    StartIcon="@Icons.Material.Filled.AddModerator"
@@ -98,6 +105,9 @@
 
     private Task OpenRoleCreateDialogAsync() =>
         _rolesTab?.OpenCreateDialogAsync() ?? Task.CompletedTask;
+
+    private Task OpenRoleTemplateDialogAsync() =>
+        _rolesTab?.OpenTemplateDialogAsync(null) ?? Task.CompletedTask;
 
     private Task OpenPermissionCreateDialogAsync() =>
         _permissionsTab?.OpenCreateDialogAsync() ?? Task.CompletedTask;

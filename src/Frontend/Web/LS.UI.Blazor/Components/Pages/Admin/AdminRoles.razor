@@ -26,6 +26,16 @@
             <MudAlert Severity="Severity.Error" Dense="true" Class="my-2">@_message</MudAlert>
         }
 
+        @if (_templatesToReview.Count > 0)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="my-2">
+                <div class="d-flex align-center flex-wrap gap-2">
+                    <span>@ReviewMessage</span>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => OpenTemplateDialogAsync(_templatesToReview[0].Key))">Review</MudButton>
+                </div>
+            </MudAlert>
+        }
+
         <div class="bt-table-scroll">
             <MudTable @ref="_table" Items="FilteredRoles" Dense="true" Hover="true" Elevation="0" FixedHeader="true" RowsPerPage="50" Height="calc(100vh - 24rem)" Style="min-width: 760px;" Breakpoint="Breakpoint.None">
                 <HeaderContent>
@@ -77,7 +87,35 @@
     private string? _searchText;
     private MudTable<AdminRoleListResponse>? _table;
 
+    private IReadOnlyList<RoleTemplateResponse> _templatesToReview = [];
+
     public Task OpenCreateDialogAsync() => OpenRoleDialogAsync(null);
+
+    /// <summary>Opens the role templates, starting from <paramref name="templateKey"/> when given.</summary>
+    public async Task OpenTemplateDialogAsync(string? templateKey)
+    {
+        var dialog = await DialogService.ShowAsync<RoleTemplateDialog>(
+            "Role Templates",
+            new DialogParameters { { nameof(RoleTemplateDialog.TemplateKey), templateKey } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadRolesAsync();
+        }
+    }
+
+    private string ReviewMessage
+    {
+        get
+        {
+            var names = _templatesToReview.SelectMany(RoleTemplateDialog.RolesToReview).Select(role => role.RoleName).ToArray();
+            var shown = string.Join(", ", names.Take(3));
+            var rest = names.Length > 3 ? $" and {names.Length - 3} more" : string.Empty;
+            return $"New permissions are available for {shown}{rest}. Nothing changes until you apply them.";
+        }
+    }
 
 
     private IReadOnlyList<AdminRoleListResponse> FilteredRoles =>
@@ -126,8 +164,21 @@
 
         _roles.Clear();
         _roles.AddRange(response.Data);
+        await LoadTemplatesToReviewAsync();
         _isLoading = false;
         StateHasChanged();
+    }
+
+    private async Task LoadTemplatesToReviewAsync()
+    {
+        // Only someone who can apply a template is asked to review one.
+        if (!AuthSession.HasPermission("roles.create") || !AuthSession.HasPermission("roles.manage_permissions"))
+        {
+            return;
+        }
+
+        var response = await IamAdminService.GetRoleTemplatesAsync();
+        _templatesToReview = [.. (response.Data ?? []).Where(template => RoleTemplateDialog.RolesToReview(template).Any())];
     }
 
     private async Task OpenRoleDialogAsync(AdminRoleListResponse? role)

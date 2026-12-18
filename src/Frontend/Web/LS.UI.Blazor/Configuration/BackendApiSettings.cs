@@ -133,6 +133,10 @@ internal sealed class IamAdminEndpointSettings
 
     public string Roles { get; init; } = "api/v{version}/iam/admin/roles";
 
+    public string RoleTemplates { get; init; } = "api/v{version}/iam/admin/role-templates";
+
+    public string RoleTemplateApply { get; init; } = "api/v{version}/iam/admin/roles/apply-template";
+
     public string RoleUpdate { get; init; } = "api/v{version}/iam/admin/roles/{roleId}";
 
     public string RoleDelete { get; init; } = "api/v{version}/iam/admin/roles/{roleId}";

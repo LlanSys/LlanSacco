@@ -93,6 +93,18 @@ internal sealed class UpdateRolePermissions(
                 return AppResponses.Failure<RolePermissionsResponse>(AppError.Forbidden(DelegationMessages.Permissions));
             }
 
+            // A permission given by hand no longer waits for its module, so removing it later keeps it removed.
+            if (role.PendingOptionalPermissionKeys.Intersect(requestedKeys, StringComparer.OrdinalIgnoreCase).Any())
+            {
+                role.PendingOptionalPermissionKeys = [.. role.PendingOptionalPermissionKeys.Except(requestedKeys, StringComparer.OrdinalIgnoreCase)];
+                var updateResult = await roleManager.UpdateAsync(role).ConfigureAwait(false);
+
+                if (!updateResult.Succeeded)
+                {
+                    return AppResponses.Failure<RolePermissionsResponse>(string.Join(", ", updateResult.Errors.Select(static error => error.Description)));
+                }
+            }
+
             foreach (var claim in existingClaims.Where(claim => !requestedKeys.Contains(claim.Value, StringComparer.OrdinalIgnoreCase)))
             {
                 var removeResult = await roleManager.RemoveClaimAsync(role, claim).ConfigureAwait(false);

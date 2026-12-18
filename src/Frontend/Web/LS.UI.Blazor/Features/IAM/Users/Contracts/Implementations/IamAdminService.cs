@@ -1,3 +1,4 @@
+using LS.SharedKernel.Features.ControlPlane.Modules.Dtos;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.IAM.Menus.Dtos;
 using LS.SharedKernel.Features.IAM.Permissions.Dtos;
@@ -122,6 +123,17 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
 
     public Task<AppResponse<IReadOnlyList<AdminRoleListResponse>>> GetRolesAsync()
         => GetAsync<AdminRoleListResponse>(_apiSettings.Endpoints.Iam.Admin.Roles);
+
+    public Task<AppResponse<IReadOnlyList<RoleTemplateResponse>>> GetRoleTemplatesAsync()
+        => GetAsync<RoleTemplateResponse>(_apiSettings.Endpoints.Iam.Admin.RoleTemplates);
+
+    public Task<AppResponse<AdminRoleListResponse>> ApplyRoleTemplateAsync(ApplyRoleTemplateRequest request)
+        => apiClient.SendAsync<AdminRoleListResponse>(
+            HttpMethod.Post,
+            EndpointFormatter.Format(_apiSettings.Endpoints.Iam.Admin.RoleTemplateApply, _apiSettings.Version),
+            request,
+            unavailableMessage: "The IAM administration service is unavailable. Please try again.",
+            timeoutMessage: "The IAM administration service timed out. Please try again.");
 
     public Task<AppResponse<AdminRoleListResponse>> CreateRoleAsync(CreateRoleRequest request)
         => apiClient.SendAsync<AdminRoleListResponse>(

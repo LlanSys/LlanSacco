@@ -31,17 +31,35 @@ internal sealed partial class WorkspaceAdministratorAccess(
             : new ModuleAccessPreviewResponse(false, []);
     }
 
+    public async Task<IReadOnlyList<RoleTemplateReviewResponse>> ListTemplateReviewsAsync(CancellationToken cancellationToken)
+    {
+        var reviews = new List<RoleTemplateReviewResponse>();
+
+        foreach (var (tenantId, displayName) in await ListOwnedAsync(cancellationToken).ConfigureAwait(false))
+        {
+            try
+            {
+                var waiting = await roles.ListRolesToReviewAsync(tenantId, cancellationToken).ConfigureAwait(false);
+
+                if (waiting.Count > 0)
+                {
+                    reviews.Add(new RoleTemplateReviewResponse(tenantId, displayName, waiting));
+                }
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // One unreachable workspace must not hide the others, nor look as if it had nothing to apply.
+                LogReviewFailed(logger, tenantId, exception.GetType().Name);
+                reviews.Add(new RoleTemplateReviewResponse(tenantId, displayName, [], IsChecked: false));
+            }
+        }
+
+        return reviews;
+    }
+
     public async Task ReconcileAsync(CancellationToken cancellationToken)
     {
-        var hostStamp = hostSettings.Value.DeploymentStampId;
-        var tenantIds = await plane.TenantRepository.ListAsync(
-            query => query
-                .Where(tenant => tenant.Status == TenantStatus.Active && (!hostStamp.HasValue || tenant.DeploymentStampId == hostStamp))
-                .OrderBy(tenant => tenant.Id)
-                .Select(tenant => tenant.Id),
-            cancellationToken).ConfigureAwait(false);
-
-        foreach (var tenantId in tenantIds)
+        foreach (var (tenantId, _) in await ListOwnedAsync(cancellationToken).ConfigureAwait(false))
         {
             try
             {
@@ -55,6 +73,20 @@ internal sealed partial class WorkspaceAdministratorAccess(
         }
     }
 
+    private async Task<IReadOnlyList<(Guid Id, string DisplayName)>> ListOwnedAsync(CancellationToken cancellationToken)
+    {
+        var hostStamp = hostSettings.Value.DeploymentStampId;
+        var tenants = await plane.TenantRepository.ListAsync(
+            query => query
+                .Where(tenant => tenant.Status == TenantStatus.Active && (!hostStamp.HasValue || tenant.DeploymentStampId == hostStamp))
+                .OrderBy(tenant => tenant.DisplayName)
+                .ThenBy(tenant => tenant.Id)
+                .Select(tenant => new { tenant.Id, tenant.DisplayName }),
+            cancellationToken).ConfigureAwait(false);
+
+        return [.. tenants.Select(tenant => (tenant.Id, tenant.DisplayName))];
+    }
+
     private Task<bool> IsOwnedAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         var hostStamp = hostSettings.Value.DeploymentStampId;
@@ -66,4 +98,7 @@ internal sealed partial class WorkspaceAdministratorAccess(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Workspace {TenantId} roles could not be reconciled ({FailureType}).")]
     private static partial void LogGrantFailed(ILogger logger, Guid tenantId, string failureType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Workspace {TenantId} roles could not be read ({FailureType}).")]
+    private static partial void LogReviewFailed(ILogger logger, Guid tenantId, string failureType);
 }

@@ -17,6 +17,9 @@ public interface IWorkspaceAdministratorAccess
     /// <summary>The roles that could do more if the module were enabled now. Changes nothing.</summary>
     Task<ModuleAccessPreviewResponse> PreviewAsync(Guid tenantId, string moduleKey, CancellationToken cancellationToken);
 
+    /// <summary>The active workspaces of this host with roles whose template was not applied, or has changed since.</summary>
+    Task<IReadOnlyList<RoleTemplateReviewResponse>> ListTemplateReviewsAsync(CancellationToken cancellationToken);
+
     /// <summary>Repeats the grant for every active workspace this host owns.</summary>
     Task ReconcileAsync(CancellationToken cancellationToken);
 }

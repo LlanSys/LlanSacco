@@ -110,7 +110,7 @@
     {
         get
         {
-            var names = _templatesToReview.SelectMany(RoleTemplateDialog.RolesToReview).Select(role => role.RoleName).ToArray();
+            var names = _templatesToReview.SelectMany(template => template.RolesToReview()).Select(role => role.RoleName).ToArray();
             var shown = string.Join(", ", names.Take(3));
             var rest = names.Length > 3 ? $" and {names.Length - 3} more" : string.Empty;
             return $"New permissions are available for {shown}{rest}. Nothing changes until you apply them.";
@@ -178,7 +178,7 @@
         }
 
         var response = await IamAdminService.GetRoleTemplatesAsync();
-        _templatesToReview = [.. (response.Data ?? []).Where(template => RoleTemplateDialog.RolesToReview(template).Any())];
+        _templatesToReview = [.. (response.Data ?? []).Where(template => template.RolesToReview().Any())];
     }
 
     private async Task OpenRoleDialogAsync(AdminRoleListResponse? role)

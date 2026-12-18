@@ -403,6 +403,9 @@ public sealed class ModuleRolloutTests_PostgreSql(WorkspaceHost host) : IClassFi
         public Task<ModuleAccessPreviewResponse> PreviewAsync(Guid tenantId, string moduleKey, CancellationToken cancellationToken)
             => throw new InvalidOperationException("Simulated IAM failure.");
 
+        public Task<IReadOnlyList<RoleTemplateReviewResponse>> ListTemplateReviewsAsync(CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Simulated IAM failure.");
+
         public Task ReconcileAsync(CancellationToken cancellationToken) => throw new InvalidOperationException("Simulated IAM failure.");
     }
 }

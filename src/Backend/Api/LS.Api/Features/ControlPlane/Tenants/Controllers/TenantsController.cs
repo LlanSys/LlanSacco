@@ -81,6 +81,16 @@ public sealed class TenantsController(ISender sender) : BaseController
     public async Task<IActionResult> ApproveKYC(Guid id)
         => HandleResponse(await sender.Send(new ApproveTenantKYCCommand(id)).ConfigureAwait(false));
 
+    [HttpGet("{id:guid}/modules")]
+    [RequirePermission(PlatformPermissions.ManageTenantModules)]
+    public async Task<IActionResult> Modules(Guid id, CancellationToken cancellationToken)
+        => HandleResponse(await sender.Send(new GetTenantModulesQuery(id), cancellationToken).ConfigureAwait(false));
+
+    [HttpGet("role-template-reviews")]
+    [RequirePermission(PlatformPermissions.ViewModules)]
+    public async Task<IActionResult> RoleTemplateReviews(CancellationToken cancellationToken)
+        => HandleResponse(await sender.Send(new GetRoleTemplateReviewsQuery(), cancellationToken).ConfigureAwait(false));
+
     [HttpPost("{id:guid}/modules")]
     [RequirePermission(PlatformPermissions.ManageTenantModules)]
     public async Task<IActionResult> AddModule(Guid id, AddTenantModuleRequest request)

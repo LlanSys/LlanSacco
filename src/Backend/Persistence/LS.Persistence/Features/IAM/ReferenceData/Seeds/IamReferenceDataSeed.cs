@@ -83,6 +83,8 @@ internal static class IamReferenceDataSeed
         CreateAction("01a24b10-3c51-7d2e-9a40-6f2b8c1d0a05", "release_sign_in_binding", "Release Sign-In Binding", "Release a workspace's sign-in directory binding to settle a dispute."),
         CreateAction("01a20ff5-7ec4-7894-b42a-86a02c70229e", "manage_tenant_lifecycle", "Manage Tenant Lifecycle", "Activate, suspend and complete provisioning of tenants."),
         CreateAction("01a20ff5-7ec4-79dd-858f-e4f1b4bb973b", "manage_tenant_modules", "Manage Tenant Modules", "Enable or disable tenant modules."),
+        CreateAction("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a03", "view_modules", "View Modules", "View the platform's modules and their catalogue."),
+        CreateAction("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a04", "manage_modules", "Manage Modules", "Change modules, their catalogue, role templates and flags for every workspace."),
         CreateAction("01a20ff5-7ec4-7709-8eed-3bcafe603de4", "migrate_tenants", "Migrate Tenants", "Move tenants between deployment stamps."),
         CreateAction("01a20ff5-7ec4-77af-910b-1b80bc330cfe", "approve_kyc", "Approve Kyc", "Approve tenant KYC."),
         CreateAction("01a20ff5-7ec4-7a6b-941d-dbcdc2b3bada", "view_stamps", "View Stamps", "View deployment stamps."),
@@ -135,6 +137,7 @@ internal static class IamReferenceDataSeed
         CreateRoute("018fd81d-2c94-7ad0-a4a3-f1edb9d10616", "control-panel", "Control Panel", "/control-panel", "Sidebar"),
         CreateRoute("018fd81d-2c94-7ad0-a4a3-f1edb9d10617", "control-panel-tenants", "Tenants", "/control-panel/tenants", "ControlPanel"),
         CreateRoute("018fd81d-2c94-7ad0-a4a3-f1edb9d10618", "control-panel-stamps", "Stamps", "/control-panel/stamps", "ControlPanel"),
+        CreateRoute("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a05", "control-panel-modules", "Modules", "/control-panel/modules", "ControlPanel"),
         CreateRoute("018fd81d-2c94-7ad0-a4a3-f1edb9d10619", "admin-org-settings", "Org Settings", "/admin/org-settings", "AdminCenter"),
         CreateRoute("018fd81d-2c94-7ad0-a4a3-f1edb9d10620", "admin-iam", "Identity & Access", "/admin/iam", "AdminCenter")
     ];

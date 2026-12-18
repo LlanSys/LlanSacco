@@ -64,7 +64,8 @@ internal static class MenuItemSeed
 
         Create(ControlPanelId, null, null, "control-panel", "Control Panel", "Platform management.", "/control-panel", "Dns", "Sidebar", "control_plane.view_tenants", null, 110),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c30101", ControlPanelId, null, "control-panel-tenants", "Tenants", "Manage SaaS tenants.", "/control-panel/tenants", "Business", "ControlPanel", "control_plane.view_tenants", null, 10),
-        Create("018fd81d-2c94-7ad0-a4a3-f1edb9c30102", ControlPanelId, null, "control-panel-stamps", "Stamps", "Deployment stamps.", "/control-panel/stamps", "Dns", "ControlPanel", "control_plane.view_stamps", null, 20)
+        Create("018fd81d-2c94-7ad0-a4a3-f1edb9c30102", ControlPanelId, null, "control-panel-stamps", "Stamps", "Deployment stamps.", "/control-panel/stamps", "Dns", "ControlPanel", "control_plane.view_stamps", null, 20),
+        Create("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a06", ControlPanelId, null, "control-panel-modules", "Modules", "Modules, role templates and feature flags.", "/control-panel/modules", "Apps", "ControlPanel", "control_plane.view_modules", null, 30)
     ];
 
     private static MenuItem Create(string id, Guid? parentId, Guid? departmentId, string key, string title, string description, string url, string icon, string placement, string? requiredPermissionKey, string? requiredModule, int displayOrder)

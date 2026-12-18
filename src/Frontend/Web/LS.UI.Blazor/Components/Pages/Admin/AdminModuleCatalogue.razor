@@ -1,0 +1,285 @@
+@page "/control-panel/modules/{ModuleKey}"
+@layout ControlPlaneLayout
+@rendermode InteractiveServer
+@using LS.SharedKernel.Features.ControlPlane
+@attribute [Authorize(Policy = PlatformPermissions.ViewModules)]
+@inject IAuthSession AuthSession
+@inject IModuleService ModuleService
+@inject ITenantService TenantService
+@inject IDialogService DialogService
+@inject SweetAlertService Swal
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_module?.Name ?? "Module") | LlanSacco</PageTitle>
+
+<section class="dashboard-page">
+    <div class="mb-4">
+        <MudButton Href="/control-panel/modules"
+                   Variant="Variant.Text"
+                   Color="Color.Primary"
+                   Class="px-0"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">Back To Modules</MudButton>
+    </div>
+
+    <MudPaper Class="poc-panel"
+              Elevation="0">
+        <div class="panel-heading">
+            <h2 style="color: var(--bt-moss); font-weight: 700;">@(_module?.Name ?? "Module")</h2>
+            @if (CanChange && _tab == 2)
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="_isLoading"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="@(() => OpenEntryAsync(null))">Add Role Template</MudButton>
+            }
+            else if (CanChange && _tab == 3)
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="_isLoading"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="@(() => OpenFlagAsync(null))">Add Flag</MudButton>
+            }
+        </div>
+
+        @if (_module is { } module)
+        {
+            <MudText Typo="Typo.body2">@module.Description</MudText>
+            <MudText Typo="Typo.body2"
+                     Class="mb-3">Needs: @Names(module.Dependencies). Needed by: @Names(module.Dependents).</MudText>
+        }
+
+        <MudTabs @bind-ActivePanelIndex="_tab"
+                 Rounded="true"
+                 Elevation="0"
+                 Class="bt-catalog-tabs">
+            <MudTabPanel Text="Pages" />
+            <MudTabPanel Text="Permissions" />
+            <MudTabPanel Text="Role Templates" />
+            <MudTabPanel Text="Flags" />
+        </MudTabs>
+
+        @if (_isLoading)
+        {
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true"
+                               Class="my-2" />
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <MudAlert Severity="Severity.Error"
+                      Dense="true"
+                      Class="my-2">@_message</MudAlert>
+        }
+
+        @if (_tab == 3)
+        {
+            <div class="bt-table-scroll">
+                <MudTable T="ModuleFlagResponse"
+                          Items="_flags"
+                          Dense="true"
+                          Hover="true"
+                          Elevation="0"
+                          FixedHeader="true"
+                          RowsPerPage="1000"
+                          Height="calc(100vh - 27rem)"
+                          Style="min-width: 700px;"
+                          Breakpoint="Breakpoint.None">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh Style="width: 14rem;">Key</MudTh>
+                        <MudTh Style="width: 16rem;">Applies to</MudTh>
+                        <MudTh Style="width: 8rem;">Status</MudTh>
+                        <MudTh Style="width: 8rem;">Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Name">@context.Name</MudTd>
+                        <MudTd DataLabel="Key">@context.Key</MudTd>
+                        <MudTd DataLabel="Applies to">@(context.TenantId == Guid.Empty ? "Every workspace" : context.WorkspaceName ?? "Removed workspace")</MudTd>
+                        <MudTd DataLabel="Status">@(context.IsEnabled ? "On" : "Off")</MudTd>
+                        <MudTd DataLabel="Actions">
+                            <TableRowActions CanView="false"
+                                             CanEdit="CanChange"
+                                             OnEdit="@(() => OpenFlagAsync(context))"
+                                             CanDelete="@(CanChange && context.TenantId != Guid.Empty)"
+                                             OnDelete="@(() => UseDefaultAsync(context))" />
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudAlert Severity="Severity.Info"
+                                  Dense="true">This module has no flags.</MudAlert>
+                    </NoRecordsContent>
+                </MudTable>
+            </div>
+        }
+        else
+        {
+            <MudTextField @bind-Value="_search"
+                          Immediate="true"
+                          Clearable="true"
+                          Label="Search"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Class="my-3" />
+            <div class="bt-table-scroll">
+                <MudTable T="CatalogueEntryResponse"
+                          Items="Entries"
+                          Dense="true"
+                          Hover="true"
+                          Elevation="0"
+                          FixedHeader="true"
+                          RowsPerPage="1000"
+                          Height="calc(100vh - 27rem)"
+                          Style="min-width: 760px;"
+                          Breakpoint="Breakpoint.None">
+                    <HeaderContent>
+                        <MudTh Style="width: 18rem;">Name</MudTh>
+                        <MudTh>@DetailsHeading</MudTh>
+                        <MudTh Style="width: 11rem;">Status</MudTh>
+                        <MudTh Style="width: 8rem;">Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Name">@context.Title</MudTd>
+                        <MudTd DataLabel="@DetailsHeading">@Details(context)</MudTd>
+                        <MudTd DataLabel="Status">@Status(context)</MudTd>
+                        <MudTd DataLabel="Actions">
+                            <TableRowActions CanView="false"
+                                             CanEdit="@(CanChange && context.Key != RoleAccessRules.TenantAdministratorTemplateKey)"
+                                             OnEdit="@(() => OpenEntryAsync(context))"
+                                             CanDelete="false" />
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudAlert Severity="Severity.Info"
+                                  Dense="true">No records found.</MudAlert>
+                    </NoRecordsContent>
+                </MudTable>
+            </div>
+        }
+    </MudPaper>
+</section>
+
+@code {
+    private IReadOnlyList<ModuleResponse> _modules = [];
+    private IReadOnlyList<CatalogueEntryResponse> _entries = [];
+    private IReadOnlyList<CatalogueEntryResponse> _permissions = [];
+    private IReadOnlyList<ModuleFlagResponse> _flags = [];
+    private IReadOnlyList<TenantResponse> _workspaces = [];
+    private ModuleResponse? _module;
+    private bool _isLoading = true;
+    private string? _message;
+    private string? _search;
+    private int _tab;
+
+    [Parameter]
+    public string ModuleKey { get; set; } = string.Empty;
+
+    private bool CanChange => _module is { IsRetired: false } && AuthSession.HasPermission(PlatformPermissions.ManageModules);
+
+    private IReadOnlyList<ModuleFlagResponse> PlatformFlags => [.. _flags.Where(flag => flag.TenantId == Guid.Empty)];
+
+    private string DetailsHeading => _tab switch { 0 => "Page", 2 => "Permissions", _ => "Description" };
+
+    private IEnumerable<CatalogueEntryResponse> Entries => _entries
+        .Where(entry => entry.Kind == (_tab switch { 0 => "Page", 1 => "Permission", _ => "RoleTemplate" }))
+        .Where(entry => string.IsNullOrWhiteSpace(_search) || entry.Title.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthSession.InitializeAsync();
+
+        // A workspace's own flag needs the list of workspaces, which not every operator may see.
+        if (AuthSession.HasPermission(PlatformPermissions.ViewTenants) && AuthSession.HasPermission(PlatformPermissions.ManageModules))
+        {
+            _workspaces = (await TenantService.GetAllAsync()).Data ?? [];
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _message = null;
+        StateHasChanged();
+
+        var modules = await ModuleService.GetAllAsync();
+        var entries = await ModuleService.GetCatalogueAsync(ModuleKey);
+        var permissions = await ModuleService.GetPermissionsAsync();
+        var flags = await ModuleService.GetFlagsAsync(ModuleKey);
+
+        (_modules, _entries, _permissions, _flags) = (modules.Data ?? [], entries.Data ?? [], permissions.Data ?? [], flags.Data ?? []);
+        _module = _modules.FirstOrDefault(module => string.Equals(module.Key, ModuleKey, StringComparison.OrdinalIgnoreCase));
+        _message = !modules.IsSuccess ? modules.Message ?? "We could not load the module."
+            : _module is null ? "This module does not exist."
+            : !entries.IsSuccess || !permissions.IsSuccess || !flags.IsSuccess ? "We could not load everything about this module. Reload the page to try again."
+            : null;
+        _isLoading = false;
+        StateHasChanged();
+    }
+
+    private static string Names(IReadOnlyList<string> modules) => modules.Count == 0 ? "nothing" : string.Join(", ", modules);
+
+    private string Details(CatalogueEntryResponse entry) => _tab switch
+    {
+        0 => entry.Path,
+        1 => entry.Description,
+        _ when entry.Key == RoleAccessRules.TenantAdministratorTemplateKey => "Every permission of the workspace",
+        _ when entry.OptionalPermissionKeys.Count == 0 => $"{entry.PermissionKeys.Count}",
+        _ => $"{entry.PermissionKeys.Count}, and {entry.OptionalPermissionKeys.Count} optional"
+    };
+
+    private string Status(CatalogueEntryResponse entry) => !entry.IsActive ? "Off"
+        : entry.FeatureFlag is { } key ? $"With flag: {_flags.FirstOrDefault(flag => flag.Key == key)?.Name ?? key}"
+        : "On";
+
+    private Task OpenEntryAsync(CatalogueEntryResponse? entry)
+        => ShowAsync<CatalogueEntryDialog>(entry is null ? "Add Role Template" : $"Edit - {entry.Title}", new DialogParameters
+        {
+            { nameof(CatalogueEntryDialog.Entry), entry },
+            { nameof(CatalogueEntryDialog.Module), _module },
+            { nameof(CatalogueEntryDialog.Modules), _modules },
+            { nameof(CatalogueEntryDialog.Permissions), _permissions },
+            { nameof(CatalogueEntryDialog.Flags), PlatformFlags }
+        }, entry is null or { Kind: "RoleTemplate" } ? MaxWidth.Medium : MaxWidth.Small);
+
+    private Task OpenFlagAsync(ModuleFlagResponse? flag)
+        => ShowAsync<ModuleFlagDialog>(flag is null ? "Add Flag" : $"Edit - {flag.Name}", new DialogParameters
+        {
+            { nameof(ModuleFlagDialog.Flag), flag },
+            { nameof(ModuleFlagDialog.ModuleKey), ModuleKey },
+            { nameof(ModuleFlagDialog.Defaults), PlatformFlags },
+            { nameof(ModuleFlagDialog.Workspaces), _workspaces }
+        }, MaxWidth.Small);
+
+    private async Task ShowAsync<TDialog>(string title, DialogParameters parameters, MaxWidth width) where TDialog : IComponent
+    {
+        var dialog = await DialogService.ShowAsync<TDialog>(title, parameters,
+            new DialogOptions { MaxWidth = width, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task UseDefaultAsync(ModuleFlagResponse flag)
+    {
+        if (!await Swal.FireConfirmAsync(
+            title: "Use the platform default?",
+            text: $"{flag.WorkspaceName ?? "The workspace"} follows the default for {flag.Name} again.",
+            confirmButtonText: "Use Default"))
+        {
+            return;
+        }
+
+        var response = await ModuleService.SaveFlagAsync(ModuleKey, new SaveModuleFlagRequest(flag.TenantId, flag.Key, flag.Name, flag.IsEnabled, UseDefault: true));
+        Snackbar.Add(response.IsSuccess ? "Flag saved." : response.Message ?? "The flag could not be saved.",
+            response.IsSuccess ? Severity.Success : Severity.Error);
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,244 @@
+@page "/control-panel/modules"
+@layout ControlPlaneLayout
+@rendermode InteractiveServer
+@using LS.SharedKernel.Features.ControlPlane
+@attribute [Authorize(Policy = PlatformPermissions.ViewModules)]
+@inject IAuthSession AuthSession
+@inject IModuleService ModuleService
+@inject ITenantService TenantService
+@inject IDialogService DialogService
+@inject SweetAlertService Swal
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Modules | LlanSacco</PageTitle>
+
+<section class="dashboard-page">
+    <div class="mb-4">
+        <MudButton Href="/control-panel"
+                   Variant="Variant.Text"
+                   Color="Color.Primary"
+                   Class="px-0"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">Back To Control Panel</MudButton>
+    </div>
+
+    <MudPaper Class="poc-panel"
+              Elevation="0">
+        <div class="panel-heading">
+            <h2 style="color: var(--bt-moss); font-weight: 700;">Modules</h2>
+        </div>
+
+        <MudTabs ActivePanelIndex="_tab"
+                 ActivePanelIndexChanged="SelectTabAsync"
+                 Rounded="true"
+                 Elevation="0"
+                 Class="bt-catalog-tabs">
+            <MudTabPanel Text="Modules" />
+            <MudTabPanel Text="Templates To Apply" />
+        </MudTabs>
+
+        @if (_isLoading)
+        {
+            <MudProgressLinear Color="Color.Success"
+                               Indeterminate="true"
+                               Class="my-2" />
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <MudAlert Severity="Severity.Error"
+                      Dense="true"
+                      Class="my-2">@_message</MudAlert>
+        }
+
+        @if (_tab == 0)
+        {
+            <div class="bt-table-scroll">
+                <MudTable T="ModuleResponse"
+                          Items="_modules"
+                          Dense="true"
+                          Hover="true"
+                          Elevation="0"
+                          FixedHeader="true"
+                          RowsPerPage="1000"
+                          Height="calc(100vh - 27rem)"
+                          Style="min-width: 900px;"
+                          Breakpoint="Breakpoint.None">
+                    <HeaderContent>
+                        <MudTh Style="width: 18rem;">Name</MudTh>
+                        <MudTh>Needs</MudTh>
+                        <MudTh Style="width: 8rem;">Workspaces</MudTh>
+                        <MudTh Style="width: 11rem;">Status</MudTh>
+                        <MudTh Style="width: 9rem;">Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Name">
+                            <MudText Typo="Typo.body2"><strong>@context.Name</strong></MudText>
+                            <MudText Typo="Typo.caption">@context.Description</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Needs">@(context.Dependencies.Count == 0 ? "-" : string.Join(", ", context.Dependencies))</MudTd>
+                        <MudTd DataLabel="Workspaces">@context.Workspaces</MudTd>
+                        <MudTd DataLabel="Status">
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@(IsOn(context) ? Color.Success : Color.Default)">@Status(context)</MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="Actions">
+                            <TableRowActions CanView="true"
+                                             OnView="@(() => Navigation.NavigateTo($"/control-panel/modules/{context.Key}"))"
+                                             CanEdit="@(CanManage && !context.IsRetired)"
+                                             OnEdit="@(() => EditAsync(context))"
+                                             CanDelete="false"
+                                             ExtraActions="@Actions(context)"
+                                             OnExtraAction="@((action) => ChangeLifecycleAsync(context, action))" />
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudAlert Severity="Severity.Info"
+                                  Dense="true">No modules found.</MudAlert>
+                    </NoRecordsContent>
+                </MudTable>
+            </div>
+        }
+        else if (!_isLoading && _reviews is not null)
+        {
+            <MudText Typo="Typo.body2"
+                     Class="my-3">These workspaces have roles that gain permissions from the latest role templates. Each workspace's administrator applies them from Roles.</MudText>
+            <div class="bt-table-scroll">
+                <MudTable T="RoleTemplateReviewResponse"
+                          Items="_reviews"
+                          Dense="true"
+                          Hover="true"
+                          Elevation="0"
+                          FixedHeader="true"
+                          RowsPerPage="1000"
+                          Height="calc(100vh - 27rem)"
+                          Style="min-width: 600px;"
+                          Breakpoint="Breakpoint.None">
+                    <HeaderContent>
+                        <MudTh Style="width: 18rem;">Workspace</MudTh>
+                        <MudTh>Roles</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Workspace">@context.DisplayName</MudTd>
+                        <MudTd DataLabel="Roles">@(context.IsChecked ? string.Join(", ", context.Roles) : "Could not be checked. Try again later.")</MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudAlert Severity="Severity.Info"
+                                  Dense="true">Every workspace has applied the latest role templates.</MudAlert>
+                    </NoRecordsContent>
+                </MudTable>
+            </div>
+        }
+    </MudPaper>
+</section>
+
+@code {
+    private const string Enable = "Enable module";
+    private const string Disable = "Disable module";
+    private const string Retire = "Retire module";
+
+    private IReadOnlyList<ModuleResponse> _modules = [];
+    private IReadOnlyList<RoleTemplateReviewResponse>? _reviews;
+    private bool _isLoading = true;
+    private string? _message;
+    private int _tab;
+
+    private bool CanManage => AuthSession.HasPermission(PlatformPermissions.ManageModules);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthSession.InitializeAsync();
+        await LoadAsync();
+    }
+
+    private Task SelectTabAsync(int tab)
+    {
+        _tab = tab;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _message = null;
+        StateHasChanged();
+
+        if (_tab == 0)
+        {
+            var response = await ModuleService.GetAllAsync();
+            _modules = response.Data ?? [];
+            _message = response.IsSuccess ? null : response.Message ?? "We could not load the modules.";
+        }
+        else
+        {
+            _reviews = null;
+            var response = await TenantService.GetRoleTemplateReviewsAsync();
+            _reviews = response.Data;
+            _message = response.IsSuccess ? null : response.Message ?? "We could not check the role templates.";
+        }
+
+        _isLoading = false;
+        StateHasChanged();
+    }
+
+    private static bool IsOn(ModuleResponse module) => module is { IsActive: true, IsRetired: false, IsImplemented: true };
+
+    private static string Status(ModuleResponse module) => module switch
+    {
+        { IsRetired: true } => "Retired",
+        { IsActive: false } => "Disabled",
+        { IsImplemented: false } => "Not in this version",
+        _ => "Available"
+    };
+
+    private IReadOnlyList<string> Actions(ModuleResponse module) =>
+        !CanManage || module.IsRetired || module.IsEssential ? [] : module.IsActive ? [Disable, Retire] : [Enable, Retire];
+
+    private async Task EditAsync(ModuleResponse module)
+    {
+        var dialog = await DialogService.ShowAsync<ModuleDialog>(
+            $"Edit - {module.Name}",
+            new DialogParameters { { nameof(ModuleDialog.Module), module } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task ChangeLifecycleAsync(ModuleResponse module, string choice)
+    {
+        var (action, verb) = choice switch
+        {
+            Enable => (ModuleLifecycleAction.Enable, "Enable"),
+            Retire => (ModuleLifecycleAction.Retire, "Retire"),
+            _ => (ModuleLifecycleAction.Disable, "Disable")
+        };
+        var affected = $"{module.Workspaces} {(module.Workspaces == 1 ? "workspace" : "workspaces")}";
+        var dependents = module.Dependents.Count == 0 ? string.Empty : $" These modules stop with it: {string.Join(", ", module.Dependents)}.";
+        var text = action switch
+        {
+            ModuleLifecycleAction.Enable => $"{module.Name} starts working again for {affected}.",
+            ModuleLifecycleAction.Retire => $"{module.Name} is withdrawn from {affected} for good. This can't be undone.",
+            _ => $"{module.Name} stops for {affected}.{dependents}"
+        };
+
+        if (!await Swal.FireConfirmAsync(
+            title: $"{verb} {module.Name}?",
+            text: text,
+            confirmButtonText: verb,
+            isDestructive: action != ModuleLifecycleAction.Enable))
+        {
+            return;
+        }
+
+        var response = await ModuleService.ChangeLifecycleAsync(module.Id, new ModuleLifecycleRequest(action));
+        Snackbar.Add(response.IsSuccess ? $"{module.Name} saved." : response.Message ?? "The module could not be changed.",
+            response.IsSuccess ? Severity.Success : Severity.Error);
+        await LoadAsync();
+    }
+}

@@ -1,4 +1,5 @@
 using LS.Application.Features.ControlPlane.Modules;
+using LS.Application.Features.IAM.Permissions.Contracts;
 using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.IAM.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
@@ -88,6 +89,15 @@ internal sealed partial class WorkspaceRoleGrants(
             .ThenBy(gain => gain.RoleName, StringComparer.Ordinal);
 
         return [.. gains];
+    }
+
+    /// <summary>The workspace's roles whose template was never applied, or has changed since, and would add permissions.</summary>
+    public async Task<IReadOnlyList<string>> ListRolesToReviewAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        await using var scope = WorkspaceScope(tenantId);
+        var templates = await scope.ServiceProvider.GetRequiredService<IRoleTemplates>().ListAsync(cancellationToken).ConfigureAwait(false);
+
+        return [.. templates.SelectMany(template => template.RolesToReview()).Select(role => role.RoleName).Order(StringComparer.Ordinal)];
     }
 
     /// <summary>The grant and its preview share this plan, so the operator confirms what will happen.</summary>

@@ -5,7 +5,7 @@ StarterTemplate's `docs/architecture/module-rollout.md`; the differences are lis
 
 ## Enabling and removing a module
 
-A platform operator with the manage-modules permission uses Control Panel → Tenants → Manage modules. A module can be
+A platform operator with `control_plane.manage_tenant_modules` uses Control Panel → Tenants → Manage modules. A module can be
 enabled when (`ModuleAssignmentRules`):
 
 - `DeployedModuleManifest.Modules` lists it, so this build contains its code;
@@ -13,7 +13,11 @@ enabled when (`ModuleAssignmentRules`):
 - every module it depends on is already available to the workspace. `core` and `iam` are exempt, because every workspace
   has them.
 
-A removed or expired module can be enabled again.
+A removed or expired module can be enabled again. A module can have a last day, which the operator can change or clear later
+without removing it. It stops at the midnight after that day, East Africa Time (`ModuleEndDate`).
+
+The dialog (`GET control-plane/tenants/{id}/modules`) shows each module's name, what it needs, its last day, and why it does
+not work or cannot be enabled. It uses the same rule as the module policy (`ModuleAvailability`).
 
 Before anything changes, the dialog shows which existing roles gain which permissions and which roles will be created
 (`GET control-plane/tenants/{id}/modules/{moduleKey}/access-preview`). The operator then confirms. The preview and the
@@ -21,6 +25,23 @@ change use the same plan (`WorkspaceRoleGrants.Plan`).
 
 A module cannot be removed while another available module depends on it. Removing one signs the workspace's users out
 (`TenantModuleRevokedDomainEvent`). Permissions and roles stay, without effect, until the module returns.
+
+## Managing the modules themselves
+
+Control Panel → Modules (`ModulesController`) changes a module for **every** workspace. Viewing needs
+`control_plane.view_modules`, changing needs `control_plane.manage_modules`.
+
+- **Module:** rename, describe, disable, enable or retire it. Disabling also stops the modules that depend on it. Retiring is
+  final, and is refused while another module needs it. `core` and `iam` always stay on.
+- **Pages and permissions:** change the name, menu position, icon or flag, or switch one off. Keys and paths never change,
+  because the code uses them, and new ones arrive only with a release.
+- **Role templates:** add or change one. `RoleTemplateRules` allows only active catalogue permissions, required ones only from
+  the module and what it needs, and never both halves of a separated duty (`SeparatedDuties`). A new template becomes a role in
+  every workspace with the module. A changed one waits for each administrator to apply it.
+- **Flags:** a platform default, which one workspace can override. A flag with the key `enabled` switches the whole module.
+- **Templates To Apply** lists the workspaces of this stamp that have not applied the latest templates.
+
+A release that changes a seeded row writes the release's values over an operator's change to the same columns.
 
 ## What the roles receive
 
@@ -80,3 +101,6 @@ concurrency stamp, or meet its unique name, so only one succeeds.
 - The preview marks roles that will be created, because nobody holds them yet.
 - `GET iam/admin/role-templates` lists templates with the roles that use them. The template reads `modules/available`,
   which does not say what a role lacks.
+- Operators cannot create modules, pages or permissions, or change dependencies. In the template such an entry waits for code
+  of the same key; here it would only be an entry that does nothing, and wrong dependencies could stop every workspace.
+- The template's initial-audience roles of a page are not offered, because LlanSacco's menus follow permissions only.

@@ -1,0 +1,214 @@
+@inject IModuleService ModuleService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_title"
+                              Immediate="true"
+                              Label="Name"
+                              MaxLength="120"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_description"
+                              Immediate="true"
+                              Label="Description"
+                              MaxLength="300"
+                              Lines="2"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+            </MudItem>
+            @if (Kind == "Page")
+            {
+                <MudItem xs="12"
+                         sm="6">
+                    <MudAutocomplete T="string"
+                                     @bind-Value="_icon"
+                                     Label="Icon"
+                                     SearchFunc="MenuIconMapper.SearchAsync"
+                                     Adornment="Adornment.Start"
+                                     AdornmentIcon="@MenuIconMapper.Resolve(_icon)"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+                @if (Entry?.Placement is "Sidebar" or "AdminCenter")
+                {
+                    <MudItem xs="12"
+                             sm="6">
+                        <MudSelect T="string"
+                                   @bind-Value="_placement"
+                                   Label="Show in"
+                                   ToStringFunc="@(value => value == "AdminCenter" ? "Admin Center" : "Sidebar")"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense">
+                            <MudSelectItem T="string" Value="@("Sidebar")">Sidebar</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("AdminCenter")">Admin Center</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                }
+                <MudItem xs="12"
+                         sm="6">
+                    <MudNumericField @bind-Value="_displayOrder"
+                                     Label="Position"
+                                     Min="0"
+                                     Max="10000"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12"
+                         sm="6">
+                    <MudSwitch @bind-Value="_showInNavigation"
+                               Label="Show in menus"
+                               Color="Color.Primary" />
+                </MudItem>
+            }
+            @if (Kind == "RoleTemplate")
+            {
+                <MudItem xs="12"
+                         sm="6">
+                    <PermissionPicker Label="Permissions"
+                                      Options="RequiredOptions"
+                                      ModuleNames="_moduleNames"
+                                      @bind-Values="_required" />
+                </MudItem>
+                <MudItem xs="12"
+                         sm="6">
+                    <PermissionPicker Label="Optional permissions"
+                                      Hint="From any module. They work only while their module is enabled."
+                                      Options="OptionalOptions"
+                                      ModuleNames="_moduleNames"
+                                      @bind-Values="_optional" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudText Typo="Typo.body2">@(Entry is null
+                        ? "Every workspace with this module gets a role with this name within minutes."
+                        : "Roles that already use this template keep their permissions. Each workspace's administrator decides when to apply the change.")</MudText>
+                </MudItem>
+            }
+            @if (Entry is not null && CanSwitchOff)
+            {
+                <MudItem xs="12"
+                         sm="6">
+                    <MudSelect T="string"
+                               @bind-Value="_featureFlag"
+                               Label="Only while this flag is on"
+                               Clearable="true"
+                               ToStringFunc="@(key => Flags.FirstOrDefault(flag => flag.Key == key)?.Name ?? key ?? string.Empty)"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense">
+                        @foreach (var flag in Flags)
+                        {
+                            <MudSelectItem T="string" Value="@flag.Key">@flag.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12"
+                         sm="6">
+                    <MudSwitch @bind-Value="_isActive"
+                               Label="Active"
+                               Color="Color.Primary" />
+                </MudItem>
+            }
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())"
+                      Disabled="_isSaving" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   OnClick="SaveAsync"
+                   Disabled="@(_isSaving || string.IsNullOrWhiteSpace(_title))"
+                   StartIcon="@Icons.Material.Filled.Save">@(_isSaving ? "Saving..." : "Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _isSaving;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The entry to change, or null to add a role template.</summary>
+    [Parameter]
+    public CatalogueEntryResponse? Entry { get; set; }
+
+    [Parameter, EditorRequired]
+    public ModuleResponse Module { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ModuleResponse> Modules { get; set; } = [];
+
+    /// <summary>The permissions of every module.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CatalogueEntryResponse> Permissions { get; set; } = [];
+
+    /// <summary>The module's platform flags.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ModuleFlagResponse> Flags { get; set; } = [];
+
+    private string _title = string.Empty;
+    private string _description = string.Empty;
+    private string? _icon = "Menu";
+    private string _placement = "Sidebar";
+    private int _displayOrder;
+    private bool _showInNavigation;
+    private bool _isActive = true;
+    private string? _featureFlag;
+    private IReadOnlySet<string> _required = new HashSet<string>();
+    private IReadOnlySet<string> _optional = new HashSet<string>();
+    private Dictionary<string, string> _moduleNames = [];
+    private HashSet<string> _ownModules = [];
+
+    private string Kind => Entry?.Kind ?? "RoleTemplate";
+
+    private bool CanSwitchOff => !Module.IsEssential || Kind == "RoleTemplate";
+
+    private IReadOnlyList<CatalogueEntryResponse> RequiredOptions =>
+        [.. Permissions.Where(permission => _ownModules.Contains(permission.ModuleKey) || _required.Contains(permission.Key))];
+
+    private IReadOnlyList<CatalogueEntryResponse> OptionalOptions => [.. Permissions.Where(permission => !_required.Contains(permission.Key))];
+
+    protected override void OnInitialized()
+    {
+        _moduleNames = Modules.ToDictionary(module => module.Key, module => module.Name, StringComparer.Ordinal);
+        _ownModules = Modules.Where(module => module.Key == Module.Key || Module.Dependencies.Contains(module.Name, StringComparer.Ordinal))
+            .Select(module => module.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        if (Entry is { } entry)
+        {
+            (_title, _description, _icon, _placement) = (entry.Title, entry.Description, entry.Icon, entry.Placement);
+            (_displayOrder, _showInNavigation, _isActive, _featureFlag) = (entry.DisplayOrder, entry.ShowInNavigation, entry.IsActive, entry.FeatureFlag);
+            _required = entry.PermissionKeys.ToHashSet(StringComparer.Ordinal);
+            _optional = entry.OptionalPermissionKeys.ToHashSet(StringComparer.Ordinal);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_isSaving) return;
+
+        string[] optional = [.. _optional.Except(_required, StringComparer.Ordinal)];
+
+        _isSaving = true;
+        var response = Entry is { } entry
+            ? await ModuleService.SaveCatalogueEntryAsync(Module.Key, entry.Id, new SaveCatalogueEntryRequest(
+                _title.Trim(), _description.Trim(), _isActive, entry.Version, _featureFlag,
+                string.IsNullOrWhiteSpace(_icon) ? "Menu" : _icon, _placement, _displayOrder, _showInNavigation, [.. _required], optional))
+            : await ModuleService.CreateRoleTemplateAsync(Module.Key, new CreateRoleTemplateRequest(
+                _title.Trim(), _description.Trim(), [.. _required], optional));
+        _isSaving = false;
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.Message ?? "The change could not be saved.", Severity.Error);
+            return;
+        }
+
+        Snackbar.Add(Entry is null ? "Role template added." : $"{_title.Trim()} saved.", Severity.Success);
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+}

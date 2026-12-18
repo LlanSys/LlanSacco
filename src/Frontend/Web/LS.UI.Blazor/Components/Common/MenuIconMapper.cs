@@ -32,6 +32,15 @@ internal static class MenuIconMapper
             ?? (MaterialFilledIcons.Value.TryGetValue(key, out var resolvedIcon) ? resolvedIcon : Icons.Material.Filled.Menu);
     }
 
+    public static Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(MaterialFilledIcons.Value.Keys
+            .Where(key => string.IsNullOrWhiteSpace(text) || key.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Take(50));
+    }
+
     private static Dictionary<string, string> BuildMaterialFilledIconMap()
     {
         // MudBlazor declares its icons as public const string fields, not properties. Reading properties found

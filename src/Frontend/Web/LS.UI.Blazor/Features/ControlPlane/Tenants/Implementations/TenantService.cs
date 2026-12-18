@@ -86,6 +86,26 @@ internal sealed class TenantService(IBackendApiClient client) : ITenantService
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<AppResponse<List<TenantModuleResponse>>> GetModulesAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await client.SendAsync<List<TenantModuleResponse>>(
+            HttpMethod.Get,
+            $"{BasePath}/{id}/modules",
+            requiresAuthentication: true,
+            unavailableMessage: "Unable to retrieve the tenant's modules.",
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<AppResponse<List<RoleTemplateReviewResponse>>> GetRoleTemplateReviewsAsync(CancellationToken cancellationToken = default)
+    {
+        return await client.SendAsync<List<RoleTemplateReviewResponse>>(
+            HttpMethod.Get,
+            $"{BasePath}/role-template-reviews",
+            requiresAuthentication: true,
+            unavailableMessage: "Unable to check role templates.",
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<AppResponse<ModuleAccessPreviewResponse>> PreviewModuleAsync(Guid id, string moduleKey, CancellationToken cancellationToken = default)
     {
         return await client.SendAsync<ModuleAccessPreviewResponse>(

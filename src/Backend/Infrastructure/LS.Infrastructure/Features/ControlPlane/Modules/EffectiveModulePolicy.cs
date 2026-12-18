@@ -14,8 +14,6 @@ internal sealed class EffectiveModulePolicy(
     IWorkspacePermissionDirectory permissions,
     TimeProvider timeProvider) : IEffectiveModulePolicy
 {
-    private const string EnabledFlag = "enabled";
-
     private Guid? _scopeTenant;
     private Task<EffectiveModuleAccess>? _pending;
 
@@ -57,43 +55,21 @@ internal sealed class EffectiveModulePolicy(
         var flags = await unit.ModuleFeatureFlagRepository.ListAsync(
             query => query.Where(flag => flag.ScopeTenantId == Guid.Empty || flag.ScopeTenantId == tenantId),
             cancellationToken).ConfigureAwait(false);
-        var defaults = flags.Where(flag => flag.ScopeTenantId == Guid.Empty).ToArray();
-        var overrides = flags.Where(flag => flag.ScopeTenantId != Guid.Empty)
-            .ToDictionary(flag => $"{flag.ModuleKey}:{flag.Key}", flag => flag.IsEnabled, StringComparer.Ordinal);
-        var enabledFlags = defaults
-            .Where(flag => overrides.GetValueOrDefault($"{flag.ModuleKey}:{flag.Key}", flag.IsEnabled))
-            .Select(flag => $"{flag.ModuleKey}:{flag.Key}")
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var switchedOff = defaults
-            .Where(flag => flag.Key == EnabledFlag && !enabledFlags.Contains($"{flag.ModuleKey}:{EnabledFlag}"))
-            .Select(flag => flag.ModuleKey)
-            .ToHashSet(StringComparer.Ordinal);
 
-        var candidates = definitions
-            .Where(module => module.IsActive && !module.IsRetired && ModuleImplementations.Contains(module.Key) && !switchedOff.Contains(module.Key))
-            .Select(module => module.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        if (tenant?.Status != TenantStatus.Active)
-        {
-            candidates.Clear();
-        }
-        else
-        {
-            candidates.IntersectWith(additionalModule is null
-                ? tenant.Assignments
-                : [.. tenant.Assignments, ModuleKeys.Normalize(additionalModule)]);
-        }
+        // A workspace that is not active can use nothing.
+        string[] assigned = tenant?.Status != TenantStatus.Active ? []
+            : additionalModule is null ? tenant.Assignments
+            : [.. tenant.Assignments, ModuleKeys.Normalize(additionalModule)];
+        var available = ModuleAvailability.Resolve(definitions, flags, assigned);
 
         // Permissions the workspace added itself belong to no module here; like the template, they come with Identity.
         var privatePermissions = await permissions.ListAsync(cancellationToken).ConfigureAwait(false);
 
         return new EffectiveModuleAccess
         {
-            Modules = ModuleDependencyGraph.Resolve(
-                definitions.ToDictionary(module => module.Key, module => module.DependencyKeys, StringComparer.OrdinalIgnoreCase), candidates),
+            Modules = available.Modules,
             Catalogue = catalogue,
-            EnabledFlags = enabledFlags,
+            EnabledFlags = available.EnabledFlags,
             PrivatePermissionModules = privatePermissions.ToDictionary(
                 permission => permission.Key, permission => permission.ModuleKey ?? "iam", StringComparer.OrdinalIgnoreCase),
             InactivePrivatePermissions = privatePermissions.Where(permission => !permission.IsActive)

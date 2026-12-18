@@ -58,6 +58,8 @@ internal static class PermissionSeed
         Create("01a22968-42ed-7dae-8b84-7307ad35021f", "ControlPlane", "control_plane", "manage_tenant_administrators", "Invite and re-invite a tenant's administrators."),
         Create("01a20ff5-7ec3-79dc-91b8-0c3e7d5bf784", "ControlPlane", "control_plane", "manage_tenant_lifecycle", "Activate, suspend and complete provisioning of tenants."),
         Create("01a20ff5-7ec3-7b6b-b994-9b7f7b67e508", "ControlPlane", "control_plane", "manage_tenant_modules", "Enable or disable tenant modules."),
+        Create("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a01", "ControlPlane", "control_plane", "view_modules", "View the platform's modules and their catalogue."),
+        Create("01a2d5f0-6a11-7c30-8f41-2b9e7d1c4a02", "ControlPlane", "control_plane", "manage_modules", "Change modules, their catalogue, role templates and flags for every workspace."),
         Create("01a20ff5-7ec3-7c2b-9594-ee3ad40a83c3", "ControlPlane", "control_plane", "migrate_tenants", "Move tenants between deployment stamps."),
         Create("01a20ff5-7ec3-70c7-b7a2-e3ca69276903", "ControlPlane", "control_plane", "approve_kyc", "Approve tenant KYC."),
         Create("01a20ff5-7ec3-7a96-9805-bfaf39d16722", "ControlPlane", "control_plane", "view_stamps", "View deployment stamps."),

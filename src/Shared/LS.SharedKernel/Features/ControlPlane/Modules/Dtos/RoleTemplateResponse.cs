@@ -12,4 +12,9 @@ public sealed record RoleTemplateResponse(
     int Version,
     IReadOnlyList<string> Permissions,
     IReadOnlyList<string> LaterPermissions,
-    IReadOnlyList<RoleTemplateUseResponse> Roles);
+    IReadOnlyList<RoleTemplateUseResponse> Roles)
+{
+    /// <summary>Roles the template was never applied to, or whose template has changed since, and that would gain from it.</summary>
+    public IEnumerable<RoleTemplateUseResponse> RolesToReview()
+        => Roles.Where(role => role.AppliedVersion < Version && role.MissingPermissions.Count > 0);
+}

@@ -3,7 +3,9 @@ using LS.Domain.Shared;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.ControlPlane.Tenants.Commands;
+using LS.Application.Features.ControlPlane.Tenants.Contracts;
 using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.ControlPlane.Tenants.Entities;
 using LS.SharedKernel.Dtos.Common;
@@ -18,10 +20,12 @@ using Microsoft.Extensions.Logging;
 
 namespace LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers;
 
-public class AddTenantModuleCommandHandler(
+public partial class AddTenantModuleCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,
     ILogger<AddTenantModuleCommandHandler> logger,
-    ICurrentActorProvider actorProvider) : IRequestHandler<AddTenantModuleCommand, AppResponse<TenantResponse>>
+    ICurrentActorProvider actorProvider,
+    IWorkspaceAdministratorAccess administratorAccess,
+    TimeProvider timeProvider) : IRequestHandler<AddTenantModuleCommand, AppResponse<TenantResponse>>
 {
     private readonly IControlPlaneUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILogger<AddTenantModuleCommandHandler> _logger = logger;
@@ -49,22 +53,23 @@ public class AddTenantModuleCommandHandler(
             return AppResponses.Failure<TenantResponse>($"Every workspace needs module '{moduleKey}', so it can't have an end date.");
         }
 
+        var now = timeProvider.GetUtcNow();
+        var definitions = await _unitOfWork.ModuleDefinitionRepository.ListAsync(ct: cancellationToken).ConfigureAwait(false);
+
+        if (ModuleAssignmentRules.FindEnableProblem(definitions, [.. tenant.Modules], moduleKey, now) is { } problem)
+        {
+            return AppResponses.Failure<TenantResponse>(problem);
+        }
+
         var existingModule = tenant.Modules.FirstOrDefault(m => string.Equals(m.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase));
 
         if (existingModule != null)
         {
-            // An expired module no longer works, so adding it again renews it.
-            if (!existingModule.IsActive || existingModule.ExpiresAt <= DateTimeOffset.UtcNow)
-            {
-                existingModule.IsActive = true;
-                existingModule.ExpiresAt = request.Request.ExpiresAt;
-                existingModule.UpdatedAt = DateTimeOffset.UtcNow;
-                existingModule.UpdatedBy = _actorProvider.ActorId;
-            }
-            else
-            {
-                return AppResponses.Failure<TenantResponse>($"Module '{moduleKey}' is already active for this tenant.");
-            }
+            // It was removed or has expired, so adding it again renews it.
+            existingModule.IsActive = true;
+            existingModule.ExpiresAt = request.Request.ExpiresAt;
+            existingModule.UpdatedAt = now;
+            existingModule.UpdatedBy = _actorProvider.ActorId;
         }
         else
         {
@@ -80,6 +85,7 @@ public class AddTenantModuleCommandHandler(
         }
 
         await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        await GrantAccessAsync(tenant.Id, moduleKey, cancellationToken).ConfigureAwait(false);
 
         ControlPlaneLogDefinitions.LogTenantModuleAdded(_logger, moduleKey, tenant.Id);
 
@@ -104,4 +110,20 @@ public class AddTenantModuleCommandHandler(
 
         return AppResponses.Success(dto);
     }
+
+    private async Task GrantAccessAsync(Guid tenantId, string moduleKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await administratorAccess.GrantAvailableAsync(tenantId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The module is already committed in ControlPlane. WorkspaceAdministratorAccessWorker retries the roles.
+            LogGrantDeferred(_logger, tenantId, moduleKey, exception.GetType().Name);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Module {ModuleKey} is enabled for workspace {TenantId}; its roles will be updated later ({FailureType}).")]
+    private static partial void LogGrantDeferred(ILogger logger, Guid tenantId, string moduleKey, string failureType);
 }

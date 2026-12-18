@@ -1,4 +1,5 @@
 using LS.Application.Features.ControlPlane.Tenants.Commands;
+using LS.Application.Features.ControlPlane.Tenants.Contracts;
 using LS.Domain.Features.ControlPlane.Contracts;
 using LS.Domain.Features.ControlPlane.Tenants.Enums;
 using LS.Domain.Features.IAM.Contracts;
@@ -26,6 +27,7 @@ namespace LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers;
 internal sealed class InviteTenantAdministratorCommandHandler(
     IControlPlaneUnitOfWork controlPlane,
     TenantRoleProvisioner roleProvisioner,
+    IWorkspaceAdministratorAccess administratorAccess,
     IServiceScopeFactory scopeFactory,
     ICurrentActorProvider actorProvider) : IRequestHandler<InviteTenantAdministratorCommand, AppResponse<bool>>
 {
@@ -52,7 +54,9 @@ internal sealed class InviteTenantAdministratorCommandHandler(
                 "Set the tenant's UI address before inviting its administrator, so the invitation opens in that tenant."));
         }
 
+        // The role must exist to be given here. When another stamp owns the workspace, its worker grants the permissions.
         await roleProvisioner.EnsureDefaultRolesAsync(tenant.Id, actor, cancellationToken).ConfigureAwait(false);
+        await administratorAccess.GrantAvailableAsync(tenant.Id, cancellationToken).ConfigureAwait(false);
 
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<BackgroundExecutionContext>().Initialize(tenant.Id, actor);

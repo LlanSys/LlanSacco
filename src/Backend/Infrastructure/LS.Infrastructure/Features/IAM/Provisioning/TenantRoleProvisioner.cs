@@ -1,21 +1,17 @@
+using LS.Application.Features.ControlPlane.Tenants.Contracts;
 using LS.Domain.Features.IAM.Users.Entities;
-using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Contracts.Implementations.Common;
-using LS.Persistence.Features.IAM.DataContext;
-using LS.SharedKernel.Extensions;
-using LS.SharedKernel.Features.ControlPlane;
+using LS.Infrastructure.Features.IAM.Authorization;
 using LS.SharedKernel.Features.IAM.Users;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using SystemRoles = LS.Domain.Features.IAM.Users.Enums.Roles;
 
 namespace LS.Infrastructure.Features.IAM.Provisioning;
 
 /// <summary>
-/// Gives a tenant its own copy of the standard roles. Roles are tenant-owned, so every tenant needs this set
-/// before its administrators can assign roles. Idempotent: existing roles are left untouched, except that Tenant
-/// Administrator gains any workspace permission it lacks.
+/// Gives a tenant the two roles that are nobody's job: Member, which portal access gives to members, and Tenant
+/// Administrator. Both start without permissions; <see cref="IWorkspaceAdministratorAccess"/> grants the administrator's,
+/// and creates the job roles from the templates of the tenant's modules. Idempotent.
 /// </summary>
 public sealed class TenantRoleProvisioner(IServiceScopeFactory scopeFactory)
 {
@@ -32,82 +28,35 @@ public sealed class TenantRoleProvisioner(IServiceScopeFactory scopeFactory)
         scope.ServiceProvider.GetRequiredService<BackgroundExecutionContext>().Initialize(tenantId, actorId);
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
 
-        foreach (var role in Enum.GetValues<SystemRoles>())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var roleName = role.ToDisplayString();
-            if (await roleManager.RoleExistsAsync(roleName).ConfigureAwait(false))
-            {
-                continue;
-            }
-
-            var result = await roleManager.CreateAsync(new AppRole { Name = roleName, TenantId = tenantId }).ConfigureAwait(false);
-            if (!result.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    $"Failed to provision role '{roleName}': {string.Join("; ", result.Errors.Select(error => error.Description))}");
-            }
-        }
-
-        await EnsureAdministratorAsync(
-            roleManager, scope.ServiceProvider.GetRequiredService<IamDBContext>(), tenantId, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task EnsureAdministratorAsync(
-        RoleManager<AppRole> roleManager,
-        IamDBContext iam,
-        Guid tenantId,
-        CancellationToken cancellationToken)
-    {
-        var administrator = await roleManager.FindByNameAsync(RoleAccessRules.TenantAdministratorRole).ConfigureAwait(false);
-
-        if (administrator is null)
-        {
-            administrator = new AppRole
+        AppRole[] roles =
+        [
+            new() { Name = IamDelegation.MemberRole, TenantId = tenantId },
+            new()
             {
                 Name = RoleAccessRules.TenantAdministratorRole,
                 TenantId = tenantId,
                 ModuleKey = "iam",
                 TemplateKey = RoleAccessRules.TenantAdministratorTemplateKey,
                 TemplateVersion = 1
-            };
-            var result = await roleManager.CreateAsync(administrator).ConfigureAwait(false);
+            }
+        ];
+
+        foreach (var role in roles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (await roleManager.RoleExistsAsync(role.Name!).ConfigureAwait(false))
+            {
+                continue;
+            }
+
+            var result = await roleManager.CreateAsync(role).ConfigureAwait(false);
 
             if (!result.Succeeded)
             {
                 throw new InvalidOperationException(
-                    $"Failed to provision role '{administrator.Name}': {string.Join("; ", result.Errors.Select(error => error.Description))}");
+                    $"Failed to provision role '{role.Name}': {string.Join("; ", result.Errors.Select(error => error.Description))}");
             }
         }
-
-        if (!string.Equals(administrator.TemplateKey, RoleAccessRules.TenantAdministratorTemplateKey, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        // The built-in permissions are stored once, under the first workspace; a workspace's own have its tenant id.
-        var keys = await iam.Permissions.IgnoreQueryFilters().AsNoTracking()
-            .Where(permission => permission.ModuleKey != null
-                || (permission.TenantId == tenantId && !permission.IsDeleted && !permission.Key.StartsWith("control_plane.")))
-            .Select(permission => permission.Key)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var held = await iam.RoleClaims.AsNoTracking()
-            .Where(claim => claim.RoleId == administrator.Id && claim.ClaimType == PlatformAccess.PermissionClaim && claim.ClaimValue != null)
-            .Select(claim => claim.ClaimValue!)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var missing = keys.Except(held, StringComparer.OrdinalIgnoreCase).ToArray();
-
-        if (missing.Length == 0)
-        {
-            return;
-        }
-
-        iam.RoleClaims.AddRange(missing.Select(key => new IdentityRoleClaim<string>
-        {
-            RoleId = administrator.Id,
-            ClaimType = PlatformAccess.PermissionClaim,
-            ClaimValue = key
-        }));
-        await iam.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 }

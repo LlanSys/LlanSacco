@@ -3,6 +3,7 @@ using LS.Domain.Shared;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LS.Application.Features.ControlPlane.Modules;
 using LS.Application.Features.ControlPlane.Tenants.Commands;
 using LS.Domain.Features.ControlPlane.Modules.Entities;
 using LS.Domain.Features.ControlPlane.Tenants.Entities;
@@ -21,7 +22,8 @@ namespace LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers;
 public class RemoveTenantModuleCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,
     ILogger<RemoveTenantModuleCommandHandler> logger,
-    ICurrentActorProvider actorProvider) : IRequestHandler<RemoveTenantModuleCommand, AppResponse<TenantResponse>>
+    ICurrentActorProvider actorProvider,
+    TimeProvider timeProvider) : IRequestHandler<RemoveTenantModuleCommand, AppResponse<TenantResponse>>
 {
     private readonly IControlPlaneUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILogger<RemoveTenantModuleCommandHandler> _logger = logger;
@@ -53,8 +55,17 @@ public class RemoveTenantModuleCommandHandler(
 
         if (existingModule != null && existingModule.IsActive)
         {
+            var now = timeProvider.GetUtcNow();
+            var definitions = await _unitOfWork.ModuleDefinitionRepository.ListAsync(ct: cancellationToken).ConfigureAwait(false);
+            var dependents = ModuleAssignmentRules.FindDependents(definitions, [.. tenant.Modules], moduleKey, now);
+
+            if (dependents.Count > 0)
+            {
+                return AppResponses.Failure<TenantResponse>($"These modules need it, so remove them first: {string.Join(", ", dependents)}.");
+            }
+
             existingModule.IsActive = false;
-            existingModule.UpdatedAt = DateTimeOffset.UtcNow;
+            existingModule.UpdatedAt = now;
             existingModule.UpdatedBy = _actorProvider.ActorId;
 
             tenant.RaiseDomainEvent(new LS.Domain.Features.ControlPlane.Tenants.Events.TenantModuleRevokedDomainEvent(tenant.Id, moduleKey));

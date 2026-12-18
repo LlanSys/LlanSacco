@@ -10,6 +10,7 @@ using LS.Application.Features.IAM.ReferenceData.Commands;
 using LS.Application.Features.IAM.ReferenceData.Queries;
 using LS.Application.Features.IAM.Users.Commands;
 using LS.Application.Features.IAM.Users.Queries;
+using LS.SharedKernel.Features.ControlPlane.Modules.Dtos;
 using LS.SharedKernel.Features.IAM.Permissions.Dtos;
 using LS.SharedKernel.Features.IAM.Menus.Dtos;
 using LS.SharedKernel.Features.IAM.ReferenceData.Dtos;
@@ -105,6 +106,17 @@ public sealed class IamAdminController(ISender sender) : BaseController
         var userId = GetActorId();
         return HandleResponse(await sender.Send(new CreateRoleCommand(request, userId)).ConfigureAwait(false));
     }
+
+    [HttpGet("role-templates")]
+    [RequirePermission("roles.view")]
+    public async Task<IActionResult> GetRoleTemplates(CancellationToken cancellationToken)
+        => HandleResponse(await sender.Send(new GetRoleTemplatesQuery(), cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("roles/apply-template")]
+    [RequirePermission("roles.create")]
+    [RequirePermission("roles.manage_permissions")]
+    public async Task<IActionResult> ApplyRoleTemplate(ApplyRoleTemplateRequest request, CancellationToken cancellationToken)
+        => HandleResponse(await sender.Send(new ApplyRoleTemplateCommand(request), cancellationToken).ConfigureAwait(false));
 
     [HttpPut("roles/{roleId}")]
     [RequirePermission("roles.edit")]

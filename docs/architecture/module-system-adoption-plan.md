@@ -1,6 +1,6 @@
 # Plan: move LlanSacco onto the template's module system
 
-Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Phase 3 (#127) and the first part of phase 4 (menus and pages, #133) are merged. Modules are enforced since the second part of phase 4.
+Status: all decisions agreed 2026-12-11. D6 was changed by the product owner; D6a and D8 were added after a review of SACCO practice. Phase 0 is merged in LlanSacco (D8 in #102, D7 in #103); D6a is merged in StarterTemplate (LlanSys/starter-template#94). Phase 1 (data model, #117) is merged. Phase 2 is done except for the items listed under it as held back. Phase 3 (#127) and the first part of phase 4 (menus and pages, #133) are merged. Phase 4 is done (#133, #134, #135): modules are enforced, and every workspace has its menus and permissions. Phase 5 is built.
 
 ## Why
 
@@ -253,15 +253,14 @@ As built:
 - Keys of permissions, menus and choices are unique per workspace instead of across all workspaces.
 - Left out, compared with the template: `NavigationOverride.RoleNames` is stored but not offered, because roles already decide through their permissions. Adding a menu for a page that has a built-in one makes a second link instead of changing the built-in one.
 
-### Phase 5: workspace provisioning and administrator access
-- Port `TenantWorkspaceProvisioner`, `IWorkspaceAdministratorAccess`, `WorkspaceAdministratorAccess` and `WorkspaceAdministratorAccessWorker`, together with `RoleAccessRules`.
-- New workspaces get the essential modules and the Tenant Administrator role.
-- `InviteTenantAdministratorCommandHandler` assigns Tenant Administrator instead of System Administrator (done in phase 3).
-- Provisioning applies the SACCO role templates of the enabled modules. Enabling a module applies its templates.
-- `TenantRoleProvisioner` stops creating 17 empty roles. Roles come from templates; existing roles are linked to them by name (D6).
-- Port the IAM "apply role template" endpoint and `RoleTemplateDialog`. Show workspace administrators when a newer template version is available.
-- Replace `AddTenantModuleCommandHandler` with the template's: it checks the manifest, the definition and dependencies, renews expired assignments, and grants the administrator the module's permissions.
-- `RemoveTenantModuleCommandHandler`: keep LlanSacco's session revocation on removal, and refuse to remove a module that another enabled module depends on.
+### Phase 5: workspace provisioning and administrator access (built)
+How it works is described in [module-rollout.md](module-rollout.md), with the differences from the template.
+- `IWorkspaceAdministratorAccess`, `WorkspaceAdministratorAccess` and `WorkspaceAdministratorAccessWorker` are ported. They also create the job roles of the enabled modules' templates. `TenantWorkspaceProvisioner` is not ported: activation and the administrator invitation already do its work.
+- `TenantRoleProvisioner` creates only Member and Tenant Administrator. New workspaces no longer get the unused System Administrator role.
+- Enabling a module checks the manifest, the definition and the dependencies, and renews an expired assignment. The operator first sees which roles gain what. A module that another enabled module needs cannot be removed.
+- Existing workspaces keep their roles as they are. They gain only the roles they never had, which nobody holds until an administrator gives them out. `LinkRemainingRolesToTemplates` links the job roles that were created without a template after phase 3, with version 0.
+- Administrators apply role templates from the Roles page, which says when a template has permissions a role lacks (D6).
+- Tenant Administrator now gains only permissions of modules the workspace has. Administrators who already hold others keep them; they have no effect while the module is off.
 
 ### Phase 6: Control Panel
 - Port the Modules and Module Catalogue pages and the `ModulesController`.

@@ -47,6 +47,26 @@ public sealed class ModuleEnforcementMigrationTests_PostgreSql(PostgreSqlDbFixtu
     }
 
     [Fact]
+    public async Task Job_roles_made_since_the_first_link_are_linked_without_gaining_anything()
+    {
+        await using var iam = new IamPostgreSqlDBContext(new DbContextOptionsBuilder<IamPostgreSqlDBContext>().UseNpgsql(_connection).Options);
+        await MigrateToAsync(iam, "_ScopeIamKeysToWorkspaces");
+        var workspace = Guid.CreateVersion7();
+        var officer = new AppRole { Name = "HR Officer", NormalizedName = "HR OFFICER", TenantId = workspace };
+        var own = new AppRole { Name = "Librarian", NormalizedName = "LIBRARIAN", TenantId = workspace };
+        iam.Roles.AddRange(officer, own);
+        await iam.SaveChangesAsync();
+
+        await iam.Database.MigrateAsync();
+        iam.ChangeTracker.Clear();
+
+        var linked = await iam.Roles.IgnoreQueryFilters().SingleAsync(role => role.Id == officer.Id);
+        Assert.Equal(("hr-officer", "hr", 0), (linked.TemplateKey, linked.ModuleKey, linked.TemplateVersion));
+        Assert.Null((await iam.Roles.IgnoreQueryFilters().SingleAsync(role => role.Id == own.Id)).TemplateKey);
+        Assert.False(await iam.RoleClaims.AnyAsync(claim => claim.RoleId == officer.Id));
+    }
+
+    [Fact]
     public async Task Administrators_get_permissions_added_since_their_role_was_made()
     {
         await using var iam = await IamBeforeAsync();

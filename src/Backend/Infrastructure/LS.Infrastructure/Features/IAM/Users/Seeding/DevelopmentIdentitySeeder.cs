@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using LS.Application.Features.ControlPlane.Tenants.Contracts;
 using LS.SharedKernel.Features.ControlPlane;
 using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Configuration;
@@ -14,6 +15,7 @@ namespace LS.Infrastructure.Features.IAM.Users.Seeding;
 
 internal sealed class DevelopmentIdentitySeeder(
     TenantRoleProvisioner roleProvisioner,
+    IWorkspaceAdministratorAccess administratorAccess,
     UserManager<AppUser> userManager,
     IOptions<DevelopmentSeedSettings> options,
     ILogger<DevelopmentIdentitySeeder> logger)
@@ -42,6 +44,7 @@ internal sealed class DevelopmentIdentitySeeder(
         try
         {
             await roleProvisioner.EnsureDefaultRolesAsync(_settings.TenantId, BootstrapSeedActorId, cancellationToken).ConfigureAwait(false);
+            await administratorAccess.GrantAvailableAsync(_settings.TenantId, cancellationToken).ConfigureAwait(false);
             await SeedDevelopmentEmployeeUsersAsync(cancellationToken).ConfigureAwait(false);
             await RemoveStaleDevelopmentUsersAsync(cancellationToken).ConfigureAwait(false);
         }

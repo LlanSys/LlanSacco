@@ -3,11 +3,11 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using LS.Application.Features.ControlPlane.Tenants.Commands;
+using LS.Application.Features.ControlPlane.Tenants.Contracts;
 using LS.SharedKernel.Dtos.Common;
 using LS.Domain.Features.ControlPlane.Contracts;
 using LS.SharedKernel.Features.ControlPlane.Tenants.Dtos;
 using LS.SharedKernel.Extensions;
-using LS.Infrastructure.Features.IAM.Provisioning;
 using LS.Infrastructure.Logging;
 using LS.Domain.Shared.Contracts.Common;
 using MediatR;
@@ -16,11 +16,11 @@ using Microsoft.Extensions.Logging;
 
 namespace LS.Infrastructure.Features.ControlPlane.Tenants.CommandHandlers;
 
-public class ActivateTenantCommandHandler(
+public partial class ActivateTenantCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,
     ILogger<ActivateTenantCommandHandler> logger,
     ICurrentActorProvider actorProvider,
-    TenantRoleProvisioner roleProvisioner) : IRequestHandler<ActivateTenantCommand, AppResponse<TenantResponse>>
+    IWorkspaceAdministratorAccess administratorAccess) : IRequestHandler<ActivateTenantCommand, AppResponse<TenantResponse>>
 {
     private readonly IControlPlaneUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILogger<ActivateTenantCommandHandler> _logger = logger;
@@ -44,8 +44,8 @@ public class ActivateTenantCommandHandler(
         await _unitOfWork.TenantRepository.UpdateAsync(tenant, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
-        // An active tenant needs its own standard roles before its administrators can assign any.
-        await roleProvisioner.EnsureDefaultRolesAsync(tenant.Id, _actorProvider.ActorId, cancellationToken).ConfigureAwait(false);
+        // An active tenant needs its roles before its administrators can assign any.
+        await GrantAccessAsync(tenant.Id, cancellationToken).ConfigureAwait(false);
 
         ControlPlaneLogDefinitions.LogTenantActivated(_logger, tenant.Id, tenant.Identifier);
 
@@ -66,6 +66,22 @@ public class ActivateTenantCommandHandler(
         };
         return AppResponses.Success(dto);
     }
+
+    private async Task GrantAccessAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await administratorAccess.GrantAvailableAsync(tenantId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The tenant is already active. WorkspaceAdministratorAccessWorker retries its roles.
+            LogGrantDeferred(_logger, tenantId, exception.GetType().Name);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Workspace {TenantId} is active; its roles will be created later ({FailureType}).")]
+    private static partial void LogGrantDeferred(ILogger logger, Guid tenantId, string failureType);
 }
 
 

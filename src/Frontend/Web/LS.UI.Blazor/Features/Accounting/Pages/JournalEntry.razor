@@ -29,8 +29,8 @@
     <MudAlert Severity="Severity.Warning"
               Dense="true"
               Class="mb-4">
-        Correcting rejected journal @Correcting.ReferenceNumber. Reason given: @Correcting.RejectionReason
-        Enter a new reference; the corrected journal is linked to the rejected one.
+        Correcting @UiText.Words(Correcting.Status).ToLower(System.Globalization.CultureInfo.CurrentCulture) journal @Correcting.ReferenceNumber. Reason given: @(Correcting.RejectionReason ?? Correcting.WithdrawalReason)
+        Enter a new reference; the corrected journal is linked to the original.
     </MudAlert>
 }
 
@@ -183,7 +183,7 @@
     private DateTime? TransactionDate { get; set; } = DateTime.Today;
     private bool IsSubmitting { get; set; }
 
-    /// <summary>A rejected journal of the signed-in user, to correct and submit again.</summary>
+    /// <summary>A rejected or withdrawn journal of the signed-in user, to correct and submit again.</summary>
     [SupplyParameterFromQuery(Name = "correct")]
     public Guid? CorrectJournalId { get; set; }
 
@@ -215,9 +215,9 @@
         var response = await FinanceService.GetMySubmittedJournalsAsync();
         var journal = response.Data?.FirstOrDefault(j => j.Id == id);
 
-        if (journal is null || !string.Equals(journal.Status, "Rejected", StringComparison.Ordinal) || journal.CorrectedByReference is not null)
+        if (journal is null || journal.Status is not ("Rejected" or "Withdrawn") || journal.CorrectedByReference is not null)
         {
-            Snackbar.Add("Only a rejected journal of yours that has not been corrected can be corrected.", Severity.Warning);
+            Snackbar.Add("Only a rejected or withdrawn journal of yours that has not been corrected can be corrected.", Severity.Warning);
             return false;
         }
 

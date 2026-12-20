@@ -18,6 +18,7 @@ internal sealed class JournalConfiguration : IEntityTypeConfiguration<Journal>
         builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(50);
         builder.Property(e => e.ReviewedBy).HasMaxLength(200);
         builder.Property(e => e.RejectionReason).HasMaxLength(500);
+        builder.Property(e => e.WithdrawalReason).HasMaxLength(500);
         // Existing journals are operational; the column default covers rows written before the kind existed.
         builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20).HasDefaultValue(JournalKind.Operational).HasSentinel((JournalKind)0);
 
@@ -29,7 +30,7 @@ internal sealed class JournalConfiguration : IEntityTypeConfiguration<Journal>
         // The approval queue reads journals awaiting approval.
         builder.HasIndex(e => new { e.TenantId, e.Status });
 
-        // A rejected journal is corrected at most once; a rejected correction is itself corrected.
+        // A rejected or withdrawn journal is corrected at most once; a correction that is refused in turn is itself corrected.
         builder.HasIndex(e => new { e.TenantId, e.SupersedesJournalId }).IsUnique().HasFilter("\"SupersedesJournalId\" IS NOT NULL");
         builder.HasOne<Journal>()
             .WithMany()

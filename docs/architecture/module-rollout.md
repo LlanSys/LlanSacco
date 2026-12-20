@@ -82,6 +82,9 @@ template, or adds the template's permissions to a role made from it. It never re
 - It refuses the administrator roles, Member, and a name that belongs to another role.
 - It refuses a template that changed since the person opened it.
 - Applying a template to its deleted role brings the role back.
+- Creating a role with a deleted role's name also brings it back, without permissions or people. A role made from a template
+  stays linked to it, with no version applied, so the Roles page offers the template again. No other role can be renamed to a
+  deleted role's name.
 
 Changing a template changes no existing role. Roles that existed before templates are linked to theirs with version 0
 (decision D6 of the [adoption plan](module-system-adoption-plan.md)). For both, the Roles page tells administrators that new

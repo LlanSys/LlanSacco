@@ -49,6 +49,6 @@ internal sealed class RejectJournalCommandHandler(
 
         return rejected
             ? AppResponses.Success("Journal rejected.", true)
-            : AppResponses.Conflict<bool>("Someone else reviewed the journal first.");
+            : AppResponses.Conflict<bool>("The journal was reviewed or withdrawn first.");
     }
 }

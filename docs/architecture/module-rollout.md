@@ -105,6 +105,64 @@ workspaces of its own stamp (all of them when `Tenant:DeploymentStampId` is unse
 an enabled module by an upgrade. One unreachable workspace does not block the others. Concurrent grants change the role's
 concurrency stamp, or meet its unique name, so only one succeeds.
 
+## Upgrading a deployment to modules
+
+Do this once for each database that last ran a release from before modules (before migration
+`MoveAdministratorsToTenantAdministrator`).
+
+### Before
+
+1. Back up the database.
+2. Run the queries below, which change nothing. Rename one of each pair that clashes, otherwise the migrations stop with a
+   message naming the workspaces. Nothing of the stopped migration is kept.
+
+```sql
+-- 1. Roles whose names become standard roles. Expect no rows. Rename or delete each one.
+SELECT r."TenantId", r."Name"
+FROM "Roles" r
+WHERE NOT r."IsDeleted"
+  AND (r."NormalizedName" = 'TENANT ADMINISTRATOR'
+       OR (r."NormalizedName" = 'MEMBER'
+           AND (EXISTS (SELECT 1 FROM "RoleClaims" c WHERE c."RoleId" = r."Id")
+                OR EXISTS (SELECT 1 FROM "Roles" o WHERE o."TenantId" = r."TenantId"
+                           AND o."NormalizedName" = 'CUSTOMER (MEMBER)' AND NOT o."IsDeleted"))));
+
+-- 2. Workspaces whose identifiers or host names differ only in case, spaces or a trailing dot. Expect no rows.
+SELECT lower(btrim("Identifier")) AS clash, count(*) FROM "Tenants" GROUP BY 1 HAVING count(*) > 1
+UNION ALL
+SELECT lower(rtrim(btrim("HostName"), '.')), count(*) FROM "Tenants" GROUP BY 1 HAVING count(*) > 1;
+
+-- 3. Modules with an end date still to come. Each stops working on that date.
+SELECT t."DisplayName", m."ModuleKey", m."ExpiresAt"
+FROM "TenantModules" m JOIN "Tenants" t ON t."Id" = m."TenantId"
+WHERE m."IsActive" AND m."ExpiresAt" > now();
+
+-- 4. Modules that were removed or have expired. The upgrade switches them on again, see step 2 below.
+SELECT t."DisplayName", m."ModuleKey", m."IsActive", m."ExpiresAt"
+FROM "TenantModules" m JOIN "Tenants" t ON t."Id" = m."TenantId"
+WHERE NOT m."IsActive" OR m."ExpiresAt" <= now();
+```
+
+3. For query 3, clear or change each end date that is not meant to stop the module. Before modules, end dates had no effect.
+
+### After
+
+1. Check that administrators can sign in. They now hold Tenant Administrator, which always needs two-step verification.
+2. In Control Panel → Tenants → Manage modules, remove the modules a workspace should not have. The upgrade gives every
+   existing workspace every module, because that is what they could use before.
+3. Ask each workspace's administrator to open IAM → Roles → Role templates and review what each template would add. Roles that
+   existed before gain nothing until then.
+4. Check who can change modules for every workspace. The upgrade gives it to everyone who could manage platform staff:
+
+```sql
+SELECT u."UserName"
+FROM "UserClaims" c JOIN "Users" u ON u."Id" = c."UserId"
+WHERE c."ClaimType" = 'permission' AND c."ClaimValue" = 'control_plane.manage_modules' AND u."IsActive";
+```
+
+Live M-Pesa payments are set up separately: see "M-Pesa Daraja" in the
+[environment checklist](../development/environment-configuration-checklist.md).
+
 ## Differences from StarterTemplate
 
 - Enabling a module also creates its job roles. The template leaves every role to the administrator; a SACCO expects its

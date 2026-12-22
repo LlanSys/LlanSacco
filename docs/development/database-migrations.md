@@ -45,6 +45,8 @@ Index creation is made idempotent automatically by `IdempotentNpgsqlMigrationsSq
 
 The GitHub Actions workflow `deploy-azure.yml` runs these bundles using the `AZURE_POSTGRES_CONNECTION_STRING` secret; `non-azure-deploy.yml` uses `POSTGRES_CONNECTION_STRING`.
 
+A database from before modules needs checks first: see [Upgrading a deployment to modules](../architecture/module-rollout.md#upgrading-a-deployment-to-modules).
+
 If a migration fails in the pipeline because an object cannot be found, it usually means:
 - The migration was accidentally generated against the base `DbContext` rather than the `*PostgreSqlDBContext`.
 - An earlier migration was deleted or skipped.

@@ -119,9 +119,10 @@ public class LedgerService(
 
         if (existing is not null)
         {
-            if (existing.Status == JournalStatus.Rejected)
+            if (existing.Status is JournalStatus.Rejected or JournalStatus.Withdrawn)
             {
-                return AppResponses.Conflict<Guid>("A rejected journal has this reference. Enter the corrected journal under a new reference.");
+                return AppResponses.Conflict<Guid>(
+                    "A rejected or withdrawn journal has this reference. Enter the corrected journal under a new reference.");
             }
 
             var expected = lines.Select(e => (e.AccountId, e.BranchId, e.CostCenterId, e.Debit, e.Credit)).Order().ToArray();
@@ -218,14 +219,14 @@ public class LedgerService(
                 return AppResponses.NotFound<Guid>("The journal being corrected could not be found.");
             }
 
-            if (superseded != JournalStatus.Rejected)
+            if (superseded is not (JournalStatus.Rejected or JournalStatus.Withdrawn))
             {
-                return AppResponses.Conflict<Guid>("Only a rejected journal can be corrected.");
+                return AppResponses.Conflict<Guid>("Only a rejected or withdrawn journal can be corrected.");
             }
 
             if (await uow.JournalRepository.AnyAsync(j => j.SupersedesJournalId == supersededId, cancellationToken).ConfigureAwait(false))
             {
-                return AppResponses.Conflict<Guid>("The rejected journal has already been corrected.");
+                return AppResponses.Conflict<Guid>("The journal has already been corrected.");
             }
         }
 

@@ -14,6 +14,11 @@ public class LoanRepayment : BaseEntity, IRetainedFinancialRecord
     public decimal PenaltyComponent { get; set; }
     public DateTimeOffset PaymentDate { get; set; }
 
+    /// <summary>Its journal's reference, when that is not the receipt number: a reversed repayment used the number first.</summary>
+    public string? JournalReference { get; set; }
+
+    public DateTimeOffset? ReversedAt { get; set; }
+
     public LoanApplication Loan { get; set; } = null!;
 
     public static LoanRepayment Create(

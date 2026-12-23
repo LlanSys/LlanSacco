@@ -23,8 +23,8 @@
             "ACTIVE" or "APPROVED" or "COMPLETED" or "POSTED" or "PAID" or "ACCEPTED" or "PROCESSED" or "SUCCEEDED"
                 or "SUCCESS" or "VERIFIED" or "CLOSEDPAID" or "REPAID" or "SETTLED" or "ENABLED" or "RESOLVED" => Color.Success,
             "PENDING" or "PENDINGAPPROVAL" or "SUBMITTED" or "UNDERREVIEW" or "INREVIEW" or "DRAFT" or "PROCESSING"
-                or "AWAITINGAPPROVAL" or "REQUESTED" or "QUEUED" or "RETRYING" => Color.Warning,
-            "REJECTED" or "FAILED" or "DECLINED" or "SUSPENDED" or "DEFAULTED" or "CANCELLED" or "CANCELED"
+                or "AWAITINGAPPROVAL" or "REQUESTED" or "QUEUED" or "RETRYING" or "WAITINGFORBANKING" => Color.Warning,
+            "REJECTED" or "REFUSED" or "FAILED" or "DECLINED" or "SUSPENDED" or "DEFAULTED" or "CANCELLED" or "CANCELED"
                 or "WRITTENOFF" or "REVOKED" or "DISABLED" or "ERROR" => Color.Error,
             "DISBURSED" or "OPEN" or "INPROGRESS" or "RUNNING" or "VALIDATED" or "POSTING" => Color.Info,
             _ => Color.Default

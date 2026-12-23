@@ -39,6 +39,7 @@ internal sealed class GetLoanApplicationsQueryHandler(ILoansUnitOfWork unitOfWor
                         ApplicationDate = a.ApplicationDate,
                         OutstandingPrincipal = a.OutstandingPrincipal,
                         OutstandingInterest = a.OutstandingInterest,
+                        PendingRecoveryPrincipal = a.PendingRecoveryPrincipal,
                         Guarantors = a.Guarantors.Select(g => new LoanGuarantorResponse
                         {
                             Id = g.Id,
@@ -65,11 +66,12 @@ internal sealed class GetLoanApplicationsQueryHandler(ILoansUnitOfWork unitOfWor
         var productNames = products.ToDictionary(p => p.Id, p => p.ProductName);
 
         return AppResponses.Success(applications
-            .Select(a => a with
-            {
-                MemberName = memberNames.GetValueOrDefault(a.MemberId, "Member unavailable"),
-                ProductName = productNames.GetValueOrDefault(a.LoanProductId, "Product unavailable")
-            })
+            .Select(
+                a => a with
+                {
+                    MemberName = memberNames.GetValueOrDefault(a.MemberId, "Member unavailable"),
+                    ProductName = productNames.GetValueOrDefault(a.LoanProductId, "Product unavailable")
+                })
             .ToList());
     }
 }

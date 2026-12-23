@@ -683,6 +683,45 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2a31f-136d-77c9-8d94-2120ccf86056"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "See loan payouts, repayments and recoveries, and reverse mistakes.",
+                            DisplayOrder = 30,
+                            Icon = "ReceiptLong",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "loan-transactions",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10801"),
+                            Placement = "Loans",
+                            RequiredModule = "loans",
+                            RequiredPermissionKey = "applications.view",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Transactions",
+                            Url = "/loans/transactions"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a31f-136e-7838-91d3-2201bab12bb6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals others asked for.",
+                            DisplayOrder = 40,
+                            Icon = "Undo",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "loan-reversals",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10801"),
+                            Placement = "Loans",
+                            RequiredModule = "loans",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Reversal Requests",
+                            Url = "/loans/reversals"
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c11001"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -2755,6 +2794,38 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2a31f-136e-7d22-997a-e6467bbfbbe5"),
+                            Action = "reverse",
+                            Context = "Loans",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Request reversals of loan disbursements, repayments and recoveries.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "loans-transactions.reverse",
+                            ModuleKey = "loans",
+                            Resource = "loans-transactions",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a31f-136e-7ca7-83f9-5d042c3e8ea9"),
+                            Action = "reverse.approve",
+                            Context = "Loans",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals of loan transactions.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "loans-transactions.reverse.approve",
+                            ModuleKey = "loans",
+                            Resource = "loans-transactions",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20929-f9a7-7156-a0dd-0d98c3d5a34a"),
                             Action = "view",
                             Context = "HR",
@@ -4797,6 +4868,20 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "applications",
                             Label = "Loan applications",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a31f-1380-7a11-8d0c-52c7b9e41f63"),
+                            ContextKey = "Loans",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Loan disbursements, repayments and recoveries.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "loans-transactions",
+                            Label = "Loan transactions",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

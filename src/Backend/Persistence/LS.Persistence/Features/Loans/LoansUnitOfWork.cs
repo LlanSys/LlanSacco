@@ -5,6 +5,7 @@ using LS.Persistence.Common;
 using LS.Persistence.Features.Loans.DataContext;
 using MediatR;
 using LS.Domain.Features.Loans.Guarantors.Contracts.Repositories;
+using LS.Domain.Features.Loans.Reversals.Contracts.Repositories;
 using Microsoft.Extensions.Logging;
 
 namespace LS.Persistence.Features.Loans;
@@ -18,6 +19,7 @@ public class LoansUnitOfWork(
     ILoanRepaymentRepository loanRepaymentRepository,
     ILoanGuarantorRepository loanGuarantorRepository,
     ILoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+    ILoanReversalRepository loanReversalRepository,
     ICollectionCaseRepository collectionCaseRepository,
     ICollectionActionRepository collectionActionRepository,
     ICollectionPromiseRepository collectionPromiseRepository,
@@ -32,6 +34,7 @@ public class LoansUnitOfWork(
     public ILoanRepaymentRepository LoanRepaymentRepository { get; } = loanRepaymentRepository;
     public ILoanGuarantorRepository LoanGuarantorRepository { get; } = loanGuarantorRepository;
     public ILoanRepaymentScheduleRepository LoanRepaymentScheduleRepository { get; } = loanRepaymentScheduleRepository;
+    public ILoanReversalRepository LoanReversalRepository { get; } = loanReversalRepository;
 
     public ICollectionCaseRepository CollectionCaseRepository { get; } = collectionCaseRepository;
     public ICollectionActionRepository CollectionActionRepository { get; } = collectionActionRepository;

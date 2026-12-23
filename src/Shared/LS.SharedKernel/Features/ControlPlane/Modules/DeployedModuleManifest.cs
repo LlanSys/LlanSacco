@@ -70,6 +70,8 @@ public static class DeployedModuleManifest
         ["/loans/guarantor-reconciliation"] = "loans",
         ["/loans/my-guarantees"] = "loans",
         ["/loans/products"] = "loans",
+        ["/loans/reversals"] = "loans",
+        ["/loans/transactions"] = "loans",
 
         ["/checkoff/batches"] = "checkoff",
 

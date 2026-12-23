@@ -122,16 +122,21 @@ internal static class RoleTemplateSeed
             "loan-disbursement-officer",
             "Loan Disbursement Officer",
             "loans",
-            required: ["applications.view", "applications.disburse", "banking-accounts.view"],
-            optional: []),
+            required: ["applications.view", "applications.disburse", "loans-transactions.reverse", "banking-accounts.view"],
+            optional: [],
+            version: 2),
 
         Create(
             "01a27c39-ee19-7937-a549-a739d7f66987",
             "collections-officer",
             "Collections Officer",
             "loans",
-            required: ["members.view", "applications.view", "collections.view", "collections.manage", "repayments.create"],
-            optional: []),
+            required: [
+                "members.view", "applications.view", "collections.view", "collections.manage", "repayments.create",
+                "loans-transactions.reverse"
+            ],
+            optional: [],
+            version: 2),
 
         Create(
             "01a27c39-ee19-7c99-81ba-c7aed5503da0",
@@ -159,9 +164,9 @@ internal static class RoleTemplateSeed
             ],
             optional: [
                 "opening-balances.view", "opening-balances.approve", "checkoff.view", "checkoff.post", "dividends.view",
-                "hr.payroll.view"
+                "hr.payroll.view", "loans-transactions.reverse.approve"
             ],
-            version: 2),
+            version: 3),
 
         Create(
             "01a27c39-ee19-7f4e-996e-346b76ce22b4",

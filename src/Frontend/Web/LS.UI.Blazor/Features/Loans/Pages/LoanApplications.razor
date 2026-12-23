@@ -1,7 +1,10 @@
 @page "/loans/applications"
 @using LS.SharedKernel.Features.Loans.Dtos
+@using LS.UI.Blazor.Features.Loans.Components
 @using LS.UI.Blazor.Features.Loans.Contracts.Interfaces
 @inject ILoanService LoanService
+@inject IAuthSession AuthSession
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject SweetAlertService Swal
 @inject NavigationManager Navigation
@@ -113,6 +116,7 @@
     private const string GuaranteesAction = "Guarantees";
     private const string ApproveAction = "Approve";
     private const string RejectAction = "Reject";
+    private const string RecordRepaymentAction = "Record Repayment";
 
     private MudTable<LoanApplicationResponse>? _table;
     private string _searchString = "";
@@ -162,8 +166,13 @@
             || app.Status?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
     }
 
-    private static IReadOnlyList<string> ApplicationExtraActions(LoanApplicationResponse app, bool canApprove)
+    private IReadOnlyList<string> ApplicationExtraActions(LoanApplicationResponse app, bool canApprove)
     {
+        if (app.Status is "Disbursed" or "Active" or "Arrears" or "Defaulted" && AuthSession.HasPermission("repayments.create"))
+        {
+            return [GuaranteesAction, RecordRepaymentAction];
+        }
+
         return canApprove && app.Status == "Submitted"
             ? [GuaranteesAction, ApproveAction, RejectAction]
             : [GuaranteesAction];
@@ -180,8 +189,22 @@
                 return ApproveApplication(app);
             case RejectAction:
                 return RejectApplication(app);
+            case RecordRepaymentAction:
+                return RecordRepaymentAsync(app);
             default:
                 return Task.CompletedTask;
+        }
+    }
+
+    private async Task RecordRepaymentAsync(LoanApplicationResponse app)
+    {
+        var parameters = new DialogParameters<RecordRepaymentDialog> { { dialog => dialog.Loan, app } };
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RecordRepaymentDialog>("Record Repayment", parameters, options);
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadApplications();
         }
     }
 

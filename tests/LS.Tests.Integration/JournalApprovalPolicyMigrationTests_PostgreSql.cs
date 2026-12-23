@@ -111,7 +111,9 @@ public sealed class JournalApprovalPolicyMigrationTests_PostgreSql(PostgreSqlDbF
         await db.ModuleCatalogue.Where(entry => entry.Id == FinanceManager)
             .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.PermissionKeys, chosen).SetProperty(entry => entry.Version, 4));
 
-        await db.Database.MigrateAsync();
+        // Only this upgrade: a later one gives the template more.
+        await db.GetService<IMigrator>().MigrateAsync(
+            db.Database.GetMigrations().Single(name => name.EndsWith("_AddJournalApprovalPolicyToModuleCatalogue", StringComparison.Ordinal)));
 
         var template = await db.ModuleCatalogue.AsNoTracking().SingleAsync(entry => entry.Id == FinanceManager);
         Assert.Equal((gains ? chosen.Concat(Added) : chosen).Order(StringComparer.Ordinal), template.PermissionKeys.Order(StringComparer.Ordinal));

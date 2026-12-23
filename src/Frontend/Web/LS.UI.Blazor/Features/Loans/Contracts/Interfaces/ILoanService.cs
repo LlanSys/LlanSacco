@@ -1,6 +1,7 @@
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Banking.GuarantorReservations.Dtos;
 using LS.SharedKernel.Features.Loans.Dtos;
+using LS.SharedKernel.Features.Loans.Reversals.Dtos;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -33,5 +34,12 @@ internal interface ILoanService
     Task<AppResponse<bool>> ApproveLoanAsync(Guid id);
     Task<AppResponse<bool>> RejectLoanAsync(Guid id, string reason);
     Task<AppResponse<Guid>> ProcessRepaymentAsync(Guid id, ProcessRepaymentRequest request);
+
+    Task<AppResponse<PagedResponse<LoanTransactionResponse, Guid>>> GetTransactionsAsync(LoanTransactionsRequest request);
+    Task<AppResponse<PagedResponse<LoanReversalResponse, Guid>>> GetReversalsAsync(LoanReversalsRequest request);
+    Task<AppResponse<Guid>> RequestReversalAsync(RequestLoanReversalRequest request);
+    Task<AppResponse<bool>> ApproveReversalAsync(Guid id);
+    Task<AppResponse<bool>> RejectReversalAsync(Guid id, DecideLoanReversalRequest request);
+    Task<AppResponse<bool>> WithdrawReversalAsync(Guid id, DecideLoanReversalRequest request);
 }
 

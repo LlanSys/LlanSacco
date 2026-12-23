@@ -10,6 +10,11 @@
     "Reason": "Who asked for a reversal, who decided it and why is the evidence for money moved back."
   },
   {
+    "Entity": "LS.Domain.Features.Loans.Reversals.Entities.LoanReversal",
+    "Mode": "FinancialHistory",
+    "Reason": "Who asked for a reversal, who decided it, why, and what Banking answered is the evidence for a changed loan."
+  },
+  {
     "Entity": "LS.Domain.Features.Banking.Dividends.Entities.DividendAllocation",
     "Mode": "FinancialHistory",
     "Reason": "Each member's calculated dividend and tax is the evidence for what was approved and paid."

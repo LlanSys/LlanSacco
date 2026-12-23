@@ -111,6 +111,8 @@ internal static class PermissionSeed
         Create("01a20921-9d64-7425-a488-6ed6904e1fdb", "Loans", "collections", "view", "View collection cases and promises."),
         Create("01a20921-9d64-7399-8bc5-b0fb72d44f60", "Loans", "collections", "manage", "Maintain collection cases, actions and promises."),
         Create("01a20921-9d64-778c-b95e-c79716ba6413", "Loans", "applications", "disburse", "Disburse approved loan applications."),
+        Create("01a2a31f-136e-7d22-997a-e6467bbfbbe5", "Loans", "loans-transactions", "reverse", "Request reversals of loan disbursements, repayments and recoveries."),
+        Create("01a2a31f-136e-7ca7-83f9-5d042c3e8ea9", "Loans", "loans-transactions", "reverse.approve", "Approve or reject reversals of loan transactions."),
         Create("01a20929-f9a7-7156-a0dd-0d98c3d5a34a", "HR", "hr.payroll", "view", "View payroll periods, summaries, and payslips."),
         Create("01a20929-f9ab-781c-8205-f7e45e20ff03", "HR", "hr.payroll", "run", "Run payroll for a period."),
         Create("01a20929-f9ab-7b37-8add-a1468ed88e5e", "HR", "hr.payroll", "close", "Close a processed payroll period."),

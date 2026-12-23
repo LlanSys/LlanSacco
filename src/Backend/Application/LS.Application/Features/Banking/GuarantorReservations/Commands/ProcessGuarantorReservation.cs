@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Banking.GuarantorReservations.Services;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.GuarantorReservations.Entities;
 using LS.Domain.Features.Banking.GuarantorReservations.Enums;
@@ -17,7 +18,7 @@ public sealed record ProcessGuarantorReservationCommand(GuarantorReservationInst
 
 internal sealed class ProcessGuarantorReservationCommandHandler(
     IBankingUnitOfWork unitOfWork, ICurrentTenantProvider tenant,
-    IContextEventPublisher<IBankingUnitOfWork> publisher, TimeProvider clock)
+    IContextEventPublisher<IBankingUnitOfWork> publisher, TimeProvider clock, GuaranteeRestorer restorer)
     : IRequestHandler<ProcessGuarantorReservationCommand, AppResponse<GuarantorReservationOutcome>>
 {
     public Task<AppResponse<GuarantorReservationOutcome>> Handle(ProcessGuarantorReservationCommand request, CancellationToken ct)
@@ -53,16 +54,18 @@ internal sealed class ProcessGuarantorReservationCommandHandler(
                 }
 
                 var outcome = await ProcessAsync(canonical, operation, ct).ConfigureAwait(false);
-                await unitOfWork.GuarantorReservationReceiptRepository.CreateAsync(new GuarantorReservationReceipt
-                {
-                    TenantId = tenant.TenantId,
-                    OperationId = instruction.OperationId,
-                    LoanId = instruction.LoanId,
-                    Fingerprint = fingerprint,
-                    OutcomeJson = JsonSerializer.Serialize(outcome),
-                    CreatedBy = instruction.RequestedBy,
-                    CreatedAt = clock.GetUtcNow()
-                }, ct)
+                await unitOfWork.GuarantorReservationReceiptRepository.CreateAsync(
+                    new GuarantorReservationReceipt
+                    {
+                        TenantId = tenant.TenantId,
+                        OperationId = instruction.OperationId,
+                        LoanId = instruction.LoanId,
+                        Fingerprint = fingerprint,
+                        OutcomeJson = JsonSerializer.Serialize(outcome),
+                        CreatedBy = instruction.RequestedBy,
+                        CreatedAt = clock.GetUtcNow()
+                    },
+                    ct)
                     .ConfigureAwait(false);
 
                 await publisher.PublishAsync(outcome, ct).ConfigureAwait(false);
@@ -128,13 +131,23 @@ internal sealed class ProcessGuarantorReservationCommandHandler(
             }
         }
 
-        if (operation is GuarantorReservationOperation.Recover or GuarantorReservationOperation.AdoptLegacy)
+        var restores = operation is GuarantorReservationOperation.Uncommit
+            or GuarantorReservationOperation.Reinstate
+            or GuarantorReservationOperation.ReverseRecovery;
+
+        if (restores || operation is GuarantorReservationOperation.Recover or GuarantorReservationOperation.AdoptLegacy)
         {
             if (string.IsNullOrWhiteSpace(instruction.ApprovedBy) || string.Equals(instruction.RequestedBy, instruction.ApprovedBy, StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(instruction.EvidenceReference))
             {
                 return Outcome(false, "Independent approval and supporting evidence are required.");
             }
+        }
+
+        if (restores)
+        {
+            var restored = await restorer.RestoreAsync(instruction, operation, reservations, now, ct).ConfigureAwait(false);
+            return Outcome(restored.Problem is null, restored.Problem) with { Shortfall = restored.Shortfall };
         }
 
         // Validate the whole batch before any mutation. Expected failures must not commit a partial recovery/release.

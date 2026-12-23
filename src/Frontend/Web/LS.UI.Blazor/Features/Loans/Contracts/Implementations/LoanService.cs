@@ -1,10 +1,12 @@
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Banking.GuarantorReservations.Dtos;
 using LS.SharedKernel.Features.Loans.Dtos;
+using LS.SharedKernel.Features.Loans.Reversals.Dtos;
 using LS.UI.Blazor.Features.Loans.Contracts.Interfaces;
 using LS.UI.Blazor.Features.Shared.BackendApi.Contracts.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 
 namespace LS.UI.Blazor.Features.Loans.Contracts.Implementations;
@@ -84,6 +86,57 @@ internal sealed class LoanService(IBackendApiClient _apiClient) : ILoanService
     public async Task<AppResponse<bool>> RejectLoanAsync(Guid id, string reason) => await _apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/applications/{id}/reject", reason).ConfigureAwait(false);
 
     public async Task<AppResponse<Guid>> ProcessRepaymentAsync(Guid id, ProcessRepaymentRequest request) => await _apiClient.SendAsync<Guid>(HttpMethod.Post, $"{BaseUrl}/applications/{id}/repayments", request).ConfigureAwait(false);
+
+    public Task<AppResponse<PagedResponse<LoanTransactionResponse, Guid>>> GetTransactionsAsync(LoanTransactionsRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        List<string> query = [string.Create(CultureInfo.InvariantCulture, $"page={request.Page}&pageSize={request.PageSize}")];
+
+        if (request.From is { } from)
+        {
+            query.Add(string.Create(CultureInfo.InvariantCulture, $"from={from:yyyy-MM-dd}"));
+        }
+
+        if (request.To is { } to)
+        {
+            query.Add(string.Create(CultureInfo.InvariantCulture, $"to={to:yyyy-MM-dd}"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            query.Add($"search={Uri.EscapeDataString(request.Search.Trim())}");
+        }
+
+        if (request.Kind is { Length: > 0 } kind)
+        {
+            query.Add($"kind={Uri.EscapeDataString(kind)}");
+        }
+
+        return _apiClient.SendAsync<PagedResponse<LoanTransactionResponse, Guid>>(
+            HttpMethod.Get, $"{BaseUrl}/transactions?{string.Join('&', query)}");
+    }
+
+    public Task<AppResponse<PagedResponse<LoanReversalResponse, Guid>>> GetReversalsAsync(LoanReversalsRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return _apiClient.SendAsync<PagedResponse<LoanReversalResponse, Guid>>(
+            HttpMethod.Get,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{BaseUrl}/reversals?pendingOnly={request.PendingOnly}&page={request.Page}&pageSize={request.PageSize}"));
+    }
+
+    public Task<AppResponse<Guid>> RequestReversalAsync(RequestLoanReversalRequest request) =>
+        _apiClient.SendAsync<Guid>(HttpMethod.Post, $"{BaseUrl}/reversals", request);
+
+    public Task<AppResponse<bool>> ApproveReversalAsync(Guid id) =>
+        _apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/reversals/{id}/approve", new { });
+
+    public Task<AppResponse<bool>> RejectReversalAsync(Guid id, DecideLoanReversalRequest request) =>
+        _apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/reversals/{id}/reject", request);
+
+    public Task<AppResponse<bool>> WithdrawReversalAsync(Guid id, DecideLoanReversalRequest request) =>
+        _apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/reversals/{id}/withdraw", request);
 }
 
 

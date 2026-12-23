@@ -24,5 +24,8 @@ public enum SavingsTransactionType
     WithdrawalReversal,
 
     /// <summary>Returns the fee of a reversed withdrawal.</summary>
-    FeeReversal
+    FeeReversal,
+
+    /// <summary>Returns savings taken from a guarantor by a reversed recovery.</summary>
+    GuarantorRecoveryReversal
 }

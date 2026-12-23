@@ -9,6 +9,6 @@ internal class ProcessRepaymentCommandValidator : AbstractValidator<ProcessRepay
     {
         RuleFor(x => x.LoanApplicationId).NotEmpty();
         RuleFor(x => x.Amount).GreaterThan(0);
-        RuleFor(x => x.ReceiptNumber).NotEmpty();
+        RuleFor(x => x.ReceiptNumber).NotEmpty().MaximumLength(50);
     }
 }

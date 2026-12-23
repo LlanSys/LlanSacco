@@ -1,6 +1,7 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Application.Features.Loans.Guarantors;
+using LS.Application.Features.Loans.Reversals;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
@@ -64,7 +65,7 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                 var prior = await unitOfWork.LoanApplicationRepository.FirstOrDefaultAsync(
                     q => q.Where(l => l.TenantId == tenantId)
                         .SelectMany(l => l.Repayments)
-                        .Where(r => r.ReceiptNumber == request.ReceiptNumber),
+                        .Where(r => r.ReceiptNumber == request.ReceiptNumber && r.ReversedAt == null),
                     cancellationToken);
 
                 if (prior is not null)
@@ -81,9 +82,14 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                     return AppResponses.NotFound<Guid>("Loan application not found.");
                 }
 
-                if (loan.Status != LoanStatus.Disbursed && loan.Status != LoanStatus.Defaulted && loan.Status != LoanStatus.Active)
+                if (loan.Status is not (LoanStatus.Disbursed or LoanStatus.Active or LoanStatus.Arrears or LoanStatus.Defaulted))
                 {
                     return AppResponses.Failure<Guid>("This loan is not eligible for repayment.");
+                }
+
+                if (LoanReversalRules.WhyLocked(loan) is { } locked)
+                {
+                    return AppResponses.Failure<Guid>(locked);
                 }
 
                 if (request.Amount > loan.OutstandingPrincipal - loan.PendingRecoveryPrincipal + loan.OutstandingInterest)
@@ -110,12 +116,20 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                     createdBy: actorId.ToString()
                 );
 
+                // A reversed repayment left its journal under this number, and the ledger takes each reference once.
+                if (await unitOfWork.LoanRepaymentRepository
+                    .AnyAsync(r => r.TenantId == tenantId && r.ReceiptNumber == request.ReceiptNumber, cancellationToken)
+                    .ConfigureAwait(false))
+                {
+                    repayment.JournalReference = $"{request.ReceiptNumber}-{repayment.Id:N}";
+                }
+
                 loan.OutstandingInterest -= interestComponent;
                 loan.OutstandingPrincipal -= principalComponent;
 
                 if (loan.OutstandingPrincipal <= 0 && loan.OutstandingInterest <= 0)
                 {
-                    loan.Status = LoanStatus.Closed;
+                    loan.Close();
                     loan.UpdatedBy = actorId.ToString();
                     loan.UpdatedAt = clock.GetUtcNow();
                 }

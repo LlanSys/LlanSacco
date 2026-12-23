@@ -4,6 +4,7 @@ using Blazor::LS.UI.Blazor.Components.Security;
 using LS.Api.Common.Authorization;
 using LS.Api.Features.Accounting.Controllers;
 using LS.Api.Features.Banking.Reversals.Controllers;
+using LS.Api.Features.Loans.Reversals.Controllers;
 using LS.Api.Features.Membership.Controllers;
 using LS.SharedKernel.Features.ControlPlane.Modules;
 using LS.SharedKernel.Features.IAM.Menus;
@@ -175,6 +176,8 @@ public sealed class PageAccessTests
     [InlineData("/accounting/approval-policy", typeof(FinanceController), nameof(FinanceController.GetJournalApprovalPolicy))]
     [InlineData("/banking/transactions", typeof(BankingReversalsController), nameof(BankingReversalsController.GetTransactions))]
     [InlineData("/banking/reversals", typeof(BankingReversalsController), nameof(BankingReversalsController.GetReversals))]
+    [InlineData("/loans/transactions", typeof(LoanReversalsController), nameof(LoanReversalsController.GetTransactions))]
+    [InlineData("/loans/reversals", typeof(LoanReversalsController), nameof(LoanReversalsController.GetReversals))]
     [InlineData("/membership/list", typeof(MembersController), nameof(MembersController.GetMembers))]
     [InlineData("/membership/members/{Id:guid}", typeof(MembersController), nameof(MembersController.GetMember))]
     [InlineData("/membership/onboarding", typeof(MembersController), nameof(MembersController.OnboardMember))]

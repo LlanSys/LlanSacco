@@ -14,6 +14,9 @@ public class LoanRepaymentSchedule : BaseEntity
     public decimal AmountPaid { get; set; }
     public bool IsPaid { get; set; }
 
+    /// <summary>Set when the disbursement it belongs to is reversed. A new disbursement has a new schedule.</summary>
+    public DateTimeOffset? CancelledAt { get; set; }
+
     public LoanApplication Loan { get; set; } = null!;
 
     public static LoanRepaymentSchedule Create(

@@ -67,6 +67,7 @@ public class SavingsTransaction : BaseEntity, IRetainedFinancialRecord, IReversi
                 SavingsTransactionType.Deposit => SavingsTransactionType.DepositReversal,
                 SavingsTransactionType.Withdrawal => SavingsTransactionType.WithdrawalReversal,
                 SavingsTransactionType.Fee => SavingsTransactionType.FeeReversal,
+                SavingsTransactionType.GuarantorRecovery => SavingsTransactionType.GuarantorRecoveryReversal,
                 _ => throw new InvalidOperationException($"A {original.Type} is not reversed on its own.")
             },
             Amount = original.Amount,

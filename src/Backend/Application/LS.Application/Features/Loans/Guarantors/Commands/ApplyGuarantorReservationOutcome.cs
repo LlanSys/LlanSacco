@@ -1,9 +1,11 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Application.Features.Loans.LoanApplications.Commands;
+using LS.Application.Features.Loans.Reversals.Services;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
+using LS.Domain.Features.Loans.Reversals.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Banking.GuarantorReservations.Events;
@@ -15,7 +17,7 @@ public sealed record ApplyGuarantorReservationOutcomeCommand(GuarantorReservatio
 
 internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitOfWork unitOfWork,
     ICurrentTenantProvider tenant, IContextEventPublisher<ILoansUnitOfWork> publisher,
-    IEnumerable<IAmortizationStrategy> strategies, IMemberFundsQueries memberFunds, TimeProvider clock)
+    IEnumerable<IAmortizationStrategy> strategies, IMemberFundsQueries memberFunds, LoanReversalCompletion reversals, TimeProvider clock)
     : IRequestHandler<ApplyGuarantorReservationOutcomeCommand, AppResponse<bool>>
 {
     public Task<AppResponse<bool>> Handle(ApplyGuarantorReservationOutcomeCommand request, CancellationToken ct) =>
@@ -48,6 +50,11 @@ internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitO
                     }
                 }
 
+                var reversal = LoanReversalPlanner.IsReversal(outcome.Operation)
+                    ? await unitOfWork.LoanReversalRepository.FindByIdAsync(outcome.OperationId, ct).ConfigureAwait(false)
+                        ?? throw new InvalidOperationException("The reversal outcome has no approved source instruction.")
+                    : null;
+
                 foreach (var item in outcome.Items)
                 {
                     var pledge = byId[item.PledgeId];
@@ -71,7 +78,8 @@ internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitO
 
                     pledge.ReservationFailure = outcome.Succeeded ? null : outcome.Reason;
 
-                    if (loan.Status is LoanStatus.Cancelled or LoanStatus.Rejected or LoanStatus.Closed &&
+                    // A reversal reopens the loan below, so what it holds again stays held.
+                    if (reversal is null && loan.Status is LoanStatus.Cancelled or LoanStatus.Rejected or LoanStatus.Closed &&
                         pledge.Status is GuarantorStatus.ReservationHeld or GuarantorStatus.Committed)
                     {
                         pledge.Status = GuarantorStatus.ReleasePending;
@@ -80,6 +88,20 @@ internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitO
                     pledge.UpdatedBy = ICurrentActorProvider.SystemActor;
                     pledge.UpdatedAt = clock.GetUtcNow();
                     await unitOfWork.LoanGuarantorRepository.UpdateAsync(pledge, ct).ConfigureAwait(false);
+                }
+
+                if (reversal is { Status: LoanReversalStatus.WaitingForBanking } && loan.PendingReversalId == reversal.Id)
+                {
+                    if (outcome.Succeeded)
+                    {
+                        await reversals.CompleteAsync(reversal, loan, outcome.Shortfall, clock.GetUtcNow(), ct).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        loan.PendingReversalId = null;
+                        reversal.Refuse(clock.GetUtcNow(), outcome.Reason ?? "Banking could not change the guarantors' savings.");
+                        await unitOfWork.LoanReversalRepository.UpdateAsync(reversal, ct).ConfigureAwait(false);
+                    }
                 }
 
                 if (outcome.Operation == "Commit" && loan.Status == LoanStatus.DisbursementPending && loan.DisbursementOperationId == outcome.OperationId)
@@ -197,7 +219,7 @@ internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitO
 
                             if (loan.OutstandingPrincipal == 0 && loan.OutstandingInterest == 0)
                             {
-                                loan.Status = LoanStatus.Closed;
+                                loan.Close();
                                 await GuarantorReservationMapping.StageReleaseAsync(
                                     loan,
                                     unitOfWork,

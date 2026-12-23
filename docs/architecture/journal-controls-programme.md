@@ -1,6 +1,6 @@
 # Journal controls programme
 
-Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phases 4 and 5 built 2026-12-23.
+Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phases 4, 5 and 6 built 2026-12-23.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -8,8 +8,8 @@ Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, p
 | 2 | Withdrawing a submitted journal | Built (LlanSys/LlanSacco#141) |
 | 3 | Reversing manual journals | Built (LlanSys/LlanSacco#149) |
 | 4 | Approval policy and limits | Built (LlanSys/LlanSacco#151) |
-| 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Built (`feat/banking-reversals`) |
-| 6 | Reversals in Loans | Not started |
+| 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Built (LlanSys/LlanSacco#152) |
+| 6 | Reversals in Loans | Built |
 | 7 | Reversals in CheckOff | Not started |
 
 Update this table, and the phase's own section, in each phase's PR.
@@ -315,9 +315,40 @@ The checks run when the reversal is requested and again when it is approved. The
 
 ### Phase 6: Loans
 
-- **Disbursement** (`LoanJournals.Disbursement`). Allowed only while no repayment has been received. It cancels the schedule, returns the application to `Approved`, and releases guarantor reservations through the existing Banking contract.
-- **Repayment** (`Repayment`). Reverses the allocation (penalty, interest, principal, in the original order), restores the schedule and arrears, and recalculates the loan's status.
-- **Recovery** (`Recovery`). Restores the guarantor's or member's account through Banking's contract, and the loan balance.
+Status: built. Points settled with the product owner are marked **Decided**; points that differ from the original plan are marked **Changed** or **Added**.
+
+**Decided (2026-12-23):**
+1. Reversing a repayment that closed the loan, or a recovery, guarantees the loan again. If a guarantor has used the released savings, what is available is held and the request shows the shortfall. The member owes the money either way, so this never blocks the reversal.
+2. After a reversed disbursement, the guarantors' savings stay held until their original expiry, ready for a corrected payout. **Changed:** the plan released them.
+3. Any repayment that still stands can be reversed, not only the latest. Later ones keep their own split between interest and principal.
+4. Savings returned to a guarantor earn interest from the date of the recovery, or from today if that year's interest has already been run.
+5. A receipt number can be used again once its repayment is reversed. The new repayment's journal gets a reference of its own, because the ledger takes each reference once.
+6. Loan Disbursement Officer and Collections Officer request (each template version 2); Finance Manager approves, as an optional permission (template version 3). One approver, with no limits by amount. Administrators of existing workspaces get both permissions from the IAM migration; other roles get them when their template is reapplied.
+
+**What is reversed, and when it is refused:**
+- **Repayments**: the exact principal, interest and penalty go back on the loan. A loan the repayment closed opens again with the status it had. Refused for a repayment made by checkoff (`CHK:` receipts), which phase 7 reverses.
+- **Guarantor recoveries**: each guarantor gets their savings back, held again for the loan, and the principal goes back on the loan. Refused when Banking cannot match the original recovery.
+- **Disbursements**: the schedule is cancelled, its instalments are kept, and the loan is `Approved` again. Refused while a repayment or recovery stands, a recovery or a change of guarantor is unfinished, or a collection case is open, and for loans brought in at cutover. **Added:** the next payout's journal reference is the loan number with a counter (`-2`, `-3`).
+- **Any transaction** whose journal is not in the ledger yet is posted first.
+
+**Banking goes first.** When guarantors are involved, approval sends an instruction to Banking (`Uncommit`, `Reinstate` or `ReverseRecovery`) through the existing reservation contract. The request shows "Waiting for Banking" and the loan is locked. When Banking confirms, the loan, the request and the offsetting journal change in one commit. If Banking refuses, nothing changes, the loan is unlocked, and the page says why. A message delivered twice has no further effect.
+
+**Changed:** the plan restored the schedule and arrears on a reversed repayment. Repayments never change the schedule, so there is nothing to restore.
+
+**Model (Loans):** `LoanReversal` holds the request and its decision (Pending, WaitingForBanking, Approved, Rejected, Withdrawn, Refused), with one live request per journal. `LoanRepayment` gains `ReversedAt` and `JournalReference`; `LoanRepaymentSchedule` gains `CancelledAt`; `LoanApplication` gains `PendingReversalId`, `StatusBeforeClosing` and `ReversedDisbursements`.
+
+**Permissions:** `loans-transactions.reverse` to request and to withdraw one's own request; `loans-transactions.reverse.approve` to approve or reject.
+
+**Pages. Added:**
+- **Transactions** (`/loans/transactions`, `applications.view`): payouts, repayments and recoveries, with the Reverse action;
+- **Reversal Requests** (`/loans/reversals`, either permission): approvers see everyone's requests, others their own;
+- **Record Repayment** on Loan Applications (`repayments.create`). Repayments could be recorded only by checkoff or through the API.
+
+**Added:** repayments are accepted on loans in arrears, which used to be refused.
+
+**Known limits, unchanged by this phase:** nothing marks a loan defaulted, so a recovery can only start on a loan whose status was set outside the application. Nothing charges loan penalties, so no reversal has one to put back yet.
+
+**Tests:** each kind with the ledger netting to zero, a shortfall, a refusal by Banking, the locked loan, repeated messages, the approver rules, people approving at once, a second payout, a reused receipt, an expired guarantee, a replaced guarantor, and what the migrations do with administrators and changed templates.
 
 ### Phase 7: CheckOff
 

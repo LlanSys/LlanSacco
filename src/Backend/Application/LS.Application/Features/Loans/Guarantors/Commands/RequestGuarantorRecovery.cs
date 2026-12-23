@@ -5,6 +5,7 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Loans.Reversals;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
@@ -39,16 +40,23 @@ internal sealed class RequestGuarantorRecoveryCommandHandler(ILoansUnitOfWork un
                     return AppResponses.Failure<Guid>(AppError.BusinessRule("Recovery requires a defaulted loan and available outstanding principal."));
                 }
 
-                await unitOfWork.GuarantorRecoveryRepository.CreateAsync(new GuarantorRecovery
+                if (LoanReversalRules.WhyLocked(loan) is { } locked)
                 {
-                    Id = request.RecoveryId,
-                    TenantId = loan.TenantId,
-                    LoanId = loan.Id,
-                    Amount = request.Amount,
-                    EvidenceReference = request.EvidenceReference,
-                    CreatedBy = actor.ActorId,
-                    CreatedAt = clock.GetUtcNow()
-                }, ct)
+                    return AppResponses.Failure<Guid>(locked);
+                }
+
+                await unitOfWork.GuarantorRecoveryRepository.CreateAsync(
+                    new GuarantorRecovery
+                    {
+                        Id = request.RecoveryId,
+                        TenantId = loan.TenantId,
+                        LoanId = loan.Id,
+                        Amount = request.Amount,
+                        EvidenceReference = request.EvidenceReference,
+                        CreatedBy = actor.ActorId,
+                        CreatedAt = clock.GetUtcNow()
+                    },
+                    ct)
                     .ConfigureAwait(false);
 
                 return AppResponses.Success(request.RecoveryId);

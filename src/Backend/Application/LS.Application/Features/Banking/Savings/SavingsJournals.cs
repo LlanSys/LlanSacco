@@ -58,7 +58,8 @@ internal static class SavingsJournals
             [
                 InterestExpense(product, accrual.Amount, 0),
                 InterestPayable(0, accrual.Amount, "Owed to members")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = SavingsInterestMath.EndOfDay(accrual.AccruedOn).AddSeconds(-1) };
 
     /// <summary>
@@ -83,7 +84,8 @@ internal static class SavingsJournals
             [
                 InterestExpense(product, increase, decrease),
                 InterestPayable(decrease, increase, "Corrected to the approved amount")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = SavingsInterestMath.EndOfDay(lastDay).AddSeconds(-1) };
     }
 
@@ -115,7 +117,7 @@ internal static class SavingsJournals
                 "Withholding tax on interest"));
         }
 
-        return new(tenantId, batchId, $"SAV-INP-{batchId:N}", $"Savings interest paid for {year}: {product.Name}", lines)
+        return new(tenantId, batchId, $"SAV-INP-{batchId:N}", $"Savings interest paid for {year}: {product.Name}", lines, BankingLedgerSubjects.ModuleKey)
         {
             OccurredAt = occurredAt
         };
@@ -152,5 +154,5 @@ internal static class SavingsJournals
         string prefix,
         string description,
         IReadOnlyList<JournalPostingLine> lines) =>
-        new(tenantId, transaction.Id, $"{prefix}-{transaction.Id:N}", description, lines) { OccurredAt = transaction.CreatedAt };
+        new(tenantId, transaction.Id, $"{prefix}-{transaction.Id:N}", description, lines, BankingLedgerSubjects.ModuleKey) { OccurredAt = transaction.CreatedAt };
 }

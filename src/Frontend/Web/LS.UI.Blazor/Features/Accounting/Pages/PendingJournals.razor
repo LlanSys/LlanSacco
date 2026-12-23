@@ -72,6 +72,11 @@
             <RowTemplate>
                 <MudTd DataLabel="Reference">
                     @context.ReferenceNumber
+                    @if (context.ReversalOfReference is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">Reversal of @context.ReversalOfReference</MudText>
+                    }
                     @if (context.CorrectsReference is not null)
                     {
                         <MudText Typo="Typo.caption"
@@ -79,10 +84,10 @@
                     }
                 </MudTd>
                 <MudTd DataLabel="Description">@context.Description</MudTd>
-                <MudTd DataLabel="Date">@context.TransactionDate.ToLocalTime().ToString("dd MMM yyyy")</MudTd>
+                <MudTd DataLabel="Date">@context.TransactionDate.ToKenyaTime().ToString("dd MMM yyyy")</MudTd>
                 <MudTd DataLabel="Amount"
                        Style="text-align: right">@context.Amount.ToKes()</MudTd>
-                <MudTd DataLabel="Submitted">@context.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Submitted">@context.SubmittedAt.ToKenyaTime().ToString("dd MMM yyyy HH:mm")</MudTd>
                 <MudTd DataLabel="Status">
                     @if (context.PreparedByYou)
                     {

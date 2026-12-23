@@ -25,7 +25,9 @@ public static class PageAccess
         ["/accounting/income-statement"] = [["transactions.view"]],
         // The entry form lists the ledger accounts, so creating a journal also needs read access to them.
         ["/accounting/journal-entry"] = [["transactions.create", "transactions.view"]],
-        ["/accounting/journals/mine"] = [["transactions.create"]],
+        ["/accounting/journals"] = [["transactions.view"]],
+        // Whoever enters journals or reverses them follows what they submitted.
+        ["/accounting/journals/mine"] = [["transactions.create"], ["transactions.reverse"]],
         ["/accounting/journals/pending"] = [["transactions.approve"]],
         ["/accounting/trial-balance"] = [["transactions.view"]],
 
@@ -61,7 +63,8 @@ public static class PageAccess
         ["/membership/members/{Id:guid}"] = [["members.view"]],
         ["/membership/onboarding"] = [["members.create"]],
         ["/membership/pending-approvals"] = [["members.approve"]],
-    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+        .ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Section pages with the paths of the pages they lead to.</summary>
     private static readonly FrozenDictionary<string, string[]> Sections = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -72,7 +75,8 @@ public static class PageAccess
         ["/hr"] = ["/hr/"],
         ["/loans"] = ["/loans/"],
         ["/membership"] = ["/membership/"],
-    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+        .ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Every page and section this class has a rule for.</summary>
     public static IReadOnlyCollection<string> Routes { get; } = [.. Pages.Keys.Concat(Sections.Keys).Order(StringComparer.Ordinal)];
@@ -101,6 +105,7 @@ public static class PageAccess
     public static IReadOnlyList<IReadOnlyList<string>>? Alternatives(string route)
     {
         ArgumentNullException.ThrowIfNull(route);
+
         if (Pages.TryGetValue(route, out var page))
         {
             return page;

@@ -3,7 +3,7 @@ using LS.SharedKernel.Features.Accounting.Dtos;
 
 namespace LS.Application.Features.Accounting.Queries;
 
-/// <summary>A journal entered by staff, read once for the approval queue or its preparer's list.</summary>
+/// <summary>A journal, read once for the approval queue, its preparer's list or the register.</summary>
 internal sealed record JournalReviewRow(
     Guid Id,
     string ReferenceNumber,
@@ -12,11 +12,15 @@ internal sealed record JournalReviewRow(
     JournalStatus Status,
     string CreatedBy,
     DateTimeOffset CreatedAt,
+    string? ReviewedBy,
     DateTimeOffset? ReviewedAt,
     string? RejectionReason,
     DateTimeOffset? WithdrawnAt,
     string? WithdrawalReason,
     Guid? SupersedesJournalId,
+    Guid? ReversalOfJournalId,
+    JournalKind Kind,
+    string? SourceModule,
     List<JournalLineResponse> Lines)
 {
     public decimal Amount => Lines.Sum(line => line.Debit);

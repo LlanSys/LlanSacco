@@ -306,7 +306,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             OptionalPermissionKeys = new string[0],
                             ParentKey = "accounting",
                             Path = "/accounting/journals/mine",
-                            PermissionKeys = new[] { "transactions.create" },
+                            PermissionKeys = new string[0],
                             Placement = "Accounting",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
@@ -335,6 +335,29 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             RowVersion = new byte[0],
                             ShowInNavigation = true,
                             Title = "Journal Approvals",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01a29f73-b0a6-78e3-985d-bdbfd0506101"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Look up posted journals and reverse the ones staff entered.",
+                            DisplayOrder = 26,
+                            Icon = "MenuBook",
+                            IsActive = true,
+                            Key = "accounting-journals",
+                            Kind = 0,
+                            ModuleKey = "accounting",
+                            OptionalPermissionKeys = new string[0],
+                            ParentKey = "accounting",
+                            Path = "/accounting/journals",
+                            PermissionKeys = new[] { "transactions.view" },
+                            Placement = "Accounting",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Journals Register",
                             Version = 1
                         },
                         new
@@ -2100,6 +2123,28 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a29f73-b0a5-782b-a0b0-50ec52351667"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "transactions.reverse",
+                            Kind = 1,
+                            ModuleKey = "accounting",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Reverse posted journals entered by staff.",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("01a20921-9d5f-7902-9430-1ce4ec5562c9"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -2948,13 +2993,13 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "accounting",
                             OptionalPermissionKeys = new[] { "checkoff.view", "checkoff.prepare", "opening-balances.view", "opening-balances.prepare", "dividends.view", "dividends.manage" },
                             Path = "",
-                            PermissionKeys = new[] { "transactions.view", "transactions.create", "gl-mappings.view", "gl-mappings.manage", "accounting-integrations.view", "accounting-integrations.retry" },
+                            PermissionKeys = new[] { "transactions.view", "transactions.create", "transactions.reverse", "gl-mappings.view", "gl-mappings.manage", "accounting-integrations.view", "accounting-integrations.retry" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Accountant",
-                            Version = 1
+                            Version = 2
                         },
                         new
                         {

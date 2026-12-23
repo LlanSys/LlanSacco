@@ -33,7 +33,8 @@ internal static class FosaJournals
                     withdrawn,
                     deposited,
                     "Member FOSA account")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = transaction.CreatedAt };
     }
 
@@ -57,7 +58,8 @@ internal static class FosaJournals
                     banked,
                     collected,
                     movement.Reference)
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = movement.CreatedAt };
     }
 
@@ -88,7 +90,8 @@ internal static class FosaJournals
                         shortage,
                         0,
                         "Till shortage to be recovered")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = count.CreatedAt };
     }
 

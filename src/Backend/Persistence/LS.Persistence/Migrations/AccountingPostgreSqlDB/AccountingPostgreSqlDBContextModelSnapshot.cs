@@ -620,6 +620,9 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("ReversalOfJournalId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -635,6 +638,10 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
                     b.Property<Guid?>("SourceBatchId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SourceModule")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -665,20 +672,26 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ReversalOfJournalId");
+
                     b.HasIndex("SupersedesJournalId");
 
                     b.HasIndex("TenantId", "ReferenceNumber")
                         .IsUnique();
 
+                    b.HasIndex("TenantId", "ReversalOfJournalId")
+                        .IsUnique()
+                        .HasFilter("\"ReversalOfJournalId\" IS NOT NULL AND \"Status\" NOT IN ('Rejected', 'Withdrawn')");
+
                     b.HasIndex("TenantId", "SourceBatchId")
                         .IsUnique()
                         .HasFilter("\"SourceBatchId\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "Status");
-
                     b.HasIndex("TenantId", "SupersedesJournalId")
                         .IsUnique()
                         .HasFilter("\"SupersedesJournalId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Status", "TransactionDate");
 
                     b.ToTable("Journals", "accounting");
 
@@ -689,7 +702,7 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
                             Description = "Opening Balances Migration",
-                            Kind = "Operational",
+                            Kind = "Opening",
                             ReferenceNumber = "OB-001",
                             RowVersion = new byte[0],
                             Status = "Posted",
@@ -1076,6 +1089,11 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.Journal", b =>
                 {
+                    b.HasOne("LS.Domain.Features.Accounting.Entities.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("ReversalOfJournalId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LS.Domain.Features.Accounting.Entities.Journal", null)
                         .WithMany()
                         .HasForeignKey("SupersedesJournalId")

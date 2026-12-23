@@ -70,6 +70,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeNumberGenerator, EmployeeNumberGenerator>();
         services.AddScoped<IDepartmentDirectory, DepartmentDirectory>();
         services.AddScoped<LS.Application.Features.Shared.Branches.Contracts.Interfaces.IBranchDirectory, LS.Application.Features.Shared.Branches.Contracts.Implementations.BranchDirectory>();
+        services.AddScoped<LS.Application.Features.Shared.Actors.Contracts.Interfaces.IActorNames, LS.Application.Features.Shared.Actors.Contracts.Implementations.ActorNames>();
         services.AddScoped<IMemberNumberGenerator, MemberNumberGenerator>();
         services.AddScoped<ICurrentMemberResolver, CurrentMemberResolver>();
         services.AddScoped<IMemberDirectory, MemberDirectory>();

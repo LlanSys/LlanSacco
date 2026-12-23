@@ -3,10 +3,12 @@ using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
+using LS.Domain.Shared;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Accounting.Dtos;
+using System.Globalization;
 
 namespace LS.Application.Features.Accounting.Services;
 
@@ -21,9 +23,16 @@ public class LedgerService(
         DateTimeOffset transactionDate,
         IEnumerable<CreateJournalEntryRequest> entries,
         string createdBy,
+        string? sourceModule = null,
         CancellationToken cancellationToken = default)
         => SaveJournalAsync(
-            referenceNumber, description, transactionDate, entries, createdBy, JournalStatus.Posted, null, cancellationToken);
+            referenceNumber,
+            description,
+            transactionDate,
+            entries,
+            createdBy,
+            new Purpose(JournalStatus.Posted, SourceModule: sourceModule),
+            cancellationToken);
 
     public Task<AppResponse<Guid>> SubmitJournalAsync(
         string referenceNumber,
@@ -39,9 +48,113 @@ public class LedgerService(
             transactionDate,
             entries,
             createdBy,
-            JournalStatus.PendingApproval,
-            supersedesJournalId,
+            new Purpose(JournalStatus.PendingApproval, SupersedesJournalId: supersedesJournalId),
             cancellationToken);
+
+    public async Task<AppResponse<Guid>> SubmitReversalAsync(
+        Guid journalId,
+        string referenceNumber,
+        DateTimeOffset transactionDate,
+        string reason,
+        string createdBy,
+        CancellationToken cancellationToken = default)
+    {
+        var original = await uow.JournalRepository.FirstOrDefaultAsync(
+            q => q
+                .Where(j => j.Id == journalId)
+                .Select(j => new Journal
+                {
+                    Id = j.Id,
+                    ReferenceNumber = j.ReferenceNumber,
+                    Description = j.Description,
+                    Status = j.Status,
+                    Kind = j.Kind,
+                    TransactionDate = j.TransactionDate,
+                    ReviewedBy = j.ReviewedBy,
+                    ReversalOfJournalId = j.ReversalOfJournalId,
+                    SourceModule = j.SourceModule,
+                    CreatedBy = j.CreatedBy,
+                    Lines = j.Lines.ToList()
+                }),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        if (original is null)
+        {
+            return AppResponses.NotFound<Guid>("Journal not found.");
+        }
+
+        if (FindReversalProblem(original) is { } problem)
+        {
+            return AppResponses.Failure<Guid>(problem);
+        }
+
+        if (KenyaTime.DateOf(transactionDate) < KenyaTime.DateOf(original.TransactionDate))
+        {
+            return Invalid(
+                nameof(ReverseJournalRequest.TransactionDate),
+                $"A reversal cannot be dated before the journal it reverses ({KenyaTime.DateOf(original.TransactionDate).ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}).");
+        }
+
+        return await SaveJournalAsync(
+            referenceNumber,
+            $"Reversal of {original.ReferenceNumber}: {reason}",
+            transactionDate,
+            original.Lines.Select(line => new CreateJournalEntryRequest
+            {
+                AccountId = line.AccountId,
+                Description = line.Description,
+                Debit = line.Credit,
+                Credit = line.Debit,
+                BranchId = line.BranchId,
+                CostCenterId = line.CostCenterId
+            }),
+            createdBy,
+            new Purpose(JournalStatus.PendingApproval, ReversalOfJournalId: original.Id),
+            cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Why this journal can never be reversed here, or null. Whether it already has a reversal is checked when one is saved.</summary>
+    private static AppError? FindReversalProblem(Journal journal)
+    {
+        if (journal.ReversalOfJournalId is not null)
+        {
+            return AppError.BusinessRule("A reversal cannot be reversed. Enter the original journal again under a new reference.");
+        }
+
+        if (journal.Status != JournalStatus.Posted)
+        {
+            return AppError.Conflict("Only a posted journal can be reversed.");
+        }
+
+        if (journal.Kind == JournalKind.Opening)
+        {
+            return AppError.BusinessRule("Opening balances cannot be reversed.");
+        }
+
+        if (journal.SourceModule is { } module)
+        {
+            var area = ModuleTitle(module);
+            return AppError.BusinessRule($"This journal was posted by {area}, so only {area} can reverse it.");
+        }
+
+        return journal.ReviewedBy is null
+            ? AppError.BusinessRule("Only journals that staff entered and someone approved can be reversed here.")
+            : null;
+    }
+
+    /// <summary>A module key as people read it: "banking" is Banking.</summary>
+    internal static string ModuleTitle(string moduleKey) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(moduleKey);
+
+    /// <summary>What a journal is saved as, and the journal it corrects or cancels.</summary>
+    private sealed record Purpose(
+        JournalStatus Status,
+        Guid? SupersedesJournalId = null,
+        Guid? ReversalOfJournalId = null,
+        string? SourceModule = null);
+
+    internal const string AlreadyReversed = "The journal already has a reversal that is posted or awaiting approval.";
 
     /// <summary>The message given when a journal is dated on or before the last locked day.</summary>
     public static AppResponse<T> BooksLocked<T>(DateOnly lockedThrough)
@@ -77,8 +190,7 @@ public class LedgerService(
         DateTimeOffset transactionDate,
         IEnumerable<CreateJournalEntryRequest> entries,
         string createdBy,
-        JournalStatus status,
-        Guid? supersedesJournalId,
+        Purpose purpose,
         CancellationToken cancellationToken)
     {
         var tenantId = tenantProvider.TenantId;
@@ -112,6 +224,7 @@ public class LedgerService(
                     Description = j.Description,
                     Status = j.Status,
                     TransactionDate = j.TransactionDate,
+                    ReversalOfJournalId = j.ReversalOfJournalId,
                     Lines = j.Lines.ToList()
                 }),
             cancellationToken)
@@ -122,14 +235,15 @@ public class LedgerService(
             if (existing.Status is JournalStatus.Rejected or JournalStatus.Withdrawn)
             {
                 return AppResponses.Conflict<Guid>(
-                    "A rejected or withdrawn journal has this reference. Enter the corrected journal under a new reference.");
+                    "A rejected or withdrawn journal has this reference. Use a new reference.");
             }
 
             var expected = lines.Select(e => (e.AccountId, e.BranchId, e.CostCenterId, e.Debit, e.Credit)).Order().ToArray();
             var actual = existing.Lines.Select(e => (e.AccountId, e.BranchId, e.CostCenterId, e.Debit, e.Credit)).Order().ToArray();
 
             // A repeat of the same entry returns the journal already there, posted or still awaiting approval.
-            if (!(existing.Status == status || (status == JournalStatus.PendingApproval && existing.Status == JournalStatus.Posted))
+            if (!(existing.Status == purpose.Status || (purpose.Status == JournalStatus.PendingApproval && existing.Status == JournalStatus.Posted))
+                || existing.ReversalOfJournalId != purpose.ReversalOfJournalId
                 || existing.TransactionDate.UtcTicks / TimeSpan.TicksPerMicrosecond != transactionDate.UtcTicks / TimeSpan.TicksPerMicrosecond
                 || !actual.SequenceEqual(expected))
             {
@@ -176,16 +290,22 @@ public class LedgerService(
             return AppResponses.NotFound<Guid>("One or more journal accounts could not be found.");
         }
 
-        var branchRefusal = await CheckBranchesAsync(branches, lines.Select(line => line.BranchId), cancellationToken)
-            .ConfigureAwait(false);
-
-        if (branchRefusal is not null)
+        // A reversal goes back to the branches of its original, even one that has closed since.
+        if (purpose.ReversalOfJournalId is null
+            && await CheckBranchesAsync(branches, lines.Select(line => line.BranchId), cancellationToken).ConfigureAwait(false) is { } branchRefusal)
         {
             return AppResponses.Failure<Guid>(branchRefusal);
         }
 
         var journal = Journal.Create(tenantId, referenceNumber, description, transactionDate, createdBy);
-        journal.SupersedesJournalId = supersedesJournalId;
+        journal.SupersedesJournalId = purpose.SupersedesJournalId;
+        journal.ReversalOfJournalId = purpose.ReversalOfJournalId;
+        journal.SourceModule = ModuleKeys.NormalizeOptional(purpose.SourceModule);
+
+        if (purpose.ReversalOfJournalId is not null)
+        {
+            journal.Kind = JournalKind.Correction;
+        }
 
         foreach (var entry in lines)
         {
@@ -201,7 +321,7 @@ public class LedgerService(
                 entry.CostCenterId));
         }
 
-        journal.Status = status;
+        journal.Status = purpose.Status;
         return await uow.ExecuteInTransactionAsync(() => SaveAsync(journal, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
@@ -210,7 +330,7 @@ public class LedgerService(
         if (journal.SupersedesJournalId is { } supersededId)
         {
             var superseded = await uow.JournalRepository.FirstOrDefaultAsync(
-                q => q.Where(j => j.Id == supersededId).Select(j => (JournalStatus?)j.Status),
+                q => q.Where(j => j.Id == supersededId).Select(j => new { j.Status, j.ReversalOfJournalId }),
                 cancellationToken)
                 .ConfigureAwait(false);
 
@@ -219,7 +339,12 @@ public class LedgerService(
                 return AppResponses.NotFound<Guid>("The journal being corrected could not be found.");
             }
 
-            if (superseded is not (JournalStatus.Rejected or JournalStatus.Withdrawn))
+            if (superseded.ReversalOfJournalId is not null)
+            {
+                return AppResponses.Conflict<Guid>("A refused reversal is not corrected. Reverse the original journal again.");
+            }
+
+            if (superseded.Status is not (JournalStatus.Rejected or JournalStatus.Withdrawn))
             {
                 return AppResponses.Conflict<Guid>("Only a rejected or withdrawn journal can be corrected.");
             }
@@ -228,6 +353,17 @@ public class LedgerService(
             {
                 return AppResponses.Conflict<Guid>("The journal has already been corrected.");
             }
+        }
+
+        // The unique index settles two people reversing at the same moment.
+        if (journal.ReversalOfJournalId is { } reversedId
+            && await uow.JournalRepository
+                .AnyAsync(
+                    j => j.ReversalOfJournalId == reversedId && j.Status != JournalStatus.Rejected && j.Status != JournalStatus.Withdrawn,
+                    cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return AppResponses.Conflict<Guid>(AlreadyReversed);
         }
 
         // Held until the journal is saved, so a year cannot be locked between this check and the save.

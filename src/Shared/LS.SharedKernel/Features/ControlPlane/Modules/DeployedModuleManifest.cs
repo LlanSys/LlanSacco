@@ -12,7 +12,8 @@ public static class DeployedModuleManifest
     public static IReadOnlySet<string> Modules { get; } = new[]
     {
         "core", "iam", "accounting", "membership", "banking", "loans", "checkoff", "hr", "cutover", "payments", "showcase"
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    }
+        .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The modules every workspace has from the start and cannot lose.</summary>
     public static IReadOnlySet<string> EssentialModules { get; } = new[] { "core", "iam" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
@@ -40,6 +41,7 @@ public static class DeployedModuleManifest
         ["/accounting/gl-mappings"] = "accounting",
         ["/accounting/income-statement"] = "accounting",
         ["/accounting/journal-entry"] = "accounting",
+        ["/accounting/journals"] = "accounting",
         ["/accounting/journals/mine"] = "accounting",
         ["/accounting/journals/pending"] = "accounting",
         ["/accounting/trial-balance"] = "accounting",
@@ -80,7 +82,8 @@ public static class DeployedModuleManifest
         ["/payments/success"] = "payments",
 
         ["/counter"] = "showcase"
-    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+        .ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The module of a page, or of the nearest listed page above it. Null for a path this deployment does not know.</summary>
     public static string? FindModule(string path)

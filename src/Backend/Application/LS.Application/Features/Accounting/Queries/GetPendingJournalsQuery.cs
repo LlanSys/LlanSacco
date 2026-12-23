@@ -34,7 +34,9 @@ internal sealed class GetPendingJournalsQueryHandler(
             .ConfigureAwait(false);
 
         await JournalReviewRows.NameBranchesAsync(branches, rows, cancellationToken).ConfigureAwait(false);
-        var corrects = await JournalReviewRows.CorrectedReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+        var references = await JournalReviewRows
+            .ReferencesAsync(unitOfWork, rows.SelectMany(row => new[] { row.SupersedesJournalId, row.ReversalOfJournalId }), cancellationToken)
+            .ConfigureAwait(false);
 
         return AppResponses.Success<IReadOnlyList<PendingJournalResponse>>(
         [
@@ -47,7 +49,8 @@ internal sealed class GetPendingJournalsQueryHandler(
                 row.CreatedBy,
                 row.CreatedAt,
                 string.Equals(row.CreatedBy, actor, StringComparison.OrdinalIgnoreCase),
-                row.SupersedesJournalId is { } id ? corrects.GetValueOrDefault(id) : null,
+                row.SupersedesJournalId is { } corrected ? references.GetValueOrDefault(corrected) : null,
+                row.ReversalOfJournalId is { } reversed ? references.GetValueOrDefault(reversed) : null,
                 row.Lines))
         ]);
     }

@@ -25,7 +25,8 @@ internal static class LoanJournals
             loan.Id,
             loan.ApplicationNumber,
             $"Loan Disbursement for Application {loan.Id}",
-            At(lines, loan.DisbursementBranchId, loan.DisbursementCostCenterId))
+            At(lines, loan.DisbursementBranchId, loan.DisbursementCostCenterId),
+            LoanLedgerSubjects.ModuleKey)
         { OccurredAt = loan.DisbursementDate!.Value };
     }
 
@@ -74,7 +75,8 @@ internal static class LoanJournals
             repayment.Id,
             repayment.ReceiptNumber,
             $"Loan Repayment for Application {loan.Id}",
-            At(lines, branchId, costCenterId))
+            At(lines, branchId, costCenterId),
+            LoanLedgerSubjects.ModuleKey)
         { OccurredAt = repayment.PaymentDate };
     }
 
@@ -95,7 +97,8 @@ internal static class LoanJournals
             repayment.Id,
             repayment.ReceiptNumber,
             "Approved guarantor principal recovery",
-            [.. savingsTaken, Principal(loan, 0, repayment.TotalAmount, "Reduce borrower principal receivable")])
+            [.. savingsTaken, Principal(loan, 0, repayment.TotalAmount, "Reduce borrower principal receivable")],
+            LoanLedgerSubjects.ModuleKey)
         { OccurredAt = repayment.PaymentDate };
     }
 

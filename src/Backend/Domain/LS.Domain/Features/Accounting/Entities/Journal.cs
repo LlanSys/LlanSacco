@@ -36,6 +36,15 @@ public class Journal : BaseEntity, IRetainedFinancialRecord
     /// <summary>The rejected or withdrawn journal this one corrects; null for every other journal.</summary>
     public Guid? SupersedesJournalId { get; set; }
 
+    /// <summary>
+    /// The posted journal this one cancels, with every debit and credit swapped; null for every other journal. The original
+    /// stays posted. It has at most one reversal that is pending or posted.
+    /// </summary>
+    public Guid? ReversalOfJournalId { get; set; }
+
+    /// <summary>The module whose transaction posted this journal, such as "banking"; null when staff entered it or it is unknown.</summary>
+    public string? SourceModule { get; set; }
+
     public ICollection<JournalLine> Lines { get; set; } = new List<JournalLine>();
 
     public static Journal Create(

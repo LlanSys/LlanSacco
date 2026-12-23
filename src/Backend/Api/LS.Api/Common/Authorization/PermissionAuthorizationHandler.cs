@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 namespace LS.Api.Common.Authorization;
 
 /// <summary>
-/// Allows a workspace permission only when the user holds it and the workspace can use its module now. No role passes
+/// Allows a workspace permission (any one of those named) only when the user holds it and the workspace can use its module now. No role passes
 /// without the permission: administrators hold theirs through the Tenant Administrator role.
 /// </summary>
 internal sealed class PermissionAuthorizationHandler(
@@ -21,32 +21,35 @@ internal sealed class PermissionAuthorizationHandler(
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(requirement);
 
-        // Platform permissions are never implied by a tenant role: they must be granted explicitly, to staff of
-        // the host (platform) tenant, on an MFA-enrolled session.
-        if (PlatformPermissions.IsDefined(requirement.Permission))
+        foreach (var permission in requirement.Permissions)
         {
-            if (PlatformAccess.Can(context.User, requirement.Permission)
-                && PlatformAccess.IsHostTenant(context.User, orgSettings.Value.DefaultTenantId))
+            if (await IsAllowedAsync(context, permission).ConfigureAwait(false))
             {
                 context.Succeed(requirement);
+                return;
             }
+        }
+    }
 
-            return;
+    private async Task<bool> IsAllowedAsync(AuthorizationHandlerContext context, string permission)
+    {
+        // Platform permissions are never implied by a tenant role: they must be granted explicitly, to staff of
+        // the host (platform) tenant, on an MFA-enrolled session.
+        if (PlatformPermissions.IsDefined(permission))
+        {
+            return PlatformAccess.Can(context.User, permission)
+                && PlatformAccess.IsHostTenant(context.User, orgSettings.Value.DefaultTenantId);
         }
 
         if (!context.User.HasClaim(claim =>
-                string.Equals(claim.Type, PermissionAuthorizationConstants.ClaimType, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(claim.Value, requirement.Permission, StringComparison.OrdinalIgnoreCase)))
+            string.Equals(claim.Type, PermissionAuthorizationConstants.ClaimType, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase)))
         {
-            return;
+            return false;
         }
 
         var cancellationToken = (context.Resource as HttpContext)?.RequestAborted ?? CancellationToken.None;
         var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
-
-        if (access.PermissionAvailable(requirement.Permission))
-        {
-            context.Succeed(requirement);
-        }
+        return access.PermissionAvailable(permission);
     }
 }

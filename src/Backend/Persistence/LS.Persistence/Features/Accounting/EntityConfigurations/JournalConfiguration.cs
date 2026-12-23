@@ -19,6 +19,7 @@ internal sealed class JournalConfiguration : IEntityTypeConfiguration<Journal>
         builder.Property(e => e.ReviewedBy).HasMaxLength(200);
         builder.Property(e => e.RejectionReason).HasMaxLength(500);
         builder.Property(e => e.WithdrawalReason).HasMaxLength(500);
+        builder.Property(e => e.SourceModule).HasMaxLength(50);
         // Existing journals are operational; the column default covers rows written before the kind existed.
         builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20).HasDefaultValue(JournalKind.Operational).HasSentinel((JournalKind)0);
 
@@ -27,14 +28,24 @@ internal sealed class JournalConfiguration : IEntityTypeConfiguration<Journal>
 
         builder.HasIndex(e => new { e.TenantId, e.ReferenceNumber }).IsUnique();
 
-        // The approval queue reads journals awaiting approval.
-        builder.HasIndex(e => new { e.TenantId, e.Status });
+        // The approval queue reads journals awaiting approval; the register reads posted ones by date.
+        builder.HasIndex(e => new { e.TenantId, e.Status, e.TransactionDate });
 
         // A rejected or withdrawn journal is corrected at most once; a correction that is refused in turn is itself corrected.
         builder.HasIndex(e => new { e.TenantId, e.SupersedesJournalId }).IsUnique().HasFilter("\"SupersedesJournalId\" IS NOT NULL");
         builder.HasOne<Journal>()
             .WithMany()
             .HasForeignKey(e => e.SupersedesJournalId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // A journal has at most one reversal pending or posted. A refused reversal leaves room for another.
+        builder.HasIndex(e => new { e.TenantId, e.ReversalOfJournalId })
+            .IsUnique()
+            .HasFilter("\"ReversalOfJournalId\" IS NOT NULL AND \"Status\" NOT IN ('Rejected', 'Withdrawn')");
+
+        builder.HasOne<Journal>()
+            .WithMany()
+            .HasForeignKey(e => e.ReversalOfJournalId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasData(LS.Persistence.Features.Accounting.Seeds.ChartOfAccountsSeed.Journals);

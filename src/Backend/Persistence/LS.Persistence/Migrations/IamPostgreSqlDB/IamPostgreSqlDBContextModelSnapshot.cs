@@ -366,7 +366,6 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10601"),
                             Placement = "Accounting",
                             RequiredModule = "accounting",
-                            RequiredPermissionKey = "transactions.create",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
                             Title = "My Submitted Journals",
@@ -391,6 +390,26 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
                             Title = "Journal Approvals",
                             Url = "/accounting/journals/pending"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a29f73-b0a6-78e3-985d-bdbfd0506101"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Look up posted journals and reverse the ones staff entered.",
+                            DisplayOrder = 26,
+                            Icon = "MenuBook",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "accounting-journals",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10601"),
+                            Placement = "Accounting",
+                            RequiredModule = "accounting",
+                            RequiredPermissionKey = "transactions.view",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Journals Register",
+                            Url = "/accounting/journals"
                         },
                         new
                         {
@@ -2262,6 +2281,22 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a29f73-b0a5-782b-a0b0-50ec52351667"),
+                            Action = "reverse",
+                            Context = "Accounting",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Reverse posted journals entered by staff.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "transactions.reverse",
+                            ModuleKey = "accounting",
+                            Resource = "transactions",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20921-9d5f-7902-9430-1ce4ec5562c9"),
                             Action = "view",
                             Context = "Accounting",
@@ -3965,6 +4000,19 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "approve",
                             Label = "Approve",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a29f73-b0a6-705f-b2e0-59e57c979c55"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Reverse the applicable operation.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "reverse",
+                            Label = "Reverse",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         });

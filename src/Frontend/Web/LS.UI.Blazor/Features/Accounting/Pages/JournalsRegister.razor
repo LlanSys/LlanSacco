@@ -1,0 +1,351 @@
+@page "/accounting/journals"
+@attribute [RequirePageAccess("/accounting/journals")]
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.SharedKernel.Features.Shared.Branches.Dtos
+@using LS.UI.Blazor.Features.Accounting.Components
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@inject IFinanceService FinanceService
+@inject IAuthSession AuthSession
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Journals Register</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h6">Journals Register</MudText>
+    <MudChip Variant="Variant.Outlined"
+             T="string"
+             Color="Color.Info">@_totalRecords</MudChip>
+</div>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <MudGrid Spacing="2"
+             Class="mb-2">
+        <MudItem xs="12"
+                 md="4">
+            <MudTextField Value="_search"
+                          ValueChanged="@((string? value) => ApplyAsync(() => _search = value))"
+                          T="string"
+                          Label="Reference or description"
+                          Margin="Margin.Dense"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          MaxLength="200"
+                          Immediate="true"
+                          DebounceInterval="400" />
+        </MudItem>
+        <MudItem xs="6"
+                 md="2">
+            <MudDatePicker Date="_from"
+                           DateChanged="@(value => ApplyAsync(() => _from = value))"
+                           Label="From"
+                           Margin="Margin.Dense"
+                           Variant="Variant.Outlined"
+                           MaxDate="_to"
+                           Clearable="true" />
+        </MudItem>
+        <MudItem xs="6"
+                 md="2">
+            <MudDatePicker Date="_to"
+                           DateChanged="@(value => ApplyAsync(() => _to = value))"
+                           Label="To"
+                           Margin="Margin.Dense"
+                           Variant="Variant.Outlined"
+                           MinDate="_from"
+                           Clearable="true" />
+        </MudItem>
+        <MudItem xs="6"
+                 md="2">
+            <MudSelect T="JournalRegisterKind?"
+                       Value="_kind"
+                       ValueChanged="@(value => ApplyAsync(() => _kind = value))"
+                       Label="Kind"
+                       Margin="Margin.Dense"
+                       Variant="Variant.Outlined"
+                       Clearable="true">
+                @foreach (var kind in Enum.GetValues<JournalRegisterKind>())
+                {
+                    <MudSelectItem T="JournalRegisterKind?"
+                                   Value="kind">@kind</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6"
+                 md="2">
+            <MudSelect T="Guid?"
+                       Value="_branchId"
+                       ValueChanged="@(value => ApplyAsync(() => _branchId = value))"
+                       Label="Branch"
+                       Margin="Margin.Dense"
+                       Variant="Variant.Outlined"
+                       Clearable="true">
+                @foreach (var branch in _branches)
+                {
+                    <MudSelectItem T="Guid?"
+                                   Value="branch.Id">@branch.Code - @branch.Name@(branch.IsActive ? "" : " (closed)")</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable Items="_journals"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="PageSize"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Reference</MudTh>
+                <MudTh>Description</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh Style="text-align: right">Amount</MudTh>
+                <MudTh>Kind</MudTh>
+                <MudTh>Prepared By</MudTh>
+                <MudTh>Approved By</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Reference">
+                    @context.ReferenceNumber
+                    @foreach (var link in LinksOf(context))
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@link</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Description"
+                       Style="white-space: normal; min-width: 220px">@context.Description</MudTd>
+                <MudTd DataLabel="Date">@context.TransactionDate.ToKenyaTime().ToString("dd MMM yyyy")</MudTd>
+                <MudTd DataLabel="Amount"
+                       Style="text-align: right">@context.Amount.ToKes()</MudTd>
+                <MudTd DataLabel="Kind">
+                    @context.Kind
+                    @if (context.PostedByArea is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@context.PostedByArea</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Prepared By">@context.PreparedBy</MudTd>
+                <MudTd DataLabel="Approved By">@context.ApprovedBy</MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions CanView="true"
+                                     CanEdit="false"
+                                     CanDelete="false"
+                                     OnView="@(() => ToggleLines(context))"
+                                     ExtraActions="@(CanReverse(context) ? ReverseActions : [])"
+                                     OnExtraAction="@(_ => ReverseAsync(context))" />
+                </MudTd>
+            </RowTemplate>
+            <ChildRowContent>
+                @if (_expanded.Contains(context.Id))
+                {
+                    <MudTr>
+                        <td colspan="8">
+                            <MudText Typo="Typo.body2"
+                                     Class="mx-4 mt-2">
+                                Prepared by @context.PreparedBy on @context.PreparedAt.ToKenyaTime().ToString("dd MMM yyyy HH:mm").
+                                @if (context.ApprovedBy is not null)
+                                {
+                                    <text>Approved by @context.ApprovedBy on @context.ApprovedAt?.ToKenyaTime().ToString("dd MMM yyyy HH:mm").</text>
+                                }
+                            </MudText>
+                            <MudSimpleTable Dense="true"
+                                            Elevation="0"
+                                            Class="ma-2">
+                                <thead>
+                                    <tr>
+                                        <th>Account</th>
+                                        <th>Branch</th>
+                                        <th>Line Description</th>
+                                        <th style="text-align: right">Debit</th>
+                                        <th style="text-align: right">Credit</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var line in context.Lines)
+                                    {
+                                        <tr>
+                                            <td>@line.AccountCode @line.AccountName</td>
+                                            <td>@line.BranchName</td>
+                                            <td>@line.Description</td>
+                                            <td style="text-align: right">@(line.Debit == 0 ? "" : line.Debit.ToKes())</td>
+                                            <td style="text-align: right">@(line.Credit == 0 ? "" : line.Credit.ToKes())</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        </td>
+                    </MudTr>
+                }
+            </ChildRowContent>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading journals..." : "No posted journals match.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <GlobalTablePager CurrentPage="_page"
+                                  TotalRecords="_totalRecords"
+                                  PageSize="PageSize"
+                                  IsLoading="_isLoading"
+                                  OnFirstPage="@(() => GoToAsync(1))"
+                                  OnPreviousPage="@(() => GoToAsync(_page - 1))"
+                                  OnNextPage="@(() => GoToAsync(_page + 1))"
+                                  OnLastPage="@(() => GoToAsync(LastPage))" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@code {
+    private const int PageSize = 25;
+    private static readonly IReadOnlyList<string> ReverseActions = ["Reverse"];
+
+    private readonly HashSet<Guid> _expanded = [];
+    private IReadOnlyList<JournalRegisterResponse> _journals = [];
+    private IReadOnlyList<BranchResponse> _branches = [];
+    private string? _search;
+    private DateTime? _from;
+    private DateTime? _to;
+    private JournalRegisterKind? _kind;
+    private Guid? _branchId;
+    private int _page = 1;
+    private int _totalRecords;
+    private int _latestLoad;
+    private bool _isLoading = true;
+
+    private int LastPage => Math.Max(1, (_totalRecords + PageSize - 1) / PageSize);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBranchesAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadBranchesAsync()
+    {
+        var response = await FinanceService.GetRegisterBranchesAsync();
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _branches = response.Data;
+        }
+        else
+        {
+            Snackbar.Add(response.Error?.Message ?? "The branches to filter by could not be loaded.", Severity.Warning);
+        }
+    }
+
+    private Task ApplyAsync(Action change)
+    {
+        change();
+        return GoToAsync(1);
+    }
+
+    private Task GoToAsync(int page)
+    {
+        _page = Math.Clamp(page, 1, LastPage);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        // Filters can change while a page loads; only the answer to the latest request is shown.
+        var load = ++_latestLoad;
+        _isLoading = true;
+        try
+        {
+            var response = await FinanceService.GetJournalRegisterAsync(new JournalRegisterRequest
+            {
+                From = _from is { } from ? DateOnly.FromDateTime(from) : null,
+                To = _to is { } to ? DateOnly.FromDateTime(to) : null,
+                Search = _search,
+                Kind = _kind,
+                BranchId = _branchId,
+                Page = _page,
+                PageSize = PageSize
+            });
+
+            if (load != _latestLoad)
+            {
+                return;
+            }
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _journals = response.Data.Items;
+                _totalRecords = response.Data.TotalRecords;
+            }
+            else
+            {
+                Snackbar.Add(response.Error?.Message ?? "The journals could not be loaded.", Severity.Error);
+            }
+        }
+        finally
+        {
+            if (load == _latestLoad)
+            {
+                _isLoading = false;
+            }
+        }
+    }
+
+    private static IEnumerable<string> LinksOf(JournalRegisterResponse journal)
+    {
+        if (journal.CorrectsReference is not null)
+        {
+            yield return $"Corrects {journal.CorrectsReference}";
+        }
+
+        if (journal.ReversalOfReference is not null)
+        {
+            yield return $"Reversal of {journal.ReversalOfReference}";
+        }
+
+        if (journal.ReversedByReference is not null)
+        {
+            yield return journal.ReversalStatus is "Posted"
+                ? $"Reversed by {journal.ReversedByReference}"
+                : $"Reversal {journal.ReversedByReference} awaiting approval";
+        }
+    }
+
+    private bool CanReverse(JournalRegisterResponse journal) =>
+        journal.SuggestedReversalReference is not null && AuthSession.HasPermission("transactions.reverse");
+
+    private void ToggleLines(JournalRegisterResponse journal)
+    {
+        if (!_expanded.Remove(journal.Id))
+        {
+            _expanded.Add(journal.Id);
+        }
+    }
+
+    private async Task ReverseAsync(JournalRegisterResponse journal)
+    {
+        var parameters = new DialogParameters<ReverseJournalDialog> { { dialog => dialog.Journal, journal } };
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ReverseJournalDialog>($"Reverse Journal {journal.ReferenceNumber}", parameters, options);
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+}

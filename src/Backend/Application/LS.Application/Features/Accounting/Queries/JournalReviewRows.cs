@@ -5,7 +5,7 @@ using LS.SharedKernel.Features.Accounting.Dtos;
 
 namespace LS.Application.Features.Accounting.Queries;
 
-/// <summary>Reads journals entered by staff with their lines, and the references of their corrections.</summary>
+/// <summary>Reads journals with their lines, and the references of the journals they are linked to.</summary>
 internal static class JournalReviewRows
 {
     public static Task<List<JournalReviewRow>> ListAsync(
@@ -21,11 +21,15 @@ internal static class JournalReviewRows
                 j.Status,
                 j.CreatedBy,
                 j.CreatedAt,
+                j.ReviewedBy,
                 j.ReviewedAt,
                 j.RejectionReason,
                 j.WithdrawnAt,
                 j.WithdrawalReason,
                 j.SupersedesJournalId,
+                j.ReversalOfJournalId,
+                j.Kind,
+                j.SourceModule,
                 j.Lines
                     .OrderByDescending(l => l.Debit)
                     .ThenBy(l => l.Account.AccountCode)
@@ -69,13 +73,13 @@ internal static class JournalReviewRows
         }
     }
 
-    /// <summary>The references of the journals these ones correct.</summary>
-    public static async Task<Dictionary<Guid, string>> CorrectedReferencesAsync(
+    /// <summary>The references of these journals, such as the ones a page of rows corrects or reverses.</summary>
+    public static async Task<Dictionary<Guid, string>> ReferencesAsync(
         IAccountingUnitOfWork unitOfWork,
-        IEnumerable<JournalReviewRow> rows,
+        IEnumerable<Guid?> journalIds,
         CancellationToken cancellationToken)
     {
-        var ids = rows.Where(r => r.SupersedesJournalId.HasValue).Select(r => r.SupersedesJournalId!.Value).Distinct().ToArray();
+        var ids = journalIds.OfType<Guid>().Distinct().ToArray();
 
         if (ids.Length == 0)
         {

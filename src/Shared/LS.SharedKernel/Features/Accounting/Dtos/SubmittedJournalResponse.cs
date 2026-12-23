@@ -18,4 +18,5 @@ public sealed record SubmittedJournalResponse(
     string? WithdrawalReason,
     string? CorrectsReference,
     string? CorrectedByReference,
+    string? ReversalOfReference,
     IReadOnlyList<JournalLineResponse> Lines);

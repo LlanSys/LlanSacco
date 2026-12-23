@@ -15,10 +15,10 @@ internal sealed class PermissionAuthorizationPolicyProvider(IOptions<Authorizati
             return await base.GetPolicyAsync(policyName).ConfigureAwait(false);
         }
 
-        var permission = policyName[PermissionAuthorizationConstants.PolicyPrefix.Length..];
+        var permissions = policyName[PermissionAuthorizationConstants.PolicyPrefix.Length..].Split(PermissionAuthorizationConstants.Separator);
         return new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser()
-            .AddRequirements(new PermissionRequirement(permission))
+            .AddRequirements(new PermissionRequirement(permissions))
             .Build();
     }
 }

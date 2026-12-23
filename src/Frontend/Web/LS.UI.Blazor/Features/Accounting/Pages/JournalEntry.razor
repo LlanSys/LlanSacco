@@ -6,6 +6,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
 @inject SweetAlertService Swal
+@inject TimeProvider Clock
 
 <PageTitle>New Journal Entry</PageTitle>
 
@@ -70,7 +71,7 @@
           Dense="true"
           Elevation="1">
     <HeaderContent>
-        <MudTh>Account</MudTh>
+        <MudTh Style="min-width: 260px">Account</MudTh>
         <MudTh>Debit</MudTh>
         <MudTh>Credit</MudTh>
         <MudTh>Branch</MudTh>
@@ -180,7 +181,7 @@
 @code {
     private string ReferenceNumber { get; set; } = "";
     private string Description { get; set; } = "";
-    private DateTime? TransactionDate { get; set; } = DateTime.Today;
+    private DateTime? TransactionDate { get; set; }
     private bool IsSubmitting { get; set; }
 
     /// <summary>A rejected or withdrawn journal of the signed-in user, to correct and submit again.</summary>
@@ -198,6 +199,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        TransactionDate = Clock.GetUtcNow().ToKenyaTime().Date;
         await LoadAccounts();
         await LoadBranchesAsync();
 
@@ -215,7 +217,8 @@
         var response = await FinanceService.GetMySubmittedJournalsAsync();
         var journal = response.Data?.FirstOrDefault(j => j.Id == id);
 
-        if (journal is null || journal.Status is not ("Rejected" or "Withdrawn") || journal.CorrectedByReference is not null)
+        if (journal is null || journal.Status is not ("Rejected" or "Withdrawn") || journal.CorrectedByReference is not null
+            || journal.ReversalOfReference is not null)
         {
             Snackbar.Add("Only a rejected or withdrawn journal of yours that has not been corrected can be corrected.", Severity.Warning);
             return false;

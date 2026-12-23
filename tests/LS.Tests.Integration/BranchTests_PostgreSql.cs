@@ -319,6 +319,53 @@ public sealed class BranchTests_PostgreSql(PostgreSqlDbFixture fixture) : IClass
     }
 
     [Fact]
+    public async Task A_journal_of_a_closed_branch_can_still_be_reversed_and_found()
+    {
+        var tenant = new Tenant();
+        await RunSetupAsync(tenant);
+        var debit = Account.Create(tenant.TenantId, "RV-D", "Reversal test debit", AccountType.Expense, null, Administrator);
+        var credit = Account.Create(tenant.TenantId, "RV-C", "Reversal test credit", AccountType.Asset, null, Administrator);
+
+        await using (var setup = new AccountingDBContext(Options<AccountingDBContext>(), tenant, new Actor(Administrator)))
+        {
+            setup.AddRange(debit, credit);
+            await setup.SaveChangesAsync();
+        }
+
+        await using var teller = Services(tenant, Teller);
+        await using var administrator = Services(tenant, Administrator);
+        var enters = teller.GetRequiredService<ISender>();
+        var approves = administrator.GetRequiredService<ISender>();
+        var branchId = (await approves.Send(new CreateBranchCommand(new SaveBranchRequest { Code = "KSM", Name = "Kisumu" }))).Data!.Id;
+        var original = await teller.GetRequiredService<ILedgerService>().SubmitJournalAsync(
+            "RV-1",
+            "Before the branch closed",
+            DateTimeOffset.UtcNow.AddDays(-1),
+            [
+                new CreateJournalEntryRequest { AccountId = debit.Id, Debit = 75, BranchId = branchId },
+                new CreateJournalEntryRequest { AccountId = credit.Id, Credit = 75 }
+            ],
+            Teller);
+
+        Assert.True((await approves.Send(new LS.Application.Features.Accounting.Commands.ApproveJournalCommand(original.Data))).IsSuccess);
+        await approves.Send(new SetBranchActiveCommand(branchId, IsActive: false));
+
+        var reversal = await enters.Send(new LS.Application.Features.Accounting.Commands.ReverseJournalCommand(
+            original.Data, new ReverseJournalRequest("RV-1-REV", "Wrong branch")));
+
+        Assert.True(reversal.IsSuccess, reversal.Error?.Message);
+        var approval = await approves.Send(new LS.Application.Features.Accounting.Commands.ApproveJournalCommand(reversal.Data));
+        Assert.True(approval.IsSuccess, approval.Error?.Message);
+
+        var register = await approves.Send(new LS.Application.Features.Accounting.Queries.GetJournalRegisterQuery(new() { BranchId = branchId }));
+        Assert.Equal(["RV-1-REV", "RV-1"], register.Data!.Items.Select(journal => journal.ReferenceNumber));
+        Assert.All(register.Data.Items, journal => Assert.Contains(journal.Lines, line => line.BranchName == "KSM - Kisumu"));
+
+        var filter = await approves.Send(new LS.Application.Features.Accounting.Queries.GetRegisterBranchesQuery());
+        Assert.False(Assert.Single(filter.Data!, branch => branch.Id == branchId).IsActive);
+    }
+
+    [Fact]
     public async Task A_pending_journal_whose_branch_was_deactivated_is_not_approved()
     {
         var tenant = new Tenant();
@@ -402,6 +449,7 @@ public sealed class BranchTests_PostgreSql(PostgreSqlDbFixture fixture) : IClass
         services.AddScoped<ISharedUnitOfWork, SharedUnitOfWork>();
         services.AddScoped<IAccountingUnitOfWork, AccountingUnitOfWork>();
         services.AddScoped<IBranchDirectory, BranchDirectory>();
+        services.AddScoped<LS.Application.Features.Shared.Actors.Contracts.Interfaces.IActorNames, LS.Application.Features.Shared.Actors.Contracts.Implementations.ActorNames>();
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<BranchesSetup>();
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<CreateBranchCommand>());

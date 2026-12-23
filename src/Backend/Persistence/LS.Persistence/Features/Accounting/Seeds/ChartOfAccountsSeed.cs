@@ -89,6 +89,7 @@ internal static class ChartOfAccountsSeed
         journal.Id = id;
         journal.CreatedAt = SeedCreatedAt;
         journal.Status = JournalStatus.Posted;
+        journal.Kind = JournalKind.Opening;
         return journal;
     }
 

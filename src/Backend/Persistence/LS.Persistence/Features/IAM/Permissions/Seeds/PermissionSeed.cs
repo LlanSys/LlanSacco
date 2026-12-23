@@ -86,6 +86,8 @@ internal static class PermissionSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b11102", "Accounting", "transactions", "create", "Post transactions."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b11103", "Accounting", "transactions", "approve", "Approve pending transactions."),
         Create("01a29f73-b0a5-782b-a0b0-50ec52351667", "Accounting", "transactions", "reverse", "Reverse posted journals entered by staff."),
+        Create("01a2a22f-776b-7dc6-a923-81df18bb01ec", "Accounting", "transactions", "approve.senior", "Approve journals of any amount as a senior approver."),
+        Create("01a2a22f-776b-78aa-96a0-bd4b663c0af8", "Accounting", "journal-approval-policy", "manage", "Set journal approval limits and personal ceilings."),
         Create("01a20921-9d5f-7902-9430-1ce4ec5562c9", "Accounting", "accounting-integrations", "view", "View integration failure summaries."),
         Create("01a20921-9d63-7c8d-91b5-e505e23f0d68", "Accounting", "accounting-integrations", "retry", "Replay failed accounting events."),
         Create("01a2bd10-4c1e-7a31-9f52-6d0b3e8a1c01", "Accounting", "gl-mappings", "view", "View transaction-type GL mappings."),

@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<IDepartmentDirectory, DepartmentDirectory>();
         services.AddScoped<LS.Application.Features.Shared.Branches.Contracts.Interfaces.IBranchDirectory, LS.Application.Features.Shared.Branches.Contracts.Implementations.BranchDirectory>();
         services.AddScoped<LS.Application.Features.Shared.Actors.Contracts.Interfaces.IActorNames, LS.Application.Features.Shared.Actors.Contracts.Implementations.ActorNames>();
+        services.AddScoped<LS.Application.Features.Shared.Actors.Contracts.Interfaces.IActorPermissions, LS.Application.Features.Shared.Actors.Contracts.Implementations.ActorPermissions>();
         services.AddScoped<IMemberNumberGenerator, MemberNumberGenerator>();
         services.AddScoped<ICurrentMemberResolver, CurrentMemberResolver>();
         services.AddScoped<IMemberDirectory, MemberDirectory>();
@@ -101,6 +102,7 @@ public static class DependencyInjection
         services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.IStartingAccounts, LS.Application.Features.Loans.LoanProducts.LoanStartingAccounts>();
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, LS.Application.Features.Shared.Branches.BranchesSetup>();
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, ChartOfAccountsSetup>();
+        services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, JournalApprovalPolicySetup>();
         // Setups run in this order: loan products need the chart of accounts first.
         services.AddScoped<LS.Application.Contracts.Interfaces.Common.IWorkspaceSetup, LS.Application.Features.Loans.LoanProducts.LoanProductLedgerSetup>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerAccountLinks, LedgerAccountLinks>();

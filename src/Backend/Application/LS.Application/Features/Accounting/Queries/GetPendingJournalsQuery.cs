@@ -1,4 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Services;
+using LS.Application.Features.Shared.Actors.Contracts.Interfaces;
 using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Application.Utilities;
 using LS.Domain.Features.Accounting.Contracts;
@@ -19,7 +21,9 @@ public sealed record GetPendingJournalsQuery : IRequest<AppResponse<IReadOnlyLis
 internal sealed class GetPendingJournalsQueryHandler(
     IAccountingUnitOfWork unitOfWork,
     ICurrentActorProvider actorProvider,
-    IBranchDirectory branches)
+    IBranchDirectory branches,
+    IActorPermissions permissions,
+    IActorNames actors)
     : IRequestHandler<GetPendingJournalsQuery, AppResponse<IReadOnlyList<PendingJournalResponse>>>
 {
     public async Task<AppResponse<IReadOnlyList<PendingJournalResponse>>> Handle(
@@ -38,20 +42,37 @@ internal sealed class GetPendingJournalsQueryHandler(
             .ReferencesAsync(unitOfWork, rows.SelectMany(row => new[] { row.SupersedesJournalId, row.ReversalOfJournalId }), cancellationToken)
             .ConfigureAwait(false);
 
+        var approvals = await JournalReviewRows.ApprovalsAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+        var names = await actors
+            .GetAsync(approvals.SelectMany(journal => journal).Select(approval => approval.ApproverId), cancellationToken)
+            .ConfigureAwait(false);
+
+        var reviewer = await JournalReviewer.LoadAsync(unitOfWork, branches, permissions, actor, cancellationToken).ConfigureAwait(false);
+
         return AppResponses.Success<IReadOnlyList<PendingJournalResponse>>(
         [
-            .. rows.Select(row => new PendingJournalResponse(
-                row.Id,
-                row.ReferenceNumber,
-                row.Description,
-                row.TransactionDate,
-                row.Amount,
-                row.CreatedBy,
-                row.CreatedAt,
-                string.Equals(row.CreatedBy, actor, StringComparison.OrdinalIgnoreCase),
-                row.SupersedesJournalId is { } corrected ? references.GetValueOrDefault(corrected) : null,
-                row.ReversalOfJournalId is { } reversed ? references.GetValueOrDefault(reversed) : null,
-                row.Lines))
+            .. rows.Select(row =>
+            {
+                var journal = JournalReviewRows.ToReviewed(row, approvals[row.Id]);
+
+                return new PendingJournalResponse(
+                    row.Id,
+                    row.ReferenceNumber,
+                    row.Description,
+                    row.TransactionDate,
+                    row.Amount,
+                    row.CreatedBy,
+                    row.CreatedAt,
+                    string.Equals(row.CreatedBy, actor, StringComparison.OrdinalIgnoreCase),
+                    row.SupersedesJournalId is { } corrected ? references.GetValueOrDefault(corrected) : null,
+                    row.ReversalOfJournalId is { } reversed ? references.GetValueOrDefault(reversed) : null,
+                    journal.RequiredApprovals,
+                    journal.SeniorApprovalsNeeded,
+                    [.. journal.Approvals.Select(approval => new JournalApprovalResponse(names[approval.ApproverId], approval.ApprovedAt, approval.CountedAsSenior))],
+                    reviewer.Decide(journal).Refusal?.Message,
+                    reviewer.FindReviewProblem(journal) is null,
+                    row.Lines);
+            })
         ]);
     }
 }

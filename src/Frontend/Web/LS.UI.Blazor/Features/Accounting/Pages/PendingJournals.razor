@@ -1,6 +1,7 @@
 @page "/accounting/journals/pending"
 @attribute [RequirePageAccess("/accounting/journals/pending")]
 @using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Components
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @using CurrieTechnologies.Razor.SweetAlert2
 @inject IFinanceService FinanceService
@@ -28,7 +29,7 @@
 <MudAlert Severity="Severity.Info"
           Dense="true"
           Class="mb-4">
-    A journal reaches the books only when someone other than its preparer approves it.
+    A journal reaches the books once it has every approval its amount needs. Its preparer never counts, and nobody approves it twice.
 </MudAlert>
 
 <MudPaper Class="poc-panel"
@@ -67,6 +68,7 @@
                 <MudTh Style="text-align: right">Amount</MudTh>
                 <MudTh>Submitted</MudTh>
                 <MudTh>Status</MudTh>
+                <MudTh>Approvals</MudTh>
                 <MudTh>Actions</MudTh>
             </HeaderContent>
             <RowTemplate>
@@ -89,15 +91,19 @@
                        Style="text-align: right">@context.Amount.ToKes()</MudTd>
                 <MudTd DataLabel="Submitted">@context.SubmittedAt.ToKenyaTime().ToString("dd MMM yyyy HH:mm")</MudTd>
                 <MudTd DataLabel="Status">
-                    @if (context.PreparedByYou)
+                    <StatusChip Status="PendingApproval" />
+                </MudTd>
+                <MudTd DataLabel="Approvals"
+                       Style="white-space: normal; min-width: 180px">
+                    <JournalApprovalProgress Required="context.RequiredApprovals"
+                                             SeniorNeeded="context.SeniorApprovalsNeeded"
+                                             Approvals="context.Approvals"
+                                             IsPending="true" />
+                    @if (context.ApproveProblem is not null)
                     {
-                        <MudTooltip Text="You prepared this journal, so another user must approve or reject it.">
-                            <StatusChip Status="PendingApproval" />
-                        </MudTooltip>
-                    }
-                    else
-                    {
-                        <StatusChip Status="PendingApproval" />
+                        <MudText Typo="Typo.caption"
+                                 Color="Color.Secondary"
+                                 Class="d-block">@(context.PreparedByYou ? "You prepared it, so others must review it." : context.ApproveProblem)</MudText>
                     }
                 </MudTd>
                 <MudTd DataLabel="Actions">
@@ -105,7 +111,7 @@
                                      CanEdit="false"
                                      CanDelete="false"
                                      OnView="@(() => ToggleLines(context))"
-                                     ExtraActions="@(IsProcessing || context.PreparedByYou ? [] : ReviewActions)"
+                                     ExtraActions="@ActionsFor(context)"
                                      OnExtraAction="@(action => HandleActionAsync(context, action))" />
                 </MudTd>
             </RowTemplate>
@@ -113,7 +119,7 @@
                 @if (_expanded.Contains(context.Id))
                 {
                     <MudTr>
-                        <td colspan="7">
+                        <td colspan="8">
                             <MudSimpleTable Dense="true"
                                             Elevation="0"
                                             Class="ma-2">
@@ -156,9 +162,8 @@
 </MudPaper>
 
 @code {
-    private const string ApproveAction = "Approve and post";
+    private const string ApproveAction = "Approve";
     private const string RejectAction = "Reject";
-    private static readonly IReadOnlyList<string> ReviewActions = [ApproveAction, RejectAction];
 
     private readonly HashSet<Guid> _expanded = [];
     private MudTable<PendingJournalResponse>? _table;
@@ -213,6 +218,20 @@
         }
     }
 
+    private IReadOnlyList<string> ActionsFor(PendingJournalResponse journal)
+    {
+        if (IsProcessing)
+        {
+            return [];
+        }
+
+        return
+        [
+            .. journal.ApproveProblem is null ? new[] { ApproveAction } : [],
+            .. journal.CanReject ? new[] { RejectAction } : []
+        ];
+    }
+
     private Task HandleActionAsync(PendingJournalResponse journal, string action)
     {
         return action switch
@@ -225,13 +244,16 @@
 
     private async Task ApproveAsync(PendingJournalResponse journal)
     {
+        var isLast = journal.Approvals.Count + 1 >= journal.RequiredApprovals;
         var result = await Swal.FireAsync(new SweetAlertOptions
         {
             Title = "Approve Journal?",
-            Text = $"Journal {journal.ReferenceNumber} for {journal.Amount.ToKes()} will be posted to the books.",
+            Text = isLast
+                ? $"Journal {journal.ReferenceNumber} for {journal.Amount.ToKes()} will be posted to the books."
+                : $"Your approval of {journal.ReferenceNumber} for {journal.Amount.ToKes()} will be recorded. It is posted once {journal.RequiredApprovals} people have approved it.",
             Icon = SweetAlertIcon.Question,
             ShowCancelButton = true,
-            ConfirmButtonText = "Approve and post",
+            ConfirmButtonText = isLast ? "Approve and post" : "Approve",
             CancelButtonText = "Cancel"
         });
 
@@ -244,15 +266,21 @@
         try
         {
             var response = await FinanceService.ApproveJournalAsync(journal.Id);
-            if (response.IsSuccess)
+            if (response is { IsSuccess: true, Data: { } progress })
             {
-                Snackbar.Add($"Journal {journal.ReferenceNumber} approved and posted.", Severity.Success);
-                await LoadAsync();
+                Snackbar.Add(
+                    progress.Posted
+                        ? $"Journal {journal.ReferenceNumber} approved and posted."
+                        : $"Approval of {journal.ReferenceNumber} recorded, {progress.Approvals} of {progress.RequiredApprovals}.",
+                    Severity.Success);
             }
             else
             {
                 Snackbar.Add(response.Error?.Message ?? "The journal could not be approved.", Severity.Error);
             }
+
+            // Reloaded after a refusal too: someone else may have approved or withdrawn it meanwhile.
+            await LoadAsync();
         }
         finally
         {

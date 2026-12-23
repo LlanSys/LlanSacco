@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Shared.Actors.Contracts.Interfaces;
 using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Application.Utilities;
 using LS.Domain.Features.Accounting.Contracts;
@@ -25,7 +26,8 @@ public sealed record GetMySubmittedJournalsQuery : IRequest<AppResponse<IReadOnl
 internal sealed class GetMySubmittedJournalsQueryHandler(
     IAccountingUnitOfWork unitOfWork,
     ICurrentActorProvider actorProvider,
-    IBranchDirectory branches)
+    IBranchDirectory branches,
+    IActorNames actors)
     : IRequestHandler<GetMySubmittedJournalsQuery, AppResponse<IReadOnlyList<SubmittedJournalResponse>>>
 {
     public async Task<AppResponse<IReadOnlyList<SubmittedJournalResponse>>> Handle(
@@ -34,15 +36,15 @@ internal sealed class GetMySubmittedJournalsQueryHandler(
     {
         var actor = actorProvider.ActorId;
 
-        // A journal entered for approval is pending, rejected or withdrawn, or was posted by a reviewer. System postings are posted
-        // without one.
+        // A journal entered for approval is pending, rejected or withdrawn, or was posted by its approvers. System postings are
+        // posted without any.
         var rows = await JournalReviewRows.ListAsync(
             unitOfWork,
             q => q.Where(j => j.CreatedBy == actor
                 && (j.Status == JournalStatus.PendingApproval
                     || j.Status == JournalStatus.Rejected
                     || j.Status == JournalStatus.Withdrawn
-                    || j.ReviewedBy != null))
+                    || j.Approvals.Any()))
                 .OrderByDescending(j => j.CreatedAt)
                 .ThenByDescending(j => j.Id)
                 .Take(GetMySubmittedJournalsQuery.Limit),
@@ -55,6 +57,11 @@ internal sealed class GetMySubmittedJournalsQueryHandler(
             .ConfigureAwait(false);
 
         var correctedBy = await JournalReviewRows.CorrectionReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+
+        var approvals = await JournalReviewRows.ApprovalsAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+        var names = await actors
+            .GetAsync(approvals.SelectMany(journal => journal).Select(approval => approval.ApproverId), cancellationToken)
+            .ConfigureAwait(false);
 
         return AppResponses.Success<IReadOnlyList<SubmittedJournalResponse>>(
         [
@@ -73,6 +80,9 @@ internal sealed class GetMySubmittedJournalsQueryHandler(
                 row.SupersedesJournalId is { } corrected ? references.GetValueOrDefault(corrected) : null,
                 correctedBy.GetValueOrDefault(row.Id),
                 row.ReversalOfJournalId is { } reversed ? references.GetValueOrDefault(reversed) : null,
+                row.RequiredApprovals ?? 1,
+                JournalReviewRows.ToReviewed(row, approvals[row.Id]).SeniorApprovalsNeeded,
+                [.. approvals[row.Id].Select(approval => new JournalApprovalResponse(names[approval.ApproverId], approval.ApprovedAt, approval.CountedAsSenior))],
                 row.Lines))
         ]);
     }

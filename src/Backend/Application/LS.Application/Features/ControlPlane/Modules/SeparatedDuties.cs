@@ -15,6 +15,8 @@ public static class SeparatedDuties
         ("transactions.create", "transactions.approve.senior"),
         ("transactions.reverse", "transactions.approve"),
         ("transactions.reverse", "transactions.approve.senior"),
+        ("transactions.create", "journal-approval-policy.manage"),
+        ("transactions.reverse", "journal-approval-policy.manage"),
         ("banking-transactions.reverse", "banking-transactions.reverse.approve"),
         ("loans-transactions.reverse", "loans-transactions.reverse.approve"),
         ("checkoff.reverse", "checkoff.reverse.approve"),

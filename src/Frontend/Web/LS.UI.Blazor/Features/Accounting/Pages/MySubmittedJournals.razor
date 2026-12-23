@@ -1,6 +1,7 @@
 @page "/accounting/journals/mine"
 @attribute [RequirePageAccess("/accounting/journals/mine")]
 @using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Components
 @using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
 @inject IFinanceService FinanceService
 @inject ISnackbar Snackbar
@@ -62,6 +63,7 @@
                 <MudTh Style="text-align: right">Amount</MudTh>
                 <MudTh>Submitted</MudTh>
                 <MudTh>Status</MudTh>
+                <MudTh>Approvals</MudTh>
                 <MudTh>Closed</MudTh>
                 <MudTh>Reason</MudTh>
                 <MudTh>Actions</MudTh>
@@ -93,6 +95,13 @@
                 <MudTd DataLabel="Status">
                     <StatusChip Status="@context.Status" />
                 </MudTd>
+                <MudTd DataLabel="Approvals"
+                       Style="white-space: normal; min-width: 180px">
+                    <JournalApprovalProgress Required="context.RequiredApprovals"
+                                             SeniorNeeded="context.SeniorApprovalsNeeded"
+                                             Approvals="context.Approvals"
+                                             IsPending="@(context.Status is "PendingApproval")" />
+                </MudTd>
                 <MudTd DataLabel="Closed">@((context.ReviewedAt ?? context.WithdrawnAt)?.ToKenyaTime().ToString("dd MMM yyyy HH:mm") ?? "")</MudTd>
                 <MudTd DataLabel="Reason"
                        Style="white-space: normal; min-width: 200px">@(context.RejectionReason ?? context.WithdrawalReason)</MudTd>
@@ -109,7 +118,7 @@
                 @if (_expanded.Contains(context.Id))
                 {
                     <MudTr>
-                        <td colspan="9">
+                        <td colspan="10">
                             <MudSimpleTable Dense="true"
                                             Elevation="0"
                                             Class="ma-2">

@@ -269,14 +269,14 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var submitted = await SubmitManuallyAsync("JV-RACE", At(new DateOnly(2025, 6, 30)), 75);
         _actor = Approver;
 
-        var results = await Task.WhenAll(
-            SendAsync(new ApproveJournalCommand(submitted.Data)),
-            SendAsync(new RejectJournalCommand(submitted.Data, "Duplicate of JV-RACE-0")));
+        var approval = SendAsync(new ApproveJournalCommand(submitted.Data));
+        var rejection = SendAsync(new RejectJournalCommand(submitted.Data, "Duplicate of JV-RACE-0"));
+        ErrorType?[] results = [(await approval).Error?.Type, (await rejection).Error?.Type];
 
-        var winner = Assert.Single(results, result => result.IsSuccess);
-        Assert.Equal(ErrorType.Conflict, Assert.Single(results, result => !result.IsSuccess).Error?.Type);
+        Assert.Single(results, error => error is null);
+        Assert.Equal(ErrorType.Conflict, Assert.Single(results, error => error is not null));
         Assert.Equal(
-            winner == results[0] ? JournalStatus.Posted : JournalStatus.Rejected,
+            results[0] is null ? JournalStatus.Posted : JournalStatus.Rejected,
             await JournalStatusAsync(submitted.Data));
     }
 
@@ -351,14 +351,16 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
             ? await journals.TryReviewAsync(submitted.Data, JournalStatus.Posted, Approver, _now, null, CancellationToken.None)
             : await journals.TryWithdrawAsync(submitted.Data, ActorId, _now, "Duplicate", CancellationToken.None));
 
-        var second = approvalIsFirst
-            ? SendAsAsync(ActorId, new WithdrawJournalCommand(submitted.Data, "Duplicate"))
-            : SendAsAsync(Approver, new ApproveJournalCommand(submitted.Data));
+        async Task<ErrorType?> SecondAsync() => approvalIsFirst
+            ? (await SendAsAsync(ActorId, new WithdrawJournalCommand(submitted.Data, "Duplicate"))).Error?.Type
+            : (await SendAsAsync(Approver, new ApproveJournalCommand(submitted.Data))).Error?.Type;
+
+        var second = SecondAsync();
 
         await WaitForBlockedStatementAsync(second);
         await transaction.CommitAsync();
 
-        Assert.Equal(ErrorType.Conflict, (await second).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, await second);
         Assert.Equal(approvalIsFirst ? JournalStatus.Posted : JournalStatus.Withdrawn, await JournalStatusAsync(submitted.Data));
     }
 
@@ -1821,6 +1823,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddSingleton(staff);
         services.AddScoped<Application.Features.Shared.Actors.Contracts.Interfaces.IActorNames, Application.Features.Shared.Actors.Contracts.Implementations.ActorNames>();
         LS.Tests.Integration.TestFixtures.AnyBranchIsActive.Register(services);
+        ActorsWithPermissions.Register(services);
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddScoped<PastTransactions>();
         services.AddScoped<ILedgerSurplus, LedgerSurplusReader>();

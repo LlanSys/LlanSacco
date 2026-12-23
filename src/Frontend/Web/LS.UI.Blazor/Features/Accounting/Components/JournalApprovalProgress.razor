@@ -1,0 +1,23 @@
+@using LS.SharedKernel.Features.Accounting.Dtos
+
+<div>@Summary</div>
+@foreach (var approval in Approvals)
+{
+    <MudText Typo="Typo.caption"
+             Class="d-block">@approval.ApprovedBy@(approval.CountedAsSenior ? " (senior)" : ""), @approval.ApprovedAt.ToKenyaTime().ToString("dd MMM yyyy HH:mm")</MudText>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Required { get; set; }
+
+    [Parameter, EditorRequired] public int SeniorNeeded { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<JournalApprovalResponse> Approvals { get; set; } = [];
+
+    /// <summary>What is still needed is shown only while the journal waits.</summary>
+    [Parameter] public bool IsPending { get; set; }
+
+    private string Summary => $"{Approvals.Count} of {Required}" + (IsPending && SeniorNeeded > 0
+        ? SeniorNeeded == 1 ? ", senior needed" : $", {SeniorNeeded} senior needed"
+        : "");
+}

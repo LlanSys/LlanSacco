@@ -190,7 +190,7 @@ public class FinanceController(ISender sender) : BaseController
     /// Gets the journals awaiting approval, oldest first.
     /// </summary>
     [HttpGet("journals/pending")]
-    [RequirePermission("transactions.approve")]
+    [RequirePermission("transactions.approve", "transactions.approve.senior")]
     [ProducesResponseType(typeof(AppResponse<System.Collections.Generic.IReadOnlyList<PendingJournalResponse>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPendingJournals()
     {
@@ -199,13 +199,14 @@ public class FinanceController(ISender sender) : BaseController
     }
 
     /// <summary>
-    /// Approves and posts a journal. The approver must not be the person who prepared it.
+    /// Approves a journal, and posts it once it has every approval its amount needs. The preparer and all approvers are
+    /// different people.
     /// </summary>
     [HttpPost("journals/{id:guid}/approve")]
-    [RequirePermission("transactions.approve")]
-    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status409Conflict)]
+    [RequirePermission("transactions.approve", "transactions.approve.senior")]
+    [ProducesResponseType(typeof(AppResponse<JournalApprovalProgressResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<JournalApprovalProgressResponse>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(AppResponse<JournalApprovalProgressResponse>), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ApproveJournal(Guid id)
     {
         var result = await sender.Send(new ApproveJournalCommand(id)).ConfigureAwait(false);
@@ -216,13 +217,71 @@ public class FinanceController(ISender sender) : BaseController
     /// Rejects a journal awaiting approval, with a reason. The reviewer must not be the person who prepared it.
     /// </summary>
     [HttpPost("journals/{id:guid}/reject")]
-    [RequirePermission("transactions.approve")]
+    [RequirePermission("transactions.approve", "transactions.approve.senior")]
     [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RejectJournal(Guid id, [FromBody] RejectJournalRequest request)
     {
         var result = await sender.Send(new RejectJournalCommand(id, request.Reason)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Gets the journal approval policy with its history, the personal ceilings and who can approve journals.
+    /// </summary>
+    [HttpGet("journal-approval-policy")]
+    [RequirePermission("journal-approval-policy.manage")]
+    [ProducesResponseType(typeof(AppResponse<JournalApprovalPolicyResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetJournalApprovalPolicy()
+    {
+        var result = await sender.Send(new GetJournalApprovalPolicyQuery()).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Saves a new version of the journal approval policy. It applies to journals submitted from then on.
+    /// </summary>
+    /// <returns>The new version's number.</returns>
+    [HttpPost("journal-approval-policy")]
+    [RequirePermission("journal-approval-policy.manage")]
+    [ProducesResponseType(typeof(AppResponse<int>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<int>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(AppResponse<int>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SaveJournalApprovalPolicy([FromBody] SaveJournalApprovalPolicyRequest request)
+    {
+        var result = await sender.Send(new SaveJournalApprovalPolicyCommand(request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Lets a standard approver count as senior for journals up to an amount. Nobody can grant this to themselves.
+    /// </summary>
+    /// <returns>The ID of the ceiling.</returns>
+    [HttpPost("approver-ceilings")]
+    [RequirePermission("journal-approval-policy.manage")]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> GrantApproverCeiling([FromBody] GrantApproverCeilingRequest request)
+    {
+        var result = await sender.Send(new GrantApproverCeilingCommand(request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Ends a personal ceiling. Approvals already given under it stand.
+    /// </summary>
+    [HttpPost("approver-ceilings/{id:guid}/revoke")]
+    [RequirePermission("journal-approval-policy.manage")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RevokeApproverCeiling(Guid id)
+    {
+        var result = await sender.Send(new RevokeApproverCeilingCommand(id)).ConfigureAwait(false);
         return HandleResponse(result);
     }
 

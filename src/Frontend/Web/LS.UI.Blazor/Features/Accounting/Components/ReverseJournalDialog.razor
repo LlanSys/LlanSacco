@@ -7,7 +7,7 @@
 <MudDialog>
     <DialogContent>
         <MudText Class="mb-3">
-            This submits a new journal that cancels @Journal.ReferenceNumber for @Journal.Amount.ToKes(). It reaches the books when another user approves it.
+            This submits a new journal that cancels @Journal.ReferenceNumber for @Journal.Amount.ToKes(). It reaches the books once it has every approval its amount needs.
         </MudText>
         <MudForm @ref="_form"
                  @bind-IsValid="_isValid">
@@ -83,7 +83,7 @@
 
             if (response.IsSuccess)
             {
-                Snackbar.Add($"Reversal {_reference.Trim()} submitted. It will be posted once another user approves it.", Severity.Success);
+                Snackbar.Add($"Reversal {_reference.Trim()} submitted. It will be posted once it has every approval it needs.", Severity.Success);
                 MudDialog.Close(DialogResult.Ok(response.Data));
             }
             else

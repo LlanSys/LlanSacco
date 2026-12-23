@@ -10,6 +10,9 @@ namespace LS.Persistence.Features.Accounting;
 public class AccountingUnitOfWork(AccountingDBContext context,
     IAccountRepository accountRepository,
     IJournalRepository journalRepository,
+    IJournalApprovalRepository journalApprovalRepository,
+    IJournalApprovalPolicyRepository journalApprovalPolicyRepository,
+    IApproverCeilingRepository approverCeilingRepository,
     ILedgerAccountMappingRepository ledgerAccountMappingRepository,
     ILedgerLockRepository ledgerLockRepository,
     IAccountingIntegrationErrorRepository accountingIntegrationErrorRepository,
@@ -18,6 +21,9 @@ public class AccountingUnitOfWork(AccountingDBContext context,
 {
     public IAccountRepository AccountRepository { get; } = accountRepository;
     public IJournalRepository JournalRepository { get; } = journalRepository;
+    public IJournalApprovalRepository JournalApprovalRepository { get; } = journalApprovalRepository;
+    public IJournalApprovalPolicyRepository JournalApprovalPolicyRepository { get; } = journalApprovalPolicyRepository;
+    public IApproverCeilingRepository ApproverCeilingRepository { get; } = approverCeilingRepository;
     public ILedgerAccountMappingRepository LedgerAccountMappingRepository { get; } = ledgerAccountMappingRepository;
     public ILedgerLockRepository LedgerLockRepository { get; } = ledgerLockRepository;
     public IAccountingIntegrationErrorRepository AccountingIntegrationErrorRepository { get; } = accountingIntegrationErrorRepository;

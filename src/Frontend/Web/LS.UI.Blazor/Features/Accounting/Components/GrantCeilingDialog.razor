@@ -1,0 +1,98 @@
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@inject IFinanceService FinanceService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">
+            This person will count as a senior approver for journals up to the amount you set. It can be at most @Limit.ToKes(), because a ceiling never counts in the top band.
+        </MudText>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudSelect @bind-Value="_userId"
+                       T="string"
+                       Label="Approver"
+                       Required="true"
+                       RequiredError="Choose an approver.">
+                @foreach (var approver in Approvers)
+                {
+                    <MudSelectItem Value="@approver.UserId">@approver.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudNumericField @bind-Value="_amount"
+                             T="decimal?"
+                             Label="Up To (KES)"
+                             Min="1"
+                             Max="Limit"
+                             Format="N2"
+                             HideSpinButtons="true"
+                             Required="true"
+                             RequiredError="Enter an amount." />
+            <MudTextField @bind-Value="_reason"
+                          Label="Reason"
+                          Lines="2"
+                          MaxLength="500"
+                          Counter="500"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Say why this person gets a ceiling." />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)">@(_isSubmitting ? "Granting..." : "Grant Ceiling")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<JournalApproverResponse> Approvers { get; set; } = [];
+
+    [Parameter, EditorRequired] public decimal Limit { get; set; }
+
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+    private string? _userId;
+    private decimal? _amount;
+    private string _reason = "";
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid || _userId is not { } userId || _amount is not { } amount)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await FinanceService.GrantApproverCeilingAsync(new GrantApproverCeilingRequest(userId, amount, _reason.Trim()));
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Ceiling granted.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(
+                    response.Error?.ValidationErrors?.Values.SelectMany(messages => messages).FirstOrDefault()
+                        ?? response.Error?.Message
+                        ?? "The ceiling could not be granted.",
+                    Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

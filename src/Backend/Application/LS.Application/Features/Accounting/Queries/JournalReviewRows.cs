@@ -1,3 +1,4 @@
+using LS.Application.Features.Accounting.Services;
 using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
@@ -30,6 +31,10 @@ internal static class JournalReviewRows
                 j.ReversalOfJournalId,
                 j.Kind,
                 j.SourceModule,
+                j.ApprovalPolicyVersionId,
+                j.RequiredApprovals,
+                j.RequiredSeniorApprovals,
+                j.Approvals.Any(),
                 j.Lines
                     .OrderByDescending(l => l.Debit)
                     .ThenBy(l => l.Account.AccountCode)
@@ -93,6 +98,32 @@ internal static class JournalReviewRows
 
         return found.ToDictionary(j => j.Id, j => j.ReferenceNumber);
     }
+
+    /// <summary>The approvals of these journals, first to last. A rejected or withdrawn journal keeps those it had.</summary>
+    public static async Task<ILookup<Guid, JournalApproval>> ApprovalsAsync(
+        IAccountingUnitOfWork unitOfWork,
+        IEnumerable<JournalReviewRow> rows,
+        CancellationToken cancellationToken)
+    {
+        Guid[] ids = [.. rows.Select(row => row.Id)];
+        var found = ids.Length == 0
+            ? []
+            : await unitOfWork.JournalApprovalRepository
+                .ListAsync(q => q.Where(a => ids.Contains(a.JournalId)).OrderBy(a => a.ApprovedAt).ThenBy(a => a.Id), cancellationToken)
+                .ConfigureAwait(false);
+
+        return found.ToLookup(approval => approval.JournalId);
+    }
+
+    /// <summary>What decides who may approve a journal, and how far its approval has come.</summary>
+    public static ReviewedJournal ToReviewed(JournalReviewRow row, IEnumerable<JournalApproval> approvals) => new(
+        row.CreatedBy,
+        row.Amount,
+        row.ApprovalPolicyVersionId,
+        row.RequiredApprovals ?? 1,
+        row.RequiredSeniorApprovals ?? 0,
+        [.. row.Lines.Select(line => line.BranchId)],
+        [.. approvals]);
 
     /// <summary>For each of these journals that has been corrected, the reference of its correction.</summary>
     public static async Task<Dictionary<Guid, string>> CorrectionReferencesAsync(

@@ -11,6 +11,39 @@ public class JournalRepository(AccountingDBContext context) : Repository<Journal
 {
     private readonly AccountingDBContext _context = context;
 
+    public async Task<Journal?> HoldForApprovalAsync(Guid journalId, CancellationToken cancellationToken)
+    {
+        if (_context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Holding a journal requires an owning database transaction.");
+        }
+
+        var tenantId = _context.CurrentTenantId;
+        var journal = await _context.Set<Journal>()
+            .FromSql($"""SELECT * FROM accounting."Journals" WHERE "Id" = {journalId} AND "TenantId" = {tenantId} FOR UPDATE""")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (journal is null)
+        {
+            return null;
+        }
+
+        // Read only now: a query that started before the lock was granted would miss the approval it waited for.
+        journal.Lines = await _context.Set<JournalLine>().AsNoTracking()
+            .Where(line => line.JournalId == journalId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        journal.Approvals = await _context.Set<JournalApproval>().AsNoTracking()
+            .Where(approval => approval.JournalId == journalId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return journal;
+    }
+
     public async Task<bool> TryReviewAsync(
         Guid journalId,
         JournalStatus outcome,

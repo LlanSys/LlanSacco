@@ -586,10 +586,74 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.ToTable("AccountingIntegrationErrors");
                 });
 
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.ApproverCeiling", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("MaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UserId")
+                        .IsUnique()
+                        .HasFilter("\"RevokedAt\" IS NULL");
+
+                    b.ToTable("ApproverCeilings", "accounting");
+                });
+
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.Journal", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ApprovalPolicyVersionId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -619,6 +683,12 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("RequiredApprovals")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RequiredSeniorApprovals")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("ReversalOfJournalId")
                         .HasColumnType("uuid");
@@ -672,6 +742,8 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ApprovalPolicyVersionId");
+
                     b.HasIndex("ReversalOfJournalId");
 
                     b.HasIndex("SupersedesJournalId");
@@ -709,6 +781,154 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
                             TransactionDate = new DateTimeOffset(new DateTime(2025, 12, 31, 23, 59, 59, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApproverId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("CountedAsSenior")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("JournalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JournalId", "ApproverId")
+                        .IsUnique();
+
+                    b.ToTable("JournalApprovals", "accounting");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalApprovalBand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("PolicyVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RequiredApprovals")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequiredSeniorApprovals")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("UpTo")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PolicyVersionId");
+
+                    b.ToTable("JournalApprovalBands", "accounting");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalApprovalPolicyVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("BranchScoped")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("JournalApprovalPolicyVersions", "accounting");
                 });
 
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalLine", b =>
@@ -1089,6 +1309,11 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.Journal", b =>
                 {
+                    b.HasOne("LS.Domain.Features.Accounting.Entities.JournalApprovalPolicyVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalPolicyVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LS.Domain.Features.Accounting.Entities.Journal", null)
                         .WithMany()
                         .HasForeignKey("ReversalOfJournalId")
@@ -1098,6 +1323,24 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
                         .WithMany()
                         .HasForeignKey("SupersedesJournalId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalApproval", b =>
+                {
+                    b.HasOne("LS.Domain.Features.Accounting.Entities.Journal", null)
+                        .WithMany("Approvals")
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalApprovalBand", b =>
+                {
+                    b.HasOne("LS.Domain.Features.Accounting.Entities.JournalApprovalPolicyVersion", null)
+                        .WithMany("Bands")
+                        .HasForeignKey("PolicyVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalLine", b =>
@@ -1156,7 +1399,14 @@ namespace LS.Persistence.Migrations.AccountingPostgreSqlDB
 
             modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.Journal", b =>
                 {
+                    b.Navigation("Approvals");
+
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Accounting.Entities.JournalApprovalPolicyVersion", b =>
+                {
+                    b.Navigation("Bands");
                 });
 #pragma warning restore 612, 618
         }

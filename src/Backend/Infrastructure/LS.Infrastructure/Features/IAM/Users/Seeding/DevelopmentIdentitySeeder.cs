@@ -270,22 +270,21 @@ internal sealed class DevelopmentIdentitySeeder(
         }
     }
 
-    private async Task RemoveStaleDevelopmentUsersAsync(CancellationToken cancellationToken)
+    /// <summary>Sign-ins an earlier seed made. Those a developer created in the app, such as a second approver, are kept.</summary>
+    internal static IQueryable<AppUser> FindStaleUsers(IQueryable<AppUser> users)
     {
         var retainedEmails = DevelopmentEmployeeUsers
             .Select(static user => user.Email)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var retainedEmployeeIds = DevelopmentEmployeeUsers
-            .Select(static user => user.EmployeeId)
-            .ToHashSet();
+        return users.Where(user =>
+            (user.Email != null && !retainedEmails.Contains(user.Email) && user.Email.EndsWith("@llansacco.local")) ||
+            user.Email == "admin@llansacco.local");
+    }
 
-        var staleUsers = await userManager.Users
-            .IgnoreQueryFilters()
-            .Where(user =>
-                (user.Email != null && !retainedEmails.Contains(user.Email) && user.Email.EndsWith("@llansacco.local")) ||
-                user.Email == "admin@llansacco.local" ||
-                (user.EmployeeId.HasValue && !retainedEmployeeIds.Contains(user.EmployeeId.Value)))
+    private async Task RemoveStaleDevelopmentUsersAsync(CancellationToken cancellationToken)
+    {
+        var staleUsers = await FindStaleUsers(userManager.Users.IgnoreQueryFilters())
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 

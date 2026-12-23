@@ -70,7 +70,7 @@ public class LedgerService(
                     Status = j.Status,
                     Kind = j.Kind,
                     TransactionDate = j.TransactionDate,
-                    ReviewedBy = j.ReviewedBy,
+                    Approvals = j.Approvals.ToList(),
                     ReversalOfJournalId = j.ReversalOfJournalId,
                     SourceModule = j.SourceModule,
                     CreatedBy = j.CreatedBy,
@@ -139,7 +139,7 @@ public class LedgerService(
             return AppError.BusinessRule($"This journal was posted by {area}, so only {area} can reverse it.");
         }
 
-        return journal.ReviewedBy is null
+        return journal.Approvals.Count == 0
             ? AppError.BusinessRule("Only journals that staff entered and someone approved can be reversed here.")
             : null;
     }
@@ -322,6 +322,17 @@ public class LedgerService(
         }
 
         journal.Status = purpose.Status;
+
+        if (purpose.Status == JournalStatus.PendingApproval)
+        {
+            // Fixed now, so a later change of policy never changes a journal already submitted.
+            var policy = await uow.JournalApprovalPolicyRepository.GetCurrentAsync(cancellationToken).ConfigureAwait(false);
+            var band = (policy ?? JournalApprovalPolicyVersion.CreateDefault(tenantId, default, createdBy)).BandFor(totalDebit);
+            journal.ApprovalPolicyVersionId = policy?.Id;
+            journal.RequiredApprovals = band.RequiredApprovals;
+            journal.RequiredSeniorApprovals = band.RequiredSeniorApprovals;
+        }
+
         return await uow.ExecuteInTransactionAsync(() => SaveAsync(journal, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 

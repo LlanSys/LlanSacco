@@ -19,7 +19,10 @@ public class Journal : BaseEntity, IRetainedFinancialRecord
     /// <summary>The cutover batch that produced an opening journal; null for every other journal.</summary>
     public Guid? SourceBatchId { get; set; }
 
-    /// <summary>Who approved or rejected a journal entered by staff; null for system postings and pending journals.</summary>
+    /// <summary>
+    /// Who gave the final approval or rejected a journal entered by staff; null for system postings and pending journals.
+    /// <see cref="Approvals"/> has everyone who approved it.
+    /// </summary>
     public string? ReviewedBy { get; set; }
 
     public DateTimeOffset? ReviewedAt { get; set; }
@@ -45,7 +48,18 @@ public class Journal : BaseEntity, IRetainedFinancialRecord
     /// <summary>The module whose transaction posted this journal, such as "banking"; null when staff entered it or it is unknown.</summary>
     public string? SourceModule { get; set; }
 
+    /// <summary>The approval policy it was submitted under; null for system postings and for journals older than the policy.</summary>
+    public Guid? ApprovalPolicyVersionId { get; set; }
+
+    /// <summary>How many people must approve it, fixed when it was submitted; null for system postings.</summary>
+    public int? RequiredApprovals { get; set; }
+
+    /// <summary>How many of them must be senior, fixed when it was submitted; null for system postings.</summary>
+    public int? RequiredSeniorApprovals { get; set; }
+
     public ICollection<JournalLine> Lines { get; set; } = new List<JournalLine>();
+
+    public ICollection<JournalApproval> Approvals { get; set; } = [];
 
     public static Journal Create(
         Guid tenantId,

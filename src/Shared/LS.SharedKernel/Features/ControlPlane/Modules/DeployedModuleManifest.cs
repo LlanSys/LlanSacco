@@ -33,6 +33,7 @@ public static class DeployedModuleManifest
         ["/admin/sign-in"] = "iam",
 
         ["/accounting"] = "accounting",
+        ["/accounting/approval-policy"] = "accounting",
         ["/accounting/balance-check"] = "accounting",
         ["/accounting/balance-sheet"] = "accounting",
         ["/accounting/chart-of-accounts"] = "accounting",

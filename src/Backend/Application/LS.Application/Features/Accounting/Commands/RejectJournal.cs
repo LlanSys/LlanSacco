@@ -1,4 +1,7 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Services;
+using LS.Application.Features.Shared.Actors.Contracts.Interfaces;
+using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Shared.Contracts.Common;
@@ -9,13 +12,16 @@ namespace LS.Application.Features.Accounting.Commands;
 
 /// <summary>
 /// Rejects a journal awaiting approval, with a reason. It never reaches the books; a corrected journal is entered
-/// again under a new reference. Like approval, it needs someone other than the preparer.
+/// again under a new reference. Anyone who may review the journal can reject it at any step, and the
+/// approvals it already has are kept.
 /// </summary>
 public sealed record RejectJournalCommand(Guid JournalId, string Reason) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed class RejectJournalCommandHandler(
     IAccountingUnitOfWork unitOfWork,
     ICurrentActorProvider actorProvider,
+    IBranchDirectory branches,
+    IActorPermissions permissions,
     TimeProvider clock) : IRequestHandler<RejectJournalCommand, AppResponse<bool>>
 {
     public Task<AppResponse<bool>> Handle(RejectJournalCommand command, CancellationToken cancellationToken) =>
@@ -23,7 +29,7 @@ internal sealed class RejectJournalCommandHandler(
 
     private async Task<AppResponse<bool>> RejectAsync(RejectJournalCommand command, CancellationToken cancellationToken)
     {
-        var journal = await unitOfWork.JournalRepository.FindByIdAsync(command.JournalId, cancellationToken).ConfigureAwait(false);
+        var journal = await unitOfWork.JournalRepository.HoldForApprovalAsync(command.JournalId, cancellationToken).ConfigureAwait(false);
 
         if (journal is null)
         {
@@ -32,10 +38,11 @@ internal sealed class RejectJournalCommandHandler(
 
         var actor = actorProvider.ActorId;
 
-        if (string.Equals(actor, journal.CreatedBy, StringComparison.OrdinalIgnoreCase))
+        var reviewer = await JournalReviewer.LoadAsync(unitOfWork, branches, permissions, actor, cancellationToken).ConfigureAwait(false);
+
+        if (reviewer.FindReviewProblem(ReviewedJournal.From(journal)) is { } problem)
         {
-            return AppResponses.Failure<bool>(
-                AppError.Forbidden("The journal requires an independent reviewer; the preparer cannot reject it."));
+            return AppResponses.Failure<bool>(problem);
         }
 
         if (journal.Status != JournalStatus.PendingApproval)

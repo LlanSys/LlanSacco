@@ -1,0 +1,495 @@
+@page "/accounting/approval-policy"
+@attribute [RequirePageAccess("/accounting/approval-policy")]
+@using System.Globalization
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Components
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@inject IFinanceService FinanceService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject SweetAlertService Swal
+
+<PageTitle>Approval Policy</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Href="/accounting"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Accounting</MudButton>
+
+<MudText Typo="Typo.h6"
+         Class="mb-4">Approval Policy</MudText>
+
+@if (_policy is null)
+{
+    @if (_busy)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary" />
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error"
+                  Dense="true">The approval policy could not be loaded.</MudAlert>
+    }
+}
+else
+{
+    @foreach (var warning in _policy.Warnings)
+    {
+        <MudAlert Severity="Severity.Warning"
+                  Dense="true"
+                  Class="mb-2">@warning</MudAlert>
+    }
+
+    <MudPaper Class="poc-panel mb-4"
+              Elevation="0">
+        <div class="d-flex align-center justify-space-between mb-2">
+            <MudText Typo="Typo.subtitle1">Approvals By Amount</MudText>
+            @if (!_editing)
+            {
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Edit"
+                           Disabled="_busy"
+                           OnClick="StartEditing">Change Policy</MudButton>
+            }
+        </div>
+        <MudText Typo="Typo.body2"
+                 Class="mb-3">The total of a journal decides who must approve it. The preparer never counts. A change applies to journals submitted from then on; those already waiting keep their rules.</MudText>
+
+        @if (_editing)
+        {
+            <div class="bt-table-scroll">
+                <MudSimpleTable Dense="true"
+                                Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>Above</th>
+                            <th>Up To (KES)</th>
+                            <th>Approvals</th>
+                            <th>Of Which Senior</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < _bands.Count; i++)
+                        {
+                            var index = i;
+                            var band = _bands[index];
+                            <tr @key="band">
+                                <td>@(index == 0 ? "" : _bands[index - 1].UpTo?.ToKes() ?? "")</td>
+                                <td style="min-width: 160px">
+                                    @if (index == _bands.Count - 1)
+                                    {
+                                        <span>No limit</span>
+                                    }
+                                    else
+                                    {
+                                        <MudNumericField @bind-Value="band.UpTo"
+                                                         T="decimal?"
+                                                         Margin="Margin.Dense"
+                                                         Variant="Variant.Outlined"
+                                                         Format="N2"
+                                                         HideSpinButtons="true"
+                                                         UserAttributes="@Label($"Upper limit of band {index + 1}")" />
+                                    }
+                                </td>
+                                <td style="min-width: 110px">
+                                    <MudNumericField @bind-Value="band.Approvals"
+                                                     T="int"
+                                                     Min="1"
+                                                     Max="5"
+                                                     Margin="Margin.Dense"
+                                                     Variant="Variant.Outlined"
+                                                     UserAttributes="@Label($"Approvals for band {index + 1}")" />
+                                </td>
+                                <td style="min-width: 110px">
+                                    <MudNumericField @bind-Value="band.Senior"
+                                                     T="int"
+                                                     Min="0"
+                                                     Max="5"
+                                                     Margin="Margin.Dense"
+                                                     Variant="Variant.Outlined"
+                                                     UserAttributes="@Label($"Senior approvals for band {index + 1}")" />
+                                </td>
+                                <td>
+                                    @if (index < _bands.Count - 1)
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                       Size="Size.Small"
+                                                       aria-label="@($"Remove band {index + 1}")"
+                                                       OnClick="@(() => _bands.RemoveAt(index))" />
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+            <MudButton Variant="Variant.Text"
+                       Color="Color.Primary"
+                       Class="mt-2"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Disabled="@(_bands.Count >= MaxBands)"
+                       OnClick="AddBand">Add Band</MudButton>
+            <MudSwitch @bind-Value="_branchScoped"
+                       T="bool"
+                       Color="Color.Primary"
+                       Class="my-2"
+                       Label="Approvers must belong to the journal's branch" />
+            <MudText Typo="Typo.caption"
+                     Class="d-block mb-3">When on, head office staff can approve for any branch, and only they can approve a journal with several branches or with a line that has none.</MudText>
+            <MudTextField @bind-Value="_reason"
+                          Label="Reason For The Change"
+                          MaxLength="500"
+                          Counter="500"
+                          Immediate="true"
+                          Required="true" />
+            @if (Problem is { } problem)
+            {
+                <MudAlert Severity="Severity.Error"
+                          Dense="true"
+                          Class="mt-2">@problem</MudAlert>
+            }
+            <div class="d-flex justify-end gap-2 mt-3">
+                <CancelButton OnClick="@(() => _editing = false)" />
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@(_busy || Problem is not null || string.IsNullOrWhiteSpace(_reason))"
+                           OnClick="SaveAsync">Save Policy</MudButton>
+            </div>
+        }
+        else
+        {
+            <div class="bt-table-scroll">
+                <MudSimpleTable Dense="true"
+                                Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>Journal Total</th>
+                            <th>Approvals</th>
+                            <th>Of Which Senior</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < _policy.Current.Bands.Count; i++)
+                        {
+                            <tr>
+                                <td>@Range(_policy.Current.Bands, i)</td>
+                                <td>@_policy.Current.Bands[i].RequiredApprovals</td>
+                                <td>@_policy.Current.Bands[i].RequiredSeniorApprovals</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+            <MudText Typo="Typo.body2"
+                     Class="mt-3">@(_policy.Current.BranchScoped ? "Approvers must belong to the journal's branch or to the head office." : "Approvers can approve journals of any branch.")</MudText>
+        }
+    </MudPaper>
+
+    <MudPaper Class="poc-panel mb-4"
+              Elevation="0">
+        <div class="d-flex align-center justify-space-between mb-2">
+            <MudText Typo="Typo.subtitle1">Personal Ceilings</MudText>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Disabled="@(_busy || _policy.CeilingLimit is null || Candidates.Count == 0)"
+                       OnClick="GrantAsync">Grant Ceiling</MudButton>
+        </div>
+        <MudText Typo="Typo.body2"
+                 Class="mb-3">A ceiling lets a standard approver count as senior for journals up to an amount. It never counts in the top band, and you cannot grant one to yourself.</MudText>
+        @if (Candidates.Count == 0)
+        {
+            <MudText Typo="Typo.caption"
+                     Class="d-block mb-2">Nobody can receive a ceiling now: every other approver is already senior or has one.</MudText>
+        }
+        @if (_policy.Ceilings.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info"
+                      Dense="true">No ceilings have been granted.</MudAlert>
+        }
+        else
+        {
+            <div class="bt-table-scroll">
+                <MudSimpleTable Dense="true"
+                                Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>Approver</th>
+                            <th style="text-align: right">Up To</th>
+                            <th>Reason</th>
+                            <th>Granted</th>
+                            <th>Revoked</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ceiling in _policy.Ceilings)
+                        {
+                            <tr>
+                                <td>@ceiling.Approver</td>
+                                <td style="text-align: right">@ceiling.MaxAmount.ToKes()</td>
+                                <td>@ceiling.Reason</td>
+                                <td>@When(ceiling.GrantedAt) by @ceiling.GrantedBy</td>
+                                <td>
+                                    @if (ceiling.RevokedAt is { } revokedAt)
+                                    {
+                                        <span>@When(revokedAt) by @ceiling.RevokedBy</span>
+                                    }
+                                    else
+                                    {
+                                        <MudButton Variant="Variant.Text"
+                                                   Color="Color.Error"
+                                                   Size="Size.Small"
+                                                   Disabled="_busy"
+                                                   OnClick="@(() => RevokeAsync(ceiling))">Revoke</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+        }
+    </MudPaper>
+
+    <MudPaper Class="poc-panel mb-4"
+              Elevation="0">
+        <MudText Typo="Typo.subtitle1"
+                 Class="mb-2">Who Can Approve</MudText>
+        @if (_policy.Approvers.Count == 0)
+        {
+            <MudText Typo="Typo.body2">Nobody can approve journals.</MudText>
+        }
+        @foreach (var approver in _policy.Approvers)
+        {
+            <MudChip T="string"
+                     Variant="Variant.Outlined"
+                     Color="@(approver.IsSenior ? Color.Primary : Color.Default)">@approver.Name@(approver.IsSenior ? " (senior)" : "")</MudChip>
+        }
+    </MudPaper>
+
+    <MudPaper Class="poc-panel"
+              Elevation="0">
+        <MudText Typo="Typo.subtitle1"
+                 Class="mb-2">Policy History</MudText>
+        <div class="bt-table-scroll">
+            <MudSimpleTable Dense="true"
+                            Elevation="0">
+                <thead>
+                    <tr>
+                        <th>Version</th>
+                        <th>From</th>
+                        <th>Changed By</th>
+                        <th>Rules</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var version in _policy.History)
+                    {
+                        <tr>
+                            <td>@version.Version</td>
+                            <td>@When(version.EffectiveFrom)</td>
+                            <td>@version.ChangedBy</td>
+                            <td>
+                                @for (var i = 0; i < version.Bands.Count; i++)
+                                {
+                                    <div>@Range(version.Bands, i): @Needs(version.Bands[i])</div>
+                                }
+                                @if (version.BranchScoped)
+                                {
+                                    <div>Branch rule on</div>
+                                }
+                            </td>
+                            <td>@version.Reason</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </div>
+    </MudPaper>
+}
+
+@code {
+    private const int MaxBands = 10;
+
+    private JournalApprovalPolicyResponse? _policy;
+    private List<EditedBand> _bands = [];
+    private bool _branchScoped;
+    private string _reason = "";
+    private bool _editing;
+    private bool _busy = true;
+
+    private List<JournalApproverResponse> Candidates => [.. _policy?.Approvers.Where(approver => approver.CanReceiveCeiling) ?? []];
+
+    /// <summary>What stops the edited bands from being saved. The API checks the same rules.</summary>
+    private string? Problem
+    {
+        get
+        {
+            var previous = 0m;
+
+            for (var i = 0; i < _bands.Count; i++)
+            {
+                var band = _bands[i];
+
+                if (band.Senior > band.Approvals)
+                {
+                    return $"Band {i + 1} cannot need more senior approvals than approvals.";
+                }
+
+                if (i == _bands.Count - 1)
+                {
+                    break;
+                }
+
+                if (band.UpTo is not { } limit || limit <= previous)
+                {
+                    return $"Band {i + 1} needs an upper limit above {previous.ToKes()}.";
+                }
+
+                previous = limit;
+            }
+
+            return null;
+        }
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        try
+        {
+            var response = await FinanceService.GetJournalApprovalPolicyAsync();
+
+            if (response is { IsSuccess: true, Data: { } policy })
+            {
+                _policy = policy;
+            }
+            else
+            {
+                Snackbar.Add(response.Error?.Message ?? "The approval policy could not be loaded.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void StartEditing()
+    {
+        _bands = [.. _policy!.Current.Bands.Select(band => new EditedBand { UpTo = band.UpTo, Approvals = band.RequiredApprovals, Senior = band.RequiredSeniorApprovals })];
+        _branchScoped = _policy.Current.BranchScoped;
+        _reason = "";
+        _editing = true;
+    }
+
+    // Added below the top band, which always stays last.
+    private void AddBand()
+    {
+        var top = _bands[^1];
+        _bands.Insert(_bands.Count - 1, new EditedBand { Approvals = top.Approvals, Senior = top.Senior });
+    }
+
+    private async Task SaveAsync()
+    {
+        var bands = _bands.Select((band, i) => new JournalApprovalBandDto(i == _bands.Count - 1 ? null : band.UpTo, band.Approvals, band.Senior));
+
+        _busy = true;
+        try
+        {
+            var response = await FinanceService.SaveJournalApprovalPolicyAsync(
+                new SaveJournalApprovalPolicyRequest(_policy!.Current.Version, _branchScoped, [.. bands], _reason.Trim()));
+
+            if (!response.IsSuccess)
+            {
+                Snackbar.Add(
+                    response.Error?.ValidationErrors?.Values.SelectMany(messages => messages).FirstOrDefault()
+                        ?? response.Error?.Message
+                        ?? "The approval policy could not be saved.",
+                    Severity.Error);
+                return;
+            }
+
+            Snackbar.Add("Approval policy saved.", Severity.Success);
+            _editing = false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task GrantAsync()
+    {
+        var parameters = new DialogParameters<GrantCeilingDialog>
+        {
+            { dialog => dialog.Approvers, Candidates },
+            { dialog => dialog.Limit, _policy!.CeilingLimit!.Value }
+        };
+
+        var dialog = await DialogService.ShowAsync<GrantCeilingDialog>("Grant Ceiling", parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task RevokeAsync(ApproverCeilingResponse ceiling)
+    {
+        var result = await Swal.FireAsync(new SweetAlertOptions
+        {
+            Title = "Revoke Ceiling?",
+            Text = $"{ceiling.Approver} will no longer count as a senior approver. Approvals already given stand.",
+            Icon = SweetAlertIcon.Warning,
+            ShowCancelButton = true,
+            ConfirmButtonText = "Revoke",
+            CancelButtonText = "Cancel",
+            ConfirmButtonColor = "#d32f2f"
+        });
+
+        if (!result.IsConfirmed)
+        {
+            return;
+        }
+
+        _busy = true;
+        var response = await FinanceService.RevokeApproverCeilingAsync(ceiling.Id);
+        Snackbar.Add(
+            response.IsSuccess ? "Ceiling revoked." : response.Error?.Message ?? "The ceiling could not be revoked.",
+            response.IsSuccess ? Severity.Success : Severity.Error);
+        await LoadAsync();
+    }
+
+    private static string Range(IReadOnlyList<JournalApprovalBandDto> bands, int index) =>
+        (index == 0 ? null : bands[index - 1].UpTo, bands[index].UpTo) switch
+        {
+            (null, null) => "Any amount",
+            (null, { } to) => $"Up to {to.ToKes()}",
+            ({ } from, null) => $"Above {from.ToKes()}",
+            ({ } from, { } to) => $"Above {from.ToKes()}, up to {to.ToKes()}"
+        };
+
+    private static string Needs(JournalApprovalBandDto band) =>
+        $"{band.RequiredApprovals} {(band.RequiredApprovals == 1 ? "approval" : "approvals")}{(band.RequiredSeniorApprovals > 0 ? $", {band.RequiredSeniorApprovals} senior" : "")}";
+
+    private static string When(DateTimeOffset at) => at.ToKenyaTime().ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture);
+
+    private static Dictionary<string, object?> Label(string text) => new(StringComparer.Ordinal) { ["aria-label"] = text };
+
+    private sealed class EditedBand
+    {
+        public decimal? UpTo { get; set; }
+        public int Approvals { get; set; } = 1;
+        public int Senior { get; set; }
+    }
+}

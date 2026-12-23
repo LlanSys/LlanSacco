@@ -55,5 +55,14 @@ internal sealed class JournalConfiguration : IEntityTypeConfiguration<Journal>
             .HasForeignKey(e => e.JournalId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasMany(e => e.Approvals)
+            .WithOne()
+            .HasForeignKey(e => e.JournalId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<JournalApprovalPolicyVersion>()
+            .WithMany()
+            .HasForeignKey(e => e.ApprovalPolicyVersionId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

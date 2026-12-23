@@ -52,8 +52,9 @@ internal sealed class GetJournalRegisterQueryHandler(
             .ConfigureAwait(false);
 
         var reversals = await ReversalsAsync(rows, cancellationToken).ConfigureAwait(false);
+        var approvals = await JournalReviewRows.ApprovalsAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
         var names = await actors
-            .GetAsync(rows.SelectMany(row => new[] { row.CreatedBy, row.ReviewedBy }), cancellationToken)
+            .GetAsync(rows.Select(row => row.CreatedBy).Concat(approvals.SelectMany(journal => journal).Select(approval => approval.ApproverId)), cancellationToken)
             .ConfigureAwait(false);
 
         var pages = (total + request.PageSize - 1) / request.PageSize;
@@ -77,13 +78,13 @@ internal sealed class GetJournalRegisterQueryHandler(
                         row.SourceModule is { } module ? LedgerService.ModuleTitle(module) : null,
                         names[row.CreatedBy],
                         row.CreatedAt,
-                        row.ReviewedBy is { } reviewer ? names[reviewer] : null,
-                        row.ReviewedAt,
+                        row.IsApprovedByStaff ? string.Join(", ", approvals[row.Id].Select(approval => names[approval.ApproverId])) : null,
+                        row.IsApprovedByStaff ? row.ReviewedAt : null,
                         row.SupersedesJournalId is { } corrected ? references.GetValueOrDefault(corrected) : null,
                         row.ReversalOfJournalId is { } reversed ? references.GetValueOrDefault(reversed) : null,
                         current?.ReferenceNumber,
                         current?.Status.ToString(),
-                        kind == JournalRegisterKind.Manual && row.ReviewedBy is not null && current is null ? SuggestReference(row.ReferenceNumber, refused) : null,
+                        kind == JournalRegisterKind.Manual && row.IsApprovedByStaff && current is null ? SuggestReference(row.ReferenceNumber, refused) : null,
                         row.Lines);
                 })
             ],
@@ -149,9 +150,9 @@ internal sealed class GetJournalRegisterQueryHandler(
             JournalRegisterKind.Opening => journals.Where(j => j.ReversalOfJournalId == null && j.Kind == JournalKind.Opening),
             JournalRegisterKind.Manual => journals.Where(j =>
                 j.ReversalOfJournalId == null && j.Kind != JournalKind.Opening && j.SourceModule == null
-                && (j.ReviewedBy != null || j.CreatedBy != ICurrentActorProvider.SystemActor)),
+                && (j.Approvals.Any() || j.CreatedBy != ICurrentActorProvider.SystemActor)),
             JournalRegisterKind.System => journals.Where(j =>
-                j.ReversalOfJournalId == null && j.Kind != JournalKind.Opening && (j.SourceModule != null || (j.ReviewedBy == null && j.CreatedBy == ICurrentActorProvider.SystemActor))),
+                j.ReversalOfJournalId == null && j.Kind != JournalKind.Opening && (j.SourceModule != null || (!j.Approvals.Any() && j.CreatedBy == ICurrentActorProvider.SystemActor))),
             _ => journals
         };
     }
@@ -160,7 +161,7 @@ internal sealed class GetJournalRegisterQueryHandler(
     {
         { ReversalOfJournalId: not null } => JournalRegisterKind.Reversal,
         { Kind: JournalKind.Opening } => JournalRegisterKind.Opening,
-        { SourceModule: not null } or { ReviewedBy: null, CreatedBy: ICurrentActorProvider.SystemActor } => JournalRegisterKind.System,
+        { SourceModule: not null } or { IsApprovedByStaff: false, CreatedBy: ICurrentActorProvider.SystemActor } => JournalRegisterKind.System,
         _ => JournalRegisterKind.Manual // Staff entries from before approvals existed have no reviewer.
     };
 

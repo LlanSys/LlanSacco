@@ -2,9 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace LS.Api.Common.Authorization;
 
-internal sealed class PermissionRequirement(string permission) : IAuthorizationRequirement
+internal sealed class PermissionRequirement(params string[] permissions) : IAuthorizationRequirement
 {
-    public string Permission { get; } = string.IsNullOrWhiteSpace(permission)
-        ? throw new ArgumentException("Permission is required.", nameof(permission))
-        : permission.Trim();
+    /// <summary>Any one of these is enough.</summary>
+    public IReadOnlyList<string> Permissions { get; } = permissions.Length == 0 || permissions.Any(string.IsNullOrWhiteSpace)
+        ? throw new ArgumentException("Permission is required.", nameof(permissions))
+        : [.. permissions.Select(static permission => permission.Trim())];
 }

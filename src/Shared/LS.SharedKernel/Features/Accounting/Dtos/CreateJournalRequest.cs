@@ -10,7 +10,7 @@ public record CreateJournalRequest
     public DateTimeOffset TransactionDate { get; init; } = DateTimeOffset.UtcNow;
     public List<CreateJournalEntryRequest> Entries { get; init; } = new();
 
-    /// <summary>The rejected journal this one corrects, if any. A correction always has a new reference.</summary>
+    /// <summary>The rejected or withdrawn journal this one corrects, if any. A correction always has a new reference.</summary>
     public Guid? SupersedesJournalId { get; init; }
 }
 

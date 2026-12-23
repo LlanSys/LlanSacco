@@ -125,6 +125,53 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
     public Task<AppResponse<bool>> WithdrawJournalAsync(Guid journalId, WithdrawJournalRequest request) =>
         apiClient.SendAsync<bool>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/withdraw", request);
 
+    public Task<AppResponse<Guid>> ReverseJournalAsync(Guid journalId, ReverseJournalRequest request) =>
+        apiClient.SendAsync<Guid>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/reverse", request);
+
+    public Task<AppResponse<PagedResponse<JournalRegisterResponse, Guid>>> GetJournalRegisterAsync(JournalRegisterRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var query = new System.Collections.Generic.List<string>
+        {
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"page={request.Page}&pageSize={request.PageSize}")
+        };
+
+        if (request.From is { } from)
+        {
+            query.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"from={from:yyyy-MM-dd}"));
+        }
+
+        if (request.To is { } to)
+        {
+            query.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"to={to:yyyy-MM-dd}"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            query.Add($"search={Uri.EscapeDataString(request.Search.Trim())}");
+        }
+
+        if (request.Kind is { } kind)
+        {
+            query.Add($"kind={kind}");
+        }
+
+        if (request.BranchId is { } branchId)
+        {
+            query.Add($"branchId={branchId}");
+        }
+
+        return apiClient.SendAsync<PagedResponse<JournalRegisterResponse, Guid>>(
+            HttpMethod.Get,
+            $"api/v1.0/finance/journals?{string.Join('&', query)}");
+    }
+
+    public Task<AppResponse<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>> GetRegisterBranchesAsync() =>
+        apiClient.SendAsync<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>(
+            HttpMethod.Get,
+            "api/v1.0/finance/journals/branches");
+
     public Task<AppResponse<System.Collections.Generic.IEnumerable<AccountingIntegrationErrorResponse>>> GetIntegrationErrorsAsync(string? status = null)
     {
         var url = "api/v1.0/finance/integration-errors";

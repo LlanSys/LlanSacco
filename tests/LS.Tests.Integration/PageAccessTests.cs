@@ -20,14 +20,33 @@ public sealed class PageAccessTests
     /// <summary>Pages any visitor or signed-in user may open. Add a page here only when it shows no workspace data.</summary>
     private static readonly HashSet<string> OpenPages = new(StringComparer.Ordinal)
     {
-        "/", "/Error", "/not-found", "/counter", "/billing", "/dashboard", "/profile",
-        "/payments/cancel", "/payments/success",
-        "/iam/forgot-password", "/iam/reset-password", "/iam/security", "/iam/sign-in", "/iam/sign-in-binding",
-        "/iam/sso-callback", "/iam/verify-2fa",
+        "/",
+        "/Error",
+        "/not-found",
+        "/counter",
+        "/billing",
+        "/dashboard",
+        "/profile",
+        "/payments/cancel",
+        "/payments/success",
+        "/iam/forgot-password",
+        "/iam/reset-password",
+        "/iam/security",
+        "/iam/sign-in",
+        "/iam/sign-in-binding",
+        "/iam/sso-callback",
+        "/iam/verify-2fa",
         // Member self-service: the API limits each to the signed-in member.
-        "/loans/my-guarantees", "/membership/guarantors/nominate", "/membership/guarantors/requests",
+        "/loans/my-guarantees",
+        "/membership/guarantors/nominate",
+        "/membership/guarantors/requests",
         // Platform pages: ControlPlaneLayout and PlatformAccess decide.
-        "/control-panel", "/control-panel/impersonation", "/control-panel/modules", "/control-panel/modules/{ModuleKey}", "/control-panel/stamps", "/control-panel/tenants",
+        "/control-panel",
+        "/control-panel/impersonation",
+        "/control-panel/modules",
+        "/control-panel/modules/{ModuleKey}",
+        "/control-panel/stamps",
+        "/control-panel/tenants",
     };
 
     /// <summary>Pages opened from a list, not from a menu. They name their permission themselves.</summary>
@@ -50,6 +69,7 @@ public sealed class PageAccessTests
 
         Assert.Empty(Pages.Select(static page => page.Route)
             .Where(route => !ruled.Contains(route) && !OpenPages.Contains(route) && !DetailPages.Contains(route)));
+
         Assert.Empty(ruled.Except(Pages.Select(static page => page.Route), StringComparer.Ordinal));
         Assert.All(
             Pages.Where(static page => DetailPages.Contains(page.Route)),
@@ -68,6 +88,7 @@ public sealed class PageAccessTests
         async Task<bool> OpensAsync(AuthorizeAttribute[] policies, IEnumerable<string> permissions)
         {
             var user = new ClaimsPrincipal(new ClaimsIdentity(permissions.Select(static key => new Claim("permission", key)), "test"));
+
             foreach (var policy in policies)
             {
                 if (policy.Policy is not { } name || !(await authorization.AuthorizeAsync(user, name)).Succeeded)
@@ -86,6 +107,7 @@ public sealed class PageAccessTests
             foreach (var alternative in PageAccess.Alternatives(route)!)
             {
                 Assert.True(await OpensAsync(policies, alternative), $"{route} refuses {string.Join(", ", alternative)}.");
+
                 foreach (var missing in alternative)
                 {
                     var rest = alternative.Where(key => key != missing).ToArray();
@@ -104,6 +126,7 @@ public sealed class PageAccessTests
         var expected = OpenPages.Except(afterPayment, StringComparer.Ordinal)
             .Where(static route => DeployedModuleManifest.Pages.TryGetValue(route, out var module) && module is not ("core" or "iam"))
             .Select(static route => $"{route}: {DeployedModuleManifest.Pages[route]}");
+
         var actual = Pages.SelectMany(static page => page.Policies.OfType<RequireModuleAccessAttribute>()
             .Select(attribute => $"{page.Route}: {attribute.ModuleKey}"));
 
@@ -144,6 +167,8 @@ public sealed class PageAccessTests
     [InlineData("/accounting/chart-of-accounts", typeof(FinanceController), nameof(FinanceController.GetAccounts))]
     [InlineData("/accounting/journal-entry", typeof(FinanceController), nameof(FinanceController.GetAccounts))]
     [InlineData("/accounting/journal-entry", typeof(FinanceController), nameof(FinanceController.PostJournal))]
+    [InlineData("/accounting/journals", typeof(FinanceController), nameof(FinanceController.GetJournalRegister))]
+    [InlineData("/accounting/journals", typeof(FinanceController), nameof(FinanceController.GetRegisterBranches))]
     [InlineData("/accounting/journals/mine", typeof(FinanceController), nameof(FinanceController.GetMySubmittedJournals))]
     [InlineData("/accounting/journals/pending", typeof(FinanceController), nameof(FinanceController.GetPendingJournals))]
     [InlineData("/membership/list", typeof(MembersController), nameof(MembersController.GetMembers))]
@@ -152,8 +177,8 @@ public sealed class PageAccessTests
     [InlineData("/membership/pending-approvals", typeof(MembersController), nameof(MembersController.GetPendingMembers))]
     public void A_page_asks_for_the_permission_its_data_needs(string route, Type controller, string action)
     {
-        var needed = controller.GetMethod(action)!.GetCustomAttribute<RequirePermissionAttribute>()!.Policy![PermissionAuthorizationConstants.PolicyPrefix.Length..];
+        var needed = controller.GetMethod(action)!.GetCustomAttribute<RequirePermissionAttribute>()!.Permissions;
 
-        Assert.All(PageAccess.Alternatives(route)!, alternative => Assert.Contains(needed, alternative));
+        Assert.All(PageAccess.Alternatives(route)!, alternative => Assert.NotEmpty(needed.Intersect(alternative, StringComparer.Ordinal)));
     }
 }

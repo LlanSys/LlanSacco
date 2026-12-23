@@ -14,10 +14,7 @@ public sealed class PermissionAuthorizationHandlerTests
     [Theory]
     [InlineData("users.edit")]
     [InlineData("Users.Edit")]
-    public async Task A_user_with_the_permission_is_allowed(string held)
-    {
-        Assert.True(await AuthorizeAsync("users.edit", Permission(held)));
-    }
+    public async Task A_user_with_the_permission_is_allowed(string held) => Assert.True(await AuthorizeAsync("users.edit", Permission(held)));
 
     [Fact]
     public async Task A_user_without_the_permission_is_refused_without_reading_the_modules()
@@ -43,6 +40,23 @@ public sealed class PermissionAuthorizationHandlerTests
         _policy.Modules.Add("loans");
 
         Assert.True(await AuthorizeAsync("applications.view", Permission("applications.view")));
+    }
+
+    [Theory]
+    [InlineData("users.edit", true)]
+    [InlineData("roles.edit", true)]
+    [InlineData("users.view", false)]
+    public async Task Any_one_of_several_permissions_is_enough(string held, bool allowed)
+    {
+        var policy = new FixedModulePolicy(["iam"], ("users.edit", "iam"), ("roles.edit", "iam"));
+        var user = new ClaimsPrincipal(new ClaimsIdentity([Permission(held)], authenticationType: "Test"));
+        var provider = new PermissionAuthorizationPolicyProvider(Options.Create(new AuthorizationOptions()));
+        var built = await provider.GetPolicyAsync(new RequirePermissionAttribute("users.edit", "roles.edit").Policy!);
+        var context = new AuthorizationHandlerContext(built!.Requirements.OfType<PermissionRequirement>(), user, resource: null);
+
+        await new PermissionAuthorizationHandler(Options.Create(new OrgSettings()), policy).HandleAsync(context);
+
+        Assert.Equal(allowed, context.HasSucceeded);
     }
 
     private static Claim Permission(string key) => new(PermissionAuthorizationConstants.ClaimType, key);

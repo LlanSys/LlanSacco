@@ -20,6 +20,7 @@ public sealed class JournalPostingRequestedConsumer(
     protected override Guid GetSourceEventId(JournalPostingRequestedIntegrationEvent evt) => evt.SourceId;
     protected override string GetReferenceNumber(JournalPostingRequestedIntegrationEvent evt) => evt.Reference;
     protected override string GetDescription(JournalPostingRequestedIntegrationEvent evt) => evt.Description;
+    protected override string? GetSourceModule(JournalPostingRequestedIntegrationEvent evt) => evt.SourceModule;
 
     protected override async Task<IEnumerable<CreateJournalEntryRequest>> BuildEntriesAsync(
         JournalPostingRequestedIntegrationEvent evt,

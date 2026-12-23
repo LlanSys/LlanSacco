@@ -1,0 +1,103 @@
+@using LS.SharedKernel.Features.Accounting.Dtos
+@using LS.UI.Blazor.Features.Accounting.Contracts.Interfaces
+@inject IFinanceService FinanceService
+@inject ISnackbar Snackbar
+@inject TimeProvider Clock
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">
+            This submits a new journal that cancels @Journal.ReferenceNumber for @Journal.Amount.ToKes(). It reaches the books when another user approves it.
+        </MudText>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudTextField @bind-Value="_reference"
+                          Label="Reversal Reference"
+                          MaxLength="100"
+                          Required="true"
+                          RequiredError="Enter a reference." />
+            <MudDatePicker @bind-Date="_date"
+                           Label="Reversal Date"
+                           MinDate="@JournalDate"
+                           Required="true"
+                           RequiredError="Choose a date." />
+            <MudTextField @bind-Value="_reason"
+                          Label="Reason"
+                          Lines="3"
+                          MaxLength="ReasonMaxLength"
+                          Counter="ReasonMaxLength"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Say why the journal is reversed." />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="Cancel" />
+        <MudButton Color="Color.Error"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)"
+                   StartIcon="@Icons.Material.Filled.Undo">@(_isSubmitting ? "Submitting..." : "Submit Reversal")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const int ReasonMaxLength = 350;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public JournalRegisterResponse Journal { get; set; } = null!;
+
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+    private string _reference = "";
+    private string _reason = "";
+    private DateTime? _date;
+
+    private DateTime JournalDate => Journal.TransactionDate.ToKenyaTime().Date;
+
+    protected override void OnInitialized()
+    {
+        _reference = Journal.SuggestedReversalReference ?? "";
+        var today = Clock.GetUtcNow().ToKenyaTime().Date;
+        _date = JournalDate > today ? JournalDate : today;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid || _date is not { } date)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await FinanceService.ReverseJournalAsync(
+                Journal.Id, new ReverseJournalRequest(_reference.Trim(), _reason.Trim(), DateOnly.FromDateTime(date)));
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add($"Reversal {_reference.Trim()} submitted. It will be posted once another user approves it.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(response.Data));
+            }
+            else
+            {
+                Snackbar.Add(
+                    response.Error?.ValidationErrors?.Values.SelectMany(messages => messages).FirstOrDefault()
+                        ?? response.Error?.Message
+                        ?? "The reversal could not be submitted.",
+                    Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

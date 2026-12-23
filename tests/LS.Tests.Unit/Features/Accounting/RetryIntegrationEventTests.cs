@@ -126,7 +126,7 @@ public class RetryIntegrationEventTests
     private JournalPostingRequestedIntegrationEvent Journal()
     {
         var id = Guid.CreateVersion7();
-        return new(_tenantId, id, "SAV-1", "Savings deposit", [new JournalPostingLine(BankingLedgerSubjects.SavingsProduct, id, "2010", 0, 100, "Added")]);
+        return new(_tenantId, id, "SAV-1", "Savings deposit", [new JournalPostingLine(BankingLedgerSubjects.SavingsProduct, id, "2010", 0, 100, "Added")], BankingLedgerSubjects.ModuleKey);
     }
 
     private AccountingIntegrationError Error<TEvent>(TEvent evt, string status = AccountingIntegrationStatuses.Failed) => new()

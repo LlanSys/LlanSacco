@@ -10,6 +10,9 @@ public interface IBranchDirectory
 {
     Task<IReadOnlyList<BranchSummary>> ListActiveAsync(CancellationToken cancellationToken);
 
+    /// <summary>Every branch, active ones first. For reading history; new entries use active branches only.</summary>
+    Task<IReadOnlyList<BranchSummary>> ListAllAsync(CancellationToken cancellationToken);
+
     Task<bool> IsActiveAsync(Guid branchId, CancellationToken cancellationToken);
 
     /// <summary>The ids among <paramref name="branchIds"/> that are unknown in this workspace or deactivated.</summary>

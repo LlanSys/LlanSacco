@@ -7,6 +7,9 @@ namespace LS.Application.Features.Banking.Ledger;
 /// <summary>Members' money: what it is held in, and the interest owed on it.</summary>
 public sealed class BankingLedgerSubjects : ILedgerSubjects
 {
+    /// <summary>The module that sends these postings, recorded on each journal.</summary>
+    public const string ModuleKey = "banking";
+
     public const string SavingsProduct = "SAVINGS_PRODUCT";
     public const string ShareProduct = "SHARE_PRODUCT";
     public const string DepositProduct = "DEPOSIT_PRODUCT";

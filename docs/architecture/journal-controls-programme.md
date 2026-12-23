@@ -1,12 +1,12 @@
 # Journal controls programme
 
-Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20.
+Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Branches (Shared) | Built (LlanSys/LlanSacco#114) |
-| 2 | Withdrawing a submitted journal | Built (`feat/journal-withdrawal`) |
-| 3 | Reversing manual journals | Not started |
+| 2 | Withdrawing a submitted journal | Built (LlanSys/LlanSacco#141) |
+| 3 | Reversing manual journals | Built (`feat/journal-reversal`) |
 | 4 | Approval policy and limits | Not started |
 | 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Not started |
 | 6 | Reversals in Loans | Not started |
@@ -149,28 +149,37 @@ Status: built. Points settled while building are marked **Decided** or **Added**
 ## Phase 3: Reversing manual journals (Accounting)
 
 - **Permission.** `transactions.reverse`.
+  - **Decided:** the Accountant template gains it (version 2). Roles already in use get it when an administrator reapplies the template. **Added:** the IAM migration gives it to every workspace's administrators, who could not pass it on otherwise. The upgrade leaves out a template that an operator has given an approval permission.
+  - **Decided:** staff who can reverse but not create journals can see and withdraw their own submissions. `RequirePermission` therefore accepts several permissions, any one of which is enough.
 - **`ReverseJournalCommand(JournalId, ReferenceNumber, TransactionDate, Reason)`**, at `POST /finance/journals/{id}/reverse`:
   - The original must be `Posted` and entered by staff. Today that means `ReviewedBy` is set. Phase 4 changes it to "has at least one `JournalApproval`".
-  - System postings are refused with a message naming the area that owns them.
+  - System postings are refused with a message naming the area that owns them. **Added:** each journal records the module that posted it (`SourceModule`), which `JournalPostingRequestedIntegrationEvent` now carries. The migration fills it in for existing postings whose reference or description is one Banking or Loans writes. A posting it cannot place is refused with a general message.
+  - **Decided:** a reversal and an opening balance cannot be reversed. To undo a reversal, enter the original journal again.
+  - **Decided:** a reversal may use a branch that has been deactivated since the original was posted, because it must go back to the same branch.
   - It builds a journal with the same lines, debits and credits swapped, and `ReversalOfJournalId` set. The reference defaults to `<original>-REV` and must be unique. The description says "Reversal of <reference>: <reason>".
-  - The date defaults to today. A date inside a locked year is refused. Reversing into the original's own date is allowed only while that year is open.
-  - It is submitted as `PendingApproval` through `SubmitJournalAsync`, so it goes through approval, and limits once phase 4 exists. The reverser can never approve it.
+  - The date defaults to today. A date inside a locked year is refused. Reversing into the original's own date is allowed only while that year is open. **Decided:** a date before the original's is refused.
+  - It is submitted as `PendingApproval` through `ILedgerService.SubmitReversalAsync`, so it goes through approval, and limits once phase 4 exists. The reverser can never approve it.
 - **Persistence:**
   - `Journal.ReversalOfJournalId`, a self-referencing foreign key (`OnDelete Restrict`);
-  - a unique index on `(TenantId, ReversalOfJournalId)`, filtered to exclude rejected and withdrawn reversals. A journal therefore has at most one reversal pending or posted, and a refused reversal can be tried again;
+  - a unique index on `(TenantId, ReversalOfJournalId)`, filtered to exclude rejected and withdrawn reversals. A journal therefore has at most one reversal pending or posted, and a refused reversal can be tried again. **Decided:** that is done with Reverse on the original, not "Correct and resubmit", and the suggested reference becomes `-REV2`, `-REV3` and so on;
   - one Accounting migration.
-- **The original stays `Posted`.** "Reversed by …" is worked out from the link. Remove `JournalStatus.Reversed` if no data uses it (check every workspace with a migration query), or document it as never set.
+- **The original stays `Posted`.** "Reversed by …" is worked out from the link. **Decided:** `JournalStatus.Reversed` is removed, and the migration stops if any journal has it.
 - **Journals register.** A new page at `/accounting/journals` (`transactions.view`), with a menu entry:
   - posted journals, paged on the server (`GlobalTablePager`);
-  - filters for date range, reference, kind (manual, system, opening, reversal) and branch;
+  - filters for date range, reference or description, kind (manual, system, opening, reversal) and branch, closed branches included. **Added:** the seeded opening journal `OB-001` is now marked as an opening journal, so it is listed as one. **Added:** staff journals posted before approvals existed have no approver. They are listed as manual but cannot be reversed;
+  - **Added:** it names preparers and approvers through a new Shared contract, `IActorNames`, because Accounting may not depend on IAM;
   - each journal can be opened to see its lines, preparer, approvers, "Reversal of" and "Reversed by";
-  - a Reverse action, with a dialog for the reference, date and reason, shown with `transactions.reverse`.
+  - a Reverse action, with a dialog for the reference, date and reason, shown with `transactions.reverse`;
+  - **Added:** the journal pages show dates and times on Kenya's clock (`ToKenyaTime`), like the date filters and the reports. They followed the server's clock, so a journal posted after midnight in Kenya showed the day before.
 - **Tests:**
   - reversing a system posting is refused;
   - a second reversal is refused while one is pending or posted, and allowed after one is rejected;
   - after the reversal is approved, every balance and report returns to its previous figures;
   - a reversal into a locked year is refused;
   - the reverser cannot approve the reversal;
+  - two people reversing at the same moment: only one succeeds;
+  - a journal of a closed branch can be reversed;
+  - what the migrations do with existing journals and a changed Accountant template;
   - the register's paging and filters.
 
 ## Phase 4: Approval policy and limits

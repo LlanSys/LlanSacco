@@ -166,7 +166,7 @@ public class FinanceController(ISender sender) : BaseController
     /// Gets the journals the signed-in user submitted for approval, newest first, with where each stands.
     /// </summary>
     [HttpGet("journals/mine")]
-    [RequirePermission("transactions.create")]
+    [RequirePermission("transactions.create", "transactions.reverse")]
     [ProducesResponseType(typeof(AppResponse<System.Collections.Generic.IReadOnlyList<SubmittedJournalResponse>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMySubmittedJournals()
     {
@@ -230,13 +230,55 @@ public class FinanceController(ISender sender) : BaseController
     /// Withdraws a journal awaiting approval, with a reason. Only the person who prepared it can withdraw it.
     /// </summary>
     [HttpPost("journals/{id:guid}/withdraw")]
-    [RequirePermission("transactions.create")]
+    [RequirePermission("transactions.create", "transactions.reverse")]
     [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> WithdrawJournal(Guid id, [FromBody] WithdrawJournalRequest request)
     {
         var result = await sender.Send(new WithdrawJournalCommand(id, request.Reason)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Submits a reversal of a posted journal that staff entered. It is posted only when another user approves it.
+    /// </summary>
+    /// <returns>The ID of the reversal awaiting approval.</returns>
+    [HttpPost("journals/{id:guid}/reverse")]
+    [RequirePermission("transactions.reverse")]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(AppResponse<Guid>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ReverseJournal(Guid id, [FromBody] ReverseJournalRequest request)
+    {
+        var result = await sender.Send(new ReverseJournalCommand(id, request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Gets one page of the posted journals, newest first.
+    /// </summary>
+    [HttpGet("journals")]
+    [RequirePermission("transactions.view")]
+    [ProducesResponseType(typeof(AppResponse<PagedResponse<JournalRegisterResponse, Guid>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<PagedResponse<JournalRegisterResponse, Guid>>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetJournalRegister([FromQuery] JournalRegisterRequest request)
+    {
+        var result = await sender.Send(new GetJournalRegisterQuery(request)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
+    /// <summary>
+    /// Gets every branch, closed ones included, to filter posted journals by.
+    /// </summary>
+    [HttpGet("journals/branches")]
+    [RequirePermission("transactions.view")]
+    [ProducesResponseType(typeof(AppResponse<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRegisterBranches()
+    {
+        var result = await sender.Send(new GetRegisterBranchesQuery()).ConfigureAwait(false);
         return HandleResponse(result);
     }
 

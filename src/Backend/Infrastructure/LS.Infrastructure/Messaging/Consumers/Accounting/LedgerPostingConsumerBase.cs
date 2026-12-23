@@ -44,6 +44,7 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
                 transactionDate: evt.OccurredAt,
                 entries: entries,
                 createdBy: ICurrentActorProvider.SystemActor,
+                sourceModule: GetSourceModule(evt),
                 cancellationToken: context.CancellationToken)
                 .ConfigureAwait(false);
 
@@ -142,6 +143,10 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
     protected abstract string GetReferenceNumber(TEvent evt);
     protected abstract string GetDescription(TEvent evt);
     protected abstract Guid GetTenantId(TEvent evt);
+
+    /// <summary>The module that sent the event; null when the message was saved before modules were recorded.</summary>
+    protected abstract string? GetSourceModule(TEvent evt);
+
     /// <summary>Builds the journal entries. Throws <see cref="LedgerMappingException"/> when they cannot be resolved.</summary>
     protected abstract Task<IEnumerable<CreateJournalEntryRequest>> BuildEntriesAsync(TEvent evt, CancellationToken cancellationToken);
 

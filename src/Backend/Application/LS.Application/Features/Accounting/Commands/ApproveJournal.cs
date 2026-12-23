@@ -12,7 +12,8 @@ namespace LS.Application.Features.Accounting.Commands;
 
 /// <summary>
 /// Posts a journal entered by staff. The approver must not be the person who prepared it, and the books must still be
-/// open on the journal's date. Each line's branch must still be active.
+/// open on the journal's date. Each line's branch must still be active, except in a reversal, which goes back to the
+/// branches of its original.
 /// </summary>
 public sealed record ApproveJournalCommand(Guid JournalId) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
@@ -61,7 +62,8 @@ internal sealed class ApproveJournalCommandHandler(
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (await LedgerService.CheckBranchesAsync(branches, lineBranches, cancellationToken).ConfigureAwait(false) is { } branchRefusal)
+        if (journal.ReversalOfJournalId is null
+            && await LedgerService.CheckBranchesAsync(branches, lineBranches, cancellationToken).ConfigureAwait(false) is { } branchRefusal)
         {
             return AppResponses.Failure<bool>(branchRefusal);
         }

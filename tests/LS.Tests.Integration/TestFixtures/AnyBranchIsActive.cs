@@ -16,6 +16,8 @@ internal sealed class AnyBranchIsActive : IBranchDirectory
     public Task<IReadOnlyList<BranchSummary>> ListActiveAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<BranchSummary>>([]);
 
+    public Task<IReadOnlyList<BranchSummary>> ListAllAsync(CancellationToken cancellationToken) => ListActiveAsync(cancellationToken);
+
     public Task<bool> IsActiveAsync(Guid branchId, CancellationToken cancellationToken) => Task.FromResult(true);
 
     public Task<IReadOnlyCollection<Guid>> FindUnusableAsync(IReadOnlyCollection<Guid> branchIds, CancellationToken cancellationToken) =>

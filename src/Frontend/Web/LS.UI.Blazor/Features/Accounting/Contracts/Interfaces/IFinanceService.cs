@@ -24,6 +24,15 @@ internal interface IFinanceService
     Task<AppResponse<bool>> ApproveJournalAsync(Guid journalId);
     Task<AppResponse<bool>> RejectJournalAsync(Guid journalId, RejectJournalRequest request);
     Task<AppResponse<bool>> WithdrawJournalAsync(Guid journalId, WithdrawJournalRequest request);
+
+    /// <summary>Submits a reversal; it is posted only when another user approves it.</summary>
+    Task<AppResponse<Guid>> ReverseJournalAsync(Guid journalId, ReverseJournalRequest request);
+
+    /// <summary>One page of the posted journals, newest first.</summary>
+    Task<AppResponse<PagedResponse<JournalRegisterResponse, Guid>>> GetJournalRegisterAsync(JournalRegisterRequest request);
+
+    /// <summary>Every branch, closed ones included.</summary>
+    Task<AppResponse<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>> GetRegisterBranchesAsync();
     Task<AppResponse<System.Collections.Generic.IEnumerable<AccountingIntegrationErrorResponse>>> GetIntegrationErrorsAsync(string? status = null);
     Task<AppResponse<bool>> RetryIntegrationEventAsync(Guid errorId);
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<LedgerAccountMappingResponse>>> GetLedgerAccountMappingsAsync();

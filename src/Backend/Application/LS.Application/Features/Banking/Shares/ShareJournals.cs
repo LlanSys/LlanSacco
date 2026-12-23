@@ -33,6 +33,7 @@ internal static class ShareJournals
                     0,
                     purchase.TotalAmount,
                     "Added to share capital")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = purchase.TransactionDate };
 }

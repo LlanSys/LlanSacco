@@ -6,6 +6,9 @@ namespace LS.Application.Features.Loans.LoanProducts;
 
 public sealed class LoanLedgerSubjects : ILedgerSubjects
 {
+    /// <summary>The module that sends these postings, recorded on each journal.</summary>
+    public const string ModuleKey = "loans";
+
     public const string LoanProduct = "LOAN_PRODUCT";
 
     public IReadOnlyList<LedgerAccountSubject> Subjects { get; } =

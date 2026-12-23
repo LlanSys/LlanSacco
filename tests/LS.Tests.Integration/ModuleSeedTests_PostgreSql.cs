@@ -23,6 +23,7 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
     private const string BeforePermissionModules = "_AddPasskeyChallenges";
     private const string BeforePayrollRetirement = "_SeedPermissionModules";
     private static readonly string[] RetiredPayrollKeys = ["payroll.view", "payroll.manage"];
+
     private readonly string _connection = new NpgsqlConnectionStringBuilder(fixture.GetConnectionString())
     {
         Database = $"module_seed_{Guid.CreateVersion7():N}"
@@ -61,13 +62,18 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
             pages.Where(page => page.ParentKey is not null),
             page => Assert.Contains(pages, parent => parent.Key == page.ParentKey));
 
-        Assert.All(permissions, permission => Assert.Equal(
-            permission.Key.StartsWith("control_plane.", StringComparison.Ordinal), permission.ModuleKey is null));
+        Assert.All(
+            permissions,
+            permission => Assert.Equal(
+                permission.Key.StartsWith("control_plane.", StringComparison.Ordinal), permission.ModuleKey is null));
+
         Assert.Equal(
             permissions.Where(permission => permission.ModuleKey is not null)
-                .Select(permission => $"{permission.Key}|{permission.ModuleKey}").Order(StringComparer.Ordinal),
+                .Select(permission => $"{permission.Key}|{permission.ModuleKey}")
+                .Order(StringComparer.Ordinal),
             catalogue.Where(entry => entry.Kind == ModuleCatalogueKind.Permission)
-                .Select(entry => $"{entry.Key}|{entry.ModuleKey}").Order(StringComparer.Ordinal));
+                .Select(entry => $"{entry.Key}|{entry.ModuleKey}")
+                .Order(StringComparer.Ordinal));
 
         // Other workspaces read permissions from the catalogue, which must describe them as the stored rows do.
         Assert.Equal(
@@ -113,8 +119,8 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
             .Where(type => type.IsDefined(typeof(RequireModuleAttribute), inherit: true))
             .SelectMany(type => type.GetMethods().Cast<MemberInfo>().Append(type)
                 .SelectMany(member => member.GetCustomAttributes<RequirePermissionAttribute>())
-                .Select(attribute => (type.GetCustomAttribute<RequireModuleAttribute>()!.ModuleKey, type.Name,
-                    Permission: attribute.Policy![PermissionAuthorizationConstants.PolicyPrefix.Length..])))
+                .SelectMany(attribute => attribute.Permissions)
+                .Select(permission => (type.GetCustomAttribute<RequireModuleAttribute>()!.ModuleKey, type.Name, Permission: permission)))
             .Distinct()
             .ToArray();
 
@@ -130,12 +136,14 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
         await using var db = CreateIam();
         await db.GetService<IMigrator>().MigrateAsync(
             db.Database.GetMigrations().Single(name => name.EndsWith(BeforePermissionModules, StringComparison.Ordinal)));
+
         var contextId = Guid.CreateVersion7();
         var permissionId = Guid.CreateVersion7();
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO "PermissionContexts" ("Id", "Key", "Label", "Description", "IsActive", "IsDeleted", "TenantId", "CreatedAt", "CreatedBy")
             VALUES ({contextId}, 'Membership', 'Our members', 'Added by hand.', true, false, {Guid.CreateVersion7()}, now(), 'fixture')
             """);
+
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO "Permissions" ("Id", "Key", "Context", "Resource", "Action", "Description", "IsActive", "IsDeleted", "TenantId", "CreatedAt", "CreatedBy")
             VALUES ({permissionId}, 'library.view', 'Library', 'library', 'view', 'Added by hand.', true, false, {Guid.CreateVersion7()}, now(), 'fixture')
@@ -157,6 +165,7 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
         await using var db = CreateIam();
         await db.GetService<IMigrator>().MigrateAsync(
             db.Database.GetMigrations().Single(name => name.EndsWith(BeforePayrollRetirement, StringComparison.Ordinal)));
+
         Assert.Equal(2, await db.Permissions.IgnoreQueryFilters().CountAsync(row => RetiredPayrollKeys.Contains(row.Key)));
         var tenantId = Guid.CreateVersion7();
         var roleId = Guid.CreateVersion7().ToString();
@@ -166,9 +175,11 @@ public sealed class ModuleSeedTests_PostgreSql(PostgreSqlDbFixture fixture) : IC
         db.RoleClaims.AddRange(
             new IdentityRoleClaim<string> { RoleId = roleId, ClaimType = "permission", ClaimValue = "payroll.view" },
             new IdentityRoleClaim<string> { RoleId = roleId, ClaimType = "permission", ClaimValue = "employees.view" });
+
         db.UserClaims.AddRange(
             new IdentityUserClaim<string> { UserId = userId, ClaimType = "permission", ClaimValue = "Payroll.Manage" },
             new IdentityUserClaim<string> { UserId = userId, ClaimType = "permission", ClaimValue = "hr.payroll.view" });
+
         await db.SaveChangesAsync();
 
         await db.Database.MigrateAsync();

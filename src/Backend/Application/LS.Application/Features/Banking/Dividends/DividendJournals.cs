@@ -30,7 +30,8 @@ internal static class DividendJournals
                     0,
                     "Shared out to members"),
                 DividendsPayable(0, run.TotalDividend, "Owed to members")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = occurredAt };
 
     /// <summary>One journal for a batch of members.</summary>
@@ -60,7 +61,7 @@ internal static class DividendJournals
                 "Withholding tax on dividends"));
         }
 
-        return new(run.TenantId, batchId, $"DIV-PAY-{batchId:N}", $"Dividend paid for {run.Year}", lines) { OccurredAt = occurredAt };
+        return new(run.TenantId, batchId, $"DIV-PAY-{batchId:N}", $"Dividend paid for {run.Year}", lines, BankingLedgerSubjects.ModuleKey) { OccurredAt = occurredAt };
     }
 
     /// <summary>Dated the day it is recorded, because the year it comes from is already locked.</summary>
@@ -85,7 +86,8 @@ internal static class DividendJournals
                     0,
                     transfer.Amount,
                     "Set aside from the surplus")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = occurredAt };
 
     private static JournalPostingLine DividendsPayable(decimal debit, decimal credit, string description) =>

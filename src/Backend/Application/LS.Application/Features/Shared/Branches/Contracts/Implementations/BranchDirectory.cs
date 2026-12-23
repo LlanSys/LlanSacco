@@ -17,6 +17,17 @@ internal sealed class BranchDirectory(ISharedUnitOfWork unitOfWork) : IBranchDir
                 cancellationToken)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<BranchSummary>> ListAllAsync(CancellationToken cancellationToken) =>
+        await unitOfWork.BranchRepository
+            .ListAsync(
+                query => query
+                    .OrderByDescending(branch => branch.IsActive)
+                    .ThenByDescending(branch => branch.IsHeadOffice)
+                    .ThenBy(branch => branch.Name)
+                    .Select(branch => new BranchSummary(branch.Id, branch.Code, branch.Name, branch.IsHeadOffice, branch.IsActive)),
+                cancellationToken)
+            .ConfigureAwait(false);
+
     public Task<bool> IsActiveAsync(Guid branchId, CancellationToken cancellationToken) =>
         unitOfWork.BranchRepository.AnyAsync(branch => branch.Id == branchId && branch.IsActive, cancellationToken);
 

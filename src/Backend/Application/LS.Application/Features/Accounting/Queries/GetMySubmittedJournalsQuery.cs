@@ -50,7 +50,10 @@ internal sealed class GetMySubmittedJournalsQueryHandler(
             .ConfigureAwait(false);
 
         await JournalReviewRows.NameBranchesAsync(branches, rows, cancellationToken).ConfigureAwait(false);
-        var corrects = await JournalReviewRows.CorrectedReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
+        var references = await JournalReviewRows
+            .ReferencesAsync(unitOfWork, rows.SelectMany(row => new[] { row.SupersedesJournalId, row.ReversalOfJournalId }), cancellationToken)
+            .ConfigureAwait(false);
+
         var correctedBy = await JournalReviewRows.CorrectionReferencesAsync(unitOfWork, rows, cancellationToken).ConfigureAwait(false);
 
         return AppResponses.Success<IReadOnlyList<SubmittedJournalResponse>>(
@@ -67,8 +70,9 @@ internal sealed class GetMySubmittedJournalsQueryHandler(
                 row.RejectionReason,
                 row.WithdrawnAt,
                 row.WithdrawalReason,
-                row.SupersedesJournalId is { } id ? corrects.GetValueOrDefault(id) : null,
+                row.SupersedesJournalId is { } corrected ? references.GetValueOrDefault(corrected) : null,
                 correctedBy.GetValueOrDefault(row.Id),
+                row.ReversalOfJournalId is { } reversed ? references.GetValueOrDefault(reversed) : null,
                 row.Lines))
         ]);
     }

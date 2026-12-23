@@ -5,8 +5,13 @@ namespace LS.Api.Common.Authorization;
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true, Inherited = true)]
 public sealed class RequirePermissionAttribute : AuthorizeAttribute
 {
-    public RequirePermissionAttribute(string permission)
+    /// <param name="permissions">The user needs any one of these.</param>
+    public RequirePermissionAttribute(params string[] permissions)
     {
-        Policy = PermissionAuthorizationConstants.BuildPolicyName(permission);
+        ArgumentNullException.ThrowIfNull(permissions);
+        Permissions = permissions;
+        Policy = PermissionAuthorizationConstants.BuildPolicyName(permissions);
     }
+
+    public IReadOnlyList<string> Permissions { get; }
 }

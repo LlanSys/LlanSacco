@@ -69,6 +69,11 @@
             <RowTemplate>
                 <MudTd DataLabel="Reference">
                     @context.ReferenceNumber
+                    @if (context.ReversalOfReference is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">Reversal of @context.ReversalOfReference</MudText>
+                    }
                     @if (context.CorrectsReference is not null)
                     {
                         <MudText Typo="Typo.caption"
@@ -81,14 +86,14 @@
                     }
                 </MudTd>
                 <MudTd DataLabel="Description">@context.Description</MudTd>
-                <MudTd DataLabel="Date">@context.TransactionDate.ToLocalTime().ToString("dd MMM yyyy")</MudTd>
+                <MudTd DataLabel="Date">@context.TransactionDate.ToKenyaTime().ToString("dd MMM yyyy")</MudTd>
                 <MudTd DataLabel="Amount"
                        Style="text-align: right">@context.Amount.ToKes()</MudTd>
-                <MudTd DataLabel="Submitted">@context.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Submitted">@context.SubmittedAt.ToKenyaTime().ToString("dd MMM yyyy HH:mm")</MudTd>
                 <MudTd DataLabel="Status">
                     <StatusChip Status="@context.Status" />
                 </MudTd>
-                <MudTd DataLabel="Closed">@((context.ReviewedAt ?? context.WithdrawnAt)?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "")</MudTd>
+                <MudTd DataLabel="Closed">@((context.ReviewedAt ?? context.WithdrawnAt)?.ToKenyaTime().ToString("dd MMM yyyy HH:mm") ?? "")</MudTd>
                 <MudTd DataLabel="Reason"
                        Style="white-space: normal; min-width: 200px">@(context.RejectionReason ?? context.WithdrawalReason)</MudTd>
                 <MudTd DataLabel="Actions">
@@ -196,8 +201,9 @@
             || UiText.Words(journal.Status).Contains(_searchString, StringComparison.OrdinalIgnoreCase);
     }
 
+    // A refused reversal is not corrected: the original is reversed again from the register.
     private static bool CanCorrect(SubmittedJournalResponse journal) =>
-        journal.Status is "Rejected" or "Withdrawn" && journal.CorrectedByReference is null;
+        journal.Status is "Rejected" or "Withdrawn" && journal.CorrectedByReference is null && journal.ReversalOfReference is null;
 
     private void ToggleLines(SubmittedJournalResponse journal)
     {

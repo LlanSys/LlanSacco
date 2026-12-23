@@ -9,7 +9,7 @@ public enum JournalKind
     /// <summary>The opening balances of a cutover batch, dated at its cutoff.</summary>
     Opening = 2,
 
-    /// <summary>A compensating journal linked to an original (later Phase 2 item).</summary>
+    /// <summary>A reversal, linked to the journal it cancels by <c>ReversalOfJournalId</c>.</summary>
     Correction = 3,
 
     /// <summary>A period-close entry (later Phase 2 item).</summary>

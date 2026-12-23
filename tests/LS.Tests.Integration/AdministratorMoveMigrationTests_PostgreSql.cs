@@ -33,7 +33,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
         .. typeof(RequirePermissionAttribute).Assembly.GetTypes()
             .SelectMany(type => type.GetMethods().Cast<MemberInfo>().Append(type))
             .SelectMany(member => member.GetCustomAttributes<RequirePermissionAttribute>())
-            .Select(attribute => attribute.Policy![PermissionAuthorizationConstants.PolicyPrefix.Length..])
+            .SelectMany(attribute => attribute.Permissions)
             .Where(permission => !PlatformPermissions.IsDefined(permission))
             .Distinct(StringComparer.Ordinal)
     ];
@@ -76,6 +76,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
         iam.ChangeTracker.Clear();
 
         Assert.True(RequiredPermissions.Length > 60, "The API's permissions were not found.");
+
         foreach (var (administrator, workspace) in new[] { (grace, Host), (switchedOff, Host), (baraka, umoja) })
         {
             var access = await ModulePolicies.ReadAsync(_connection, workspace);
@@ -114,10 +115,14 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
 
         // One role and person for each area of work, someone with two roles and a permission of their own, and an administrator.
         var areas = (await iam.Database.SqlQuery<string>($"""SELECT "Context" || '|' || "Key" AS "Value" FROM "Permissions" WHERE "Key" NOT LIKE 'control_plane.%'""").ToListAsync())
-            .Select(row => row.Split('|')).GroupBy(row => row[0], row => row[1], StringComparer.Ordinal).ToArray();
+            .Select(row => row.Split('|'))
+            .GroupBy(row => row[0], row => row[1], StringComparer.Ordinal)
+            .ToArray();
+
         Assert.True(areas.Length > 5);
         var before = new Dictionary<string, string[]>(StringComparer.Ordinal);
         var roles = new List<string>();
+
         foreach (var area in areas)
         {
             roles.Add(await AddOldRoleAsync(iam, $"{area.Key} Clerk", [.. area]));
@@ -133,6 +138,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
         await iam.Database.MigrateAsync();
 
         var access = await ModulePolicies.ReadAsync(_connection, Host);
+
         foreach (var (user, could) in before)
         {
             var can = await UsableAsync(user);
@@ -224,6 +230,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
             .Where(entry => entry.Kind == LS.Domain.Features.ControlPlane.Modules.Entities.ModuleCatalogueKind.RoleTemplate && entry.Key != "iam-administrator")
             .Select(entry => new { entry.Title, entry.Key, entry.ModuleKey }) // This database is at an older migration, without newer columns.
             .ToListAsync();
+
         foreach (var template in templates)
         {
             await AddRoleAsync(iam, Host, template.Title);
@@ -268,12 +275,14 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
     private static async Task<List<string>> RolesOfAsync(IamDBContext iam, string userId)
         => await iam.UserRoles.Where(membership => membership.UserId == userId)
             .Join(iam.Roles.IgnoreQueryFilters(), membership => membership.RoleId, role => role.Id, (_, role) => role.Name!)
-            .OrderBy(name => name).ToListAsync();
+            .OrderBy(name => name)
+            .ToListAsync();
 
     private static async Task<List<string>> PermissionsOfAsync(IamDBContext iam, string userId)
         => await iam.UserRoles.Where(membership => membership.UserId == userId)
             .Join(iam.RoleClaims, membership => membership.RoleId, claim => claim.RoleId, (_, claim) => claim.ClaimValue!)
-            .OrderBy(key => key).ToListAsync();
+            .OrderBy(key => key)
+            .ToListAsync();
 
     private static async Task AssertNamesAreNormalizedAsync(IamDBContext iam)
     {
@@ -288,6 +297,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
         iam.Roles.Add(role);
         iam.RoleClaims.AddRange(permissions.Select(permission =>
             new IdentityRoleClaim<string> { RoleId = role.Id, ClaimType = "permission", ClaimValue = permission }));
+
         await iam.SaveChangesAsync();
         return role.Id;
     }
@@ -309,6 +319,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
             INSERT INTO "Roles" ("Id", "Name", "NormalizedName", "TenantId", "IsDeleted", "ConcurrencyStamp")
             VALUES ({id}, {name}, {new UpperInvariantLookupNormalizer().NormalizeName(name)}, {Host}, false, {id})
             """);
+
         foreach (var permission in permissions)
         {
             await iam.Database.ExecuteSqlAsync($"""INSERT INTO "RoleClaims" ("RoleId", "ClaimType", "ClaimValue") VALUES ({id}, 'permission', {permission})""");
@@ -320,6 +331,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
     private static async Task<string> AddOldUserAsync(IamDBContext iam, params string[] roleIds)
     {
         var id = await AddUserAsync(iam, Host);
+
         foreach (var role in roleIds)
         {
             await iam.Database.ExecuteSqlAsync($"""INSERT INTO "UserRoles" ("UserId", "RoleId") VALUES ({id}, {role})""");
@@ -346,6 +358,7 @@ public sealed class AdministratorMoveMigrationTests_PostgreSql(PostgreSqlDbFixtu
             Status = TenantStatus.Active,
             CreatedBy = "fixture"
         };
+
         plane.Tenants.Add(tenant);
         plane.TenantModules.AddRange(modules.Select(module => new TenantModule { TenantId = tenant.Id, ModuleKey = module, CreatedBy = "fixture" }));
         await plane.SaveChangesAsync();

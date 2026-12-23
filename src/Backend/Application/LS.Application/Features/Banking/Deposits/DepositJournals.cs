@@ -21,7 +21,8 @@ internal static class DepositJournals
             [
                 Channel(deposit.Amount, 0, "Deposit received"),
                 Principal(product.Id, 0, deposit.Amount, "Added to member deposit")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = deposit.CreatedAt };
 
     public static JournalPostingRequestedIntegrationEvent Withdrawal(
@@ -47,7 +48,7 @@ internal static class DepositJournals
                 "Early withdrawal penalty"));
         }
 
-        return new(tenantId, withdrawal.Id, $"DEP-OUT-{withdrawal.Id:N}", $"Deposit withdrawal: {product.Name}", lines)
+        return new(tenantId, withdrawal.Id, $"DEP-OUT-{withdrawal.Id:N}", $"Deposit withdrawal: {product.Name}", lines, BankingLedgerSubjects.ModuleKey)
         {
             OccurredAt = withdrawal.CreatedAt
         };
@@ -79,7 +80,8 @@ internal static class DepositJournals
                     "Deposit interest",
                     UsesInterestAccount: true),
                 InterestPayable(forfeited, earned, "Owed to members")
-            ])
+            ],
+            BankingLedgerSubjects.ModuleKey)
         { OccurredAt = occurredAt };
     }
 
@@ -110,7 +112,7 @@ internal static class DepositJournals
                 "Withholding tax on interest"));
         }
 
-        return new(tenantId, sourceId, $"DEP-MAT-{sourceId:N}", "Interest on matured deposits", lines) { OccurredAt = occurredAt };
+        return new(tenantId, sourceId, $"DEP-MAT-{sourceId:N}", "Interest on matured deposits", lines, BankingLedgerSubjects.ModuleKey) { OccurredAt = occurredAt };
     }
 
     private static JournalPostingLine Channel(decimal debit, decimal credit, string description) =>

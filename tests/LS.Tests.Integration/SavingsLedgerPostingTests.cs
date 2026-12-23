@@ -20,6 +20,7 @@ using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Application.Features.Loans.Contracts.Interfaces;
 using LS.Application.Features.Loans.Contracts.Implementations;
 using LS.Application.Features.Loans.LoanProducts;
+using LS.Application.Features.IAM.Users.Contracts.Interfaces;
 using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.SharedKernel.Dtos.Common;
 using LS.Application.Features.Banking.Savings.Jobs;
@@ -42,6 +43,7 @@ using LS.Infrastructure.Contracts.Implementations.Common;
 using LS.Infrastructure.Configuration;
 using LS.Infrastructure.Features.ControlPlane.Tenants.Jobs;
 using LS.Infrastructure.Messaging.Consumers.Accounting;
+using LS.Persistence.Common;
 using LS.Persistence.Features.Accounting;
 using LS.Persistence.Features.Accounting.DataContext;
 using LS.Persistence.Features.Accounting.Repositories;
@@ -408,6 +410,205 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal("JV-RECALLED", mine[0].CorrectsReference);
         Assert.Equal(("Withdrawn", "Wrong amount", "JV-RECALLED-2"), (mine[1].Status, mine[1].WithdrawalReason, mine[1].CorrectedByReference));
         Assert.NotNull(mine[1].WithdrawnAt);
+    }
+
+    [Fact]
+    public async Task An_approved_reversal_returns_every_balance_and_report_to_what_it_was()
+    {
+        var day = new DateOnly(2025, 6, 30);
+        var cash = await ReportedCashAsync(day);
+        var income = (await SendAsync(new GetIncomeStatementQuery(new(2025, 1, 1), day))).Data!.NetSurplus;
+        var differences = await DifferencesAsync();
+        var original = await PostedManuallyAsync("JV-REVERSE", day, 250);
+        Assert.Equal((cash.Trial + 250, cash.Sheet + 250), await ReportedCashAsync(day));
+
+        var reversal = await ReverseAsync(original, "JV-REVERSE-REV", day);
+        Assert.True(reversal.IsSuccess, reversal.Error?.Message);
+        Assert.Equal((cash.Trial + 250, cash.Sheet + 250), await ReportedCashAsync(day)); // awaiting approval: not in the books
+        Assert.Equal(
+            ("JV-REVERSE-REV", "PendingApproval", null),
+            await RegisterEntryAsync("JV-REVERSE") is var pending ? (pending.ReversedByReference, pending.ReversalStatus, pending.SuggestedReversalReference) : default);
+
+        Assert.Equal("JV-REVERSE", Assert.Single((await SendAsync(new GetPendingJournalsQuery())).Data!).ReversalOfReference);
+
+        Assert.Equal(ErrorType.Forbidden, (await SendAsync(new ApproveJournalCommand(reversal.Data))).Error?.Type); // the reverser
+        Assert.True((await SendAsAsync(Approver, new ApproveJournalCommand(reversal.Data))).IsSuccess);
+
+        Assert.Equal(cash, await ReportedCashAsync(day));
+        Assert.Equal(income, (await SendAsync(new GetIncomeStatementQuery(new(2025, 1, 1), day))).Data!.NetSurplus);
+        Assert.Equal(differences, await DifferencesAsync());
+        Assert.Equal(JournalStatus.Posted, await JournalStatusAsync(original)); // both stay in the books
+
+        var first = await RegisterEntryAsync("JV-REVERSE");
+        var second = await RegisterEntryAsync("JV-REVERSE-REV");
+        Assert.Equal(
+            ("Manual", "JV-REVERSE-REV", "Posted", "Achieng Demo", "Baraka Demo"),
+            (first.Kind, first.ReversedByReference, first.ReversalStatus, first.PreparedBy, first.ApprovedBy));
+
+        Assert.Equal(("Reversal", "JV-REVERSE", "Reversal of JV-REVERSE: Entered twice"), (second.Kind, second.ReversalOfReference, second.Description));
+        Assert.Equal(
+            first.Lines.Select(line => (line.AccountCode, line.Debit, line.Credit)).Order(),
+            second.Lines.Select(line => (line.AccountCode, line.Credit, line.Debit)).Order());
+    }
+
+    [Fact]
+    public async Task A_journal_has_one_reversal_at_a_time_and_a_refused_one_can_be_tried_again()
+    {
+        var day = new DateOnly(2025, 6, 30);
+        var original = await PostedManuallyAsync("JV-RETRY", day);
+        var rejected = (await ReverseAsync(original, "JV-RETRY-REV")).Data;
+        Assert.Equal(rejected, (await ReverseAsync(original, "JV-RETRY-REV")).Data); // a double click submits once
+        Assert.Equal(ErrorType.Conflict, (await ReverseAsync(original, "JV-RETRY-OTHER")).Error?.Type);
+
+        Assert.True((await SendAsAsync(Approver, new RejectJournalCommand(rejected, "Not needed"))).IsSuccess);
+        _actingAs.Value = null;
+        Assert.Equal("JV-RETRY-REV2", (await RegisterEntryAsync("JV-RETRY")).SuggestedReversalReference);
+
+        // It is reversed again from the original, never corrected, which would lose the link.
+        Assert.Equal(ErrorType.Conflict, (await SubmitManuallyAsync("JV-RETRY-FIX", At(day), corrects: rejected)).Error?.Type);
+
+        var withdrawn = (await ReverseAsync(original, "JV-RETRY-REV2")).Data;
+        Assert.True((await SendAsync(new WithdrawJournalCommand(withdrawn, "Wrong date"))).IsSuccess);
+
+        var last = await ReverseAsync(original, "JV-RETRY-REV3");
+        Assert.True(last.IsSuccess, last.Error?.Message);
+        Assert.True((await SendAsAsync(Approver, new ApproveJournalCommand(last.Data))).IsSuccess);
+        Assert.Equal(ErrorType.Conflict, (await ReverseAsync(original, "JV-RETRY-REV4")).Error?.Type);
+    }
+
+    [Fact]
+    public async Task Only_posted_journals_that_staff_entered_are_reversed()
+    {
+        await DepositAsync(_savings, 1000);
+        await DeliverAllAsync();
+        var day = new DateOnly(2025, 6, 30);
+        var deposit = Assert.Single(await MemberMoneyJournalsAsync());
+        Assert.Equal("banking", deposit.SourceModule);
+
+        var system = await ReverseAsync(deposit.Id, "SAV-REV");
+        Assert.Equal(ErrorType.BusinessRule, system.Error?.Type);
+        Assert.Equal("This journal was posted by Banking, so only Banking can reverse it.", system.Error?.Message);
+
+        var opening = Assert.Single((await RegisterAsync(new() { Kind = JournalRegisterKind.Opening })).Items);
+        Assert.Equal(ErrorType.BusinessRule, (await ReverseAsync(opening.Id, "OB-REV")).Error?.Type);
+
+        var pending = (await SubmitManuallyAsync("JV-PENDING", At(day))).Data;
+        Assert.Equal(ErrorType.Conflict, (await ReverseAsync(pending, "JV-PENDING-REV")).Error?.Type);
+
+        var reversal = (await ReverseAsync(await PostedManuallyAsync("JV-ONCE", day), "JV-ONCE-REV")).Data;
+        Assert.True((await SendAsAsync(Approver, new ApproveJournalCommand(reversal))).IsSuccess);
+        Assert.Equal(ErrorType.BusinessRule, (await ReverseAsync(reversal, "JV-ONCE-REV-REV")).Error?.Type);
+
+        Assert.Equal(ErrorType.NotFound, (await ReverseAsync(Guid.CreateVersion7(), "JV-NONE")).Error?.Type);
+    }
+
+    [Fact]
+    public async Task A_reversal_is_dated_in_an_open_year_and_never_before_its_original()
+    {
+        _now = At(new DateOnly(2026, 2, 10));
+        var original = await PostedManuallyAsync("JV-DATED", new DateOnly(2025, 6, 30));
+        Assert.Equal(ErrorType.Validation, (await ReverseAsync(original, "JV-DATED-REV", new DateOnly(2025, 6, 29))).Error?.Type);
+
+        await SetUpAsync();
+        var locked = await LockAsync(2025);
+        Assert.True(locked.IsSuccess, locked.Error?.Message);
+        Assert.Equal(ErrorType.BusinessRule, (await ReverseAsync(original, "JV-DATED-REV", new DateOnly(2025, 6, 30))).Error?.Type);
+
+        // Left out, the date is today in Kenya, so a journal of a locked year is reversed in the open one.
+        var reversal = await ReverseAsync(original, "JV-DATED-REV");
+        Assert.True(reversal.IsSuccess, reversal.Error?.Message);
+        Assert.True((await SendAsAsync(Approver, new ApproveJournalCommand(reversal.Data))).IsSuccess);
+        Assert.Equal(new DateOnly(2026, 2, 10), Domain.Shared.ValueObjects.KenyaTime.DateOf((await RegisterEntryAsync("JV-DATED-REV")).TransactionDate));
+    }
+
+    [Fact]
+    public async Task Two_people_reversing_at_once_cannot_both_succeed()
+    {
+        var original = await PostedManuallyAsync("JV-RACE", new DateOnly(2025, 6, 30));
+
+        await using var scope = _services.CreateAsyncScope();
+        var accounting = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+
+        // The first reversal is saved but not committed, so the second does not see it and waits on the unique index.
+        await using var transaction = await accounting.Database.BeginTransactionAsync();
+        var first = Journal.Create(_tenantId, "JV-RACE-A", "First", _now, ActorId);
+        first.Status = JournalStatus.PendingApproval;
+        first.ReversalOfJournalId = original;
+        accounting.Add(first);
+        await accounting.SaveChangesAsync();
+
+        var second = SendAsAsync(Approver, new ReverseJournalCommand(original, new ReverseJournalRequest("JV-RACE-B", "Second")));
+        await WaitForBlockedStatementAsync(second);
+        await transaction.CommitAsync();
+
+        Assert.Equal(ErrorType.Conflict, (await second).Error?.Type);
+        Assert.Equal("JV-RACE-A", (await RegisterEntryAsync("JV-RACE")).ReversedByReference);
+    }
+
+    [Fact]
+    public async Task The_register_pages_and_filters_posted_journals()
+    {
+        await DepositAsync(_savings, 1000);
+        _actingAs.Value = ICurrentActorProvider.SystemActor; // as the message consumer runs
+        await DeliverAllAsync();
+        _actingAs.Value = null;
+        var ids = new List<Guid>();
+
+        for (var day = 1; day <= 5; day++)
+        {
+            ids.Add(await PostedManuallyAsync($"JV-PAGE-{day}", new DateOnly(2025, 6, day)));
+        }
+
+        await SubmitManuallyAsync("JV-PAGE-WAITING", At(new DateOnly(2025, 6, 6))); // not posted, so not listed
+        var branch = Guid.CreateVersion7();
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Set<JournalLine>()
+                .Where(line => line.JournalId == ids[2] && line.Debit > 0)
+                .ExecuteUpdateAsync(set => set.SetProperty(line => line.BranchId, branch));
+
+            // Entered by staff before journals needed approval, so nobody reviewed it.
+            var old = Journal.Create(_tenantId, "JV-OLD", "Before approvals", At(new DateOnly(2025, 1, 10)), ActorId);
+            old.Status = JournalStatus.Posted;
+            scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Add(old);
+            await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().SaveChangesAsync();
+        }
+
+        async Task<string[]> FindAsync(JournalRegisterRequest request) =>
+            [.. (await RegisterAsync(request)).Items.Select(journal => journal.ReferenceNumber)];
+
+        var first = await RegisterAsync(new() { Search = "jv-page", PageSize = 2 });
+        Assert.Equal((5, 3, true, true), (first.TotalRecords, first.TotalPages, first.IsFirstPage, first.HasNextPage));
+        Assert.Equal(["JV-PAGE-5", "JV-PAGE-4"], first.Items.Select(journal => journal.ReferenceNumber));
+        var last = await RegisterAsync(new() { Search = "jv-page", PageSize = 2, Page = 3 });
+        Assert.Equal((false, false), (last.IsFirstPage, last.HasNextPage));
+        Assert.Equal(["JV-PAGE-1"], last.Items.Select(journal => journal.ReferenceNumber));
+
+        Assert.Equal(["JV-PAGE-3", "JV-PAGE-2"], await FindAsync(new() { From = new(2025, 6, 2), To = new(2025, 6, 3) }));
+        Assert.Equal(["JV-PAGE-3"], await FindAsync(new() { BranchId = branch }));
+
+        var reversal = (await ReverseAsync(ids[0], "JV-PAGE-1-REV", new DateOnly(2025, 6, 7))).Data;
+        Assert.True((await SendAsAsync(Approver, new ApproveJournalCommand(reversal))).IsSuccess);
+
+        // Every journal is of exactly one kind, and the filter agrees with the kind shown.
+        var all = (await RegisterAsync(new() { PageSize = 100 })).Items;
+        var byKind = new List<string>();
+
+        foreach (var kind in Enum.GetValues<JournalRegisterKind>())
+        {
+            var found = (await RegisterAsync(new() { Kind = kind, PageSize = 100 })).Items;
+            Assert.NotEmpty(found);
+            Assert.All(found, journal => Assert.Equal(kind.ToString(), journal.Kind));
+            byKind.AddRange(found.Select(journal => journal.ReferenceNumber));
+        }
+
+        Assert.Equal(all.Select(journal => journal.ReferenceNumber).Order(StringComparer.Ordinal), byKind.Order(StringComparer.Ordinal));
+        var system = Assert.Single(all, journal => journal.Kind == "System");
+        Assert.Equal(("Banking", "System", null), (system.PostedByArea, system.PreparedBy, system.SuggestedReversalReference));
+        var before = Assert.Single(all, journal => journal.ReferenceNumber == "JV-OLD");
+        Assert.Equal(("Manual", null, null), (before.Kind, before.ApprovedBy, before.SuggestedReversalReference));
+        Assert.Equal(ErrorType.BusinessRule, (await ReverseAsync(before.Id, "JV-OLD-REV")).Error?.Type);
     }
 
     [Fact]
@@ -1323,6 +1524,28 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         }));
     }
 
+    private async Task<Guid> PostedManuallyAsync(string reference, DateOnly day, decimal amount = 100)
+    {
+        var submitted = await SubmitManuallyAsync(reference, At(day), amount);
+        Assert.True(submitted.IsSuccess, submitted.Error?.Message);
+        Assert.True((await SendAsAsync(Approver, new ApproveJournalCommand(submitted.Data))).IsSuccess);
+        _actingAs.Value = null;
+        return submitted.Data;
+    }
+
+    private Task<AppResponse<Guid>> ReverseAsync(Guid journalId, string reference, DateOnly? on = null) =>
+        SendAsync(new ReverseJournalCommand(journalId, new ReverseJournalRequest(reference, "Entered twice", on)));
+
+    private async Task<JournalRegisterResponse> RegisterEntryAsync(string reference) =>
+        Assert.Single((await RegisterAsync(new() { Search = reference })).Items, journal => journal.ReferenceNumber == reference);
+
+    private async Task<PagedResponse<JournalRegisterResponse, Guid>> RegisterAsync(JournalRegisterRequest request)
+    {
+        var response = await SendAsync(new GetJournalRegisterQuery(request));
+        Assert.True(response.IsSuccess, response.Error?.Message);
+        return response.Data!;
+    }
+
     private async Task<JournalStatus> JournalStatusAsync(Guid journalId)
     {
         await using var scope = _services.CreateAsyncScope();
@@ -1592,6 +1815,11 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<DepositSavingsCommand>());
         services.AddSingleton<IContextEventPublisher<IBankingUnitOfWork>>(new RecordingPublisher(_published));
         services.AddScoped<ILedgerService, LedgerService>();
+        services.AddSingleton<IWriteConflicts, PostgresWriteConflicts>();
+        var staff = Substitute.For<IStaffUserDirectory>();
+        staff.GetNamesAsync(default!, default).ReturnsForAnyArgs(new Dictionary<string, string> { [ActorId] = "Achieng Demo", [Approver] = "Baraka Demo" });
+        services.AddSingleton(staff);
+        services.AddScoped<Application.Features.Shared.Actors.Contracts.Interfaces.IActorNames, Application.Features.Shared.Actors.Contracts.Implementations.ActorNames>();
         LS.Tests.Integration.TestFixtures.AnyBranchIsActive.Register(services);
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddScoped<PastTransactions>();
@@ -1631,10 +1859,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         return services.BuildServiceProvider();
     }
 
-    private DbContextOptions<TContext> Options<TContext>(string suffix) where TContext : DbContext
-    {
-        return new DbContextOptionsBuilder<TContext>().UseNpgsql(ConnectionString(suffix)).Options;
-    }
+    private DbContextOptions<TContext> Options<TContext>(string suffix) where TContext : DbContext => new DbContextOptionsBuilder<TContext>().UseNpgsql(ConnectionString(suffix)).Options;
 
     private string ConnectionString(string suffix) =>
         new Npgsql.NpgsqlConnectionStringBuilder(fixture.GetConnectionString()) { Database = _database + suffix }.ConnectionString;

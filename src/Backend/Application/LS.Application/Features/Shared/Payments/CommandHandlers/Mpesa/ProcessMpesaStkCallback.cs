@@ -12,7 +12,9 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Shared.Payments.CommandHandlers.Mpesa;
 
-public sealed record ProcessMpesaStkCallbackCommand(JsonElement Payload) : IRequest<AppResponse<string>>, INoCacheInvalidation;
+/// <param name="Payload">What M-Pesa sent.</param>
+/// <param name="PaymentId">The payment named in the callback address; null for prompts sent before addresses named one.</param>
+public sealed record ProcessMpesaStkCallbackCommand(JsonElement Payload, Guid? PaymentId = null) : IRequest<AppResponse<string>>, INoCacheInvalidation;
 
 internal sealed class ProcessMpesaStkCallbackCommandHandler(
     ISharedUnitOfWork sharedUnitOfWork,
@@ -52,12 +54,12 @@ internal sealed class ProcessMpesaStkCallbackCommandHandler(
 
             try
             {
-                found = await RecordAsync(checkoutRequestId, status, resultDesc, receipt, cancellationToken).ConfigureAwait(false);
+                found = await RecordAsync(checkoutRequestId, request.PaymentId, status, resultDesc, receipt, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (writeConflicts.IsConflict(ex))
             {
                 // The C2B confirmation of the same payment took the receipt first: record this against what was saved.
-                found = await RecordAsync(checkoutRequestId, status, resultDesc, receipt, cancellationToken).ConfigureAwait(false);
+                found = await RecordAsync(checkoutRequestId, request.PaymentId, status, resultDesc, receipt, cancellationToken).ConfigureAwait(false);
             }
 
             if (!found)
@@ -77,17 +79,34 @@ internal sealed class ProcessMpesaStkCallbackCommandHandler(
         }
     }
 
-    /// <summary>Returns false when no payment was started with this checkout request.</summary>
+    /// <summary>Returns false when the report is about no payment here.</summary>
     private Task<bool> RecordAsync(
-        string checkoutRequestId, PaymentStatus status, string? resultDesc, string? receipt, CancellationToken cancellationToken) =>
+        string checkoutRequestId,
+        Guid? paymentId,
+        PaymentStatus status,
+        string? resultDesc,
+        string? receipt,
+        CancellationToken cancellationToken) =>
         sharedUnitOfWork.ExecuteInTransactionWithRetryAsync(
             async () =>
             {
                 // Read again on each attempt: the reconciliation worker or a repeated callback may save first.
                 var payments = sharedUnitOfWork.PaymentRecordRepository;
+                var adopted = false;
                 var payment = await payments
                     .FirstOrDefaultAsync(x => x.ProviderReference == checkoutRequestId, cancellationToken)
                     .ConfigureAwait(false);
+
+                if (payment is null && paymentId is not null)
+                {
+                    // M-Pesa's answer to the prompt, with the checkout ID, has not been saved or was lost. The address names
+                    // the payment. One that has a checkout of its own is never matched this way.
+                    payment = await payments
+                        .FirstOrDefaultAsync(x => x.Id == paymentId && x.ProviderReference == null, cancellationToken)
+                        .ConfigureAwait(false);
+                    payment?.SetProviderReference(checkoutRequestId);
+                    adopted = payment is not null;
+                }
 
                 if (payment is null)
                 {
@@ -102,7 +121,7 @@ internal sealed class ProcessMpesaStkCallbackCommandHandler(
                     changed |= receipt is not null && payment.RecordReceipt(receipt);
                 }
 
-                if (changed)
+                if (changed || adopted)
                 {
                     await payments.UpdateAsync(payment, cancellationToken).ConfigureAwait(false);
                 }

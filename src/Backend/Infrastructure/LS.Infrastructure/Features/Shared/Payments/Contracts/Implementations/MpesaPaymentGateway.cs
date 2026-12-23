@@ -5,6 +5,8 @@ using LS.Infrastructure.Configuration;
 using LS.Infrastructure.Features.Shared.Payments.Contracts.Implementations.Mpesa;
 using LS.Infrastructure.Logging;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Dtos.Utilities;
+using LS.SharedKernel.Features.Shared.Common.Enums;
 using LS.SharedKernel.Features.Shared.Payments.Dtos;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -24,7 +26,7 @@ internal sealed partial class MpesaPaymentGateway(
     ICurrentTenantProvider tenantProvider,
     ILogger<MpesaPaymentGateway> logger) : IPaymentGateway, IMpesaC2BService
 {
-    private const string NotConfirmed =
+    private const string NotConfirmedMessage =
         "M-Pesa did not confirm this payment. The customer may still receive a prompt, so ask them before trying again.";
 
     private readonly MpesaPaymentSettings _settings = options.Value.Mpesa;
@@ -90,7 +92,7 @@ internal sealed partial class MpesaPaymentGateway(
                 normalizedPhoneNumber,
                 PayBill.ShortCode,
                 normalizedPhoneNumber,
-                CallbackUrl("stk-callback"),
+                $"{CallbackUrl("stk-callback")}/{record.Id}",
                 accountRef.Length > 12 ? accountRef[^12..] : accountRef,
                 transactionDesc.Length > 13 ? transactionDesc[..13] : transactionDesc);
 
@@ -105,13 +107,16 @@ internal sealed partial class MpesaPaymentGateway(
 
             if (!response.IsSuccessStatusCode)
             {
-                await LogRefusalAsync(_settings.StkPushEndpoint, response, cancellationToken).ConfigureAwait(false);
+                var refused = await LogRefusalAsync(_settings.StkPushEndpoint, response, cancellationToken).ConfigureAwait(false);
 
-                // A gateway in between can give up on a request that M-Pesa goes on to carry out.
-                return AppResponses.Failure<PaymentInitiationResponse>(
-                    response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout
-                        ? NotConfirmed
-                        : "M-Pesa did not accept the payment request. Check the phone number and amount, then try again.");
+                // A gateway in between can give up on a request that M-Pesa goes on to carry out. A server error counts as
+                // M-Pesa's own answer only when it carries M-Pesa's error code.
+                return response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway
+                        or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout
+                    || ((int)response.StatusCode >= 500 && !refused)
+                        ? NotConfirmed()
+                        : AppResponses.Failure<PaymentInitiationResponse>(
+                            "M-Pesa did not accept the payment request. Check the phone number and amount, then try again.");
             }
 
             using var stream = await response.Content
@@ -124,7 +129,7 @@ internal sealed partial class MpesaPaymentGateway(
 
             if (providerResponse is null || string.IsNullOrWhiteSpace(providerResponse.CheckoutRequestId))
             {
-                return AppResponses.Failure<PaymentInitiationResponse>(NotConfirmed);
+                return NotConfirmed();
             }
 
             return AppResponses.Success(
@@ -139,8 +144,9 @@ internal sealed partial class MpesaPaymentGateway(
         {
             HttpClientLogDefinitions.LogExternalApiError(logger, "POST", _settings.StkPushEndpoint, ex);
 
-            return AppResponses.Failure<PaymentInitiationResponse>(
-                promptRequested ? NotConfirmed : "M-Pesa payment provider is temporarily unavailable.");
+            return promptRequested
+                ? NotConfirmed()
+                : AppResponses.Failure<PaymentInitiationResponse>("M-Pesa payment provider is temporarily unavailable.");
         }
     }
 
@@ -319,19 +325,27 @@ internal sealed partial class MpesaPaymentGateway(
         }
     }
 
+    private static AppResponse<PaymentInitiationResponse> NotConfirmed() =>
+        AppResponses.Failure<PaymentInitiationResponse>(
+            new AppError(ErrorType.Conflict, ErrorCodes.PaymentUnconfirmed, NotConfirmedMessage)) with
+        {
+            Message = NotConfirmedMessage
+        };
+
     /// <summary>
-    /// Logs M-Pesa's error code, never its text, which can repeat the customer's phone number.
+    /// Logs M-Pesa's error code, never its text, which can repeat the customer's phone number. Returns whether there was
+    /// a code to read.
     /// </summary>
-    private async Task LogRefusalAsync(string endpoint, HttpResponseMessage response, CancellationToken cancellationToken)
+    private async Task<bool> LogRefusalAsync(string endpoint, HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        HttpClientLogDefinitions.LogMpesaRefusal(logger, endpoint, (int)response.StatusCode, ReadErrorCode(body));
+        var code = ReadErrorCode(body);
+        HttpClientLogDefinitions.LogMpesaRefusal(logger, endpoint, (int)response.StatusCode, code ?? "unreadable");
+        return code is not null;
     }
 
-    private static string ReadErrorCode(string body)
+    private static string? ReadErrorCode(string body)
     {
-        const string Unreadable = "unreadable";
-
         try
         {
             using var document = JsonDocument.Parse(body);
@@ -341,12 +355,12 @@ internal sealed partial class MpesaPaymentGateway(
                 && code.ValueKind == JsonValueKind.String
                 && ErrorCodePattern().IsMatch(code.GetString()!)
                     ? code.GetString()!
-                    : Unreadable;
+                    : null;
         }
         catch (JsonException)
         {
             // Not JSON, for example a proxy's error page. The caller logs that the code could not be read.
-            return Unreadable;
+            return null;
         }
     }
 

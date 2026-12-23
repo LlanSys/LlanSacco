@@ -93,7 +93,7 @@ internal sealed class PaymentCheckoutService(
             EndpointFormatter.Format(
                 _apiSettings.Endpoints.Shared.Payments.History,
                 _apiSettings.Version,
-                queryParams),
+                queryString: QueryString.Create(queryParams!).Value),
             unavailableMessage: "The payment service is unavailable. Please try again.",
             timeoutMessage: "The payment service timed out. Please try again.",
             cancellationToken: cancellationToken);

@@ -14,4 +14,7 @@ public static class ErrorCodes
     public const string NotFound = "NOT_FOUND";
     public const string Conflict = "CONFLICT";
     public const string Unauthorized = "UNAUTHORIZED";
+
+    /// <summary>The provider may have started the payment, but its answer never came.</summary>
+    public const string PaymentUnconfirmed = "PAYMENT_UNCONFIRMED";
 }

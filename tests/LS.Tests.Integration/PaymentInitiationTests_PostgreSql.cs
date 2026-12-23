@@ -20,6 +20,7 @@ using LS.Persistence.Common;
 using LS.Persistence.Features.Shared;
 using LS.Persistence.Features.Shared.DataContext;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Dtos.Utilities;
 using LS.SharedKernel.Features.Shared.Common.Enums;
 using LS.SharedKernel.Features.Shared.Payments.Dtos;
 using LS.Tests.Integration.TestFixtures;
@@ -132,6 +133,45 @@ public sealed class PaymentInitiationTests_PostgreSql(PostgreSqlDbFixture fixtur
         var response = await InitiateAsync(Request(Key));
 
         Assert.Contains("may still receive a prompt", response.Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(HttpStatusCode.GatewayTimeout, ProviderError)]
+    [InlineData(HttpStatusCode.RequestTimeout, "")]
+    [InlineData(HttpStatusCode.InternalServerError, "")]
+    [InlineData(HttpStatusCode.OK, "{}")]
+    [InlineData(HttpStatusCode.OK, "not json")]
+    public async Task A_payment_mpesa_may_have_started_is_saved_as_unconfirmed(HttpStatusCode? status, string? body)
+    {
+        await CreateDatabaseAsync();
+        _mpesa.Answer = _ => status is null
+            ? throw new HttpRequestException("Demo: the connection dropped.")
+            : Task.FromResult(new HttpResponseMessage(status.Value) { Content = new StringContent(body!) });
+
+        var response = await InitiateAsync(Request(Key));
+        var replay = await InitiateAsync(Request(Key));
+
+        Assert.Equal(ErrorCodes.PaymentUnconfirmed, response.Error!.Code);
+        Assert.Equal(ErrorType.Conflict, response.Error.Type);
+        Assert.Equal(ErrorType.Conflict, replay.Error!.Type);
+        var stored = Assert.Single(await AllAsync());
+        Assert.Equal(PaymentStatus.Unconfirmed, stored.Status);
+        Assert.Contains("may still receive a prompt", stored.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal(1, _mpesa.Prompts);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task A_payment_mpesa_refused_is_saved_as_failed(HttpStatusCode status)
+    {
+        await CreateDatabaseAsync();
+        _mpesa.Answer = _ => Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(ProviderError) });
+
+        Assert.Equal(ErrorType.BusinessRule, (await InitiateAsync(Request(Key))).Error!.Type);
+
+        Assert.Equal(PaymentStatus.Failed, Assert.Single(await AllAsync()).Status);
     }
 
     [Fact]
@@ -273,6 +313,22 @@ public sealed class PaymentInitiationTests_PostgreSql(PostgreSqlDbFixture fixtur
         Assert.DoesNotContain(_logs.Lines, line => line.Contains("254700000000", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task The_history_filters_of_the_page_reach_the_api()
+    {
+        using var api = new HistoryApi();
+        using var http = new HttpClient(api) { BaseAddress = new Uri("https://api.example.test") };
+
+        await Page(http).GetHistoryAsync(new PaymentHistoryFilterRequest
+        {
+            PageSize = 50,
+            Status = nameof(PaymentStatus.Unconfirmed),
+            SearchTerm = "BT&1"
+        });
+
+        Assert.Equal("?pageSize=50&searchTerm=BT%261&status=Unconfirmed", api.Query);
+    }
+
     public void Dispose() => _logs.Dispose();
 
     private static PaymentInitiationRequest Request(string? key = null) => new(
@@ -383,6 +439,17 @@ public sealed class PaymentInitiationTests_PostgreSql(PostgreSqlDbFixture fixtur
             return Requests.Count <= AnswersToLose
                 ? throw new HttpRequestException("Demo: the connection dropped.")
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(answer) };
+        }
+    }
+
+    private sealed class HistoryApi : HttpMessageHandler
+    {
+        public string? Query { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Query = request.RequestUri!.Query;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") });
         }
     }
 

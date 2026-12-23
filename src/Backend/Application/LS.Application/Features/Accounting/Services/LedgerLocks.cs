@@ -45,7 +45,7 @@ public sealed class LedgerLocks(
             problems.Add(new($"Transactions that failed to reach the ledger: {failed}.", Blocks: true));
         }
 
-        // Once locked they could never be approved, so they are approved or rejected first.
+        // Once locked they could never be approved, so they are approved, rejected or withdrawn first.
         var yearEnd = KenyaTime.EndOf(year.End);
         var awaiting = await unitOfWork.JournalRepository
             .CountAsync(

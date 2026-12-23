@@ -23,6 +23,7 @@ internal interface IFinanceService
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>> GetJournalBranchesAsync();
     Task<AppResponse<bool>> ApproveJournalAsync(Guid journalId);
     Task<AppResponse<bool>> RejectJournalAsync(Guid journalId, RejectJournalRequest request);
+    Task<AppResponse<bool>> WithdrawJournalAsync(Guid journalId, WithdrawJournalRequest request);
     Task<AppResponse<System.Collections.Generic.IEnumerable<AccountingIntegrationErrorResponse>>> GetIntegrationErrorsAsync(string? status = null);
     Task<AppResponse<bool>> RetryIntegrationEventAsync(Guid errorId);
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<LedgerAccountMappingResponse>>> GetLedgerAccountMappingsAsync();

@@ -23,6 +23,8 @@ internal static class JournalReviewRows
                 j.CreatedAt,
                 j.ReviewedAt,
                 j.RejectionReason,
+                j.WithdrawnAt,
+                j.WithdrawalReason,
                 j.SupersedesJournalId,
                 j.Lines
                     .OrderByDescending(l => l.Debit)

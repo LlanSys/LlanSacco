@@ -1,11 +1,11 @@
 # Journal controls programme
 
-Status: agreed 2026-12-12. Phase 1 built 2026-12-13.
+Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20.
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Branches (Shared) | Built (`feat/journal-branches`) |
-| 2 | Withdrawing a submitted journal | Not started |
+| 1 | Branches (Shared) | Built (LlanSys/LlanSacco#114) |
+| 2 | Withdrawing a submitted journal | Built (`feat/journal-withdrawal`) |
 | 3 | Reversing manual journals | Not started |
 | 4 | Approval policy and limits | Not started |
 | 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Not started |
@@ -122,25 +122,29 @@ Every other context uses this contract and never the Shared persistence. `Contex
 
 ## Phase 2: Withdrawing a submitted journal
 
+Status: built. Points settled while building are marked **Decided** or **Added**.
+
 - **New status.** `JournalStatus.Withdrawn = 6`, a final state.
 - **`WithdrawJournalCommand(JournalId, Reason)`**, at `POST /finance/journals/{id}/withdraw` (`transactions.create`):
   - only the preparer may withdraw (Forbidden otherwise);
   - only while the journal is `PendingApproval` (Conflict otherwise);
   - a reason of up to 500 characters is required;
-  - it records who withdrew, when and why. Use new columns (`WithdrawnAt`, `WithdrawalReason`) unless the review columns fit without ambiguity;
-  - it uses the same one-statement change as `TryReviewAsync`, generalised to a transition from `PendingApproval` to a target status.
+  - **Decided:** it records `WithdrawnAt` and `WithdrawalReason` in their own columns (Accounting migration `AddJournalWithdrawal`). The review columns stay empty, so `ReviewedBy` still means that someone else reviewed the journal, which phase 3 relies on. There is no "withdrawn by" column, because only the preparer (`CreatedBy`) can withdraw;
+  - `IJournalRepository.TryWithdrawAsync` changes the status in one statement with the same condition as `TryReviewAsync`. **Decided:** it is a separate method, because it fills different columns.
 - **Effects:**
   - The journal leaves the approval queue and no longer blocks locking a year (`LedgerLocks`).
+  - **Added:** withdrawing is allowed when the journal's year is already locked, because nothing is posted. A journal stuck in a locked year can so be cleared.
   - "My Submitted Journals" shows it as Withdrawn, with the reason.
   - "Correct and resubmit", and the `SupersedesJournalId` check in `LedgerService`, accept `Withdrawn` as well as `Rejected`.
   - Its reference is used up.
-- **Pages.** A Withdraw action on the user's own pending journals, with a reason prompt.
+- **Pages.** A Withdraw action on the user's own pending journals, with a reason prompt. The list's "Reviewed" and "Rejection Reason" columns became "Closed" and "Reason", for both outcomes.
 - **Tests:**
   - another user cannot withdraw;
-  - a withdrawal and an approval at the same moment: only one succeeds (with the guard check);
-  - a withdrawn journal no longer blocks the year lock;
-  - correcting a withdrawn journal;
-  - its reference cannot be submitted again.
+  - a withdrawal and an approval at the same moment: only one succeeds, whichever is first. The test holds the first change uncommitted until the second waits for it; with the pending condition removed, both cases failed;
+  - a withdrawn journal no longer blocks the year lock, and a journal in a locked year can be withdrawn;
+  - correcting a withdrawn journal, once;
+  - its reference cannot be submitted again;
+  - the reason is required and limited to 500 characters.
 
 ## Phase 3: Reversing manual journals (Accounting)
 

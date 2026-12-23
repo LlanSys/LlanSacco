@@ -95,6 +95,10 @@ When a GitHub Actions run fails, check in this order.
 
    Full-solution or mobile workflows should install/restore the required MAUI workloads for supported platforms.
 
+   The Apple job in `mobile-ci.yml` pins three versions that must move together: the .NET SDK (`dotnet-version`), the workload set (`WORKLOAD_VERSION`) and Xcode (`XCODE_VERSION`). Each iOS SDK accepts only its matching Xcode, and the newest workload set can need an Xcode that the runner image does not have yet. Before raising the pins, check the image's installed Xcode versions and the `xcode` entry in `WorkloadDependencies.json` of the iOS workload manifest.
+
+   Restore the MAUI project with `-p:Configuration=Release` before a Release build with `--no-restore`. The Windows Release build turns on ReadyToRun, which needs runtime packs that a Debug restore does not download (NETSDK1112).
+
 5. If the error mentions a required check is expected, check branch protection.
 
    The required check name must match the GitHub Actions job name exactly.

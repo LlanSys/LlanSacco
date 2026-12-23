@@ -74,16 +74,17 @@ internal class WithdrawFromDepositCommandHandler(
             return AppResponses.Failure<DepositTransactionResponse>("Insufficient balance for withdrawal after early withdrawal penalties.");
         }
 
+        var withdrawalId = Guid.CreateVersion7();
         account.AccrueInterest(product.InterestRate, DateOnly.FromDateTime(now.UtcDateTime).AddDays(-1));
 
         if (penalty > 0)
         {
             account.Balance -= penalty;
-            await RecordPenaltyAsync(account, penalty, "Early Withdrawal Flat Penalty", cancellationToken).ConfigureAwait(false);
+            await RecordPenaltyAsync(account, penalty, "Early Withdrawal Flat Penalty", withdrawalId, null, cancellationToken).ConfigureAwait(false);
         }
         else if (isEarly && KeptInterestShare(product) is { } share)
         {
-            await ForfeitInterestAsync(tenantId, product, account, share, now, cancellationToken).ConfigureAwait(false);
+            await ForfeitInterestAsync(tenantId, product, account, share, withdrawalId, now, cancellationToken).ConfigureAwait(false);
         }
 
         account.Balance -= request.Amount;
@@ -95,6 +96,8 @@ internal class WithdrawFromDepositCommandHandler(
             account.Balance,
             request.Reference,
             actorProvider.ActorId);
+
+        transaction.Id = withdrawalId;
 
         await unitOfWork.DepositTransactionRepository.CreateAsync(transaction, cancellationToken).ConfigureAwait(false);
         await unitOfWork.DepositAccountRepository.UpdateAsync(account, cancellationToken).ConfigureAwait(false);
@@ -128,6 +131,7 @@ internal class WithdrawFromDepositCommandHandler(
         DepositProduct product,
         DepositAccount account,
         decimal keptShare,
+        Guid withdrawalId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -136,7 +140,7 @@ internal class WithdrawFromDepositCommandHandler(
         account.AccruedInterest = kept;
 
         // The deposit itself is unchanged, so the transaction carries no amount.
-        await RecordPenaltyAsync(account, 0, $"Early Withdrawal Interest Forfeiture: {forfeited}", cancellationToken).ConfigureAwait(false);
+        await RecordPenaltyAsync(account, 0, $"Early Withdrawal Interest Forfeiture: {forfeited}", withdrawalId, forfeited, cancellationToken).ConfigureAwait(false);
 
         var change = account.TakeUnpostedInterest();
 
@@ -147,7 +151,13 @@ internal class WithdrawFromDepositCommandHandler(
         }
     }
 
-    private Task RecordPenaltyAsync(DepositAccount account, decimal amount, string reference, CancellationToken cancellationToken) =>
+    private Task RecordPenaltyAsync(
+        DepositAccount account,
+        decimal amount,
+        string reference,
+        Guid withdrawalId,
+        decimal? interestForfeited,
+        CancellationToken cancellationToken) =>
         unitOfWork.DepositTransactionRepository.CreateAsync(
             DepositTransaction.Create(
                 account.Id,
@@ -155,6 +165,8 @@ internal class WithdrawFromDepositCommandHandler(
                 amount,
                 account.Balance,
                 reference,
-                actorProvider.ActorId),
+                actorProvider.ActorId,
+                withdrawalId,
+                interestForfeited),
             cancellationToken);
 }

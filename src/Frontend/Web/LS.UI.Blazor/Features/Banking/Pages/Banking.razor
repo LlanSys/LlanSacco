@@ -8,7 +8,7 @@
              Class="fw-bold"
              Color="Color.Primary">Banking</MudText>
     <MudText Typo="Typo.body2"
-             Color="Color.Surface">Savings and share products offered to members.</MudText>
+             Color="Color.Surface">Savings, shares and cash.</MudText>
 </div>
 
 <MudGrid>
@@ -74,6 +74,52 @@
                     <MudButton Variant="Variant.Text"
                                Color="Color.Primary"
                                Href="/banking/tellers">Open</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    </AuthorizeView>
+    <AuthorizeView Policy="@PageAccess.Policy("/banking/transactions")"
+                   Context="cardPermission">
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudCard Elevation="2"
+                     Style="border-radius: 12px;">
+                <MudCardContent>
+                    <MudIcon Icon="@Icons.Material.Filled.ReceiptLong"
+                             Size="Size.Large"
+                             Color="Color.Primary"
+                             Class="mb-2" />
+                    <MudText Typo="Typo.h6">Transactions</MudText>
+                    <MudText Typo="Typo.body2">Everything recorded, and what was reversed.</MudText>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Href="/banking/transactions">Open</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    </AuthorizeView>
+    <AuthorizeView Policy="@PageAccess.Policy("/banking/reversals")"
+                   Context="cardPermission">
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
+            <MudCard Elevation="2"
+                     Style="border-radius: 12px;">
+                <MudCardContent>
+                    <MudIcon Icon="@Icons.Material.Filled.Undo"
+                             Size="Size.Large"
+                             Color="Color.Primary"
+                             Class="mb-2" />
+                    <MudText Typo="Typo.h6">Reversal Requests</MudText>
+                    <MudText Typo="Typo.body2">Mistakes waiting to be put right.</MudText>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Href="/banking/reversals">Open</MudButton>
                 </MudCardActions>
             </MudCard>
         </MudItem>

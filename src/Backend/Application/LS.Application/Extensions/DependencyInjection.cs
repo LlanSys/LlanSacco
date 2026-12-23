@@ -1,5 +1,6 @@
 using LS.Application.Features.Banking.Contracts.Implementations;
 using LS.Application.Features.Banking.Contracts.Interfaces;
+using LS.Application.Features.Banking.Reversals;
 using LS.Application.Features.Loans.Contracts.Implementations;
 using LS.Application.Features.Loans.Contracts.Interfaces;
 using LS.Application.Behaviours;
@@ -83,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.IPostedJournals, PostedJournals>();
         services.AddScoped<LS.Application.Features.Banking.Ledger.PastTransactions>();
+        services.AddBankingReversals();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSurplus, LedgerSurplusReader>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerPosition, LedgerPositionReader>();
         services.AddScoped<LS.Application.Features.Banking.Dividends.DividendRules>();

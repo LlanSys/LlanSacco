@@ -7,14 +7,18 @@
 
 <div class="d-flex justify-space-between mb-4 mt-2">
     <MudText Typo="Typo.subtitle1">Share Accounts</MudText>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ShoppingCart" OnClick="OpenPurchaseDialog">
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.ShoppingCart"
+               OnClick="OpenPurchaseDialog">
         Purchase Shares
     </MudButton>
 </div>
 
 @if (_isLoading)
 {
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+    <MudProgressCircular Color="Color.Primary"
+                         Indeterminate="true" />
 }
 else
 {
@@ -41,16 +45,26 @@ else
                 <MudTd DataLabel="Status">
                     @if (context.IsActive)
                     {
-                        <MudChip Variant="Variant.Outlined" T="string" Color="Color.Success" Size="Size.Small">Active</MudChip>
+                        <MudChip Variant="Variant.Outlined"
+                                 T="string"
+                                 Color="Color.Success"
+                                 Size="Size.Small">Active</MudChip>
                     }
                     else
                     {
-                        <MudChip Variant="Variant.Outlined" T="string" Color="Color.Error" Size="Size.Small">Inactive</MudChip>
+                        <MudChip Variant="Variant.Outlined"
+                                 T="string"
+                                 Color="Color.Error"
+                                 Size="Size.Small">Inactive</MudChip>
                     }
                 </MudTd>
                 <MudTd DataLabel="Opened At">@context.OpenedAt.ToString("g")</MudTd>
                 <MudTd DataLabel="Actions">
-                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => OpenTransferDialog(context))" StartIcon="@Icons.Material.Filled.SwapHoriz">Transfer</MudButton>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               OnClick="@(() => OpenTransferDialog(context))"
+                               StartIcon="@Icons.Material.Filled.SwapHoriz">Transfer</MudButton>
                 </MudTd>
             </RowTemplate>
             <PagerContent>

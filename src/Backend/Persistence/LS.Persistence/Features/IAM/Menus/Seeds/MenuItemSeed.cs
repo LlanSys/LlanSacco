@@ -48,6 +48,8 @@ internal static class MenuItemSeed
         Create(BankingId, null, null, "banking", "Banking", "Savings and share products.", "/banking", "Savings", "Sidebar", null, "banking", 35),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c11002", BankingId, null, "banking-savings-products", "Savings Products", "Manage savings products.", "/banking/savings-products", "Savings", "Banking", "banking-products.view", "banking", 10),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c11003", BankingId, null, "banking-share-products", "Share Products", "Manage share products.", "/banking/share-products", "PieChart", "Banking", "banking-products.view", "banking", 20),
+        Create("01a2a293-b864-7277-b420-e679760028ea", BankingId, null, "banking-transactions", "Transactions", "See what Banking has recorded, and reverse mistakes.", "/banking/transactions", "ReceiptLong", "Banking", "banking-accounts.view", "banking", 30),
+        Create("01a2a293-b864-7238-b29b-838a91b6d126", BankingId, null, "banking-reversals", "Reversal Requests", "Approve or reject reversals others asked for.", "/banking/reversals", "Undo", "Banking", null, "banking", 40),
 
         Create(MembershipId, null, null, "membership", "Membership", "Member onboarding and CRM.", "/membership", "People", "Sidebar", null, "membership", 40),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c50101", MembershipId, null, "membership-onboarding", "Member Onboarding", "Onboard new members.", "/membership/onboarding", "PersonAdd", "Membership", null, "membership", 10),

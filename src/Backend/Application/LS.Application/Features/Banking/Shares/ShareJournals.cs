@@ -12,11 +12,13 @@ namespace LS.Application.Features.Banking.Shares;
 /// </summary>
 internal static class ShareJournals
 {
+    public static string Reference(ShareTransaction purchase) => $"SHR-PUR-{purchase.Id:N}";
+
     public static JournalPostingRequestedIntegrationEvent Purchase(Guid tenantId, ShareProduct product, ShareTransaction purchase) =>
         new(
             tenantId,
             purchase.Id,
-            $"SHR-PUR-{purchase.Id:N}",
+            Reference(purchase),
             $"Share purchase: {product.Name}",
             [
                 new JournalPostingLine(

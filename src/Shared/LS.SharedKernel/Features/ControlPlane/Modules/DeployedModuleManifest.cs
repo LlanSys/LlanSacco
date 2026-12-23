@@ -56,11 +56,13 @@ public static class DeployedModuleManifest
 
         ["/banking"] = "banking",
         ["/banking/dividends"] = "banking",
+        ["/banking/reversals"] = "banking",
         ["/banking/savings-interest"] = "banking",
         ["/banking/savings-products"] = "banking",
         ["/banking/settings"] = "banking",
         ["/banking/share-products"] = "banking",
         ["/banking/tellers"] = "banking",
+        ["/banking/transactions"] = "banking",
 
         ["/loans"] = "loans",
         ["/loans/applications"] = "loans",

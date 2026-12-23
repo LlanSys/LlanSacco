@@ -19,4 +19,22 @@ public sealed record JournalPostingRequestedIntegrationEvent(
     string? SourceModule) : IIntegrationEvent
 {
     public DateTimeOffset OccurredAt { get; init; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// The reference of the sender's own posted journal that this one cancels. <see cref="Lines"/> is then empty: Accounting
+    /// swaps the lines it posted, so a ledger mapping changed since cannot send the reversal to a different account.
+    /// </summary>
+    public string? ReversesReference { get; init; }
+
+    /// <summary>Asks Accounting to cancel <paramref name="reference"/>, a journal the same module posted.</summary>
+    public static JournalPostingRequestedIntegrationEvent Reversal(
+        Guid tenantId, Guid sourceId, string reference, string description, string sourceModule, DateTimeOffset occurredAt) =>
+        new(tenantId, sourceId, ReversalReference(reference), description, [], sourceModule)
+        {
+            ReversesReference = reference,
+            OccurredAt = occurredAt
+        };
+
+    /// <summary>The reference of the journal that cancels <paramref name="reference"/>.</summary>
+    public static string ReversalReference(string reference) => $"{reference}-REV";
 }

@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.FOSA.Entities;
+using LS.Persistence.Features.Banking.Reversals.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -30,6 +31,7 @@ internal sealed class FosaTransactionConfiguration : IEntityTypeConfiguration<Fo
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => x.Reference);
-        builder.HasIndex(x => new { x.TenantId, x.Reference }).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Reference }).IsUnique().HasFilter("\"ReversedAt\" IS NULL");
+        builder.HasOneReversal();
     }
 }

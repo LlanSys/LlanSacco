@@ -54,6 +54,16 @@ public class DepositAccount : BaseEntity
         LastInterestAccruedOn = end;
     }
 
+    /// <summary>
+    /// The interest <paramref name="amount"/> earned, or would have earned, from <paramref name="firstDay"/> to the last day
+    /// already accrued.
+    /// </summary>
+    public decimal InterestOn(decimal amount, decimal annualRate, DateOnly firstDay)
+    {
+        var days = LastInterestAccruedOn is { } last ? last.DayNumber - firstDay.DayNumber + 1 : 0;
+        return days <= 0 ? 0 : Math.Round(amount * (annualRate / 100m) * days / 365m, 4);
+    }
+
     /// <summary>Brings the ledger's share of the interest up to date and returns the change to post; negative when interest was forfeited.</summary>
     public decimal TakeUnpostedInterest()
     {

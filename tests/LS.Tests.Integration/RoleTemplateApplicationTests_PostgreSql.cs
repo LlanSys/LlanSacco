@@ -93,13 +93,14 @@ public sealed class RoleTemplateApplicationTests_PostgreSql(WorkspaceHost host) 
 
         Assert.DoesNotContain(templates, template => template.Key is "credit-officer" or "hr-officer" or "iam-administrator");
         var teller = templates.Single(template => template.Key == "teller");
-        Assert.Equal((3, 1), (teller.Permissions.Count, teller.LaterPermissions.Count));
+        Assert.Equal((4, 1), (teller.Permissions.Count, teller.LaterPermissions.Count));
         Assert.Empty(Assert.Single(teller.Roles).MissingPermissions);
     }
 
     private async Task<Guid> WorkspaceAsync(AppRole role, params string[] permissions)
     {
         var workspace = await host.AddWorkspaceAsync("hr");
+
         await using (var scope = host.Scope(workspace))
         {
             role.TenantId = workspace;

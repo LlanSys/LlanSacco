@@ -749,6 +749,52 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a2a293-b864-7277-b420-e679760028ea"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "See what Banking has recorded, and reverse mistakes.",
+                            DisplayOrder = 30,
+                            Icon = "ReceiptLong",
+                            IsActive = true,
+                            Key = "banking-transactions",
+                            Kind = 0,
+                            ModuleKey = "banking",
+                            OptionalPermissionKeys = new string[0],
+                            ParentKey = "banking",
+                            Path = "/banking/transactions",
+                            PermissionKeys = new[] { "banking-accounts.view" },
+                            Placement = "Banking",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Transactions",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a293-b864-7238-b29b-838a91b6d126"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals others asked for.",
+                            DisplayOrder = 40,
+                            Icon = "Undo",
+                            IsActive = true,
+                            Key = "banking-reversals",
+                            Kind = 0,
+                            ModuleKey = "banking",
+                            OptionalPermissionKeys = new string[0],
+                            ParentKey = "banking",
+                            Path = "/banking/reversals",
+                            PermissionKeys = new string[0],
+                            Placement = "Banking",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Reversal Requests",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10701"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -2432,6 +2478,50 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a2a293-b863-7fa3-8266-fc1215c325aa"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "banking-transactions.reverse",
+                            Kind = 1,
+                            ModuleKey = "banking",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Request reversals of banking transactions.",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a293-b864-7036-a301-f90c8a75c05d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "banking-transactions.reverse.approve",
+                            Kind = 1,
+                            ModuleKey = "banking",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Approve or reject reversals of banking transactions.",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("01a20921-9d63-78ec-90da-6e691c73eac8"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -2840,13 +2930,13 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "banking",
                             OptionalPermissionKeys = new[] { "applications.view", "collections.view" },
                             Path = "",
-                            PermissionKeys = new[] { "members.view", "members.approve", "banking-accounts.view", "banking-products.view", "teller-tills.manage", "vault-transfers.create", "transactions.view", "branches.view" },
+                            PermissionKeys = new[] { "members.view", "members.approve", "banking-accounts.view", "banking-products.view", "teller-tills.manage", "vault-transfers.create", "banking-transactions.reverse.approve", "transactions.view", "branches.view" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Branch Manager",
-                            Version = 1
+                            Version = 2
                         },
                         new
                         {
@@ -2862,13 +2952,13 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "banking",
                             OptionalPermissionKeys = new[] { "repayments.create" },
                             Path = "",
-                            PermissionKeys = new[] { "members.view", "banking-accounts.view", "banking-transactions.post" },
+                            PermissionKeys = new[] { "members.view", "banking-accounts.view", "banking-transactions.post", "banking-transactions.reverse" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Teller",
-                            Version = 1
+                            Version = 2
                         },
                         new
                         {
@@ -2884,13 +2974,13 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "banking",
                             OptionalPermissionKeys = new string[0],
                             Path = "",
-                            PermissionKeys = new[] { "members.view", "banking-products.view", "banking-accounts.view", "banking-accounts.open", "banking-transactions.post" },
+                            PermissionKeys = new[] { "members.view", "banking-products.view", "banking-accounts.view", "banking-accounts.open", "banking-transactions.post", "banking-transactions.reverse" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "FOSA Officer",
-                            Version = 1
+                            Version = 2
                         },
                         new
                         {
@@ -2906,13 +2996,13 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "banking",
                             OptionalPermissionKeys = new[] { "products.view", "products.manage" },
                             Path = "",
-                            PermissionKeys = new[] { "members.view", "banking-products.view", "banking-products.manage", "banking-accounts.view", "teller-tills.manage" },
+                            PermissionKeys = new[] { "members.view", "banking-products.view", "banking-products.manage", "banking-accounts.view", "teller-tills.manage", "banking-transactions.reverse.approve" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Operations Manager",
-                            Version = 1
+                            Version = 2
                         },
                         new
                         {

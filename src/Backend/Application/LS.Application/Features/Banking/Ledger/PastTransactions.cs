@@ -18,9 +18,6 @@ public sealed class PastTransactions(IBankingUnitOfWork unitOfWork, IPostedJourn
 {
     private static readonly TimeSpan InTransit = TimeSpan.FromHours(1);
 
-    // Fees and penalties are saved as their own transaction together with the withdrawal they belong to.
-    private static readonly TimeSpan SavedTogether = TimeSpan.FromSeconds(10);
-
     public async Task<IReadOnlyList<PastTransaction>> FindAsync(Guid tenantId, DateTimeOffset from, CancellationToken cancellationToken)
     {
         var to = clock.GetUtcNow() - InTransit;
@@ -58,7 +55,7 @@ public sealed class PastTransactions(IBankingUnitOfWork unitOfWork, IPostedJourn
             .ConfigureAwait(false))
             .ToDictionary(p => p.Id);
 
-        var fees = transactions.Where(t => t.Type == SavingsTransactionType.Fee).ToLookup(t => t.SavingsAccountId);
+        var fees = transactions.Where(t => t.Type == SavingsTransactionType.Fee).ToLookup(t => t.ParentTransactionId);
         var found = new List<PastTransaction>();
 
         foreach (var transaction in transactions.Where(t => t.Type != SavingsTransactionType.Fee))
@@ -71,10 +68,7 @@ public sealed class PastTransactions(IBankingUnitOfWork unitOfWork, IPostedJourn
                 continue;
             }
 
-            var fee = fees[transaction.SavingsAccountId]
-                .Where(f => (f.CreatedAt - transaction.CreatedAt).Duration() < SavedTogether)
-                .Select(f => f.Amount)
-                .FirstOrDefault();
+            var fee = fees[transaction.Id].Sum(f => f.Amount);
 
             found.Add(new("Savings withdrawals", transaction.Amount, SavingsJournals.Withdrawal(tenantId, product, transaction, fee)));
         }
@@ -132,7 +126,7 @@ public sealed class PastTransactions(IBankingUnitOfWork unitOfWork, IPostedJourn
             .ConfigureAwait(false))
             .ToDictionary(p => p.Id);
 
-        var penalties = transactions.Where(t => t.Type == DepositTransactionType.Penalty).ToLookup(t => t.DepositAccountId);
+        var penalties = transactions.Where(t => t.Type == DepositTransactionType.Penalty).ToLookup(t => t.ParentTransactionId);
         var found = new List<PastTransaction>();
 
         foreach (var transaction in transactions.Where(t => t.Type != DepositTransactionType.Penalty))
@@ -145,10 +139,7 @@ public sealed class PastTransactions(IBankingUnitOfWork unitOfWork, IPostedJourn
                 continue;
             }
 
-            var penalty = penalties[transaction.DepositAccountId]
-                .Where(p => (p.CreatedAt - transaction.CreatedAt).Duration() < SavedTogether)
-                .Select(p => p.Amount)
-                .FirstOrDefault();
+            var penalty = penalties[transaction.Id].Sum(p => p.Amount);
 
             found.Add(new(
                 "Fixed deposits withdrawn",
@@ -165,7 +156,7 @@ public sealed class PastTransactions(IBankingUnitOfWork unitOfWork, IPostedJourn
         DateTimeOffset to,
         CancellationToken cancellationToken) =>
         (await unitOfWork.FosaTransactionRepository
-            .ListAsync(q => q.Where(t => t.TenantId == tenantId && t.CreatedAt >= from && t.CreatedAt < to), cancellationToken)
+            .ListAsync(q => q.Where(t => t.TenantId == tenantId && t.CreatedAt >= from && t.CreatedAt < to && t.ReversalOfId == null), cancellationToken)
             .ConfigureAwait(false))
             .ConvertAll(t => new PastTransaction("Counter cash", t.Amount, FosaJournals.Cash(tenantId, t)));
 }

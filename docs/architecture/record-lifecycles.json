@@ -5,6 +5,11 @@
     "Reason": "Retains the identified old pledge, replacement consent, independent approval, source evidence and authoritative Banking outcome."
   },
   {
+    "Entity": "LS.Domain.Features.Banking.Reversals.Entities.BankingReversal",
+    "Mode": "FinancialHistory",
+    "Reason": "Who asked for a reversal, who decided it and why is the evidence for money moved back."
+  },
+  {
     "Entity": "LS.Domain.Features.Banking.Dividends.Entities.DividendAllocation",
     "Mode": "FinancialHistory",
     "Reason": "Each member's calculated dividend and tax is the evidence for what was approved and paid."

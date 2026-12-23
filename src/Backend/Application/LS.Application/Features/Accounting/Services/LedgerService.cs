@@ -100,20 +100,79 @@ public class LedgerService(
             referenceNumber,
             $"Reversal of {original.ReferenceNumber}: {reason}",
             transactionDate,
-            original.Lines.Select(line => new CreateJournalEntryRequest
-            {
-                AccountId = line.AccountId,
-                Description = line.Description,
-                Debit = line.Credit,
-                Credit = line.Debit,
-                BranchId = line.BranchId,
-                CostCenterId = line.CostCenterId
-            }),
+            Swap(original.Lines),
             createdBy,
             new Purpose(JournalStatus.PendingApproval, ReversalOfJournalId: original.Id),
             cancellationToken)
             .ConfigureAwait(false);
     }
+
+    public async Task<AppResponse<Guid>> PostReversalAsync(
+        string originalReference,
+        string referenceNumber,
+        string description,
+        DateTimeOffset transactionDate,
+        string createdBy,
+        string sourceModule,
+        CancellationToken cancellationToken = default)
+    {
+        var module = ModuleKeys.Normalize(sourceModule);
+        var original = await uow.JournalRepository.FirstOrDefaultAsync(
+            q => q
+                .Where(j => j.ReferenceNumber == originalReference)
+                .Select(j => new Journal
+                {
+                    Id = j.Id,
+                    ReferenceNumber = j.ReferenceNumber,
+                    Description = j.Description,
+                    Status = j.Status,
+                    ReversalOfJournalId = j.ReversalOfJournalId,
+                    SourceModule = j.SourceModule,
+                    CreatedBy = j.CreatedBy,
+                    Lines = j.Lines.ToList()
+                }),
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        if (original is null)
+        {
+            return AppResponses.NotFound<Guid>($"Journal {originalReference} is not in the ledger yet, so it cannot be reversed. Post it, then retry.");
+        }
+
+        if (original.ReversalOfJournalId is not null)
+        {
+            return AppResponses.Failure<Guid>(AppError.BusinessRule("A reversal cannot be reversed."));
+        }
+
+        // Journals posted before modules were recorded have none; their reference still belongs to the module that asks.
+        if (original.Status != JournalStatus.Posted
+            || (original.SourceModule is { } owner && !string.Equals(owner, module, StringComparison.Ordinal))
+            || (original.SourceModule is null && original.CreatedBy != ICurrentActorProvider.SystemActor))
+        {
+            return AppResponses.Failure<Guid>(AppError.BusinessRule($"Journal {originalReference} was not posted by {ModuleTitle(module)}."));
+        }
+
+        return await SaveJournalAsync(
+            referenceNumber,
+            description,
+            transactionDate,
+            Swap(original.Lines),
+            createdBy,
+            new Purpose(JournalStatus.Posted, ReversalOfJournalId: original.Id, SourceModule: module),
+            cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static IEnumerable<CreateJournalEntryRequest> Swap(IEnumerable<JournalLine> lines) =>
+        lines.Select(line => new CreateJournalEntryRequest
+        {
+            AccountId = line.AccountId,
+            Description = line.Description,
+            Debit = line.Credit,
+            Credit = line.Debit,
+            BranchId = line.BranchId,
+            CostCenterId = line.CostCenterId
+        });
 
     /// <summary>Why this journal can never be reversed here, or null. Whether it already has a reversal is checked when one is saved.</summary>
     private static AppError? FindReversalProblem(Journal journal)

@@ -57,7 +57,9 @@ public static class DividendMath
     }
 
     private static decimal Signed(ShareAccountMovement movement) =>
-        movement.Type == ShareTransactionType.TransferOut ? -(movement.Amount ?? 0) : movement.Amount ?? 0;
+        movement.Type is ShareTransactionType.TransferOut or ShareTransactionType.PurchaseReversal
+            ? -(movement.Amount ?? 0)
+            : movement.Amount ?? 0;
 
     private static decimal Round(decimal amount) => Math.Round(amount, 2, MidpointRounding.ToEven);
 }

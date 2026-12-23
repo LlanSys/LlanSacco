@@ -44,7 +44,8 @@ internal class DepositSavingsCommandHandler(
         {
             var prior = await unitOfWork.SavingsTransactionRepository.FirstOrDefaultAsync(
                 t => t.TenantId == tenantId
-                    && t.ExternalReferenceId == request.ExternalReferenceId && t.Type == SavingsTransactionType.Deposit,
+                    && t.ExternalReferenceId == request.ExternalReferenceId && t.Type == SavingsTransactionType.Deposit
+                    && t.ReversedAt == null,
                 cancellationToken);
 
             if (prior is not null)

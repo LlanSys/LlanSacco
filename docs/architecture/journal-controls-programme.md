@@ -1,14 +1,14 @@
 # Journal controls programme
 
-Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phase 4 built 2026-12-23.
+Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phases 4 and 5 built 2026-12-23.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Branches (Shared) | Built (LlanSys/LlanSacco#114) |
 | 2 | Withdrawing a submitted journal | Built (LlanSys/LlanSacco#141) |
 | 3 | Reversing manual journals | Built (LlanSys/LlanSacco#149) |
-| 4 | Approval policy and limits | Built (`feat/journal-approval-limits`) |
-| 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Not started |
+| 4 | Approval policy and limits | Built (LlanSys/LlanSacco#151) |
+| 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Built (`feat/banking-reversals`) |
 | 6 | Reversals in Loans | Not started |
 | 7 | Reversals in CheckOff | Not started |
 
@@ -263,7 +263,7 @@ Common pattern. Each area that owns a posting reverses its own record, never Acc
 - A **reversal request** records the original transaction, the reason and the preparer. A second user with the area's approval permission approves it. The preparer can never approve.
 - On approval, in **one commit**, the area:
   - reverses its own record (member balance, account transaction, loan schedule);
-  - publishes the offsetting `JournalPostingRequestedIntegrationEvent`, with lines swapped and the deterministic reference `<original reference>-REV`. Accounting posts it directly as a system posting.
+  - publishes the offsetting `JournalPostingRequestedIntegrationEvent`, with no lines and the deterministic reference `<original reference>-REV`. Accounting swaps the lines of the original journal, links the two and posts it directly as a system posting. **Changed in phase 5:** the area used to send the swapped lines, but a mapping changed since then would have sent them to other accounts.
 - **Year lock.** The reversal is dated today. If the original's year is locked, the reversal still posts today, in the open year. That is standard practice and needs no reopening. State this in each area's PR.
 - **Once only.** A transaction can be reversed at most once (a unique link plus a status check). A reversal is never itself reversed; the original is entered again instead.
 - **Permissions**, one pair per area, added to the role-template appendix:
@@ -274,11 +274,44 @@ Common pattern. Each area that owns a posting reverses its own record, never Acc
 
 ### Phase 5: Banking
 
-- **Teller savings deposits and withdrawals** (`SavingsJournals.Deposit`, `Withdrawal`). Refused if reversing a deposit would take the balance below zero or into locked funds (guarantees, holds). A reversed withdrawal returns the money to the account.
-- **Fixed and recurring deposit transactions** (`DepositJournals.Deposit`, `Withdrawal`). Refused after maturity processing has used the transaction; that is corrected through maturity instead.
-- **Share purchases** (`ShareJournals.Purchase`). Refused if the member's shares would fall below the product minimum, or if the shares have since been transferred.
-- **FOSA cash and bank postings and till variances** (`FosaJournals`). A till's variance can be reversed only while the till day is open; otherwise it is corrected by a new variance.
-- **Corrected by their own runs, not by reversal:** interest accruals and payments (`InterestAccrued`, `InterestAdjusted`, `InterestPaid`, `InterestChanged`) and dividends (`DividendJournals`). Their runs already have prepare-and-approve steps. The register shows them as not reversible, with that reason.
+Status: built. Points settled with the product owner are marked **Decided**; points that differ from the original plan are marked **Changed** or **Added**.
+
+**Decided (2026-12-23):**
+1. Money already spent is recovered first: a reversal never takes a savings or FOSA account below what it may hold, and there is no override.
+2. Cash at the counter goes back through a till that is open today, by default the original one, which the approver chooses. Counts already made never change.
+3. A reversal counts for interest and dividends from the original's own date, so the two together earn nothing. Once a run that is not cancelled exists for that year or a later one, it counts from today.
+4. A payment reference can be used again once its transaction is reversed.
+5. A share purchase can be reversed down to no shares at all, but not to a holding between zero and the product minimum.
+6. One approver, with no limits by amount. Whoever recorded the transaction may ask for its reversal but not decide it.
+7. Teller and FOSA Officer request; Branch Manager and Operations Manager approve (each template version 2). Administrators of existing workspaces get both permissions from the IAM migration; other roles get them when their template is reapplied.
+
+**What is reversed, and when it is refused:**
+- **Savings deposits**: if the balance would fall below zero or into locked funds. The product's minimum balance is not considered.
+- **Savings withdrawals**: never refused for the balance. The fee is returned with the money, and an account the withdrawal closed opens again.
+- **Fixed and recurring deposits and withdrawals**: only the latest transaction that still stands, and not once maturity interest has been paid. Interest is left as if the transaction had never happened, and interest given up by an early withdrawal is restored.
+- **Share purchases**: if shares were transferred out since, or by decision 5.
+- **Counter cash** (FOSA): if the member's account, with its overdraft, or the chosen till cannot cover it.
+- **Cash between the bank and a vault**: if the vault cannot cover it.
+- **Any transaction** whose journal is not in the ledger yet is posted first.
+
+**Not reversible, and the page says why:**
+- interest and dividends, which their own runs correct;
+- transactions made by checkoff (`CHK:` references), which phase 7 reverses;
+- cash between a vault and a till, share transfers and adjustments, which post nothing: the opposite move corrects them;
+- **Changed:** till variances. The till's next count corrects them, whether or not the day is still open;
+- opening balances and reversals.
+
+**Model (Banking):** `BankingReversal` holds the request and its decision (Pending, Approved, Rejected, Withdrawn), with one pending or approved request per transaction. Each transaction table gains `ReversedAt` on the original and `ReversalOfId` on the reversal, unique, so the database allows only one. **Added:** `ParentTransactionId` links a fee or penalty to its withdrawal, and `InterestForfeited` keeps what an early withdrawal gave up; the migration fills both in for earlier records.
+
+The checks run when the reversal is requested and again when it is approved. The balances, the linked transaction, the decision and the request to Accounting commit together. The journal is dated today, also when the original's year is locked.
+
+**Permissions:** `banking-transactions.reverse` to request and to withdraw one's own request; `banking-transactions.reverse.approve` to approve or reject.
+
+**Pages. Added:** Banking had no list of transactions, so both are new:
+- **Transactions** (`/banking/transactions`, `banking-accounts.view`): everything recorded, by member, reference, kind and date, with the Reverse action;
+- **Reversal Requests** (`/banking/reversals`, either permission): approvers see everyone's requests, others their own.
+
+**Tests:** each kind of transaction with the ledger netting to zero, every refusal, the approver rules, three people approving at once, interest dates with and without a run, a locked year, and what the migrations do with earlier fees, administrators and changed templates.
 
 ### Phase 6: Loans
 

@@ -44,17 +44,19 @@ internal static class RoleTemplateSeed
             "banking",
             required: [
                 "members.view", "members.approve", "banking-accounts.view", "banking-products.view", "teller-tills.manage",
-                "vault-transfers.create", "transactions.view", "branches.view"
+                "vault-transfers.create", "banking-transactions.reverse.approve", "transactions.view", "branches.view"
             ],
-            optional: ["applications.view", "collections.view"]),
+            optional: ["applications.view", "collections.view"],
+            version: 2),
 
         Create(
             "01a27c39-ee19-76b6-81b9-28012b223ffa",
             "teller",
             "Teller",
             "banking",
-            required: ["members.view", "banking-accounts.view", "banking-transactions.post"],
-            optional: ["repayments.create"]),
+            required: ["members.view", "banking-accounts.view", "banking-transactions.post", "banking-transactions.reverse"],
+            optional: ["repayments.create"],
+            version: 2),
 
         Create(
             "01a27c39-ee19-7d56-a10d-3c6c550b3902",
@@ -63,9 +65,10 @@ internal static class RoleTemplateSeed
             "banking",
             required: [
                 "members.view", "banking-products.view", "banking-accounts.view", "banking-accounts.open",
-                "banking-transactions.post"
+                "banking-transactions.post", "banking-transactions.reverse"
             ],
-            optional: []),
+            optional: [],
+            version: 2),
 
         Create(
             "01a27c39-ee19-74e4-aae1-7cbf17b01e3d",
@@ -74,9 +77,10 @@ internal static class RoleTemplateSeed
             "banking",
             required: [
                 "members.view", "banking-products.view", "banking-products.manage", "banking-accounts.view",
-                "teller-tills.manage"
+                "teller-tills.manage", "banking-transactions.reverse.approve"
             ],
-            optional: ["products.view", "products.manage"]),
+            optional: ["products.view", "products.manage"],
+            version: 2),
 
         Create(
             "01a27c39-ee19-7f49-8ce2-e63681eb58d1",

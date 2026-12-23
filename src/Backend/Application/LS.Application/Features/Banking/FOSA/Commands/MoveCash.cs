@@ -33,7 +33,9 @@ internal sealed class MoveCashCommandHandler(
             return AppResponses.Failure<bool>(AppError.Forbidden("A tenant is required."));
         }
 
-        if (!Enum.TryParse<CashMovementType>(request.Type, true, out var type) || !Enum.IsDefined(type) || request.Amount <= 0)
+        if (!Enum.TryParse<CashMovementType>(request.Type, true, out var type)
+            || type is not (CashMovementType.OpeningCash or CashMovementType.BankToVault or CashMovementType.VaultToBank or CashMovementType.VaultToTill)
+            || request.Amount <= 0)
         {
             return AppResponses.Failure<bool>(AppError.BusinessRule("Choose a kind of movement and a positive amount."));
         }

@@ -18,7 +18,8 @@ public static class SavingsInterestMath
         SavingsTransactionType.Withdrawal,
         SavingsTransactionType.Fee,
         SavingsTransactionType.GuarantorRecovery,
-        SavingsTransactionType.WithholdingTax
+        SavingsTransactionType.WithholdingTax,
+        SavingsTransactionType.DepositReversal
     ];
 
     public static DateOnly KenyaDate(DateTimeOffset moment) => KenyaTime.DateOf(moment);

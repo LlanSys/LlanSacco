@@ -50,6 +50,7 @@ public sealed class PaymentWorkspaceTests_PostgreSql(PostgreSqlDbFixture fixture
 {
     private const string SigningSecret = "demo-signing-secret";
     private const string Receipt = "DEMORCPT01";
+    private const string LostCheckout = "ws_CO_demo_lost";
     private static readonly Guid Stamp = Guid.CreateVersion7();
 
     // The host workspace is the default one; the other is where reports used to get lost.
@@ -70,7 +71,7 @@ public sealed class PaymentWorkspaceTests_PostgreSql(PostgreSqlDbFixture fixture
         await MigrateAsync();
         var payment = await CheckoutAsync(_other, "Mpesa");
 
-        Assert.EndsWith($"/mobile-money/stk-callback/{_other.Id}", _provider.Sent("CallBackURL"), StringComparison.Ordinal);
+        Assert.EndsWith($"/mobile-money/stk-callback/{_other.Id}/{payment.Id}", _provider.Sent("CallBackURL"), StringComparison.Ordinal);
         Assert.IsType<NotFoundResult>(await StkAsync(_suspended, payment, Receipt));
         await StkAsync(_host, payment, Receipt);
         Assert.Equal(PaymentStatus.Initiated, Assert.Single(await AllAsync()).Status);
@@ -250,6 +251,86 @@ public sealed class PaymentWorkspaceTests_PostgreSql(PostgreSqlDbFixture fixture
     }
 
     [Theory]
+    [InlineData(0, PaymentStatus.Success, typeof(PaymentCompletedEvent))]
+    [InlineData(1032, PaymentStatus.Cancelled, typeof(PaymentCancelledEvent))]
+    [InlineData(1, PaymentStatus.Failed, typeof(PaymentFailedEvent))]
+    public async Task The_callback_settles_a_payment_whose_prompt_was_never_confirmed(int resultCode, PaymentStatus expected, Type announced)
+    {
+        await MigrateAsync();
+        var payment = await UnconfirmedAsync();
+        Assert.EndsWith($"/{payment.Id}", _provider.Sent("CallBackURL"), StringComparison.Ordinal);
+        Assert.Empty(_events);
+
+        for (var delivery = 0; delivery < 2; delivery++)
+        {
+            await StkAsync(
+                _other, payment, resultCode == 0 ? Receipt : null, resultCode, checkout: LostCheckout, addressNamesPayment: true);
+        }
+
+        var stored = Assert.Single(await AllAsync());
+        Assert.Equal(payment.Id, stored.Id);
+        Assert.Equal(expected, stored.Status);
+        Assert.Equal(LostCheckout, stored.ProviderReference);
+        Assert.Equal(resultCode == 0 ? Receipt : null, stored.ProviderReceipt);
+        Assert.Equal(announced, Assert.Single(_events).GetType());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Both_reports_of_an_unconfirmed_payment_give_one_record_in_either_order(bool callbackFirst)
+    {
+        await MigrateAsync();
+        var payment = await UnconfirmedAsync();
+        Task Callback() => StkAsync(_other, payment, Receipt, checkout: LostCheckout, addressNamesPayment: true);
+        Task Confirmation() => C2bAsync(_other, Receipt, payment.CustomerReference);
+
+        await (callbackFirst ? Callback() : Confirmation());
+        await (callbackFirst ? Confirmation() : Callback());
+
+        payment.SetProviderReference(LostCheckout);
+        AssertOneRecord(payment, await AllAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_callback_that_arrives_before_mpesas_answer_is_kept(bool answerLost)
+    {
+        await MigrateAsync();
+        _provider.Checkout = LostCheckout;
+        _provider.LosePromptAnswer = answerLost;
+        _provider.BeforePromptAnswer = async () =>
+            await StkAsync(_other, Assert.Single(await AllAsync()), Receipt, checkout: LostCheckout, addressNamesPayment: true);
+
+        var response = await InitiateAsync(_other, "Mpesa", 150m, "KES");
+
+        Assert.True(response.IsSuccess);
+        var stored = Assert.Single(await AllAsync());
+        Assert.Equal(PaymentStatus.Success, stored.Status);
+        Assert.Equal(Receipt, stored.ProviderReceipt);
+        Assert.Equal(LostCheckout, stored.ProviderReference);
+        Assert.IsType<PaymentCompletedEvent>(Assert.Single(_events));
+    }
+
+    [Fact]
+    public async Task A_callback_settles_only_the_payment_it_is_about()
+    {
+        await MigrateAsync();
+        var confirmed = await CheckoutAsync(_host, "Mpesa");
+        var unconfirmed = await UnconfirmedAsync();
+
+        // Another workspace's address, then a payment that already has a checkout of its own.
+        await StkAsync(_host, unconfirmed, Receipt, checkout: LostCheckout, addressNamesPayment: true);
+        await StkAsync(_host, confirmed, Receipt, checkout: LostCheckout, addressNamesPayment: true);
+
+        var rows = await AllAsync();
+        Assert.Equal(PaymentStatus.Initiated, rows.Single(row => row.Id == confirmed.Id).Status);
+        Assert.Equal(PaymentStatus.Unconfirmed, rows.Single(row => row.Id == unconfirmed.Id).Status);
+        Assert.Empty(_events);
+    }
+
+    [Theory]
     [InlineData(150.50, "KES")]
     [InlineData(150, "USD")]
     public async Task Mpesa_refuses_amounts_it_cannot_confirm(double amount, string currency)
@@ -312,6 +393,17 @@ public sealed class PaymentWorkspaceTests_PostgreSql(PostgreSqlDbFixture fixture
         Assert.IsType<PaymentCompletedEvent>(Assert.Single(_events));
     }
 
+    /// <summary>A prompt M-Pesa took, but whose answer, with the checkout ID, was lost.</summary>
+    private async Task<PaymentRecord> UnconfirmedAsync()
+    {
+        _provider.LosePromptAnswer = true;
+        Assert.False((await InitiateAsync(_other, "Mpesa", 150m, "KES")).IsSuccess);
+        var payment = (await AllAsync()).Single(row => row.TenantId == _other.Id);
+        Assert.Equal(PaymentStatus.Unconfirmed, payment.Status);
+        Assert.Null(payment.ProviderReference);
+        return payment;
+    }
+
     private async Task<PaymentRecord> CheckoutAsync(Tenant workspace, string provider)
     {
         Assert.True((await InitiateAsync(workspace, provider, 150m, "KES")).IsSuccess);
@@ -334,17 +426,20 @@ public sealed class PaymentWorkspaceTests_PostgreSql(PostgreSqlDbFixture fixture
         string? receipt,
         int resultCode = 0,
         Tenant? requestHost = null,
-        IInterceptor? race = null) =>
+        IInterceptor? race = null,
+        string? checkout = null,
+        bool addressNamesPayment = false) =>
         OnSharedHostAsync(
             (controller, _) => controller.MpesaStkCallback(
             address.Id,
+            addressNamesPayment ? payment.Id : null,
             Json(new
             {
                 Body = new
                 {
                     stkCallback = new
                     {
-                        CheckoutRequestID = payment.ProviderReference,
+                        CheckoutRequestID = checkout ?? payment.ProviderReference,
                         ResultCode = resultCode,
                         ResultDesc = "Demo result",
                         CallbackMetadata = receipt is null ? null : new
@@ -598,6 +693,13 @@ public sealed class PaymentWorkspaceTests_PostgreSql(PostgreSqlDbFixture fixture
 
         public List<string> QueriedShortCodes { get; } = [];
 
+        /// <summary>Runs after M-Pesa took the prompt and before it answers.</summary>
+        public Func<Task>? BeforePromptAnswer { get; set; }
+
+        public bool LosePromptAnswer { get; set; }
+
+        public string? Checkout { get; set; }
+
         public string Sent(string field)
         {
             if (_lastRequest.StartsWith('{'))
@@ -635,7 +737,18 @@ public sealed class PaymentWorkspaceTests_PostgreSql(PostgreSqlDbFixture fixture
                 else if (path.Contains("stkpush", StringComparison.Ordinal))
                 {
                     api._lastRequest = body;
-                    answer = new { CheckoutRequestID = $"ws_CO_{Guid.CreateVersion7():N}", ResponseCode = "0", ResponseDescription = "Accepted" };
+
+                    if (api.BeforePromptAnswer is { } happens)
+                    {
+                        await happens();
+                    }
+
+                    if (api.LosePromptAnswer)
+                    {
+                        throw new HttpRequestException("Demo: the connection dropped.");
+                    }
+
+                    answer = new { CheckoutRequestID = api.Checkout ?? $"ws_CO_{Guid.CreateVersion7():N}", ResponseCode = "0", ResponseDescription = "Accepted" };
                 }
                 else
                 {

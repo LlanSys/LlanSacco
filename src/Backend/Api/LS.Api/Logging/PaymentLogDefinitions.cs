@@ -19,8 +19,8 @@ internal static partial class PaymentLogDefinitions
     [LoggerMessage(EventId = 4004, Level = LogLevel.Information, Message = "Found {Count} pending payments for reconciliation sweep.")]
     public static partial void LogFoundPendingPayments(ILogger logger, int count);
 
-    [LoggerMessage(EventId = 4005, Level = LogLevel.Warning, Message = "Payment {PaymentId} has no ProviderReference. Skipping reconciliation.")]
-    public static partial void LogPaymentMissingProviderReference(ILogger logger, Guid paymentId);
+    [LoggerMessage(EventId = 4005, Level = LogLevel.Warning, Message = "Payment {PaymentId} has no answer from its provider and is now unconfirmed.")]
+    public static partial void LogPaymentUnconfirmed(ILogger logger, Guid paymentId);
 
     [LoggerMessage(EventId = 4006, Level = LogLevel.Warning, Message = "Unknown payment status {Status} from provider {Provider}")]
     public static partial void LogUnknownPaymentStatus(ILogger logger, string status, string provider);

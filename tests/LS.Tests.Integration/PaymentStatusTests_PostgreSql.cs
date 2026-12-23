@@ -230,6 +230,44 @@ public sealed class PaymentStatusTests_PostgreSql(PostgreSqlDbFixture fixture) :
         Assert.Equal(other.Id, Assert.IsType<PaymentFailedEvent>(Assert.Single(_events.Published)).PaymentRecordId);
     }
 
+    [Fact]
+    public async Task Payments_without_a_provider_answer_become_unconfirmed_and_do_not_hold_back_the_others()
+    {
+        // As left behind when the API stops while asking. One sweep takes 50 payments.
+        var waiting = await SeedAsync();
+
+        await using (var db = Open())
+        {
+            for (var number = 0; number < 60; number++)
+            {
+                db.PaymentRecords.Add(new PaymentRecord(
+                    Guid.CreateVersion7(), new Money(150m, "KES"), "Demo payment", $"BT-LOST-{number}", "Mpesa")
+                {
+                    CreatedBy = "demo"
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var asked = new List<string>();
+
+        for (var sweep = 0; sweep < 3; sweep++)
+        {
+            await ReconcileAsync(checkout =>
+            {
+                asked.Add(checkout);
+                return Task.FromResult("paid");
+            });
+        }
+
+        var rows = await AllAsync();
+        Assert.Equal(PaymentStatus.Success, rows.Single(row => row.Id == waiting.Id).Status);
+        Assert.Equal(60, rows.Count(row => row.Status == PaymentStatus.Unconfirmed));
+        Assert.Equal([Checkout], asked);
+        Assert.Single(_events.Published);
+    }
+
     private async Task<AppResponse<string>> StkAsync(int resultCode, params IInterceptor[] interceptors)
     {
         await using var services = Services(interceptors);

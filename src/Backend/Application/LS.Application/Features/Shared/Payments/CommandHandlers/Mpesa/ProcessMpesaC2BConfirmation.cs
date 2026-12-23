@@ -96,7 +96,7 @@ internal sealed class ProcessMpesaC2BConfirmationCommandHandler(
 
                 // Only the full amount completes a payment that is waiting. One the reconciliation worker completed has no
                 // receipt yet and gets this one. The provider reference stays: the STK callback looks for it.
-                if (sameReference is { Status: PaymentStatus.Initiated or PaymentStatus.Success, ProviderReceipt: null }
+                if (sameReference is { Status: PaymentStatus.Initiated or PaymentStatus.Unconfirmed or PaymentStatus.Success, ProviderReceipt: null }
                     && sameReference.Amount.Amount == amount
                     && string.Equals(sameReference.Amount.Currency, Currency, StringComparison.OrdinalIgnoreCase))
                 {

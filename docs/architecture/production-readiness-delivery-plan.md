@@ -79,8 +79,11 @@ Foundations in place, with nothing posted yet:
 - Each workspace has its own PayBill, and provider reports reach the workspace they are about (`IWebhookWorkspace`). The reconciliation worker sweeps every Active workspace.
 - `PaymentRecord.ProviderReceipt` holds M-Pesa's receipt number, which the STK callback (`MpesaReceiptNumber`) and the C2B confirmation (`TransID`) share. It is unique in the database, so the two reports of one payment give one record in either order (`PaymentWorkspaceTests_PostgreSql`).
 
+- A prompt whose answer was lost leaves the payment `Unconfirmed`, not `Failed`. The STK callback address names the payment, so M-Pesa's report still settles it.
+
 Still to close before posting:
 
+- Show Finance the payments that stay `Unconfirmed`, to check against the M-Pesa statement. Warn before a second prompt to the same customer, and keep a history of status changes.
 - M-Pesa callbacks are unsigned: anyone who knows an address can send a false report. Verify each one with the provider before posting.
 - Key posting on the receipt. A payment the reconciliation worker completes has no receipt until a callback or confirmation brings it, because the STK query does not return one.
 - Confirm in Daraja's sandbox that both reports carry the same receipt number. This was read in a copy of Safaricom's documentation, not observed.

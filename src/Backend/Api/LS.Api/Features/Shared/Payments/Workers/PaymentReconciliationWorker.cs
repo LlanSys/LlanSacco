@@ -89,12 +89,14 @@ public sealed class PaymentReconciliationWorker(
         var sharedUnitOfWork = scope.ServiceProvider.GetRequiredService<ISharedUnitOfWork>();
         var paymentGateway = scope.ServiceProvider.GetRequiredService<IPaymentGateway>();
 
-        // Find payments that have been in Initiated status for more than 5 minutes
+        // Payments still open after 5 minutes. An unconfirmed one can be asked about only once it has a provider reference.
         var threshold = timeProvider.GetUtcNow().AddMinutes(-5);
 
         // Sweeping pending records
         var pendingRecords = await sharedUnitOfWork.PaymentRecordRepository.ListAsync(
-            q => q.Where(p => p.Status == PaymentStatus.Initiated && p.CreatedAt <= threshold).Take(50),
+            q => q.Where(p => p.CreatedAt <= threshold
+                && (p.Status == PaymentStatus.Initiated
+                    || (p.Status == PaymentStatus.Unconfirmed && p.ProviderReference != null))).Take(50),
             cancellationToken)
             .ConfigureAwait(false);
 
@@ -107,14 +109,19 @@ public sealed class PaymentReconciliationWorker(
 
         foreach (var record in pendingRecords)
         {
-            if (string.IsNullOrWhiteSpace(record.ProviderReference))
-            {
-                PaymentLogDefinitions.LogPaymentMissingProviderReference(logger, record.Id);
-                continue;
-            }
-
             try
             {
+                if (string.IsNullOrWhiteSpace(record.ProviderReference))
+                {
+                    // The API stopped while asking. Left as it is, it would take a place in every sweep.
+                    if (await MarkUnconfirmedAsync(sharedUnitOfWork, record.Id, cancellationToken).ConfigureAwait(false))
+                    {
+                        PaymentLogDefinitions.LogPaymentUnconfirmed(logger, record.Id);
+                    }
+
+                    continue;
+                }
+
                 var gatewayResponse = await paymentGateway.GetStatusAsync(record.ProviderReference, record.Provider, cancellationToken).ConfigureAwait(false);
 
                 if (gatewayResponse.IsSuccess && gatewayResponse.Data != null && !string.IsNullOrWhiteSpace(gatewayResponse.Data.Status))
@@ -165,6 +172,18 @@ public sealed class PaymentReconciliationWorker(
             {
                 var payment = await sharedUnitOfWork.PaymentRecordRepository.FindByIdAsync(paymentId, cancellationToken).ConfigureAwait(false);
                 return payment is not null && payment.UpdateStatus(status, statusMessage: "Reconciled from background gateway check");
+            },
+            cancellationToken: cancellationToken);
+
+    /// <summary>Read again, because the provider's answer or report may have been saved meanwhile.</summary>
+    private static Task<bool> MarkUnconfirmedAsync(
+        ISharedUnitOfWork sharedUnitOfWork, Guid paymentId, CancellationToken cancellationToken) =>
+        sharedUnitOfWork.ExecuteInTransactionWithRetryAsync(
+            async () =>
+            {
+                var payment = await sharedUnitOfWork.PaymentRecordRepository.FindByIdAsync(paymentId, cancellationToken).ConfigureAwait(false);
+                return payment is { Status: PaymentStatus.Initiated, ProviderReference: null }
+                    && payment.UpdateStatus(PaymentStatus.Unconfirmed, statusMessage: "The provider's answer was never received.");
             },
             cancellationToken: cancellationToken);
 }

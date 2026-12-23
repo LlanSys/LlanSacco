@@ -7,5 +7,11 @@ public enum PaymentStatus
     Success,
     Failed,
     Refunded,
-    Cancelled
+    Cancelled,
+
+    /// <summary>
+    /// The provider was asked but its answer never came, so the customer may still pay. Not final: the provider's report
+    /// settles it.
+    /// </summary>
+    Unconfirmed
 }

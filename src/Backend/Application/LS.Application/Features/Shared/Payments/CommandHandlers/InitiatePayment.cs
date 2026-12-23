@@ -5,6 +5,7 @@ using LS.Domain.Features.Shared.Payments.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Shared.ValueObjects;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Dtos.Utilities;
 using LS.SharedKernel.Features.Shared.Payments.Dtos;
 using MediatR;
 using System.Globalization;
@@ -110,21 +111,38 @@ internal sealed class InitiatePaymentCommandHandler(
             .InitiateAsync(paymentRecord, request.Request, CancellationToken.None)
             .ConfigureAwait(false);
 
-        if (initiatePaymentResult.IsSuccess)
-        {
-            paymentRecord.SetCheckoutUrl(initiatePaymentResult.Data?.CheckoutUrl);
-            paymentRecord.SetProviderReference(initiatePaymentResult.Data?.PaymentReference);
-            await sharedUnitOfWork.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
-        }
-        else
-        {
-            // If initiation fails, update the record status to Failed.
-            paymentRecord.UpdateStatus(PaymentStatus.Failed, statusMessage: initiatePaymentResult.Message);
-            await sharedUnitOfWork.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
-        }
+        var saved = await SaveAnswerAsync(paymentId, initiatePaymentResult).ConfigureAwait(false);
 
-        return initiatePaymentResult;
+        // The provider's report can arrive before its answer, or instead of it. What it says is what happened.
+        return !initiatePaymentResult.IsSuccess && saved.Status == PaymentStatus.Success
+            ? Replay(saved, req, provider)
+            : initiatePaymentResult;
     }
+
+    private Task<PaymentRecord> SaveAnswerAsync(Guid paymentId, AppResponse<PaymentInitiationResponse> answer) =>
+        sharedUnitOfWork.ExecuteInTransactionWithRetryAsync(
+            async () =>
+            {
+                // Read again on each attempt: the provider's report may have settled the payment first.
+                var payment = await sharedUnitOfWork.PaymentRecordRepository
+                    .FindByIdAsync(paymentId, CancellationToken.None)
+                    .ConfigureAwait(false)
+                    ?? throw new InvalidOperationException($"Payment {paymentId} is missing.");
+
+                if (answer.IsSuccess)
+                {
+                    payment.SetCheckoutUrl(answer.Data?.CheckoutUrl);
+                    payment.SetProviderReference(answer.Data?.PaymentReference);
+                }
+                else
+                {
+                    var unconfirmed = string.Equals(answer.Error?.Code, ErrorCodes.PaymentUnconfirmed, StringComparison.Ordinal);
+                    payment.UpdateStatus(unconfirmed ? PaymentStatus.Unconfirmed : PaymentStatus.Failed, statusMessage: answer.Message);
+                }
+
+                return payment;
+            },
+            cancellationToken: CancellationToken.None);
 
     /// <summary>
     /// Answers a submission that was already saved from what became of it, and never asks the provider again. Only a

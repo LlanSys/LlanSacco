@@ -131,7 +131,7 @@ Each workspace has its own PayBill and Daraja credentials, because Safaricom kee
 
 - A workspace that is not listed under `Payments:Mpesa:Workspaces` cannot take M-Pesa payments. The API refuses to start if a key is not a workspace ID or, with `Environment=Live`, if two workspaces list the same PayBill.
 - Set `C2BShortCode` only when customers pay a different short code from the one that sends STK pushes. Safaricom's sandbox does this: STK uses `174379` and C2B a test short code from the portal.
-- `CallbackUrlBase` is the API's public HTTPS address, without a path. The API adds `/api/v1/shared/payments/mobile-money/<action>/<workspace-id>`; Safaricom rejects addresses containing words such as `mpesa` or `safaricom`.
+- `CallbackUrlBase` is the API's public HTTPS address, without a path. The API adds `/api/v1/shared/payments/mobile-money/<action>/<workspace-id>`, followed by `/<payment-id>` for STK callbacks; Safaricom rejects addresses containing words such as `mpesa` or `safaricom`.
 - After setting a workspace's PayBill, register its C2B URLs from that workspace's Payments page. In production Safaricom accepts this once; to change them, first delete the old ones in its portal.
 - Stripe has one webhook address for all workspaces, `https://<api>/api/v1/shared/payments/stripe/webhook`. The checkout session carries the workspace ID in its metadata.
 

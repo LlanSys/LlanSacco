@@ -182,7 +182,7 @@
                             
                             <div style="width: 160px;">
                                 <MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="string" Value="_historyStatus" ValueChanged="@(async v => { _historyStatus = v; await LoadHistoryAsync(); })" Placeholder="Status" Clearable="true">
-                                    @foreach (var status in new[] { "Initiated", "Processing", "Success", "Failed", "Cancelled" })
+                                    @foreach (var status in new[] { "Initiated", "Unconfirmed", "Success", "Failed", "Cancelled" })
                                     {
                                         <MudSelectItem Value="@status">@status</MudSelectItem>
                                     }
@@ -605,7 +605,7 @@
     {
         return status.ToLowerInvariant() switch
         {
-            "completed" => Color.Success,
+            "success" or "completed" => Color.Success,
             "failed" => Color.Error,
             "cancelled" => Color.Default,
             _ => Color.Warning

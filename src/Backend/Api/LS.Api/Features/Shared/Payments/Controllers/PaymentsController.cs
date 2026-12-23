@@ -99,10 +99,11 @@ public sealed class PaymentsController(
         return HandleResponse(response);
     }
 
-    [HttpPost("mobile-money/stk-callback/{workspaceId:guid}")]
+    [HttpPost("mobile-money/stk-callback/{workspaceId:guid}/{paymentId:guid?}")]
     [AllowAnonymous]
     [EnableRateLimiting("ApiPolicy")]
-    public async Task<IActionResult> MpesaStkCallback(Guid workspaceId, [FromBody] JsonElement payload, CancellationToken ct)
+    public async Task<IActionResult> MpesaStkCallback(
+        Guid workspaceId, Guid? paymentId, [FromBody] JsonElement payload, CancellationToken ct)
     {
         if (!await webhookWorkspace.EnterAsync(workspaceId, ct).ConfigureAwait(false))
         {
@@ -110,7 +111,7 @@ public sealed class PaymentsController(
         }
 
         var response = await sender
-            .Send(new ProcessMpesaStkCallbackCommand(payload), ct)
+            .Send(new ProcessMpesaStkCallbackCommand(payload, paymentId), ct)
             .ConfigureAwait(false);
 
         return HandleResponse(response);

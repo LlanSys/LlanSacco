@@ -96,7 +96,17 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         _seeded = await DifferencesAsync();
     }
 
-    public async Task DisposeAsync() => await _services.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _services.DisposeAsync();
+
+        // Every test has its own databases, so its idle connections are closed: together they would exceed the server's limit.
+        foreach (var suffix in new[] { "_banking", "_accounting" })
+        {
+            await using var connection = new Npgsql.NpgsqlConnection(ConnectionString(suffix));
+            Npgsql.NpgsqlConnection.ClearPool(connection);
+        }
+    }
 
     [Fact]
     public async Task Deposits_and_withdrawals_keep_the_ledger_equal_to_member_balances()
@@ -1623,9 +1633,11 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
 
     private DbContextOptions<TContext> Options<TContext>(string suffix) where TContext : DbContext
     {
-        var connection = new Npgsql.NpgsqlConnectionStringBuilder(fixture.GetConnectionString()) { Database = _database + suffix };
-        return new DbContextOptionsBuilder<TContext>().UseNpgsql(connection.ConnectionString).Options;
+        return new DbContextOptionsBuilder<TContext>().UseNpgsql(ConnectionString(suffix)).Options;
     }
+
+    private string ConnectionString(string suffix) =>
+        new Npgsql.NpgsqlConnectionStringBuilder(fixture.GetConnectionString()) { Database = _database + suffix }.ConnectionString;
 
     private sealed class RecordingPublisher(List<JournalPostingRequestedIntegrationEvent> published) : IContextEventPublisher<IBankingUnitOfWork>
     {

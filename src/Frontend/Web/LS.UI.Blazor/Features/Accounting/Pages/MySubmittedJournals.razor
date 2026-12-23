@@ -6,6 +6,7 @@
 @inject ISnackbar Snackbar
 @inject IAuthSession AuthSession
 @inject NavigationManager NavigationManager
+@inject SweetAlertService Swal
 
 <PageTitle>My Submitted Journals</PageTitle>
 
@@ -61,8 +62,8 @@
                 <MudTh Style="text-align: right">Amount</MudTh>
                 <MudTh>Submitted</MudTh>
                 <MudTh>Status</MudTh>
-                <MudTh>Reviewed</MudTh>
-                <MudTh>Rejection Reason</MudTh>
+                <MudTh>Closed</MudTh>
+                <MudTh>Reason</MudTh>
                 <MudTh>Actions</MudTh>
             </HeaderContent>
             <RowTemplate>
@@ -87,16 +88,16 @@
                 <MudTd DataLabel="Status">
                     <StatusChip Status="@context.Status" />
                 </MudTd>
-                <MudTd DataLabel="Reviewed">@(context.ReviewedAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "")</MudTd>
-                <MudTd DataLabel="Rejection Reason"
-                       Style="white-space: normal; min-width: 200px">@context.RejectionReason</MudTd>
+                <MudTd DataLabel="Closed">@((context.ReviewedAt ?? context.WithdrawnAt)?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "")</MudTd>
+                <MudTd DataLabel="Reason"
+                       Style="white-space: normal; min-width: 200px">@(context.RejectionReason ?? context.WithdrawalReason)</MudTd>
                 <MudTd DataLabel="Actions">
                     <TableRowActions CanView="true"
                                      CanEdit="false"
                                      CanDelete="false"
                                      OnView="@(() => ToggleLines(context))"
-                                     ExtraActions="@(CanCorrect(context) && AuthSession.CanOpen("/accounting/journal-entry") ? CorrectActions : [])"
-                                     OnExtraAction="@(_ => Correct(context))" />
+                                     ExtraActions="@ActionsFor(context)"
+                                     OnExtraAction="@(action => HandleActionAsync(action, context))" />
                 </MudTd>
             </RowTemplate>
             <ChildRowContent>
@@ -147,7 +148,10 @@
 
 @code {
     private const string CorrectAction = "Correct and resubmit";
+    private const string WithdrawAction = "Withdraw";
+    private const int ReasonMaxLength = 500;
     private static readonly IReadOnlyList<string> CorrectActions = [CorrectAction];
+    private static readonly IReadOnlyList<string> WithdrawActions = [WithdrawAction];
 
     private readonly HashSet<Guid> _expanded = [];
     private MudTable<SubmittedJournalResponse>? _table;
@@ -155,9 +159,13 @@
 
     private List<SubmittedJournalResponse>? Journals { get; set; }
     private bool IsLoading { get; set; } = true;
+    private bool IsProcessing { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        IsLoading = true;
         try
         {
             var response = await FinanceService.GetMySubmittedJournalsAsync();
@@ -189,13 +197,91 @@
     }
 
     private static bool CanCorrect(SubmittedJournalResponse journal) =>
-        string.Equals(journal.Status, "Rejected", StringComparison.Ordinal) && journal.CorrectedByReference is null;
+        journal.Status is "Rejected" or "Withdrawn" && journal.CorrectedByReference is null;
 
     private void ToggleLines(SubmittedJournalResponse journal)
     {
         if (!_expanded.Remove(journal.Id))
         {
             _expanded.Add(journal.Id);
+        }
+    }
+
+    private IReadOnlyList<string> ActionsFor(SubmittedJournalResponse journal)
+    {
+        if (IsProcessing)
+        {
+            return [];
+        }
+
+        if (journal.Status is "PendingApproval")
+        {
+            return WithdrawActions;
+        }
+
+        return CanCorrect(journal) && AuthSession.CanOpen("/accounting/journal-entry") ? CorrectActions : [];
+    }
+
+    private async Task HandleActionAsync(string action, SubmittedJournalResponse journal)
+    {
+        switch (action)
+        {
+            case CorrectAction:
+                Correct(journal);
+                break;
+            case WithdrawAction:
+                await WithdrawAsync(journal);
+                break;
+        }
+    }
+
+    private async Task WithdrawAsync(SubmittedJournalResponse journal)
+    {
+        var result = await Swal.FireAsync(new SweetAlertOptions
+        {
+            Title = $"Withdraw Journal {journal.ReferenceNumber}?",
+            Text = "It will not be posted, and this reference cannot be used again.",
+            Input = SweetAlertInputType.Textarea,
+            InputLabel = "Reason for withdrawing",
+            InputPlaceholder = "Say what is wrong with the journal...",
+            ShowCancelButton = true,
+            ConfirmButtonText = "Withdraw",
+            CancelButtonText = "Cancel",
+            ConfirmButtonColor = "#d32f2f"
+        });
+
+        if (!result.IsConfirmed)
+        {
+            return;
+        }
+
+        var reason = result.Value?.Trim() ?? "";
+
+        if (reason.Length is 0 or > ReasonMaxLength)
+        {
+            Snackbar.Add($"Enter a reason of at most {ReasonMaxLength} characters.", Severity.Warning);
+            return;
+        }
+
+        IsProcessing = true;
+        try
+        {
+            var response = await FinanceService.WithdrawJournalAsync(journal.Id, new WithdrawJournalRequest(reason));
+            if (response.IsSuccess)
+            {
+                Snackbar.Add($"Journal {journal.ReferenceNumber} withdrawn.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(response.Error?.Message ?? "The journal could not be withdrawn.", Severity.Error);
+            }
+
+            // Reloaded after a refusal too: an approver may have reviewed the journal meanwhile.
+            await LoadAsync();
+        }
+        finally
+        {
+            IsProcessing = false;
         }
     }
 

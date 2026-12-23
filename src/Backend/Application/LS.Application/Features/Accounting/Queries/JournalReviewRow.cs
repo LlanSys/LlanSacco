@@ -14,6 +14,8 @@ internal sealed record JournalReviewRow(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ReviewedAt,
     string? RejectionReason,
+    DateTimeOffset? WithdrawnAt,
+    string? WithdrawalReason,
     Guid? SupersedesJournalId,
     List<JournalLineResponse> Lines)
 {

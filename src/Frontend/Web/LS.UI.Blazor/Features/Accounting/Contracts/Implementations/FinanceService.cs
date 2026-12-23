@@ -122,6 +122,9 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
     public Task<AppResponse<bool>> RejectJournalAsync(Guid journalId, RejectJournalRequest request) =>
         apiClient.SendAsync<bool>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/reject", request);
 
+    public Task<AppResponse<bool>> WithdrawJournalAsync(Guid journalId, WithdrawJournalRequest request) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/withdraw", request);
+
     public Task<AppResponse<System.Collections.Generic.IEnumerable<AccountingIntegrationErrorResponse>>> GetIntegrationErrorsAsync(string? status = null)
     {
         var url = "api/v1.0/finance/integration-errors";

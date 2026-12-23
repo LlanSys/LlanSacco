@@ -14,6 +14,8 @@ public sealed record SubmittedJournalResponse(
     DateTimeOffset SubmittedAt,
     DateTimeOffset? ReviewedAt,
     string? RejectionReason,
+    DateTimeOffset? WithdrawnAt,
+    string? WithdrawalReason,
     string? CorrectsReference,
     string? CorrectedByReference,
     IReadOnlyList<JournalLineResponse> Lines);

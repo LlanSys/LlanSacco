@@ -41,4 +41,28 @@ public class JournalRepository(AccountingDBContext context) : Repository<Journal
 
         return affected == 1;
     }
+
+    public async Task<bool> TryWithdrawAsync(
+        Guid journalId,
+        string withdrawnBy,
+        DateTimeOffset withdrawnAt,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        // One statement with the same predicate as a review, so a withdrawal and a review never both succeed.
+        var affected = await _context.Set<Journal>()
+            .Where(journal => journal.Id == journalId && journal.Status == JournalStatus.PendingApproval)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(journal => journal.Status, JournalStatus.Withdrawn)
+                    .SetProperty(journal => journal.WithdrawnAt, withdrawnAt)
+                    .SetProperty(journal => journal.WithdrawalReason, reason)
+                    .SetProperty(journal => journal.UpdatedAt, withdrawnAt)
+                    .SetProperty(journal => journal.UpdatedBy, withdrawnBy)
+                    .SetProperty(journal => journal.RowVersion, Guid.CreateVersion7().ToByteArray()),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return affected == 1;
+    }
 }

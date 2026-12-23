@@ -44,6 +44,7 @@ using LS.Infrastructure.Features.ControlPlane.Tenants.Jobs;
 using LS.Infrastructure.Messaging.Consumers.Accounting;
 using LS.Persistence.Features.Accounting;
 using LS.Persistence.Features.Accounting.DataContext;
+using LS.Persistence.Features.Accounting.Repositories;
 using LS.Persistence.Features.Banking.DataContext;
 using LS.SharedKernel.Features.Accounting.Dtos;
 using LS.SharedKernel.Features.Banking.Deposits.Dtos;
@@ -74,6 +75,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
     private Dictionary<string, decimal> _seeded = [];
     private ServiceProvider _services = null!;
     private string _actor = ActorId;
+    private readonly AsyncLocal<string?> _actingAs = new();
     private bool _hasLoan;
     private bool _canPayIn = true;
     private readonly HashSet<Guid> _nonResidents = [];
@@ -287,6 +289,115 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         Assert.Equal(["JV-ORIG-2", "JV-ORIG"], mine.Select(journal => journal.ReferenceNumber));
         Assert.Equal(("JV-ORIG", (string?)null), (mine[0].CorrectsReference, mine[0].CorrectedByReference));
         Assert.Equal(("Rejected", "Wrong income account.", "JV-ORIG-2"), (mine[1].Status, mine[1].RejectionReason, mine[1].CorrectedByReference));
+    }
+
+    [Fact]
+    public async Task Only_the_preparer_withdraws_a_pending_journal_and_it_never_reaches_the_books()
+    {
+        var day = new DateOnly(2025, 6, 30);
+        var before = await ReportedCashAsync(day);
+        var submitted = await SubmitManuallyAsync("JV-WITHDRAW", At(day), 400);
+
+        _actor = Approver;
+        Assert.Equal(ErrorType.Forbidden, (await SendAsync(new WithdrawJournalCommand(submitted.Data, "Not mine"))).Error?.Type);
+        Assert.Equal(JournalStatus.PendingApproval, await JournalStatusAsync(submitted.Data));
+
+        _actor = ActorId;
+        var withdrawn = await SendAsync(new WithdrawJournalCommand(submitted.Data, "  Wrong income account.  "));
+        Assert.True(withdrawn.IsSuccess, withdrawn.Error?.Message);
+        Assert.Equal(ErrorType.Conflict, (await SendAsync(new WithdrawJournalCommand(submitted.Data, "Again"))).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, (await SubmitManuallyAsync("JV-WITHDRAW", At(day), 400)).Error?.Type); // its reference is used up
+
+        _actor = Approver;
+        Assert.Empty((await SendAsync(new GetPendingJournalsQuery())).Data!);
+        Assert.Equal(ErrorType.Conflict, (await SendAsync(new ApproveJournalCommand(submitted.Data))).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, (await SendAsync(new RejectJournalCommand(submitted.Data, "Too late"))).Error?.Type);
+        Assert.Equal(before, await ReportedCashAsync(day));
+
+        await using var scope = _services.CreateAsyncScope();
+        var journal = await scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Journals.SingleAsync(j => j.Id == submitted.Data);
+        Assert.Equal((JournalStatus.Withdrawn, "Wrong income account."), (journal.Status, journal.WithdrawalReason));
+        Assert.Equal((ActorId, ActorId), (journal.CreatedBy, journal.UpdatedBy));
+        Assert.NotNull(journal.WithdrawnAt);
+        Assert.Null(journal.ReviewedBy); // a withdrawal is not a review
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_withdrawal_and_an_approval_at_once_cannot_both_succeed(bool approvalIsFirst)
+    {
+        var submitted = await SubmitManuallyAsync("JV-RECALL", At(new DateOnly(2025, 6, 30)), 75);
+
+        await using var scope = _services.CreateAsyncScope();
+        var accounting = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+        var journals = new JournalRepository(accounting);
+
+        // The first change is made but not committed, so the second still reads the journal as pending and then waits.
+        await using var transaction = await accounting.Database.BeginTransactionAsync();
+        Assert.True(approvalIsFirst
+            ? await journals.TryReviewAsync(submitted.Data, JournalStatus.Posted, Approver, _now, null, CancellationToken.None)
+            : await journals.TryWithdrawAsync(submitted.Data, ActorId, _now, "Duplicate", CancellationToken.None));
+
+        var second = approvalIsFirst
+            ? SendAsAsync(ActorId, new WithdrawJournalCommand(submitted.Data, "Duplicate"))
+            : SendAsAsync(Approver, new ApproveJournalCommand(submitted.Data));
+
+        await WaitForBlockedStatementAsync(second);
+        await transaction.CommitAsync();
+
+        Assert.Equal(ErrorType.Conflict, (await second).Error?.Type);
+        Assert.Equal(approvalIsFirst ? JournalStatus.Posted : JournalStatus.Withdrawn, await JournalStatusAsync(submitted.Data));
+    }
+
+    [Fact]
+    public async Task A_withdrawn_journal_no_longer_holds_up_the_year_lock()
+    {
+        _now = At(new DateOnly(2026, 2, 1));
+        var submitted = await SubmitManuallyAsync("JV-LATE-RECALL", At(new DateOnly(2025, 12, 31)));
+        Assert.Contains("awaiting approval", (await LockAsync(2025)).Error!.Message, StringComparison.Ordinal);
+
+        Assert.True((await SendAsync(new WithdrawJournalCommand(submitted.Data, "Belongs to next year"))).IsSuccess);
+
+        // Anything else the year still needs is not about this journal.
+        var locked = await LockAsync(2025);
+        Assert.DoesNotContain("awaiting approval", locked.Error?.Message ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_journal_stuck_in_a_locked_year_can_still_be_withdrawn()
+    {
+        _now = At(new DateOnly(2026, 2, 1));
+        var submitted = await SubmitManuallyAsync("JV-STUCK", At(new DateOnly(2025, 12, 31)));
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var accounting = scope.ServiceProvider.GetRequiredService<AccountingDBContext>();
+            accounting.Add(new LedgerLock { TenantId = _tenantId, Year = 2025, LockedThrough = new DateOnly(2025, 12, 31), CreatedBy = ActorId });
+            await accounting.SaveChangesAsync();
+        }
+
+        var withdrawn = await SendAsync(new WithdrawJournalCommand(submitted.Data, "The year is closed"));
+        Assert.True(withdrawn.IsSuccess, withdrawn.Error?.Message);
+        Assert.Equal(JournalStatus.Withdrawn, await JournalStatusAsync(submitted.Data));
+    }
+
+    [Fact]
+    public async Task A_withdrawn_journal_is_corrected_once_under_a_new_reference()
+    {
+        var day = At(new DateOnly(2025, 6, 30));
+        var original = await SubmitManuallyAsync("JV-RECALLED", day, 400);
+        Assert.True((await SendAsync(new WithdrawJournalCommand(original.Data, "Wrong amount"))).IsSuccess);
+
+        var correction = await SubmitManuallyAsync("JV-RECALLED-2", day, 450, original.Data);
+        Assert.True(correction.IsSuccess, correction.Error?.Message);
+        Assert.Equal(ErrorType.Conflict, (await SubmitManuallyAsync("JV-RECALLED-3", day, 450, original.Data)).Error?.Type);
+
+        var mine = (await SendAsync(new GetMySubmittedJournalsQuery())).Data!;
+        Assert.Equal(["JV-RECALLED-2", "JV-RECALLED"], mine.Select(journal => journal.ReferenceNumber));
+        Assert.Equal("JV-RECALLED", mine[0].CorrectsReference);
+        Assert.Equal(("Withdrawn", "Wrong amount", "JV-RECALLED-2"), (mine[1].Status, mine[1].WithdrawalReason, mine[1].CorrectedByReference));
+        Assert.NotNull(mine[1].WithdrawnAt);
     }
 
     [Fact]
@@ -1311,6 +1422,30 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         return result.Data;
     }
 
+    /// <summary>Waits until a statement in this test's database is waiting for a lock held by another transaction.</summary>
+    private async Task WaitForBlockedStatementAsync(Task blocked)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<AccountingDBContext>().Database;
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+
+        while (await database
+            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+            .SingleAsync() == 0)
+        {
+            Assert.False(blocked.IsCompleted, "The second change did not wait for the first.");
+            Assert.True(DateTime.UtcNow < deadline, "The second change never waited for the first.");
+            await Task.Delay(20);
+        }
+    }
+
+    /// <summary>Sends as someone else for this call only, so two people can act at the same moment.</summary>
+    private async Task<TResponse> SendAsAsync<TResponse>(string actor, IRequest<TResponse> request)
+    {
+        _actingAs.Value = actor;
+        return await SendAsync(request);
+    }
+
     private async Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request)
     {
         await using var scope = _services.CreateAsyncScope();
@@ -1433,7 +1568,7 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var tenant = Substitute.For<ICurrentTenantProvider>();
         tenant.TenantId.Returns(_ => _tenantId);
         var actor = Substitute.For<ICurrentActorProvider>();
-        actor.ActorId.Returns(_ => _actor);
+        actor.ActorId.Returns(_ => _actingAs.Value ?? _actor);
 
         var services = new ServiceCollection().AddLogging();
         services.AddSingleton(tenant);

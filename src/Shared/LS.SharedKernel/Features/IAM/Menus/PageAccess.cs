@@ -62,6 +62,9 @@ public static class PageAccess
         ["/loans/apply"] = [["applications.create", "products.view"]],
         ["/loans/guarantor-reconciliation"] = [["applications.view", "banking-accounts.view"]],
         ["/loans/products"] = [["products.view"]],
+        // Whoever asks for reversals follows their own requests.
+        ["/loans/reversals"] = [["loans-transactions.reverse"], ["loans-transactions.reverse.approve"]],
+        ["/loans/transactions"] = [["applications.view"]],
 
         ["/membership/list"] = [["members.view"]],
         ["/membership/members/{Id:guid}"] = [["members.view"]],

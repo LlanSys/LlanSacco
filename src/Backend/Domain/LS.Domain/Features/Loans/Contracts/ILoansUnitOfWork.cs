@@ -2,6 +2,7 @@ using LS.Domain.Features.Loans.Collections.Contracts.Repositories;
 using LS.Domain.Features.Loans.Contracts.Repositories;
 using LS.Domain.Shared.Contracts;
 using LS.Domain.Features.Loans.Guarantors.Contracts.Repositories;
+using LS.Domain.Features.Loans.Reversals.Contracts.Repositories;
 
 namespace LS.Domain.Features.Loans.Contracts;
 
@@ -14,6 +15,7 @@ public interface ILoansUnitOfWork : ITransactionalUnitOfWork
     ILoanRepaymentRepository LoanRepaymentRepository { get; }
     ILoanGuarantorRepository LoanGuarantorRepository { get; }
     ILoanRepaymentScheduleRepository LoanRepaymentScheduleRepository { get; }
+    ILoanReversalRepository LoanReversalRepository { get; }
 
     // Collections
     ICollectionCaseRepository CollectionCaseRepository { get; }

@@ -11,12 +11,15 @@ internal sealed class LoanRepaymentConfiguration : IEntityTypeConfiguration<Loan
         builder.ToTable("LoanRepayments");
 
         builder.Property(x => x.ReceiptNumber).IsRequired().HasMaxLength(50);
-        
+
         builder.Property(x => x.TotalAmount).HasPrecision(18, 2);
         builder.Property(x => x.PrincipalComponent).HasPrecision(18, 2);
         builder.Property(x => x.InterestComponent).HasPrecision(18, 2);
         builder.Property(x => x.PenaltyComponent).HasPrecision(18, 2);
 
-        builder.HasIndex(x => new { x.TenantId, x.ReceiptNumber }).IsUnique();
+        builder.Property(x => x.JournalReference).HasMaxLength(100);
+
+        // A receipt counts once, but its number is free again after a reversal.
+        builder.HasIndex(x => new { x.TenantId, x.ReceiptNumber }).IsUnique().HasFilter("\"ReversedAt\" IS NULL");
     }
 }

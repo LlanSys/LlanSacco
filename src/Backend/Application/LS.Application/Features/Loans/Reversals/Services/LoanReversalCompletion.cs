@@ -1,0 +1,110 @@
+using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Loans.LoanProducts;
+using LS.Domain.Features.Loans.Contracts;
+using LS.Domain.Features.Loans.Entities;
+using LS.Domain.Features.Loans.Enums;
+using LS.Domain.Features.Loans.Reversals.Entities;
+using LS.Domain.Features.Loans.Reversals.Enums;
+
+namespace LS.Application.Features.Loans.Reversals.Services;
+
+/// <summary>Carries out an approved reversal. The balances and the request for the offsetting journal commit together.</summary>
+internal sealed class LoanReversalCompletion(ILoansUnitOfWork unitOfWork, IContextEventPublisher<ILoansUnitOfWork> publisher)
+{
+    /// <summary>Changes <paramref name="loan"/>, which the caller saves.</summary>
+    /// <param name="guaranteeShortfall">What Banking could not hold again.</param>
+    public async Task CompleteAsync(
+        LoanReversal reversal, LoanApplication loan, decimal guaranteeShortfall, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (reversal.Kind == LoanTransactionKind.Disbursement)
+        {
+            await CancelDisbursementAsync(loan, now, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await CancelRepaymentAsync(reversal, loan, now, cancellationToken).ConfigureAwait(false);
+        }
+
+        loan.PendingReversalId = null;
+        loan.UpdatedAt = now;
+        loan.UpdatedBy = reversal.DecidedBy;
+        reversal.Complete(now, guaranteeShortfall);
+        await unitOfWork.LoanReversalRepository.UpdateAsync(reversal, cancellationToken).ConfigureAwait(false);
+        await publisher.PublishAsync(
+            JournalPostingRequestedIntegrationEvent.Reversal(
+                loan.TenantId,
+                reversal.Id,
+                reversal.JournalReference,
+                $"Reversal of {reversal.JournalReference}: {reversal.Reason}",
+                LoanLedgerSubjects.ModuleKey,
+                now),
+            cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>The loan is approved again and can be paid out once more, with a new schedule.</summary>
+    private async Task CancelDisbursementAsync(LoanApplication loan, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var instalments = await unitOfWork.LoanRepaymentScheduleRepository
+            .ListAsync(q => q.Where(s => s.LoanApplicationId == loan.Id && s.CancelledAt == null), cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var instalment in instalments)
+        {
+            instalment.CancelledAt = now;
+            await unitOfWork.LoanRepaymentScheduleRepository.UpdateAsync(instalment, cancellationToken).ConfigureAwait(false);
+        }
+
+        loan.Status = LoanStatus.Approved;
+        loan.StatusBeforeClosing = null;
+        loan.DisbursementDate = null;
+        loan.DisbursementOperationId = null;
+        loan.DisbursementRequestedBy = null;
+        loan.ReversedDisbursements++;
+    }
+
+    /// <summary>
+    /// The exact amounts go back on the loan. Later repayments keep their own split between interest and principal.
+    /// </summary>
+    private async Task CancelRepaymentAsync(LoanReversal reversal, LoanApplication loan, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var repayment = await unitOfWork.LoanRepaymentRepository.FindByIdAsync(reversal.TransactionId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The reversed repayment was not found.");
+
+        repayment.ReversedAt = now;
+        loan.OutstandingPrincipal += repayment.PrincipalComponent;
+        loan.OutstandingInterest += repayment.InterestComponent;
+        await unitOfWork.LoanRepaymentRepository.UpdateAsync(repayment, cancellationToken).ConfigureAwait(false);
+
+        if (loan.Status == LoanStatus.Closed)
+        {
+            loan.Status = loan.StatusBeforeClosing ?? await FindStatusBeforeClosingAsync(loan, cancellationToken).ConfigureAwait(false);
+            loan.StatusBeforeClosing = null;
+        }
+
+        if (reversal.Kind == LoanTransactionKind.GuarantorRecovery)
+        {
+            var recovery = await unitOfWork.GuarantorRecoveryRepository.FindByIdAsync(repayment.Id, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("The reversed recovery was not found.");
+
+            recovery.Status = "Reversed";
+            recovery.UpdatedAt = now;
+            recovery.UpdatedBy = reversal.DecidedBy;
+            await unitOfWork.GuarantorRecoveryRepository.UpdateAsync(recovery, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // For loans closed before the status was kept. Only a defaulted loan has recoveries, and only cutover loans start active.
+    private async Task<LoanStatus> FindStatusBeforeClosingAsync(LoanApplication loan, CancellationToken cancellationToken)
+    {
+        if (await unitOfWork.GuarantorRecoveryRepository
+            .AnyAsync(r => r.LoanId == loan.Id && (r.Status == "Completed" || r.Status == "Reversed"), cancellationToken)
+            .ConfigureAwait(false))
+        {
+            return LoanStatus.Defaulted;
+        }
+
+        return loan.OpeningBalanceCutoff is null ? LoanStatus.Disbursed : LoanStatus.Active;
+    }
+}

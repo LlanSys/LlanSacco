@@ -44,6 +44,8 @@ internal static class MenuItemSeed
         Create(LoansId, null, null, "loans", "Loans", "Loan operations and management.", "/loans", "Money", "Sidebar", null, "loans", 30),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c60101", LoansId, null, "loans-products", "Loan Products", "Manage loan products.", "/loans/products", "Category", "Loans", "products.view", "loans", 10),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c60102", LoansId, null, "loans-applications", "Loan Applications", "Manage loan applications.", "/loans/applications", "Assignment", "Loans", "applications.view", "loans", 20),
+        Create("01a2a31f-136d-77c9-8d94-2120ccf86056", LoansId, null, "loan-transactions", "Transactions", "See loan payouts, repayments and recoveries, and reverse mistakes.", "/loans/transactions", "ReceiptLong", "Loans", "applications.view", "loans", 30),
+        Create("01a2a31f-136e-7838-91d3-2201bab12bb6", LoansId, null, "loan-reversals", "Reversal Requests", "Approve or reject reversals others asked for.", "/loans/reversals", "Undo", "Loans", null, "loans", 40),
 
         Create(BankingId, null, null, "banking", "Banking", "Savings and share products.", "/banking", "Savings", "Sidebar", null, "banking", 35),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c11002", BankingId, null, "banking-savings-products", "Savings Products", "Manage savings products.", "/banking/savings-products", "Savings", "Banking", "banking-products.view", "banking", 10),

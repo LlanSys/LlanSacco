@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Loans.Reversals;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Features.Loans.Guarantors.Services;
@@ -49,6 +50,11 @@ internal sealed class ApproveGuarantorRecoveryCommandHandler(ILoansUnitOfWork un
                     return AppResponses.Failure<bool>(AppError.BusinessRule("The loan no longer has sufficient recoverable principal."));
                 }
 
+                if (LoanReversalRules.WhyLocked(loan) is { } locked)
+                {
+                    return AppResponses.Failure<bool>(locked);
+                }
+
                 var pledges = await unitOfWork.LoanGuarantorRepository.ListAsync(
                     q => q.Where(x => x.LoanApplicationId == loan.Id &&
                         x.Status == GuarantorStatus.Committed && x.LockedAmount > 0)
@@ -82,7 +88,7 @@ internal sealed class ApproveGuarantorRecoveryCommandHandler(ILoansUnitOfWork un
                         loan.TenantId,
                         recovery.Id,
                         loan.Id,
-                            "Recover",
+                        "Recover",
                         items,
                         recovery.CreatedBy,
                         ApprovedBy: actor.ActorId,

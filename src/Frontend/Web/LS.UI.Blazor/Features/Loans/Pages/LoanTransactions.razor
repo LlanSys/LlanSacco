@@ -1,0 +1,256 @@
+@page "/loans/transactions"
+@attribute [RequirePageAccess("/loans/transactions")]
+@using LS.SharedKernel.Features.Loans.Reversals
+@using LS.SharedKernel.Features.Loans.Reversals.Dtos
+@using LS.UI.Blazor.Features.Loans.Components
+@using LS.UI.Blazor.Features.Loans.Contracts.Interfaces
+@inject ILoanService LoanService
+@inject IAuthSession AuthSession
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Loan Transactions</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Href="/loans"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Loans</MudButton>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h6">Loan Transactions</MudText>
+    <MudChip Variant="Variant.Outlined"
+             T="string"
+             Color="Color.Info">@_totalRecords</MudChip>
+</div>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <MudGrid Spacing="2"
+             Class="mb-2">
+        <MudItem xs="12"
+                 md="4">
+            <MudTextField Value="_search"
+                          ValueChanged="@((string? value) => ApplyAsync(() => _search = value))"
+                          T="string"
+                          Label="Member, receipt or loan number"
+                          Margin="Margin.Dense"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          MaxLength="200"
+                          Immediate="true"
+                          DebounceInterval="400" />
+        </MudItem>
+        <MudItem xs="6"
+                 md="2">
+            <MudDatePicker Date="_from"
+                           DateChanged="@(value => ApplyAsync(() => _from = value))"
+                           Label="From"
+                           Margin="Margin.Dense"
+                           Variant="Variant.Outlined"
+                           MaxDate="_to"
+                           Clearable="true" />
+        </MudItem>
+        <MudItem xs="6"
+                 md="2">
+            <MudDatePicker Date="_to"
+                           DateChanged="@(value => ApplyAsync(() => _to = value))"
+                           Label="To"
+                           Margin="Margin.Dense"
+                           Variant="Variant.Outlined"
+                           MinDate="_from"
+                           Clearable="true" />
+        </MudItem>
+        <MudItem xs="12"
+                 md="4">
+            <MudSelect T="string"
+                       Value="_kind"
+                       ValueChanged="@(value => ApplyAsync(() => _kind = value))"
+                       ToStringFunc="@(kind => string.IsNullOrEmpty(kind) ? "" : LoanTransactionTitles.Of(kind))"
+                       Label="Kind"
+                       Margin="Margin.Dense"
+                       Variant="Variant.Outlined"
+                       Clearable="true">
+                @foreach (var(kind, title)in LoanTransactionTitles.All)
+                {
+                    <MudSelectItem T="string"
+                                   Value="kind">@title</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable Items="_transactions"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="PageSize"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Recorded</MudTh>
+                <MudTh>Kind</MudTh>
+                <MudTh>Member</MudTh>
+                <MudTh>Loan and Receipt</MudTh>
+                <MudTh Style="text-align: right">Amount</MudTh>
+                <MudTh>Recorded By</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Recorded">@context.RecordedAt.ToKenyaTime().ToString("dd MMM yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Kind"
+                       Style="white-space: normal; min-width: 150px">@context.Title</MudTd>
+                <MudTd DataLabel="Member"
+                       Style="white-space: normal">@context.Member</MudTd>
+                <MudTd DataLabel="Loan and Receipt"
+                       Style="white-space: normal; min-width: 170px; overflow-wrap: anywhere">
+                    @context.LoanNumber
+                    <MudText Typo="Typo.caption"
+                             Class="d-block">@context.Reference</MudText>
+                </MudTd>
+                <MudTd DataLabel="Amount"
+                       Style="text-align: right">@context.Amount.ToKes()</MudTd>
+                <MudTd DataLabel="Recorded By"
+                       Style="white-space: normal; min-width: 120px; overflow-wrap: anywhere">@context.RecordedBy</MudTd>
+                <MudTd DataLabel="Status"
+                       Style="white-space: normal; min-width: 230px">
+                    @if (context.Status is "ReversalPending")
+                    {
+                        <StatusChip Status="Pending"
+                                    Text="Reversal pending" />
+                    }
+                    else
+                    {
+                        <StatusChip Status="@context.Status" />
+                    }
+                    @if (CanRequest && context is { Status: "Recorded", WhyNotReversible: { } reason })
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Color="Color.Secondary"
+                                 Class="d-block">Cannot be reversed here. @reason</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    @if (CanRequest && context.WhyNotReversible is null)
+                    {
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="false"
+                                         ExtraActions="ReverseActions"
+                                         OnExtraAction="@(_ => ReverseAsync(context))" />
+                    }
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading transactions..." : "No transactions match.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <GlobalTablePager CurrentPage="_page"
+                                  TotalRecords="_totalRecords"
+                                  PageSize="PageSize"
+                                  IsLoading="_isLoading"
+                                  OnFirstPage="@(() => GoToAsync(1))"
+                                  OnPreviousPage="@(() => GoToAsync(_page - 1))"
+                                  OnNextPage="@(() => GoToAsync(_page + 1))"
+                                  OnLastPage="@(() => GoToAsync(LastPage))" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@code {
+    private const int PageSize = 25;
+    private static readonly IReadOnlyList<string> ReverseActions = ["Reverse"];
+
+    private IReadOnlyList<LoanTransactionResponse> _transactions = [];
+    private string? _search;
+    private DateTime? _from;
+    private DateTime? _to;
+    private string? _kind;
+    private int _page = 1;
+    private int _totalRecords;
+    private int _latestLoad;
+    private bool _isLoading = true;
+
+    private bool CanRequest => AuthSession.HasPermission("loans-transactions.reverse");
+
+    private int LastPage => Math.Max(1, (_totalRecords + PageSize - 1) / PageSize);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task ApplyAsync(Action change)
+    {
+        change();
+        return GoToAsync(1);
+    }
+
+    private Task GoToAsync(int page)
+    {
+        _page = Math.Clamp(page, 1, LastPage);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        // Filters can change while a page loads; only the answer to the latest request is shown.
+        var load = ++_latestLoad;
+        _isLoading = true;
+        try
+        {
+            var response = await LoanService.GetTransactionsAsync(new LoanTransactionsRequest
+            {
+                From = _from is { } from ? DateOnly.FromDateTime(from) : null,
+                To = _to is { } to ? DateOnly.FromDateTime(to) : null,
+                Search = _search,
+                Kind = _kind,
+                Page = _page,
+                PageSize = PageSize
+            });
+
+            if (load != _latestLoad)
+            {
+                return;
+            }
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _transactions = response.Data.Items;
+                _totalRecords = response.Data.TotalRecords;
+            }
+            else
+            {
+                Snackbar.Add(response.Error?.Message ?? "The transactions could not be loaded.", Severity.Error);
+            }
+        }
+        finally
+        {
+            if (load == _latestLoad)
+            {
+                _isLoading = false;
+            }
+        }
+    }
+
+    private async Task ReverseAsync(LoanTransactionResponse transaction)
+    {
+        var parameters = new DialogParameters<RequestLoanReversalDialog> { { dialog => dialog.Transaction, transaction } };
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RequestLoanReversalDialog>($"Reverse {transaction.Title}", parameters, options);
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+}

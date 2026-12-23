@@ -5,6 +5,7 @@ using LS.Domain.Shared.Contracts;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Collections.Entities;
+using LS.Domain.Features.Loans.Reversals.Entities;
 using LS.Domain.Shared.Entities;
 using LS.Persistence.Common;
 using LS.Persistence.Logging;
@@ -54,6 +55,7 @@ public class LoansDBContext : DbContext, ITenantFilteredDBContext, IDomainEventB
     public DbSet<GuarantorRecovery> GuarantorRecoveries { get; set; }
     public DbSet<GuarantorSecurityReview> GuarantorSecurityReviews { get; set; }
     public DbSet<LoanRepaymentSchedule> LoanRepaymentSchedules { get; set; }
+    public DbSet<LoanReversal> LoanReversals { get; set; }
 
     // Collections
     public DbSet<CollectionCase> CollectionCases { get; set; }
@@ -86,6 +88,7 @@ public class LoansDBContext : DbContext, ITenantFilteredDBContext, IDomainEventB
         {
             var domainEvents = DBContextHelper.CollectDomainEvents(ChangeTracker);
             DBContextHelper.ClearDomainEventsFromAggregates(ChangeTracker);
+
             if (_tenantProvider is not null)
             {
                 DBContextHelper.EnforceTenantOwnership(ChangeTracker, CurrentTenantId);

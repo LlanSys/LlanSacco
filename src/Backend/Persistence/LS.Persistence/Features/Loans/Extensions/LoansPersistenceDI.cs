@@ -13,6 +13,8 @@ using System.Reflection;
 using LS.Persistence.Common.Interceptors;
 using System;
 using LS.Domain.Features.Loans.Guarantors.Contracts.Repositories;
+using LS.Domain.Features.Loans.Reversals.Contracts.Repositories;
+using LS.Persistence.Features.Loans.Reversals.Repositories;
 
 namespace LS.Persistence.Features.Loans.Extensions;
 
@@ -55,6 +57,7 @@ public static class LoansPersistenceDI
         services.AddScoped<ICollectionCaseRepository, CollectionCaseRepository>();
         services.AddScoped<ICollectionActionRepository, CollectionActionRepository>();
         services.AddScoped<ICollectionPromiseRepository, CollectionPromiseRepository>();
+        services.AddScoped<ILoanReversalRepository, LoanReversalRepository>();
         services.AddScoped<ILoansUnitOfWork, LoansUnitOfWork>();
         services.AddScoped<IGuarantorRecoveryRepository, GuarantorRecoveryRepository>();
         services.AddScoped<IGuarantorSecurityReviewRepository, GuarantorSecurityReviewRepository>();

@@ -681,6 +681,52 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a2a31f-136d-77c9-8d94-2120ccf86056"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "See loan payouts, repayments and recoveries, and reverse mistakes.",
+                            DisplayOrder = 30,
+                            Icon = "ReceiptLong",
+                            IsActive = true,
+                            Key = "loan-transactions",
+                            Kind = 0,
+                            ModuleKey = "loans",
+                            OptionalPermissionKeys = new string[0],
+                            ParentKey = "loans",
+                            Path = "/loans/transactions",
+                            PermissionKeys = new[] { "applications.view" },
+                            Placement = "Loans",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Transactions",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a31f-136e-7838-91d3-2201bab12bb6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals others asked for.",
+                            DisplayOrder = 40,
+                            Icon = "Undo",
+                            IsActive = true,
+                            Key = "loan-reversals",
+                            Kind = 0,
+                            ModuleKey = "loans",
+                            OptionalPermissionKeys = new string[0],
+                            ParentKey = "loans",
+                            Path = "/loans/reversals",
+                            PermissionKeys = new string[0],
+                            Placement = "Loans",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Reversal Requests",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c11001"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -2764,6 +2810,50 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a2a31f-136e-7d22-997a-e6467bbfbbe5"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "loans-transactions.reverse",
+                            Kind = 1,
+                            ModuleKey = "loans",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Request reversals of loan disbursements, repayments and recoveries.",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a31f-136e-7ca7-83f9-5d042c3e8ea9"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "loans-transactions.reverse.approve",
+                            Kind = 1,
+                            ModuleKey = "loans",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Approve or reject reversals of loan transactions.",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("01a20929-f9a7-7156-a0dd-0d98c3d5a34a"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -3106,13 +3196,13 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "loans",
                             OptionalPermissionKeys = new string[0],
                             Path = "",
-                            PermissionKeys = new[] { "applications.view", "applications.disburse", "banking-accounts.view" },
+                            PermissionKeys = new[] { "applications.view", "applications.disburse", "loans-transactions.reverse", "banking-accounts.view" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Loan Disbursement Officer",
-                            Version = 1
+                            Version = 2
                         },
                         new
                         {
@@ -3128,13 +3218,13 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "loans",
                             OptionalPermissionKeys = new string[0],
                             Path = "",
-                            PermissionKeys = new[] { "members.view", "applications.view", "collections.view", "collections.manage", "repayments.create" },
+                            PermissionKeys = new[] { "members.view", "applications.view", "collections.view", "collections.manage", "repayments.create", "loans-transactions.reverse" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Collections Officer",
-                            Version = 1
+                            Version = 2
                         },
                         new
                         {
@@ -3170,7 +3260,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             Key = "finance-manager",
                             Kind = 2,
                             ModuleKey = "accounting",
-                            OptionalPermissionKeys = new[] { "opening-balances.view", "opening-balances.approve", "checkoff.view", "checkoff.post", "dividends.view", "hr.payroll.view" },
+                            OptionalPermissionKeys = new[] { "opening-balances.view", "opening-balances.approve", "checkoff.view", "checkoff.post", "dividends.view", "hr.payroll.view", "loans-transactions.reverse.approve" },
                             Path = "",
                             PermissionKeys = new[] { "transactions.view", "transactions.approve", "transactions.approve.senior", "journal-approval-policy.manage", "financial-years.close", "gl-mappings.view", "accounting-integrations.view", "branches.view" },
                             Placement = "Sidebar",
@@ -3178,7 +3268,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Finance Manager",
-                            Version = 2
+                            Version = 3
                         },
                         new
                         {

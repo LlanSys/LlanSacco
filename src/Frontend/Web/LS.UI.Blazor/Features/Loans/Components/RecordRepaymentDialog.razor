@@ -1,0 +1,88 @@
+@using LS.SharedKernel.Features.Loans.Dtos
+@using LS.UI.Blazor.Features.Loans.Contracts.Interfaces
+@inject ILoanService LoanService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">
+            @Loan.MemberName owes @Owed.ToKes()@(Loan.OutstandingInterest > 0 ? $", of which {Loan.OutstandingInterest.ToKes()} is interest. Interest is paid first." : ".")
+        </MudText>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudNumericField @bind-Value="_amount"
+                             Label="Amount received (KES)"
+                             Format="N2"
+                             Min="0.01M"
+                             Max="Owed"
+                             HideSpinButtons="true"
+                             Immediate="true"
+                             Required="true"
+                             RequiredError="Enter the amount received." />
+            <MudTextField @bind-Value="_receiptNumber"
+                          Label="Receipt number"
+                          MaxLength="50"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Enter the receipt number." />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)">@(_isSubmitting ? "Recording..." : "Record Repayment")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public LoanApplicationResponse Loan { get; set; } = null!;
+
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+    private decimal? _amount;
+    private string _receiptNumber = "";
+
+    // Principal being recovered from guarantors is not the member's to pay meanwhile.
+    private decimal Owed => Loan.OutstandingPrincipal - Loan.PendingRecoveryPrincipal + Loan.OutstandingInterest;
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid || _amount is not { } amount)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await LoanService.ProcessRepaymentAsync(
+                Loan.Id,
+                new ProcessRepaymentRequest { LoanApplicationId = Loan.Id, Amount = amount, ReceiptNumber = _receiptNumber.Trim() });
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Repayment recorded.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(response.Data));
+            }
+            else
+            {
+                Snackbar.Add(
+                    response.Error?.ValidationErrors?.Values.SelectMany(messages => messages).FirstOrDefault()
+                        ?? response.Error?.Message
+                        ?? "The repayment could not be recorded.",
+                    Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

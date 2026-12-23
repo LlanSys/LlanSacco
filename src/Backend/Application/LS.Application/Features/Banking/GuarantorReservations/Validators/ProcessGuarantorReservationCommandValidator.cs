@@ -23,6 +23,14 @@ internal sealed class ProcessGuarantorReservationCommandValidator : AbstractVali
                 RuleFor(x => x.Instruction.Items).Must(items => items.Count == 1)
                     .When(x => x.Instruction.Items is not null && string.Equals(x.Instruction.Operation, "Reserve", StringComparison.OrdinalIgnoreCase));
 
+                When(
+                    x => string.Equals(x.Instruction.Operation, nameof(GuarantorReservationOperation.ReverseRecovery), StringComparison.OrdinalIgnoreCase),
+                    () =>
+                    {
+                        RuleFor(x => x.Instruction.ReversesOperationId).NotEmpty();
+                        RuleFor(x => x.Instruction.RequiredCoverage).GreaterThan(0);
+                    });
+
                 RuleForEach(x => x.Instruction.Items).ChildRules(item =>
                 {
                     item.RuleFor(x => x.PledgeId).NotEmpty();

@@ -8,27 +8,61 @@
 
 <PageTitle>Loans Dashboard | LlanSacco</PageTitle>
 
-<div class="d-flex justify-space-between align-center mb-6">
+<div class="d-flex flex-wrap gap-3 justify-space-between align-center mb-6">
     <div>
-        <MudText Typo="Typo.h4" Class="fw-bold" Color="Color.Primary">Loans Dashboard</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Surface">Overview of loan portfolio and applications.</MudText>
+        <MudText Typo="Typo.h4"
+                 Class="fw-bold"
+                 Color="Color.Primary">Loans Dashboard</MudText>
+        <MudText Typo="Typo.body2"
+                 Color="Color.Surface">Overview of loan portfolio and applications.</MudText>
     </div>
     <div>
         <AuthorizeView Policy="@PageAccess.Policy("/loans/applications")"
                        Context="link">
-            <MudButton Variant="Variant.Outlined" Href="/loans/applications" Color="Color.Info" StartIcon="@Icons.Material.Filled.List" Class="me-2">
+            <MudButton Variant="Variant.Outlined"
+                       Href="/loans/applications"
+                       Color="Color.Info"
+                       StartIcon="@Icons.Material.Filled.List"
+                       Class="me-2">
                 View Applications
+            </MudButton>
+        </AuthorizeView>
+        <AuthorizeView Policy="@PageAccess.Policy("/loans/transactions")"
+                       Context="link">
+            <MudButton Variant="Variant.Outlined"
+                       Href="/loans/transactions"
+                       Color="Color.Info"
+                       StartIcon="@Icons.Material.Filled.ReceiptLong"
+                       Class="me-2">
+                Transactions
+            </MudButton>
+        </AuthorizeView>
+        <AuthorizeView Policy="@PageAccess.Policy("/loans/reversals")"
+                       Context="link">
+            <MudButton Variant="Variant.Outlined"
+                       Href="/loans/reversals"
+                       Color="Color.Info"
+                       StartIcon="@Icons.Material.Filled.Undo"
+                       Class="me-2">
+                Reversal Requests
             </MudButton>
         </AuthorizeView>
         <AuthorizeView Policy="@PageAccess.Policy("/loans/products")"
                        Context="link">
-            <MudButton Variant="Variant.Filled" Href="/loans/products" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Category">
+            <MudButton Variant="Variant.Filled"
+                       Href="/loans/products"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Category">
                 Manage Products
             </MudButton>
         </AuthorizeView>
         <AuthorizeView Policy="@PageAccess.Policy("/loans/apply")"
                        Context="link">
-            <MudButton Variant="Variant.Outlined" Href="/loans/apply" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Class="ms-2">
+            <MudButton Variant="Variant.Outlined"
+                       Href="/loans/apply"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Class="ms-2">
                 Apply For Loan
             </MudButton>
         </AuthorizeView>
@@ -41,7 +75,9 @@
 }
 else if (IsLoading)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+    <MudProgressLinear Indeterminate="true"
+                       Color="Color.Primary"
+                       Class="my-4" />
 }
 else if (Stats == null)
 {
@@ -50,38 +86,48 @@ else if (Stats == null)
 else
 {
     <MudGrid>
-        <MudItem xs="12" sm="6" md="3">
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
             <DashboardTile Icon="@Icons.Material.Filled.MonetizationOn"
                            Value="@Stats.TotalActiveLoans.ToString("N0")"
                            Label="Active Loans"
                            Theme="primary" />
         </MudItem>
-        <MudItem xs="12" sm="6" md="3">
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
             <DashboardTile Icon="@Icons.Material.Filled.PendingActions"
                            Value="@Stats.PendingApplications.ToString("N0")"
                            Label="Pending Applications"
                            Theme="warning"
                            Href="/loans/applications" />
         </MudItem>
-        <MudItem xs="12" sm="6" md="3">
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
             <DashboardTile Icon="@Icons.Material.Filled.Warning"
                            Value="@Stats.LoansInArrears.ToString("N0")"
                            Label="Loans in Arrears"
                            Theme="error" />
         </MudItem>
-        <MudItem xs="12" sm="6" md="3">
+        <MudItem xs="12"
+                 sm="6"
+                 md="3">
             <DashboardTile Icon="@Icons.Material.Filled.AccountBalanceWallet"
                            Value="@Stats.TotalDisbursedAmount.ToKes()"
                            Label="Total Disbursed"
                            Theme="info" />
         </MudItem>
-        <MudItem xs="12" md="8">
+        <MudItem xs="12"
+                 md="8">
             <MonthlyChartCard Title="Loans Disbursed By Month"
                               SeriesName="Amount disbursed"
                               Points="Stats.DisbursedByMonth"
                               EmptyText="No loans disbursed in the last six months." />
         </MudItem>
-        <MudItem xs="12" md="4">
+        <MudItem xs="12"
+                 md="4">
             <BreakdownCard Title="Loans By Status"
                            Points="Stats.LoansByStatus"
                            EmptyText="No loan applications yet."

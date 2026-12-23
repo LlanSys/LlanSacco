@@ -41,6 +41,12 @@ internal static class GuarantorReservationFingerprint
             instruction.EvidenceReference
         });
 
+        // Outside the v1 shape, so instructions already recorded keep their fingerprint.
+        if (instruction.ReversesOperationId is { } reversed)
+        {
+            json += reversed.ToString("N");
+        }
+
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
     }
 }

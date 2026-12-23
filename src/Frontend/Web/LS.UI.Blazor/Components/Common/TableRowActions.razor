@@ -2,10 +2,17 @@
     @if (CanView && ViewActions.Count > 0)
     {
         <MudTooltip Text="View">
-            <MudMenu Icon="@Icons.Material.Filled.Visibility" Color="Color.Default" IconColor="Color.Inherit" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="table-action-button view-action">
+            <MudMenu @ref="_viewMenu"
+                     Icon="@Icons.Material.Filled.Visibility"
+                     Color="Color.Default"
+                     IconColor="Color.Inherit"
+                     Dense="true"
+                     AnchorOrigin="Origin.BottomRight"
+                     TransformOrigin="Origin.TopRight"
+                     Class="table-action-button view-action">
                 @foreach (var action in ViewActions)
                 {
-                    <MudMenuItem OnClick="@(() => OnViewAction.InvokeAsync(action))">@action</MudMenuItem>
+                    <MudMenuItem OnClick="@(() => RunAsync(_viewMenu, OnViewAction, action))">@action</MudMenuItem>
                 }
             </MudMenu>
         </MudTooltip>
@@ -13,17 +20,27 @@
     else if (CanView)
     {
         <MudTooltip Text="View">
-            <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Default" Class="table-action-button view-action" OnClick="OnView" />
+            <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                           Color="Color.Default"
+                           Class="table-action-button view-action"
+                           OnClick="OnView" />
         </MudTooltip>
     }
 
     @if (CanEdit && EditActions.Count > 0)
     {
         <MudTooltip Text="Edit">
-            <MudMenu Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" IconColor="Color.Primary" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="table-action-button edit-action">
+            <MudMenu @ref="_editMenu"
+                     Icon="@Icons.Material.Filled.Edit"
+                     Color="Color.Primary"
+                     IconColor="Color.Primary"
+                     Dense="true"
+                     AnchorOrigin="Origin.BottomRight"
+                     TransformOrigin="Origin.TopRight"
+                     Class="table-action-button edit-action">
                 @foreach (var action in EditActions)
                 {
-                    <MudMenuItem OnClick="@(() => OnEditAction.InvokeAsync(action))">@action</MudMenuItem>
+                    <MudMenuItem OnClick="@(() => RunAsync(_editMenu, OnEditAction, action))">@action</MudMenuItem>
                 }
             </MudMenu>
         </MudTooltip>
@@ -31,24 +48,37 @@
     else if (CanEdit)
     {
         <MudTooltip Text="Edit">
-            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Class="table-action-button edit-action" OnClick="OnEdit" />
+            <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                           Color="Color.Primary"
+                           Class="table-action-button edit-action"
+                           OnClick="OnEdit" />
         </MudTooltip>
     }
 
     @if (CanDelete)
     {
         <MudTooltip Text="Delete">
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Class="table-action-button delete-action" OnClick="OnDelete" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                           Color="Color.Error"
+                           Class="table-action-button delete-action"
+                           OnClick="OnDelete" />
         </MudTooltip>
     }
 
     @if (ExtraActions.Count > 0)
     {
         <MudTooltip Text="More actions">
-            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Color="Color.Default" IconColor="Color.Inherit" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="table-action-button">
+            <MudMenu @ref="_extraMenu"
+                     Icon="@Icons.Material.Filled.MoreVert"
+                     Color="Color.Default"
+                     IconColor="Color.Inherit"
+                     Dense="true"
+                     AnchorOrigin="Origin.BottomRight"
+                     TransformOrigin="Origin.TopRight"
+                     Class="table-action-button">
                 @foreach (var action in ExtraActions)
                 {
-                    <MudMenuItem OnClick="@(() => OnExtraAction.InvokeAsync(action))">@action</MudMenuItem>
+                    <MudMenuItem OnClick="@(() => RunAsync(_extraMenu, OnExtraAction, action))">@action</MudMenuItem>
                 }
             </MudMenu>
         </MudTooltip>
@@ -56,6 +86,10 @@
 </div>
 
 @code {
+    private MudMenu? _viewMenu;
+    private MudMenu? _editMenu;
+    private MudMenu? _extraMenu;
+
     [Parameter]
     public IReadOnlyList<string> ExtraActions { get; set; } = [];
 
@@ -91,6 +125,17 @@
 
     [Parameter]
     public EventCallback<string> OnExtraAction { get; set; }
+
+    // The menu would stay open until the action ends, covering any confirmation the action asks for.
+    private static async Task RunAsync(MudMenu? menu, EventCallback<string> callback, string action)
+    {
+        if (menu is not null)
+        {
+            await menu.CloseMenuAsync();
+        }
+
+        await callback.InvokeAsync(action);
+    }
 }
 
 

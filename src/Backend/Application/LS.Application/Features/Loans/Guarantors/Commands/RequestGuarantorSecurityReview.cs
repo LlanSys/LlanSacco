@@ -6,6 +6,7 @@ using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Loans.Reversals;
 
 namespace LS.Application.Features.Loans.Guarantors.Commands;
 
@@ -42,6 +43,11 @@ internal sealed class RequestGuarantorSecurityReviewCommandHandler(ILoansUnitOfW
                     return AppResponses.Conflict<Guid>("Finish the current recovery or security review first.");
                 }
 
+                if (LoanReversalRules.WhyLocked(loan) is { } locked)
+                {
+                    return AppResponses.Failure<Guid>(locked);
+                }
+
                 var review = new GuarantorSecurityReview
                 {
                     Id = request.ReviewId,
@@ -74,9 +80,9 @@ internal sealed class RequestGuarantorSecurityReviewCommandHandler(ILoansUnitOfW
                     }
 
                     if (await unitOfWork.LoanGuarantorRepository.AnyAsync(
-                    x => x.LoanApplicationId == loan.Id && x.GuarantorMemberId == request.ReplacementMemberId.Value &&
-                        x.Status != GuarantorStatus.Released && x.Status != GuarantorStatus.Rejected && x.Status != GuarantorStatus.Expired,
-                    ct)
+                        x => x.LoanApplicationId == loan.Id && x.GuarantorMemberId == request.ReplacementMemberId.Value &&
+                            x.Status != GuarantorStatus.Released && x.Status != GuarantorStatus.Rejected && x.Status != GuarantorStatus.Expired,
+                        ct)
                         .ConfigureAwait(false))
                     {
                         return AppResponses.Conflict<Guid>("The replacement member already has a pledge on this loan.");

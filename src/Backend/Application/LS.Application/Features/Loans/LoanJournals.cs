@@ -1,3 +1,4 @@
+using System.Globalization;
 using LS.Application.Features.Loans.LoanProducts;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Domain.Features.Accounting;
@@ -12,6 +13,14 @@ namespace LS.Application.Features.Loans;
 /// </summary>
 internal static class LoanJournals
 {
+    /// <summary>The loan number, with a counter once an earlier disbursement was reversed, so each has its own journal.</summary>
+    public static string DisbursementReference(LoanApplication loan) =>
+        loan.ReversedDisbursements == 0
+            ? loan.ApplicationNumber
+            : string.Create(CultureInfo.InvariantCulture, $"{loan.ApplicationNumber}-{loan.ReversedDisbursements + 1}");
+
+    public static string RepaymentReference(LoanRepayment repayment) => repayment.JournalReference ?? repayment.ReceiptNumber;
+
     public static JournalPostingRequestedIntegrationEvent Disbursement(LoanApplication loan)
     {
         JournalPostingLine[] lines =
@@ -23,7 +32,7 @@ internal static class LoanJournals
         return new(
             loan.TenantId,
             loan.Id,
-            loan.ApplicationNumber,
+            DisbursementReference(loan),
             $"Loan Disbursement for Application {loan.Id}",
             At(lines, loan.DisbursementBranchId, loan.DisbursementCostCenterId),
             LoanLedgerSubjects.ModuleKey)
@@ -73,7 +82,7 @@ internal static class LoanJournals
         return new(
             loan.TenantId,
             repayment.Id,
-            repayment.ReceiptNumber,
+            RepaymentReference(repayment),
             $"Loan Repayment for Application {loan.Id}",
             At(lines, branchId, costCenterId),
             LoanLedgerSubjects.ModuleKey)
@@ -95,7 +104,7 @@ internal static class LoanJournals
         return new(
             loan.TenantId,
             repayment.Id,
-            repayment.ReceiptNumber,
+            RepaymentReference(repayment),
             "Approved guarantor principal recovery",
             [.. savingsTaken, Principal(loan, 0, repayment.TotalAmount, "Reduce borrower principal receivable")],
             LoanLedgerSubjects.ModuleKey)

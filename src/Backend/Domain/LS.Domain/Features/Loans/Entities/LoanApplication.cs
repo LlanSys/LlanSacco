@@ -40,10 +40,26 @@ public class LoanApplication : BaseEntity
     public DateTimeOffset? CreditApprovedAt { get; set; }
     public Guid? PendingSecurityReviewId { get; set; }
 
+    /// <summary>An approved reversal that Banking has not confirmed yet. Nothing else changes the loan meanwhile.</summary>
+    public Guid? PendingReversalId { get; set; }
+
+    /// <summary>What the loan goes back to if a repayment that closed it is reversed. Empty for loans closed before it was kept.</summary>
+    public LoanStatus? StatusBeforeClosing { get; set; }
+
+    /// <summary>How many of its disbursements were reversed. The next one needs a journal reference of its own.</summary>
+    public int ReversedDisbursements { get; set; }
+
     public LoanProduct Product { get; set; } = null!;
     public ICollection<LoanGuarantor> Guarantors { get; set; } = new List<LoanGuarantor>();
     public ICollection<LoanRepaymentSchedule> Schedules { get; set; } = new List<LoanRepaymentSchedule>();
     public ICollection<LoanRepayment> Repayments { get; set; } = new List<LoanRepayment>();
+
+    /// <summary>Everything is repaid.</summary>
+    public void Close()
+    {
+        StatusBeforeClosing = Status;
+        Status = LoanStatus.Closed;
+    }
 
     public static LoanApplication Create(
         Guid tenantId,

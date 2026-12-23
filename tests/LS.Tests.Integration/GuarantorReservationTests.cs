@@ -55,7 +55,7 @@ using LS.Persistence.Features.Shared.Migrations.Generators;
 
 namespace LS.Tests.Integration;
 
-public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IClassFixture<TFixture> where TFixture : DbFixture
+public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixture) : IClassFixture<TFixture> where TFixture : DbFixture
 {
     private readonly string _database = "guarantors_" + Guid.CreateVersion7().ToString("N");
     private readonly Tenant _tenant = new(Guid.CreateVersion7());
@@ -121,6 +121,7 @@ public abstract class GuarantorReservationTests<TFixture>(TFixture fixture) : IC
         services.AddScoped(sp => new AccountingDBContext(AccountingOptions(), sp.GetRequiredService<ICurrentTenantProvider>(), _actor));
         services.AddScoped<IAccountingUnitOfWork, AccountingUnitOfWork>();
         services.AddScoped<ILedgerService, LedgerService>();
+        AddReversals(services);
         LS.Tests.Integration.TestFixtures.AnyBranchIsActive.Register(services);
         services.AddScoped<JournalPostingRequestedConsumer>();
         services.AddTransient<IAmortizationStrategy, ReducingBalanceAmortizationStrategy>();

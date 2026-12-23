@@ -1,3 +1,4 @@
+using LS.Application.Features.Banking.GuarantorReservations.Services;
 using LS.Application.Features.Banking.Reversals.Contracts.Interfaces;
 using LS.Application.Features.Banking.Reversals.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,6 +10,7 @@ public static class BankingReversalsDI
     public static IServiceCollection AddBankingReversals(this IServiceCollection services) =>
         services
             .AddScoped<InterestDates>()
+            .AddScoped<GuaranteeRestorer>()
             .AddScoped<ReversalPlanner>()
             .AddScoped<ITransactionReverser, SavingsReverser>()
             .AddScoped<ITransactionReverser, TermDepositReverser>()

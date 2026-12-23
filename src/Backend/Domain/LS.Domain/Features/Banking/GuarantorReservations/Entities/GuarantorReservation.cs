@@ -162,4 +162,41 @@ public sealed class GuarantorReservation : BaseEntity, IRetainedFinancialRecord
         RemainingAmount -= amount;
         Revision++;
     }
+
+    public bool CanReinstate => State is GuarantorReservationState.Committed or GuarantorReservationState.Released;
+
+    /// <summary>Commits <paramref name="amount"/> more to the loan, which may be less than was held before.</summary>
+    public void Reinstate(decimal amount)
+    {
+        if (!CanReinstate || amount < 0 || RemainingAmount + amount > Amount)
+        {
+            throw new InvalidOperationException("Only released or committed security can be held again, up to the pledge.");
+        }
+
+        RemainingAmount += amount;
+        State = GuarantorReservationState.Committed;
+        Revision++;
+    }
+
+    /// <summary>Goes back to waiting for a disbursement, or expires if its time has passed. Returns the amount freed.</summary>
+    public decimal Uncommit(DateTimeOffset now)
+    {
+        if (State != GuarantorReservationState.Committed)
+        {
+            throw new InvalidOperationException("Only committed security can go back to waiting.");
+        }
+
+        Revision++;
+
+        if (ExpiresAt > now)
+        {
+            State = GuarantorReservationState.Held;
+            return 0;
+        }
+
+        var freed = RemainingAmount;
+        RemainingAmount = 0;
+        State = GuarantorReservationState.Expired;
+        return freed;
+    }
 }

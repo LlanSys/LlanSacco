@@ -1,0 +1,81 @@
+@using LS.SharedKernel.Features.Loans.Reversals.Dtos
+@using LS.UI.Blazor.Features.Loans.Contracts.Interfaces
+@inject ILoanService LoanService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">
+            @Transaction.Title of @Transaction.Amount.ToKes()@(Transaction.Member is null ? "" : $" for {Transaction.Member}"). Nothing changes until someone else approves the reversal.
+        </MudText>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudTextField @bind-Value="_reason"
+                          Label="Reason"
+                          Lines="3"
+                          MaxLength="ReasonMaxLength"
+                          Counter="ReasonMaxLength"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Say why the transaction is reversed." />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="Cancel" />
+        <MudButton Color="Color.Error"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)"
+                   StartIcon="@Icons.Material.Filled.Undo">@(_isSubmitting ? "Requesting..." : "Request Reversal")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const int ReasonMaxLength = 350;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public LoanTransactionResponse Transaction { get; set; } = null!;
+
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+    private string _reason = "";
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await LoanService.RequestReversalAsync(
+                new RequestLoanReversalRequest(Transaction.Id, Transaction.Kind, _reason.Trim()));
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Reversal requested. Someone else must approve it.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(response.Data));
+            }
+            else
+            {
+                Snackbar.Add(
+                    response.Error?.ValidationErrors?.Values.SelectMany(messages => messages).FirstOrDefault()
+                        ?? response.Error?.Message
+                        ?? "The reversal could not be requested.",
+                    Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

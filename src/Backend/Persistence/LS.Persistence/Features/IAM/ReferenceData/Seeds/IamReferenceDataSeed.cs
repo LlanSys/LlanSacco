@@ -49,6 +49,7 @@ internal static class IamReferenceDataSeed
         CreateResource("01a229fb-a490-7675-a2cc-945eca63dffa", "opening-balances", "Opening balances", "Cutover", "Opening-balance import batches."),
         CreateResource("01a20921-9d64-7ad6-9330-b48828498b6c", "collections", "Collections", "Loans", "Collections operations."),
         CreateResource("01a20921-9d64-7afa-abd0-86f52a7c5564", "applications", "Loan applications", "Loans", "Loan applications operations."),
+        CreateResource("01a2a31f-1380-7a11-8d0c-52c7b9e41f63", "loans-transactions", "Loan transactions", "Loans", "Loan disbursements, repayments and recoveries."),
         CreateResource("01a20929-f9ad-7254-9d94-0fb71645df4a", "hr.payroll", "Payroll", "HR", "Payroll operations."),
         CreateResource("01a20ff5-7ec4-737e-aa41-28f32524ab62", "control_plane", "Control plane", "ControlPlane", "Platform tenants, stamps and support."),
         CreateResource("01a20ff5-7ec4-75a4-ab0e-90dcfbe6ecb7", "dividends", "Dividends", "Dividends", "Dividend declarations and distributions."),

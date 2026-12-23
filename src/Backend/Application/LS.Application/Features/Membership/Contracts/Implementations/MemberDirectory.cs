@@ -22,6 +22,16 @@ internal sealed class MemberDirectory(IMembershipUnitOfWork unitOfWork) : IMembe
         return members.ToDictionary(x => x.Id, x => x.Name);
     }
 
+    public async Task<IReadOnlyList<Guid>> SearchAsync(string text, int limit, CancellationToken cancellationToken) =>
+        await unitOfWork.MemberRepository.ListAsync(
+            q => unitOfWork.MemberRepository
+                .WhereAnyContains(q, text, m => m.MemberNumber, m => m.FirstName + " " + m.LastName)
+                .OrderBy(m => m.Id)
+                .Take(limit)
+                .Select(m => m.Id),
+            cancellationToken)
+            .ConfigureAwait(false);
+
     public Task<bool> ExistsInTenantAsync(Guid memberId, Guid tenantId, CancellationToken cancellationToken) =>
         unitOfWork.MemberRepository.AnyAsync(member => member.Id == memberId && member.TenantId == tenantId, cancellationToken);
 

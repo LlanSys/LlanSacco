@@ -94,7 +94,8 @@ internal static class IamReferenceDataSeed
         CreateAction("01a20ff5-7ec4-72f9-bf56-fbf18492a9b3", "manage_support", "Manage Support", "Start and end support impersonation sessions."),
         CreateAction("01a20ff5-7ec4-7d7f-a190-54bb9c870d49", "approve", "Approve", "Approve the applicable operation."),
         CreateAction("01a29f73-b0a6-705f-b2e0-59e57c979c55", "reverse", "Reverse", "Reverse the applicable operation."),
-        CreateAction("01a2a22f-776f-77c4-89bd-fa37bb79db52", "approve.senior", "Approve as senior", "Approve the applicable operation as a senior approver.")
+        CreateAction("01a2a22f-776f-77c4-89bd-fa37bb79db52", "approve.senior", "Approve as senior", "Approve the applicable operation as a senior approver."),
+        CreateAction("01a2a293-b864-7c75-a9f3-4757c60383fd", "reverse.approve", "Approve reversals", "Approve reversals of the applicable operation.")
     ];
 
     internal static IReadOnlyList<MenuPlacement> MenuPlacements =>

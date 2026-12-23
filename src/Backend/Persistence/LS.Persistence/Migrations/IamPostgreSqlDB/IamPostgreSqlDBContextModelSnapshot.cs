@@ -741,6 +741,45 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2a293-b864-7277-b420-e679760028ea"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "See what Banking has recorded, and reverse mistakes.",
+                            DisplayOrder = 30,
+                            Icon = "ReceiptLong",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "banking-transactions",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c11001"),
+                            Placement = "Banking",
+                            RequiredModule = "banking",
+                            RequiredPermissionKey = "banking-accounts.view",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Transactions",
+                            Url = "/banking/transactions"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a293-b864-7238-b29b-838a91b6d126"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals others asked for.",
+                            DisplayOrder = 40,
+                            Icon = "Undo",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "banking-reversals",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c11001"),
+                            Placement = "Banking",
+                            RequiredModule = "banking",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Reversal Requests",
+                            Url = "/banking/reversals"
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10701"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -2508,6 +2547,38 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2a293-b863-7fa3-8266-fc1215c325aa"),
+                            Action = "reverse",
+                            Context = "Banking",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Request reversals of banking transactions.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "banking-transactions.reverse",
+                            ModuleKey = "banking",
+                            Resource = "banking-transactions",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a293-b864-7036-a301-f90c8a75c05d"),
+                            Action = "reverse.approve",
+                            Context = "Banking",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals of banking transactions.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "banking-transactions.reverse.approve",
+                            ModuleKey = "banking",
+                            Resource = "banking-transactions",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20921-9d63-78ec-90da-6e691c73eac8"),
                             Action = "manage",
                             Context = "Banking",
@@ -4077,6 +4148,19 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "approve.senior",
                             Label = "Approve as senior",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a293-b864-7c75-a9f3-4757c60383fd"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve reversals of the applicable operation.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "reverse.approve",
+                            Label = "Approve reversals",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         });

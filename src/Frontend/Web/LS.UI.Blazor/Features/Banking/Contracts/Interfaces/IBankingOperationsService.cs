@@ -1,6 +1,7 @@
 using LS.SharedKernel.Dtos.Banking.FOSA;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Banking.Ledger.Dtos;
+using LS.SharedKernel.Features.Banking.Reversals.Dtos;
 using LS.SharedKernel.Features.Banking.Settings.Dtos;
 
 namespace LS.UI.Blazor.Features.Banking.Contracts.Interfaces;
@@ -24,4 +25,12 @@ internal interface IBankingOperationsService
 
     Task<AppResponse<List<PastTransactionsResponse>>> GetPastTransactionsAsync(DateTimeOffset from);
     Task<AppResponse<int>> PostPastTransactionsAsync(DateTimeOffset from);
+
+    Task<AppResponse<PagedResponse<BankingTransactionResponse, Guid>>> GetTransactionsAsync(BankingTransactionsRequest request);
+    Task<AppResponse<PagedResponse<BankingReversalResponse, Guid>>> GetReversalsAsync(BankingReversalsRequest request);
+    Task<AppResponse<List<ReversalTillResponse>>> GetReversalTillsAsync();
+    Task<AppResponse<Guid>> RequestReversalAsync(RequestBankingReversalRequest request);
+    Task<AppResponse<bool>> ApproveReversalAsync(Guid id, ApproveBankingReversalRequest request);
+    Task<AppResponse<bool>> RejectReversalAsync(Guid id, DecideBankingReversalRequest request);
+    Task<AppResponse<bool>> WithdrawReversalAsync(Guid id, DecideBankingReversalRequest request);
 }

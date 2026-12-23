@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.Savings.Entities;
+using LS.Persistence.Features.Banking.Reversals.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,6 +20,8 @@ internal sealed class SavingsTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.ExternalReferenceId).HasMaxLength(100);
 
         builder.HasIndex(x => x.SavingsAccountId);
-        builder.HasIndex(x => new { x.TenantId, x.Type, x.ExternalReferenceId }).IsUnique().HasFilter("[ExternalReferenceId] IS NOT NULL"); // useful for checking if a webhook already processed
+        builder.HasIndex(x => new { x.TenantId, x.Type, x.ExternalReferenceId }).IsUnique().HasFilter("\"ExternalReferenceId\" IS NOT NULL AND \"ReversedAt\" IS NULL"); // a payment counts once, but its reference is free again after a reversal
+        builder.HasIndex(x => x.ParentTransactionId);
+        builder.HasOneReversal();
     }
 }

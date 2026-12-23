@@ -15,5 +15,14 @@ public enum SavingsTransactionType
     WithholdingTax,
 
     /// <summary>The yearly dividend on the member's shares, before tax.</summary>
-    Dividend
+    Dividend,
+
+    /// <summary>Takes back a deposit recorded in error.</summary>
+    DepositReversal,
+
+    /// <summary>Returns a withdrawal recorded in error.</summary>
+    WithdrawalReversal,
+
+    /// <summary>Returns the fee of a reversed withdrawal.</summary>
+    FeeReversal
 }

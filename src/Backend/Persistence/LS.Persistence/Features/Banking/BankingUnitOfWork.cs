@@ -1,6 +1,7 @@
 using LS.Domain.Features.Banking.FOSA.Contracts.Repositories;
 using LS.Domain.Features.Banking.Dividends.Contracts.Repositories;
 using LS.Domain.Features.Banking.Deposits.Contracts.Repositories;
+using LS.Domain.Features.Banking.Reversals.Contracts.Repositories;
 using LS.Domain.Features.Banking.Savings.Contracts.Repositories;
 using LS.Domain.Features.Banking.Settings.Contracts.Repositories;
 using LS.Domain.Features.Banking.Shares.Contracts.Repositories;
@@ -40,6 +41,7 @@ internal sealed class BankingUnitOfWork(
     IVaultRepository vaultRepository,
     ICashMovementRepository cashMovementRepository,
     IBankingSettingsRepository bankingSettingsRepository,
+    IBankingReversalRepository bankingReversalRepository,
     IPublisher publisher,
     ILogger<BankingUnitOfWork> logger
 ) : BaseUnitOfWork<BankingDBContext>(context, publisher, logger), IBankingUnitOfWork
@@ -71,6 +73,7 @@ internal sealed class BankingUnitOfWork(
     public IVaultRepository VaultRepository { get; } = vaultRepository;
     public ICashMovementRepository CashMovementRepository { get; } = cashMovementRepository;
     public IBankingSettingsRepository BankingSettingsRepository { get; } = bankingSettingsRepository;
+    public IBankingReversalRepository BankingReversalRepository { get; } = bankingReversalRepository;
     public ITillBalancingRecordRepository TillBalancingRecordRepository { get; } = tillBalancingRecordRepository;
     public IFosaTransactionRepository FosaTransactionRepository { get; } = fosaTransactionRepository;
 }

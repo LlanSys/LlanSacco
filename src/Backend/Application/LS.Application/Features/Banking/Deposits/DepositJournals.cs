@@ -3,6 +3,7 @@ using LS.Application.Features.Banking.Ledger;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Deposits.Entities;
+using LS.Domain.Features.Banking.Deposits.Enums;
 
 namespace LS.Application.Features.Banking.Deposits;
 
@@ -12,11 +13,15 @@ namespace LS.Application.Features.Banking.Deposits;
 /// </summary>
 internal static class DepositJournals
 {
+    /// <summary>The ledger reference of a deposit or withdrawal.</summary>
+    public static string Reference(DepositTransaction transaction) =>
+        $"{(transaction.Type == DepositTransactionType.Deposit ? "DEP-IN" : "DEP-OUT")}-{transaction.Id:N}";
+
     public static JournalPostingRequestedIntegrationEvent Deposit(Guid tenantId, DepositProduct product, DepositTransaction deposit) =>
         new(
             tenantId,
             deposit.Id,
-            $"DEP-IN-{deposit.Id:N}",
+            Reference(deposit),
             $"Deposit received: {product.Name}",
             [
                 Channel(deposit.Amount, 0, "Deposit received"),
@@ -48,7 +53,7 @@ internal static class DepositJournals
                 "Early withdrawal penalty"));
         }
 
-        return new(tenantId, withdrawal.Id, $"DEP-OUT-{withdrawal.Id:N}", $"Deposit withdrawal: {product.Name}", lines, BankingLedgerSubjects.ModuleKey)
+        return new(tenantId, withdrawal.Id, Reference(withdrawal), $"Deposit withdrawal: {product.Name}", lines, BankingLedgerSubjects.ModuleKey)
         {
             OccurredAt = withdrawal.CreatedAt
         };
@@ -59,7 +64,8 @@ internal static class DepositJournals
         Guid tenantId,
         Guid productId,
         decimal change,
-        DateTimeOffset occurredAt)
+        DateTimeOffset occurredAt,
+        string? description = null)
     {
         var sourceId = Guid.CreateVersion7();
         var earned = Math.Max(change, 0);
@@ -69,7 +75,7 @@ internal static class DepositJournals
             tenantId,
             sourceId,
             $"DEP-INT-{sourceId:N}",
-            change > 0 ? "Deposit interest earned by members" : "Deposit interest given up on early withdrawal",
+            description ?? (change > 0 ? "Deposit interest earned by members" : "Deposit interest given up on early withdrawal"),
             [
                 new JournalPostingLine(
                     BankingLedgerSubjects.DepositProduct,

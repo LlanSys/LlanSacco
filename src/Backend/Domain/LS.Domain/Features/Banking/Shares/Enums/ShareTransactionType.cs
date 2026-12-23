@@ -9,5 +9,8 @@ public enum ShareTransactionType
     AdminAdjustment,
 
     /// <summary>Opening holding loaded at cutover; carries no ledger event (the opening journal covers it).</summary>
-    Opening
+    Opening,
+
+    /// <summary>Takes back a purchase recorded in error.</summary>
+    PurchaseReversal
 }

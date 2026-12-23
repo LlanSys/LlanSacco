@@ -73,7 +73,7 @@ internal class DepositToAccountCommandHandler(
         }
 
         var isFunded = await unitOfWork.DepositTransactionRepository
-            .AnyAsync(t => t.DepositAccountId == account.Id, cancellationToken)
+            .AnyAsync(t => t.DepositAccountId == account.Id && t.ReversedAt == null && t.ReversalOfId == null, cancellationToken)
             .ConfigureAwait(false);
 
         if (product.Type == DepositType.Fixed && isFunded)

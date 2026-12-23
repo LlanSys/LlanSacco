@@ -98,6 +98,8 @@ internal static class PermissionSeed
         Create("01a20921-9d63-7191-a608-ae2202a6708a", "Banking", "banking-accounts", "view", "View member banking accounts."),
         Create("01a20921-9d63-7580-9ac2-4f9a9298c180", "Banking", "banking-accounts", "open", "Open member banking accounts."),
         Create("01a20921-9d63-71ea-bb31-1a70f75367d8", "Banking", "banking-transactions", "post", "Post banking transactions."),
+        Create("01a2a293-b863-7fa3-8266-fc1215c325aa", "Banking", "banking-transactions", "reverse", "Request reversals of banking transactions."),
+        Create("01a2a293-b864-7036-a301-f90c8a75c05d", "Banking", "banking-transactions", "reverse.approve", "Approve or reject reversals of banking transactions."),
         Create("01a20921-9d63-78ec-90da-6e691c73eac8", "Banking", "teller-tills", "manage", "Open and close teller tills."),
         Create("01a20921-9d63-7d8e-939f-6c2960120723", "Banking", "vault-transfers", "create", "Transfer cash from a teller till to the vault."),
         Create("01a20921-9d64-7157-9414-0262f9f8d530", "CheckOff", "checkoff", "view", "View check-off batches and employers."),

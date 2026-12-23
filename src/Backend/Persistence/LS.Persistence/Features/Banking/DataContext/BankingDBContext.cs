@@ -77,6 +77,7 @@ public class BankingDBContext : DbContext, ITenantFilteredDBContext, IDomainEven
     public DbSet<LS.Domain.Features.Banking.FOSA.Entities.TillBalancingRecord> TillBalancingRecords { get; set; }
     public DbSet<LS.Domain.Features.Banking.FOSA.Entities.FosaTransaction> FosaTransactions { get; set; }
     public DbSet<LS.Domain.Features.Banking.FOSA.Entities.CashMovement> CashMovements { get; set; }
+    public DbSet<LS.Domain.Features.Banking.Reversals.Entities.BankingReversal> BankingReversals { get; set; }
 
 
     public Guid CurrentTenantId => _tenantProvider?.TenantId ?? Guid.Empty;

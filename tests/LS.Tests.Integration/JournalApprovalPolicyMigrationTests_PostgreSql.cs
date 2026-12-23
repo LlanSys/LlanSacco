@@ -74,7 +74,8 @@ public sealed class JournalApprovalPolicyMigrationTests_PostgreSql(PostgreSqlDbF
         db.AddRange(administrator, manager);
         await db.SaveChangesAsync();
 
-        await db.Database.MigrateAsync();
+        // To this upgrade and no further: later ones give administrators more.
+        await db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().Single(name => name.EndsWith("_AddJournalApprovalPolicyPages", StringComparison.Ordinal)));
 
         Assert.Equal(Added, await PermissionsAsync(administrator));
         Assert.Empty(await PermissionsAsync(manager));

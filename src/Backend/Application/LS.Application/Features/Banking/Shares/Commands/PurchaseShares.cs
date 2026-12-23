@@ -47,7 +47,8 @@ internal partial class PurchaseSharesCommandHandler(
         {
             var prior = await unitOfWork.ShareTransactionRepository.FirstOrDefaultAsync(
                 t => t.TenantId == tenantId
-                    && t.ReferenceNumber == request.ReferenceNumber && t.TransactionType == ShareTransactionType.Purchase,
+                    && t.ReferenceNumber == request.ReferenceNumber && t.TransactionType == ShareTransactionType.Purchase
+                    && t.ReversedAt == null,
                 cancellationToken);
 
             if (prior is not null)

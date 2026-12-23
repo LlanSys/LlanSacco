@@ -46,7 +46,7 @@ internal class OverTheCounterTransactionCommandHandler(
             async () =>
             {
                 var existing = await unitOfWork.FosaTransactionRepository.ListAsync(
-                    q => q.Where(transaction => transaction.Reference == request.Reference).Take(2), cancellationToken)
+                    q => q.Where(transaction => transaction.Reference == request.Reference && transaction.ReversedAt == null).Take(2), cancellationToken)
                     .ConfigureAwait(false);
 
                 if (existing.Count != 0)

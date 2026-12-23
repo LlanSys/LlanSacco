@@ -14,6 +14,7 @@ using LS.Application.Features.Banking.FOSA.Commands;
 using LS.Application.Features.Banking.Ledger;
 using LS.Application.Features.Banking.Ledger.Commands;
 using LS.Application.Features.Banking.Ledger.Queries;
+using LS.Application.Features.Banking.Reversals;
 using LS.Application.Features.Banking.Savings.Commands;
 using LS.Application.Features.Banking.Settings.Commands;
 using LS.Application.Features.Banking.Contracts.Interfaces;
@@ -22,6 +23,7 @@ using LS.Application.Features.Loans.Contracts.Implementations;
 using LS.Application.Features.Loans.LoanProducts;
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
 using LS.Application.Features.Membership.Contracts.Interfaces;
+using LS.Application.Features.Shared.Actors.Contracts.Interfaces;
 using LS.SharedKernel.Dtos.Common;
 using LS.Application.Features.Banking.Savings.Jobs;
 using LS.Application.Features.Banking.Shares.Commands;
@@ -62,7 +64,7 @@ using NSubstitute;
 namespace LS.Tests.Integration;
 
 /// <summary>Runs real savings, deposit, teller and share commands, delivers what they publish to Accounting, and reads the resulting ledger.</summary>
-public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
+public sealed partial class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
 {
     // The tenant the standard chart of accounts is seeded for.
     private Guid _tenantId = new("0194f700-0000-7000-8000-000000000001");
@@ -1823,7 +1825,10 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         services.AddSingleton(staff);
         services.AddScoped<Application.Features.Shared.Actors.Contracts.Interfaces.IActorNames, Application.Features.Shared.Actors.Contracts.Implementations.ActorNames>();
         LS.Tests.Integration.TestFixtures.AnyBranchIsActive.Register(services);
-        ActorsWithPermissions.Register(services);
+        services.AddSingleton<IActorPermissions>(new ActorsWithPermissions()
+            .With(Approver, "transactions.approve", "banking-transactions.reverse.approve"));
+
+        services.AddBankingReversals();
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddScoped<PastTransactions>();
         services.AddScoped<ILedgerSurplus, LedgerSurplusReader>();
@@ -1841,6 +1846,10 @@ public sealed class SavingsLedgerPostingTests(PostgreSqlDbFixture fixture) : ICl
         var members = Substitute.For<IMemberDirectory>();
         members.CanPayInAsync(default, default, default).ReturnsForAnyArgs(_ => _canPayIn);
         members.GetNonResidentsAsync(default, default).ReturnsForAnyArgs(_ => _nonResidents);
+        members.GetDisplayNamesAsync(default!, default).ReturnsForAnyArgs(_ => new Dictionary<Guid, string> { [_member] = "Wanjiru Demo" });
+        members.SearchAsync(default!, default, default).ReturnsForAnyArgs(
+            call => call.Arg<string>().Contains("wanjiru", StringComparison.OrdinalIgnoreCase) ? [_member] : []);
+
         services.AddSingleton(members);
         services.AddSingleton<LedgerSubjectCatalog>();
         services.AddSingleton<ILedgerSubjects, BankingLedgerSubjects>();

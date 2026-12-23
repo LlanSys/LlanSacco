@@ -6,5 +6,11 @@ public enum CashMovementType
     OpeningCash,
     BankToVault,
     VaultToBank,
-    VaultToTill
+    VaultToTill,
+
+    /// <summary>Takes back cash recorded in error as collected from the bank.</summary>
+    BankToVaultReversal,
+
+    /// <summary>Returns cash recorded in error as taken to the bank.</summary>
+    VaultToBankReversal
 }

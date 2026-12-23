@@ -4,6 +4,7 @@ using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Banking.Savings;
 using LS.Domain.Features.Banking.Savings.Entities;
+using LS.Domain.Features.Banking.Savings.Enums;
 
 namespace LS.Application.Features.Banking.Savings;
 
@@ -18,11 +19,14 @@ internal static class SavingsJournals
     public static string MemberAccountCode(SavingsProduct product) =>
         product.AllowsWithdrawals ? BankingStartingAccounts.MemberSavings : BankingStartingAccounts.NonWithdrawableDeposits;
 
+    /// <summary>The ledger reference of a deposit or withdrawal.</summary>
+    public static string Reference(SavingsTransaction transaction) =>
+        $"{(transaction.Type == SavingsTransactionType.Deposit ? "SAV-DEP" : "SAV-WDL")}-{transaction.Id:N}";
+
     public static JournalPostingRequestedIntegrationEvent Deposit(Guid tenantId, SavingsProduct product, SavingsTransaction deposit) =>
         Journal(
             tenantId,
             deposit,
-            "SAV-DEP",
             $"Savings deposit: {product.Name}",
             [
                 Channel(debit: deposit.Amount, credit: 0, "Deposit received"),
@@ -42,7 +46,7 @@ internal static class SavingsJournals
             lines.Add(new JournalPostingLine(LedgerAccountSubjects.FeeIncome, Guid.Empty, StandardChartOfAccounts.FeeIncome, 0, fee, "Withdrawal fee"));
         }
 
-        return Journal(tenantId, withdrawal, "SAV-WDL", $"Savings withdrawal: {product.Name}", lines);
+        return Journal(tenantId, withdrawal, $"Savings withdrawal: {product.Name}", lines);
     }
 
     /// <summary>A day's estimated interest: a cost now, owed to members until the year's interest is paid.</summary>
@@ -151,8 +155,7 @@ internal static class SavingsJournals
     private static JournalPostingRequestedIntegrationEvent Journal(
         Guid tenantId,
         SavingsTransaction transaction,
-        string prefix,
         string description,
         IReadOnlyList<JournalPostingLine> lines) =>
-        new(tenantId, transaction.Id, $"{prefix}-{transaction.Id:N}", description, lines, BankingLedgerSubjects.ModuleKey) { OccurredAt = transaction.CreatedAt };
+        new(tenantId, transaction.Id, Reference(transaction), description, lines, BankingLedgerSubjects.ModuleKey) { OccurredAt = transaction.CreatedAt };
 }

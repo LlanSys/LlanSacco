@@ -17,7 +17,7 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -196,9 +196,22 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                     b.Property<Guid>("DepositAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("InterestForfeited")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid?>("ParentTransactionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -223,6 +236,12 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                     b.HasKey("Id");
 
                     b.HasIndex("DepositAccountId");
+
+                    b.HasIndex("ParentTransactionId");
+
+                    b.HasIndex("TenantId", "ReversalOfId")
+                        .IsUnique()
+                        .HasFilter("\"ReversalOfId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "Type", "Reference")
                         .IsUnique()
@@ -446,6 +465,12 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -474,6 +499,10 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                     b.HasIndex("TellerTillId");
 
                     b.HasIndex("VaultId");
+
+                    b.HasIndex("TenantId", "ReversalOfId")
+                        .IsUnique()
+                        .HasFilter("\"ReversalOfId\" IS NOT NULL");
 
                     b.ToTable("CashMovements", (string)null);
                 });
@@ -560,6 +589,12 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -592,7 +627,12 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                     b.HasIndex("TellerTillId");
 
                     b.HasIndex("TenantId", "Reference")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"ReversedAt\" IS NULL");
+
+                    b.HasIndex("TenantId", "ReversalOfId")
+                        .IsUnique()
+                        .HasFilter("\"ReversalOfId\" IS NOT NULL");
 
                     b.ToTable("FosaTransactions", (string)null);
                 });
@@ -943,6 +983,97 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                         .IsUnique();
 
                     b.ToTable("GuarantorReservationReceipts", "banking");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Banking.Reversals.Entities.BankingReversal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("JournalReference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PostedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(350)
+                        .HasColumnType("character varying(350)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("TellerTillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("TransactionAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TransactionId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Pending', 'Approved')");
+
+                    b.HasIndex("TenantId", "Status", "CreatedAt");
+
+                    b.ToTable("BankingReversals", "banking");
                 });
 
             modelBuilder.Entity("LS.Domain.Features.Banking.Savings.Entities.SavingsAccount", b =>
@@ -1329,6 +1460,15 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("ParentTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1354,13 +1494,19 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ParentTransactionId");
+
                     b.HasIndex("SavingsAccountId");
+
+                    b.HasIndex("TenantId", "ReversalOfId")
+                        .IsUnique()
+                        .HasFilter("\"ReversalOfId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "GuarantorOperationId", "GuarantorPledgeId");
 
                     b.HasIndex("TenantId", "Type", "ExternalReferenceId")
                         .IsUnique()
-                        .HasFilter("\"ExternalReferenceId\" IS NOT NULL");
+                        .HasFilter("\"ExternalReferenceId\" IS NOT NULL AND \"ReversedAt\" IS NULL");
 
                     b.ToTable("SavingsTransactions", "banking");
                 });
@@ -1604,6 +1750,12 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1640,9 +1792,13 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
 
                     b.HasIndex("ShareAccountId");
 
+                    b.HasIndex("TenantId", "ReversalOfId")
+                        .IsUnique()
+                        .HasFilter("\"ReversalOfId\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "TransactionType", "ReferenceNumber")
                         .IsUnique()
-                        .HasFilter("\"ReferenceNumber\" IS NOT NULL");
+                        .HasFilter("\"ReferenceNumber\" IS NOT NULL AND \"ReversedAt\" IS NULL");
 
                     b.ToTable("ShareTransactions");
                 });
@@ -1684,7 +1840,6 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 
@@ -1806,7 +1961,6 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bytea")
                         .HasDefaultValue(new byte[0]);
 

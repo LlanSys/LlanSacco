@@ -76,6 +76,7 @@ public static class BankingPersistenceDI
         services.AddScoped<ITillBalancingRecordRepository, TillBalancingRecordRepository>();
         services.AddScoped<IVaultRepository, VaultRepository>();
         services.AddScoped<ICashMovementRepository, CashMovementRepository>();
+        services.AddScoped<LS.Domain.Features.Banking.Reversals.Contracts.Repositories.IBankingReversalRepository, LS.Persistence.Features.Banking.Reversals.Repositories.BankingReversalRepository>();
         services.AddScoped<LS.Domain.Features.Banking.Settings.Contracts.Repositories.IBankingSettingsRepository, LS.Persistence.Features.Banking.Settings.Repositories.BankingSettingsRepository>();
         services.AddScoped<IBankingUnitOfWork, BankingUnitOfWork>();
         services.AddScoped<IGuarantorReservationRepository, GuarantorReservationRepository>();

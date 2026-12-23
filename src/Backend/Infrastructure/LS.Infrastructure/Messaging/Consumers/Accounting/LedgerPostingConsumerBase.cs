@@ -3,6 +3,7 @@ using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Contracts.Implementations.Common;
+using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Accounting.Dtos;
 using MassTransit;
 using Microsoft.Extensions.Logging;
@@ -37,16 +38,7 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
 
         try
         {
-            var entries = await BuildEntriesAsync(evt, context.CancellationToken).ConfigureAwait(false);
-            var result = await _ledgerService.PostJournalAsync(
-                referenceNumber: GetReferenceNumber(evt),
-                description: GetDescription(evt),
-                transactionDate: evt.OccurredAt,
-                entries: entries,
-                createdBy: ICurrentActorProvider.SystemActor,
-                sourceModule: GetSourceModule(evt),
-                cancellationToken: context.CancellationToken)
-                .ConfigureAwait(false);
+            var result = await PostAsync(evt, context.CancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
@@ -66,6 +58,21 @@ public abstract partial class LedgerPostingConsumerBase<TEvent> : IConsumer<TEve
             LogUnexpectedFailure(_logger, typeof(TEvent).Name, context.MessageId, ex);
             throw;
         }
+    }
+
+    /// <summary>Posts the journal the event asks for.</summary>
+    protected virtual async Task<AppResponse<Guid>> PostAsync(TEvent evt, CancellationToken cancellationToken)
+    {
+        var entries = await BuildEntriesAsync(evt, cancellationToken).ConfigureAwait(false);
+        return await _ledgerService.PostJournalAsync(
+            referenceNumber: GetReferenceNumber(evt),
+            description: GetDescription(evt),
+            transactionDate: evt.OccurredAt,
+            entries: entries,
+            createdBy: ICurrentActorProvider.SystemActor,
+            sourceModule: GetSourceModule(evt),
+            cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task RecordFailureAsync(ConsumeContext<TEvent> context, string message)

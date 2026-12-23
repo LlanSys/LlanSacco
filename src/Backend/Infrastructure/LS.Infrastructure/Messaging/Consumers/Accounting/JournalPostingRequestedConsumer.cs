@@ -2,7 +2,9 @@ using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
+using LS.Domain.Shared.Contracts.Common;
 using LS.Infrastructure.Contracts.Implementations.Common;
+using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.Accounting.Dtos;
 using Microsoft.Extensions.Logging;
 
@@ -21,6 +23,18 @@ public sealed class JournalPostingRequestedConsumer(
     protected override string GetReferenceNumber(JournalPostingRequestedIntegrationEvent evt) => evt.Reference;
     protected override string GetDescription(JournalPostingRequestedIntegrationEvent evt) => evt.Description;
     protected override string? GetSourceModule(JournalPostingRequestedIntegrationEvent evt) => evt.SourceModule;
+
+    protected override Task<AppResponse<Guid>> PostAsync(JournalPostingRequestedIntegrationEvent evt, CancellationToken cancellationToken) =>
+        evt.ReversesReference is not { } original
+            ? base.PostAsync(evt, cancellationToken)
+            : _ledgerService.PostReversalAsync(
+                original,
+                evt.Reference,
+                evt.Description,
+                evt.OccurredAt,
+                ICurrentActorProvider.SystemActor,
+                evt.SourceModule ?? throw new LedgerMappingException("A reversal must name the module that posted the original."),
+                cancellationToken);
 
     protected override async Task<IEnumerable<CreateJournalEntryRequest>> BuildEntriesAsync(
         JournalPostingRequestedIntegrationEvent evt,

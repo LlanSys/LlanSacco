@@ -44,11 +44,14 @@ public static class PageAccess
         ["/features/payments"] = [["payments.view"]],
 
         ["/banking/dividends"] = [["dividends.view"]],
+        // Whoever asks for reversals follows their own requests.
+        ["/banking/reversals"] = [["banking-transactions.reverse"], ["banking-transactions.reverse.approve"]],
         ["/banking/savings-interest"] = [["dividends.view"]],
         ["/banking/savings-products"] = [["banking-products.view"]],
         ["/banking/settings"] = [["dividends.view"]],
         ["/banking/share-products"] = [["banking-products.view"]],
         ["/banking/tellers"] = [["banking-accounts.view"]],
+        ["/banking/transactions"] = [["banking-accounts.view"]],
 
         ["/checkoff/batches"] = [["checkoff.view"]],
         ["/hr/payroll"] = [["hr.payroll.view"]],

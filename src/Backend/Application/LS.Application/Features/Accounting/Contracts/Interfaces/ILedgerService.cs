@@ -49,4 +49,17 @@ public interface ILedgerService
         string reason,
         string createdBy,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Posts a journal that cancels one a module posted: the original's own lines with debits and credits swapped. Only the
+    /// module that posted the original may ask, after its own approval. Repeating the request posts nothing more.
+    /// </summary>
+    Task<AppResponse<Guid>> PostReversalAsync(
+        string originalReference,
+        string referenceNumber,
+        string description,
+        DateTimeOffset transactionDate,
+        string createdBy,
+        string sourceModule,
+        CancellationToken cancellationToken = default);
 }

@@ -59,13 +59,13 @@ public sealed class ModuleRolloutTests_PostgreSql(WorkspaceHost host) : IClassFi
         var workspace = await WorkspaceWithBankingAsync();
         var other = await WorkspaceWithBankingAsync();
 
-        Assert.Equal(["banking-accounts.view", "banking-transactions.post", "members.view"], await PermissionsAsync(workspace, Teller));
-        Assert.Equal((1, TakeRepayments), await TemplateStateAsync(workspace, Teller));
+        Assert.Equal(["banking-accounts.view", "banking-transactions.post", "banking-transactions.reverse", "members.view"], await PermissionsAsync(workspace, Teller));
+        Assert.Equal((2, TakeRepayments), await TemplateStateAsync(workspace, Teller));
 
         await EnableAsync(workspace, "loans");
 
         Assert.Contains(TakeRepayments, await PermissionsAsync(workspace, Teller));
-        Assert.Equal((1, string.Empty), await TemplateStateAsync(workspace, Teller));
+        Assert.Equal((2, string.Empty), await TemplateStateAsync(workspace, Teller));
         Assert.DoesNotContain(TakeRepayments, await PermissionsAsync(other, Teller));
         Assert.DoesNotContain(TakeRepayments, await PermissionsAsync(other, Administrator));
     }
@@ -146,6 +146,7 @@ public sealed class ModuleRolloutTests_PostgreSql(WorkspaceHost host) : IClassFi
         Assert.Equal(
             ["Employee (General)", "HR Officer", "Member", "Membership Officer", "Payroll Officer", "Salaries", Administrator],
             await RoleNamesAsync(workspace));
+
         Assert.Equal(["employees.view", "library.view"], await PermissionsAsync(workspace, "HR Officer"));
         Assert.Equal((0, string.Empty), await TemplateStateAsync(workspace, "HR Officer"));
         Assert.Equal(["employees.view"], await PermissionsAsync(workspace, "Payroll Officer"));
@@ -167,13 +168,16 @@ public sealed class ModuleRolloutTests_PostgreSql(WorkspaceHost host) : IClassFi
         Assert.Equal(
             ["Collections Officer", "Credit Committee Member", "Credit Officer", "Loan Disbursement Officer"],
             preview.Roles.Where(role => role.IsNew).Select(role => role.RoleName));
+
         Assert.Single(preview.Roles.Single(role => role.RoleName == Teller).Permissions);
         Assert.DoesNotContain(preview.Roles, role => role.RoleName is "Member" or "Employee (General)");
 
         await EnableAsync(workspace, "loans");
 
-        Assert.Equal(preview.Roles.Single(role => role.RoleName == Administrator).Permissions.Count,
+        Assert.Equal(
+            preview.Roles.Single(role => role.RoleName == Administrator).Permissions.Count,
             (await PermissionsAsync(workspace, Administrator)).Length - administrator.Length);
+
         Assert.Equal(preview.Roles.Where(role => role.IsNew).Select(role => role.RoleName), (await RoleNamesAsync(workspace)).Except(roles));
     }
 
@@ -189,7 +193,7 @@ public sealed class ModuleRolloutTests_PostgreSql(WorkspaceHost host) : IClassFi
         var again = (await PreviewAsync(workspace, "banking")).Data!;
 
         Assert.DoesNotContain(again.Roles, role => role.IsNew);
-        Assert.Equal(2, again.Roles.Single(role => role.RoleName == Teller).Permissions.Count);
+        Assert.Equal(3, again.Roles.Single(role => role.RoleName == Teller).Permissions.Count);
     }
 
     [Fact]
@@ -223,6 +227,7 @@ public sealed class ModuleRolloutTests_PostgreSql(WorkspaceHost host) : IClassFi
             var handler = ActivatorUtilities.CreateInstance<AddTenantModuleCommandHandler>(scope.ServiceProvider, new FailingAccess());
             var response = await handler.Handle(
                 new AddTenantModuleCommand(workspace, new AddTenantModuleRequest { ModuleKey = "hr" }), CancellationToken.None);
+
             Assert.True(response.IsSuccess, response.Message);
             Assert.Contains("hr", response.Data!.EnabledModules);
         }
@@ -258,7 +263,7 @@ public sealed class ModuleRolloutTests_PostgreSql(WorkspaceHost host) : IClassFi
         var held = await PermissionsAsync(workspace, Teller);
 
         Assert.True((await UpdatePermissionsAsync(workspace, Teller, [.. held, TakeRepayments])).IsSuccess);
-        Assert.Equal((1, string.Empty), await TemplateStateAsync(workspace, Teller));
+        Assert.Equal((2, string.Empty), await TemplateStateAsync(workspace, Teller));
         Assert.True((await UpdatePermissionsAsync(workspace, Teller, held)).IsSuccess);
 
         await GrantAsync(workspace);
@@ -345,7 +350,9 @@ public sealed class ModuleRolloutTests_PostgreSql(WorkspaceHost host) : IClassFi
         var iam = scope.ServiceProvider.GetRequiredService<IamDBContext>();
         var role = await iam.Roles.SingleAsync(item => item.Name == roleName);
         var keys = await iam.RoleClaims.Where(claim => claim.RoleId == role.Id && claim.ClaimType == "permission")
-            .Select(claim => claim.ClaimValue!).ToArrayAsync();
+            .Select(claim => claim.ClaimValue!)
+            .ToArrayAsync();
+
         return [.. keys.Order(StringComparer.Ordinal)];
     }
 

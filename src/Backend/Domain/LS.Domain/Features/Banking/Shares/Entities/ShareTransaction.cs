@@ -1,3 +1,4 @@
+using LS.Domain.Features.Banking.Reversals;
 using LS.Domain.Shared.Contracts.Common;
 using System;
 using LS.Domain.Features.Banking.Shares.Enums;
@@ -5,7 +6,7 @@ using LS.Domain.Shared.Entities;
 
 namespace LS.Domain.Features.Banking.Shares.Entities;
 
-public class ShareTransaction : BaseEntity, IRetainedFinancialRecord
+public class ShareTransaction : BaseEntity, IRetainedFinancialRecord, IReversibleTransaction
 {
     public Guid ShareAccountId { get; set; }
     public ShareAccount Account { get; set; } = null!;
@@ -23,6 +24,30 @@ public class ShareTransaction : BaseEntity, IRetainedFinancialRecord
 
     // For transfer tracking
     public Guid? CounterpartyAccountId { get; set; }
+
+    public DateTimeOffset? ReversedAt { get; set; }
+    public Guid? ReversalOfId { get; init; }
+
+    /// <summary>
+    /// Cancels a purchase. The shares leave from <paramref name="transactionDate"/>, normally the purchase's own date, so
+    /// that together they earn no dividend. <see cref="BaseEntity.CreatedAt"/> is when it was done.
+    /// </summary>
+    public static ShareTransaction ReversePurchase(ShareTransaction purchase, DateTimeOffset transactionDate, string notes, string createdBy)
+    {
+        ArgumentNullException.ThrowIfNull(purchase);
+        return new ShareTransaction
+        {
+            ShareAccountId = purchase.ShareAccountId,
+            TransactionType = ShareTransactionType.PurchaseReversal,
+            NumberOfShares = purchase.NumberOfShares,
+            PricePerShare = purchase.PricePerShare,
+            TotalAmount = purchase.TotalAmount,
+            TransactionDate = transactionDate,
+            Notes = notes,
+            ReversalOfId = purchase.Id,
+            CreatedBy = createdBy
+        };
+    }
 
     public static ShareTransaction CreatePurchase(
         Guid shareAccountId,

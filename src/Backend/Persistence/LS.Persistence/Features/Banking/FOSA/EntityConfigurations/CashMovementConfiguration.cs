@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.FOSA.Entities;
+using LS.Persistence.Features.Banking.Reversals.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -16,6 +17,7 @@ internal sealed class CashMovementConfiguration : IEntityTypeConfiguration<CashM
         builder.Property(movement => movement.Type).HasConversion<string>().HasMaxLength(20);
         builder.Property(movement => movement.Amount).HasPrecision(18, 4);
         builder.Property(movement => movement.Reference).HasMaxLength(200).IsRequired();
+        builder.HasOneReversal();
         builder.HasOne<TellerTill>().WithMany().HasForeignKey(movement => movement.TellerTillId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Vault>().WithMany().HasForeignKey(movement => movement.VaultId).OnDelete(DeleteBehavior.Restrict);
     }

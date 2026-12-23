@@ -6,6 +6,9 @@ public interface IMemberDirectory
     /// <summary>"First Last" for each member found; members that are not found are absent from the result.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken);
 
+    /// <summary>Up to <paramref name="limit"/> members whose name or member number contains the text.</summary>
+    Task<IReadOnlyList<Guid>> SearchAsync(string text, int limit, CancellationToken cancellationToken);
+
     Task<bool> ExistsInTenantAsync(Guid memberId, Guid tenantId, CancellationToken cancellationToken);
 
     /// <summary>Whether the SACCO may take the member's money: approved, and not closed. Suspended members can still pay in.</summary>

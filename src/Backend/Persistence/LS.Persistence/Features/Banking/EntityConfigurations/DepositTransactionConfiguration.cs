@@ -1,4 +1,5 @@
 using LS.Domain.Features.Banking.Deposits.Entities;
+using LS.Persistence.Features.Banking.Reversals.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,6 +22,10 @@ internal sealed class DepositTransactionConfiguration : IEntityTypeConfiguration
         builder.HasIndex(x => new { x.TenantId, x.Type, x.Reference })
             .IsUnique()
             .HasFilter("[Type] = 'Opening' AND [Reference] IS NOT NULL");
+
+        builder.Property(x => x.InterestForfeited).HasPrecision(18, 4);
+        builder.HasIndex(x => x.ParentTransactionId);
+        builder.HasOneReversal();
 
         builder.HasOne(x => x.Account)
             .WithMany()

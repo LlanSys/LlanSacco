@@ -45,7 +45,7 @@ internal class WithdrawSavingsCommandHandler(
 
                 if (!string.IsNullOrWhiteSpace(request.ExternalReferenceId))
                 {
-                    bool alreadyProcessed = await unitOfWork.SavingsTransactionRepository.AnyAsync(x => x.ExternalReferenceId == request.ExternalReferenceId && x.Type == SavingsTransactionType.Withdrawal, cancellationToken);
+                    bool alreadyProcessed = await unitOfWork.SavingsTransactionRepository.AnyAsync(x => x.ExternalReferenceId == request.ExternalReferenceId && x.Type == SavingsTransactionType.Withdrawal && x.ReversedAt == null, cancellationToken);
 
                     if (alreadyProcessed)
                     {
@@ -91,8 +91,9 @@ internal class WithdrawSavingsCommandHandler(
                     var recentWithdrawals = await unitOfWork.SavingsTransactionRepository.ListAsync(
                         q => q
                             .Where(x => x.SavingsAccountId == account.Id
-                                        && x.Type == SavingsTransactionType.Withdrawal
-                                        && x.CreatedAt >= startOfMonth),
+                                && x.Type == SavingsTransactionType.Withdrawal
+                                && x.ReversedAt == null
+                                && x.CreatedAt >= startOfMonth),
                         cancellationToken);
 
                     if (product.DailyWithdrawalLimit.HasValue)
@@ -152,7 +153,8 @@ internal class WithdrawSavingsCommandHandler(
                         product.WithdrawalFee,
                         "Withdrawal Fee",
                         request.ExternalReferenceId,
-                        actorProvider.ActorId.ToString()
+                        actorProvider.ActorId.ToString(),
+                        withdrawalTransaction.Id
                     );
 
                     await unitOfWork.SavingsTransactionRepository.CreateAsync(feeTransaction, cancellationToken);

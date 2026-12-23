@@ -14,6 +14,10 @@ namespace LS.Application.Features.Banking.FOSA;
 /// </summary>
 internal static class FosaJournals
 {
+    public static string Reference(FosaTransaction transaction) => $"FOSA-{transaction.Id:N}";
+
+    public static string Reference(CashMovement movement) => $"CASH-{movement.Id:N}";
+
     public static JournalPostingRequestedIntegrationEvent Cash(Guid tenantId, FosaTransaction transaction)
     {
         var deposited = transaction.Type == OtcTransactionType.CashDeposit ? transaction.Amount : 0;
@@ -22,7 +26,7 @@ internal static class FosaJournals
         return new(
             tenantId,
             transaction.Id,
-            $"FOSA-{transaction.Id:N}",
+            Reference(transaction),
             withdrawn == 0 ? "Cash deposit at the counter" : "Cash withdrawal at the counter",
             [
                 CashInHand(deposited, withdrawn, "Teller cash"),
@@ -47,7 +51,7 @@ internal static class FosaJournals
         return new(
             tenantId,
             movement.Id,
-            $"CASH-{movement.Id:N}",
+            Reference(movement),
             banked == 0 ? "Cash collected from the bank" : "Cash taken to the bank",
             [
                 CashInHand(collected, banked, "Vault cash"),

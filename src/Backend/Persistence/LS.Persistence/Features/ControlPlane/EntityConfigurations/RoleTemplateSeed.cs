@@ -150,13 +150,14 @@ internal static class RoleTemplateSeed
             "Finance Manager",
             "accounting",
             required: [
-                "transactions.view", "transactions.approve", "financial-years.close", "gl-mappings.view",
-                "accounting-integrations.view", "branches.view"
+                "transactions.view", "transactions.approve", "transactions.approve.senior", "journal-approval-policy.manage",
+                "financial-years.close", "gl-mappings.view", "accounting-integrations.view", "branches.view"
             ],
             optional: [
                 "opening-balances.view", "opening-balances.approve", "checkoff.view", "checkoff.post", "dividends.view",
                 "hr.payroll.view"
-            ]),
+            ],
+            version: 2),
 
         Create(
             "01a27c39-ee19-7f4e-996e-346b76ce22b4",

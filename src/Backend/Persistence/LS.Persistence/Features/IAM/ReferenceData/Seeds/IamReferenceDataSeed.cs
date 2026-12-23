@@ -39,6 +39,7 @@ internal static class IamReferenceDataSeed
         CreateResource("01a20921-9d64-7286-ad6a-aa845861e1e1", "accounting-integrations", "Accounting integrations", "Accounting", "Accounting integrations operations."),
         CreateResource("01a2bd10-4c1e-7a31-9f52-6d0b3e8a1c03", "gl-mappings", "GL mappings", "Accounting", "Transaction-type GL mapping configuration."),
         CreateResource("01a254b2-e042-7410-a5c5-eab6f2d5491c", "financial-years", "Financial years", "Accounting", "Locking finished financial years."),
+        CreateResource("01a2a22f-776d-7e1f-a636-f50ca8465428", "journal-approval-policy", "Journal approval policy", "Accounting", "Journal approval limits and personal ceilings."),
         CreateResource("01a20921-9d64-739f-97e8-58248c469132", "banking-products", "Banking products", "Banking", "Banking products operations."),
         CreateResource("01a20921-9d64-7614-bc45-2101b553c789", "banking-accounts", "Banking accounts", "Banking", "Banking accounts operations."),
         CreateResource("01a20921-9d64-78c5-a609-825ab678a8bd", "banking-transactions", "Banking transactions", "Banking", "Banking transactions operations."),
@@ -92,7 +93,8 @@ internal static class IamReferenceDataSeed
         CreateAction("01a20ff5-7ec4-7ac6-9c6f-dcc4f20e1ffb", "view_audit", "View Audit", "View platform support audit records."),
         CreateAction("01a20ff5-7ec4-72f9-bf56-fbf18492a9b3", "manage_support", "Manage Support", "Start and end support impersonation sessions."),
         CreateAction("01a20ff5-7ec4-7d7f-a190-54bb9c870d49", "approve", "Approve", "Approve the applicable operation."),
-        CreateAction("01a29f73-b0a6-705f-b2e0-59e57c979c55", "reverse", "Reverse", "Reverse the applicable operation.")
+        CreateAction("01a29f73-b0a6-705f-b2e0-59e57c979c55", "reverse", "Reverse", "Reverse the applicable operation."),
+        CreateAction("01a2a22f-776f-77c4-89bd-fa37bb79db52", "approve.senior", "Approve as senior", "Approve the applicable operation as a senior approver.")
     ];
 
     internal static IReadOnlyList<MenuPlacement> MenuPlacements =>

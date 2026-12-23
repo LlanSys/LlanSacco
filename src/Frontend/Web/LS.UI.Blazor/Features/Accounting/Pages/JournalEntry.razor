@@ -291,7 +291,7 @@
         var confirm = await Swal.FireAsync(new SweetAlertOptions
         {
             Title = "Submit Journal?",
-            Text = $"This journal for {TotalDebit.ToKes()} will wait for another user to approve it before it is posted.",
+            Text = $"This journal for {TotalDebit.ToKes()} will be posted once it has every approval its amount needs. You cannot approve it yourself.",
             Icon = SweetAlertIcon.Question,
             ShowCancelButton = true,
             ConfirmButtonText = "Submit for approval",
@@ -325,7 +325,7 @@
             var response = await FinanceService.SubmitJournalAsync(request);
             if (response.IsSuccess)
             {
-                Snackbar.Add("Journal submitted. It will be posted once another user approves it.", Severity.Success);
+                Snackbar.Add("Journal submitted. It will be posted once it has every approval it needs.", Severity.Success);
                 NavigationManager.NavigateTo("/accounting/journals/mine");
             }
             else

@@ -329,7 +329,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             OptionalPermissionKeys = new string[0],
                             ParentKey = "accounting",
                             Path = "/accounting/journals/pending",
-                            PermissionKeys = new[] { "transactions.approve" },
+                            PermissionKeys = new string[0],
                             Placement = "Accounting",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
@@ -358,6 +358,29 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             RowVersion = new byte[0],
                             ShowInNavigation = true,
                             Title = "Journals Register",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a22f-7771-705e-a701-b952d51071f7"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Set who must approve journals of each amount.",
+                            DisplayOrder = 28,
+                            Icon = "Rule",
+                            IsActive = true,
+                            Key = "accounting-approval-policy",
+                            Kind = 0,
+                            ModuleKey = "accounting",
+                            OptionalPermissionKeys = new string[0],
+                            ParentKey = "accounting",
+                            Path = "/accounting/approval-policy",
+                            PermissionKeys = new[] { "journal-approval-policy.manage" },
+                            Placement = "Accounting",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Approval Policy",
                             Version = 1
                         },
                         new
@@ -2145,6 +2168,50 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a2a22f-776b-7dc6-a923-81df18bb01ec"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "transactions.approve.senior",
+                            Kind = 1,
+                            ModuleKey = "accounting",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Approve journals of any amount as a senior approver.",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a22f-776b-78aa-96a0-bd4b663c0af8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "journal-approval-policy.manage",
+                            Kind = 1,
+                            ModuleKey = "accounting",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Set journal approval limits and personal ceilings.",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("01a20921-9d5f-7902-9430-1ce4ec5562c9"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -3015,13 +3082,13 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             ModuleKey = "accounting",
                             OptionalPermissionKeys = new[] { "opening-balances.view", "opening-balances.approve", "checkoff.view", "checkoff.post", "dividends.view", "hr.payroll.view" },
                             Path = "",
-                            PermissionKeys = new[] { "transactions.view", "transactions.approve", "financial-years.close", "gl-mappings.view", "accounting-integrations.view", "branches.view" },
+                            PermissionKeys = new[] { "transactions.view", "transactions.approve", "transactions.approve.senior", "journal-approval-policy.manage", "financial-years.close", "gl-mappings.view", "accounting-integrations.view", "branches.view" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Finance Manager",
-                            Version = 1
+                            Version = 2
                         },
                         new
                         {

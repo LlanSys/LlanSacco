@@ -385,7 +385,6 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10601"),
                             Placement = "Accounting",
                             RequiredModule = "accounting",
-                            RequiredPermissionKey = "transactions.approve",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
                             Title = "Journal Approvals",
@@ -410,6 +409,26 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
                             Title = "Journals Register",
                             Url = "/accounting/journals"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a22f-7771-705e-a701-b952d51071f7"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Set who must approve journals of each amount.",
+                            DisplayOrder = 28,
+                            Icon = "Rule",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "accounting-approval-policy",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10601"),
+                            Placement = "Accounting",
+                            RequiredModule = "accounting",
+                            RequiredPermissionKey = "journal-approval-policy.manage",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Approval Policy",
+                            Url = "/accounting/approval-policy"
                         },
                         new
                         {
@@ -2297,6 +2316,38 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2a22f-776b-7dc6-a923-81df18bb01ec"),
+                            Action = "approve.senior",
+                            Context = "Accounting",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve journals of any amount as a senior approver.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "transactions.approve.senior",
+                            ModuleKey = "accounting",
+                            Resource = "transactions",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a22f-776b-78aa-96a0-bd4b663c0af8"),
+                            Action = "manage",
+                            Context = "Accounting",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Set journal approval limits and personal ceilings.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "journal-approval-policy.manage",
+                            ModuleKey = "accounting",
+                            Resource = "journal-approval-policy",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("01a20921-9d5f-7902-9430-1ce4ec5562c9"),
                             Action = "view",
                             Context = "Accounting",
@@ -4015,6 +4066,19 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             Label = "Reverse",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a22f-776f-77c4-89bd-fa37bb79db52"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve the applicable operation as a senior approver.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "approve.senior",
+                            Label = "Approve as senior",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         });
                 });
 
@@ -4509,6 +4573,20 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsDeleted = false,
                             Key = "financial-years",
                             Label = "Financial years",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2a22f-776d-7e1f-a636-f50ca8465428"),
+                            ContextKey = "Accounting",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Journal approval limits and personal ceilings.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "journal-approval-policy",
+                            Label = "Journal approval policy",
                             RowVersion = new byte[0],
                             TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
                         },

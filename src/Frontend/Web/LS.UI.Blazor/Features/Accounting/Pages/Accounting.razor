@@ -83,7 +83,7 @@
                                        Value="@Stats.PendingTransactions.ToString("N0")"
                                        Label="Journals Awaiting Approval"
                                        Theme="warning"
-                                       Href="@(AuthSession.HasPermission("transactions.approve") ? "/accounting/journals/pending" : null)" />
+                                       Href="@(AuthSession.CanOpen("/accounting/journals/pending") ? "/accounting/journals/pending" : null)" />
                     </MudItem>
                     <MudItem xs="12"
                              md="12">

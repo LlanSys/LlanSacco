@@ -47,6 +47,9 @@ public static class AccountingPersistenceDI
 
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IJournalRepository, JournalRepository>();
+        services.AddScoped<IJournalApprovalRepository, JournalApprovalRepository>();
+        services.AddScoped<IJournalApprovalPolicyRepository, JournalApprovalPolicyRepository>();
+        services.AddScoped<IApproverCeilingRepository, ApproverCeilingRepository>();
         services.AddScoped<ILedgerAccountMappingRepository, LedgerAccountMappingRepository>();
         services.AddScoped<ILedgerLockRepository, LedgerLockRepository>();
         services.AddScoped<IAccountingIntegrationErrorRepository, AccountingIntegrationErrorRepository>();

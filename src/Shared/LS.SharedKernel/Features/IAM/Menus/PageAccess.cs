@@ -16,6 +16,7 @@ public static class PageAccess
     /// <summary>Each page with its alternatives: the user needs every permission of at least one of them.</summary>
     private static readonly FrozenDictionary<string, string[][]> Pages = new Dictionary<string, string[][]>(StringComparer.OrdinalIgnoreCase)
     {
+        ["/accounting/approval-policy"] = [["journal-approval-policy.manage"]],
         ["/accounting/balance-check"] = [["transactions.view"]],
         ["/accounting/balance-sheet"] = [["transactions.view"]],
         ["/accounting/chart-of-accounts"] = [["transactions.view"]],
@@ -28,7 +29,7 @@ public static class PageAccess
         ["/accounting/journals"] = [["transactions.view"]],
         // Whoever enters journals or reverses them follows what they submitted.
         ["/accounting/journals/mine"] = [["transactions.create"], ["transactions.reverse"]],
-        ["/accounting/journals/pending"] = [["transactions.approve"]],
+        ["/accounting/journals/pending"] = [["transactions.approve"], ["transactions.approve.senior"]],
         ["/accounting/trial-balance"] = [["transactions.view"]],
 
         ["/admin/access-catalog"] = [["menus.view"]],

@@ -16,11 +16,10 @@ namespace LS.Api.Middleware;
 /// </summary>
 internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
 {
-    private const string PermissionClaim = "permission";
-
     public async Task InvokeAsync(HttpContext context, IamDBContext iam)
     {
         var ticket = context.Features.Get<IAuthenticateResultFeature>()?.AuthenticateResult?.Ticket;
+
         if (ticket?.AuthenticationScheme != JwtBearerDefaults.AuthenticationScheme)
         {
             await next(context).ConfigureAwait(false);
@@ -29,6 +28,7 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
 
         var principal = context.User;
         var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+
         if (string.IsNullOrWhiteSpace(userId) || !Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId))
         {
             await Unavailable(context).ConfigureAwait(false);
@@ -36,50 +36,39 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
         }
 
         var cancellationToken = context.RequestAborted;
-        var account = await iam.Users.IgnoreQueryFilters().AsNoTracking()
-            .Where(user => user.Id == userId && user.TenantId == tenantId && user.IsActive && !user.IsDeleted)
-            .Select(user => new { user.TwoFactorEnabled, user.EmailConfirmed, user.RequirePasswordChange })
-            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var account = await LiveAuthority.UsableAccounts(iam, tenantId)
+            .Where(user => user.Id == userId)
+            .Select(user => new { user.TwoFactorEnabled, user.RequirePasswordChange })
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
 
-        if (account is null || !account.EmailConfirmed)
+        if (account is null)
         {
             await Unavailable(context).ConfigureAwait(false);
             return;
         }
 
-        var roles = from membership in iam.UserRoles.AsNoTracking()
-                    join role in iam.Roles.IgnoreQueryFilters().AsNoTracking() on membership.RoleId equals role.Id
-                    where membership.UserId == userId && role.TenantId == tenantId && !role.IsDeleted && role.Name != null
-                    select role;
-        var roleNames = await roles.Select(role => role.Name!).ToArrayAsync(cancellationToken).ConfigureAwait(false);
-        var rolePermissions = await (from role in roles
-                                     join claim in iam.RoleClaims.AsNoTracking() on role.Id equals claim.RoleId
-                                     where claim.ClaimType == PermissionClaim && claim.ClaimValue != null
-                                     select claim.ClaimValue!)
-            .Distinct().ToArrayAsync(cancellationToken).ConfigureAwait(false);
-        var directPermissions = await iam.UserClaims.AsNoTracking()
-            .Where(claim => claim.UserId == userId && claim.ClaimType == PermissionClaim && claim.ClaimValue != null)
-            .Select(claim => claim.ClaimValue!)
-            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
-
-        // Platform permissions only ever come from a direct grant to a host-tenant user; a role never carries one.
-        var permissions = directPermissions
-            .Concat(rolePermissions.Where(key => !PlatformPermissions.IsDefined(key)))
-            .Where(key => !string.IsNullOrWhiteSpace(key))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
+        var roleNames = await LiveAuthority.GetRoleNamesAsync(iam, tenantId, userId, cancellationToken).ConfigureAwait(false);
+        var self = iam.Users.IgnoreQueryFilters().Where(user => user.Id == userId).Select(user => user.Id);
+        var permissions = await LiveAuthority.GetPermissionsAsync(iam, tenantId, self, cancellationToken).ConfigureAwait(false);
 
         var claims = principal.Claims.Where(claim => !IsAuthorityClaim(claim.Type)).ToList();
         claims.Add(new Claim(PlatformAccess.MfaEnrolledClaim, account.TwoFactorEnabled ? "true" : "false"));
+
         if (account.RequirePasswordChange)
         {
             claims.Add(new Claim(IamCustomClaimTypes.PasswordChangeRequired, "true"));
         }
 
         claims.AddRange(roleNames.Select(name => new Claim(ClaimTypes.Role, name)));
-        claims.AddRange(permissions.Select(key => new Claim(PermissionClaim, key)));
+        claims.AddRange(permissions.GetValueOrDefault(userId, new HashSet<string>()).Select(key => new Claim(LiveAuthority.PermissionClaim, key)));
 
-        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, principal.Identity!.AuthenticationType,
-            ClaimTypes.Name, ClaimTypes.Role));
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(
+            claims,
+            principal.Identity!.AuthenticationType,
+            ClaimTypes.Name,
+            ClaimTypes.Role));
+
         await next(context).ConfigureAwait(false);
     }
 
@@ -94,7 +83,7 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
         return string.Equals(claimType, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase)
             || string.Equals(claimType, "role", StringComparison.OrdinalIgnoreCase)
             || string.Equals(claimType, "roles", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(claimType, PermissionClaim, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(claimType, LiveAuthority.PermissionClaim, StringComparison.OrdinalIgnoreCase)
             || string.Equals(claimType, PlatformAccess.MfaEnrolledClaim, StringComparison.OrdinalIgnoreCase)
             || string.Equals(claimType, IamCustomClaimTypes.PasswordChangeRequired, StringComparison.OrdinalIgnoreCase);
     }

@@ -54,6 +54,7 @@ public static class IamModuleDI
         services.AddScoped<IClaimsService, ClaimsService>();
         services.AddScoped<IAppUserService, AppUserService>();
         services.AddScoped<IStaffUserDirectory, LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.StaffUserDirectory>();
+        services.AddScoped<IStaffPermissions, LS.Infrastructure.Features.IAM.Users.Contracts.Implementations.StaffPermissions>();
         services.AddScoped<IamAccessActivator>();
         services.AddScoped<IamDelegation>();
         services.AddScoped<IWorkspaceAdministratorGrants, WorkspaceAdministratorGrants>();

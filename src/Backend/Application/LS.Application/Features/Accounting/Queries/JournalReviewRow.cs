@@ -21,6 +21,10 @@ internal sealed record JournalReviewRow(
     Guid? ReversalOfJournalId,
     JournalKind Kind,
     string? SourceModule,
+    Guid? ApprovalPolicyVersionId,
+    int? RequiredApprovals,
+    int? RequiredSeniorApprovals,
+    bool IsApprovedByStaff,
     List<JournalLineResponse> Lines)
 {
     public decimal Amount => Lines.Sum(line => line.Debit);

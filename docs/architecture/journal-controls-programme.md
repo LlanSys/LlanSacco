@@ -1,13 +1,13 @@
 # Journal controls programme
 
-Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22.
+Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phase 4 built 2026-12-23.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Branches (Shared) | Built (LlanSys/LlanSacco#114) |
 | 2 | Withdrawing a submitted journal | Built (LlanSys/LlanSacco#141) |
-| 3 | Reversing manual journals | Built (`feat/journal-reversal`) |
-| 4 | Approval policy and limits | Not started |
+| 3 | Reversing manual journals | Built (LlanSys/LlanSacco#149) |
+| 4 | Approval policy and limits | Built (`feat/journal-approval-limits`) |
 | 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Not started |
 | 6 | Reversals in Loans | Not started |
 | 7 | Reversals in CheckOff | Not started |
@@ -184,18 +184,31 @@ Status: built. Points settled while building are marked **Decided** or **Added**
 
 ## Phase 4: Approval policy and limits
 
+Status: built. Points settled with the product owner are marked **Decided**; points that differ from the original plan are marked **Changed** or **Added**.
+
+**Decided (2026-12-22):**
+1. Existing workspaces get the default limits at the upgrade. Their administrators get both permissions from the IAM migration; other roles get them when their template is reapplied (Finance Manager, version 2). The policy page warns when too few people can approve a band.
+2. A journal already waiting at the upgrade keeps the earlier rule: one approval, none of them senior.
+3. A change of policy takes effect at once, needs a reason and stays in the history. It needs no second person.
+4. Nobody can grant a ceiling to themselves, and a ceiling never counts in the top band.
+5. The branch rule also covers rejecting. Head office staff can review a journal of any branch.
+6. `transactions.approve.senior` alone is enough to open and approve journals.
+7. No role template can combine `journal-approval-policy.manage` with `transactions.create` or `transactions.reverse`.
+
+**Known limit.** Splitting a large journal into smaller ones to stay under a band is not detected.
+
 **Permissions:**
 - `transactions.approve.senior`, which counts as a senior approval;
 - `journal-approval-policy.manage`, to change the policy and the ceilings.
 
-**IAM contract.** `IActorPermissions.HasPermissionAsync(actorId, permissionKey, ct)`, owned by IAM under `Features/IAM/.../Contracts/Interfaces`. It is implemented in Infrastructure on the same live-authority path as `LiveAuthorityMiddleware` (roles and direct grants, current workspace). IAM stays independent of product features; only product features call it.
+**Permission contract.** **Changed:** Accounting may not depend on IAM, so it asks through `IActorPermissions` in Shared, as it does for names through `IActorNames`. Shared passes the question to IAM's `IStaffPermissions`, implemented in Infrastructure on the same live-authority path as `LiveAuthorityMiddleware` (`LiveAuthority`: roles and direct grants, usable staff accounts, current workspace). **Added:** it also lists who holds a permission, for the policy page.
 
 **Model (Accounting):**
 - `JournalApprovalPolicyVersion`: `Version`, `EffectiveFrom`, `Reason`, `CreatedBy`, `BranchScoped`. Never edited: a change creates a new version, and the newest version in effect applies.
-- `JournalApprovalBand` (belongs to a version): `UpTo` (null for the top band), `RequiredApprovals`, `RequiredSeniorApprovals`. Bands are ordered and cover every amount. Validation refuses gaps and overlaps, and refuses `RequiredSeniorApprovals > RequiredApprovals`.
+- `JournalApprovalBand` (belongs to a version): `UpTo` (null for the top band), `RequiredApprovals`, `RequiredSeniorApprovals`. Bands are ordered and cover every amount. A policy has at most 10 bands, and a band at most 5 approvals. Validation refuses gaps and overlaps, and refuses `RequiredSeniorApprovals > RequiredApprovals`.
 - `ApproverCeiling`: `UserId`, `MaxAmount`, `Reason`, `EffectiveFrom`, `RevokedAt`, `RevokedBy`. While in effect, it lets a standard approver count as senior for journals up to `MaxAmount`. It may not exceed the upper limit of the highest band below the top one. Every grant and revocation is kept.
-- Per-journal snapshot, taken on submission: `PolicyVersionId`, `RequiredApprovals`, `RequiredSeniorApprovals`. The amount is the total debit. A later change of policy never changes a pending journal.
-- `JournalApproval`: `JournalId`, `ApproverId`, `CountedAsSenior`, `ApprovedAt`. Unique on `(JournalId, ApproverId)`.
+- Per-journal snapshot, taken on submission: `ApprovalPolicyVersionId`, `RequiredApprovals`, `RequiredSeniorApprovals`. The amount is the total debit. A later change of policy never changes a pending journal.
+- `JournalApproval`: `JournalId`, `ApproverId`, `CountedAsSenior`, `ApprovedAt`. Unique on `(JournalId, ApproverId)`. **Added:** the migration copies the approval of every staff journal already posted into this table, because reversing a journal and naming its approvers now read it.
 
 **Default policy.** Seeded for every workspace by an `IWorkspaceSetup`; each SACCO then sets its own:
 
@@ -207,12 +220,14 @@ Status: built. Points settled while building are marked **Decided** or **Added**
 
 `BranchScoped` is off by default.
 
+Two people changing the policy at once cannot both succeed: a change names the version it started from, and the loser gets Conflict.
+
 **Approving.** `ApproveJournalCommand` becomes one step of possibly several. Inside the transaction it:
 - takes a row lock on the journal (`SELECT … FOR UPDATE`, as an `IJournalRepository` method);
 - refuses the preparer, and anyone who has already approved this journal (Forbidden);
-- when `BranchScoped` is on, refuses an approver who is not assigned to every branch on the journal's lines. A journal with lines in several branches, or in the head office, needs an approver assigned to the head office;
+- when `BranchScoped` is on, refuses an approver who is not assigned to every branch on the journal's lines. A journal with lines in several branches, in the head office, or with a line that has no branch, needs an approver assigned to the head office;
 - works out whether this approval counts as senior, from `transactions.approve.senior` or a ceiling in effect that covers the amount;
-- when the journal still needs a senior approval and this one isn't senior, refuses it unless enough non-senior places remain;
+- when the journal still needs a senior approval and this one isn't senior, refuses it unless a non-senior place remains;
 - records the `JournalApproval`;
 - posts the journal only when both counts are met, re-checking the year lock at that moment;
 - otherwise returns "approval recorded, n of m".
@@ -220,6 +235,8 @@ Status: built. Points settled while building are marked **Decided** or **Added**
 `RejectJournalCommand` may be used by any eligible approver at any step. It ends the journal as `Rejected` and keeps the approvals already recorded. Phase 2's withdrawal stays allowed until the journal is posted.
 
 **Applies to** manual journals, corrections and reversals. System postings are not affected.
+
+**Added:** the local seeder now removes only sign-ins an earlier seed made. It used to delete every sign-in created in the app, including the second approver needed to try these limits.
 
 **Pages:**
 - **Approval Policy** (`journal-approval-policy.manage`): the current version and its history, a band editor (saving creates a new version with a reason), branch scope, and the ceilings with grant, revoke and history;
@@ -237,7 +254,8 @@ Status: built. Points settled while building are marked **Decided** or **Added**
 - a policy change while a journal waits;
 - two concurrent final approvals (checked by removing the row lock once);
 - a reversal goes through limits;
-- band validation.
+- band validation;
+- **Added:** what the migrations do with existing journals, administrators and a changed Finance Manager template.
 
 ## Phases 5 to 7: Reversals where the money moved
 

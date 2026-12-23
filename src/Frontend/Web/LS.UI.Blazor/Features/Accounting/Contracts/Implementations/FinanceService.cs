@@ -116,8 +116,20 @@ internal sealed class FinanceService(IBackendApiClient apiClient, IOptions<Backe
             HttpMethod.Get,
             "api/v1.0/finance/journal-branches");
 
-    public Task<AppResponse<bool>> ApproveJournalAsync(Guid journalId) =>
-        apiClient.SendAsync<bool>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/approve");
+    public Task<AppResponse<JournalApprovalProgressResponse>> ApproveJournalAsync(Guid journalId) =>
+        apiClient.SendAsync<JournalApprovalProgressResponse>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/approve");
+
+    public Task<AppResponse<JournalApprovalPolicyResponse>> GetJournalApprovalPolicyAsync() =>
+        apiClient.SendAsync<JournalApprovalPolicyResponse>(HttpMethod.Get, "api/v1.0/finance/journal-approval-policy");
+
+    public Task<AppResponse<int>> SaveJournalApprovalPolicyAsync(SaveJournalApprovalPolicyRequest request) =>
+        apiClient.SendAsync<int>(HttpMethod.Post, "api/v1.0/finance/journal-approval-policy", request);
+
+    public Task<AppResponse<Guid>> GrantApproverCeilingAsync(GrantApproverCeilingRequest request) =>
+        apiClient.SendAsync<Guid>(HttpMethod.Post, "api/v1.0/finance/approver-ceilings", request);
+
+    public Task<AppResponse<bool>> RevokeApproverCeilingAsync(Guid ceilingId) =>
+        apiClient.SendAsync<bool>(HttpMethod.Post, $"api/v1.0/finance/approver-ceilings/{ceilingId}/revoke");
 
     public Task<AppResponse<bool>> RejectJournalAsync(Guid journalId, RejectJournalRequest request) =>
         apiClient.SendAsync<bool>(HttpMethod.Post, $"api/v1.0/finance/journals/{journalId}/reject", request);

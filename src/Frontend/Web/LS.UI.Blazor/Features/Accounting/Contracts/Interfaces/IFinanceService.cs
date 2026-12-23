@@ -16,16 +16,20 @@ internal interface IFinanceService
     Task<AppResponse<bool>> ReopenFinancialYearAsync(FinancialYearLockRequest request);
     Task<AppResponse<AccountingDashboardStatsResponse>> GetDashboardStatsAsync();
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<AccountResponse>>> GetAccountsAsync();
-    /// <summary>Submits a journal; it is posted only when another user approves it.</summary>
+    /// <summary>Submits a journal; it is posted only once it has every approval its amount needs.</summary>
     Task<AppResponse<Guid>> SubmitJournalAsync(CreateJournalRequest request);
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<PendingJournalResponse>>> GetPendingJournalsAsync();
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<SubmittedJournalResponse>>> GetMySubmittedJournalsAsync();
     Task<AppResponse<System.Collections.Generic.IReadOnlyList<LS.SharedKernel.Features.Shared.Branches.Dtos.BranchResponse>>> GetJournalBranchesAsync();
-    Task<AppResponse<bool>> ApproveJournalAsync(Guid journalId);
+    Task<AppResponse<JournalApprovalProgressResponse>> ApproveJournalAsync(Guid journalId);
+    Task<AppResponse<JournalApprovalPolicyResponse>> GetJournalApprovalPolicyAsync();
+    Task<AppResponse<int>> SaveJournalApprovalPolicyAsync(SaveJournalApprovalPolicyRequest request);
+    Task<AppResponse<Guid>> GrantApproverCeilingAsync(GrantApproverCeilingRequest request);
+    Task<AppResponse<bool>> RevokeApproverCeilingAsync(Guid ceilingId);
     Task<AppResponse<bool>> RejectJournalAsync(Guid journalId, RejectJournalRequest request);
     Task<AppResponse<bool>> WithdrawJournalAsync(Guid journalId, WithdrawJournalRequest request);
 
-    /// <summary>Submits a reversal; it is posted only when another user approves it.</summary>
+    /// <summary>Submits a reversal; it is posted only once it has every approval its amount needs.</summary>
     Task<AppResponse<Guid>> ReverseJournalAsync(Guid journalId, ReverseJournalRequest request);
 
     /// <summary>One page of the posted journals, newest first.</summary>

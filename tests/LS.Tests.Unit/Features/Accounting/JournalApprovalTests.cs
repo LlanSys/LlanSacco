@@ -1,10 +1,12 @@
 using LS.Application.Features.Accounting.Commands;
+using LS.Application.Features.Shared.Actors.Contracts.Interfaces;
 using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Domain.Features.Accounting.Contracts;
 using LS.Domain.Features.Accounting.Entities;
 using LS.Domain.Features.Accounting.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.Accounting.Dtos;
 using LS.SharedKernel.Features.Shared.Common.Enums;
 using NSubstitute;
 
@@ -16,6 +18,7 @@ public class JournalApprovalTests
     private readonly IAccountingUnitOfWork _uow = Substitute.For<IAccountingUnitOfWork>();
     private readonly ICurrentActorProvider _actor = Substitute.For<ICurrentActorProvider>();
     private readonly IBranchDirectory _branches = Substitute.For<IBranchDirectory>();
+    private readonly IActorPermissions _permissions = Substitute.For<IActorPermissions>();
     private readonly Guid _branchId = Guid.CreateVersion7();
     private readonly Journal _journal;
 
@@ -29,7 +32,15 @@ public class JournalApprovalTests
             "accountant");
 
         _journal.Status = JournalStatus.PendingApproval;
-        _uow.JournalRepository.FindByIdAsync(_journal.Id, Arg.Any<CancellationToken>()).Returns(_journal);
+        _journal.RequiredApprovals = 1;
+        _journal.RequiredSeniorApprovals = 0;
+        _journal.Lines =
+        [
+            JournalLine.Create(_journal.TenantId, _journal.Id, Guid.CreateVersion7(), null, 250, 0, "accountant", _branchId),
+            JournalLine.Create(_journal.TenantId, _journal.Id, Guid.CreateVersion7(), null, 0, 250, "accountant")
+        ];
+
+        _uow.JournalRepository.HoldForApprovalAsync(_journal.Id, Arg.Any<CancellationToken>()).Returns(_journal);
         _uow.JournalRepository
             .TryReviewAsync(default, default, default!, default, default, default)
             .ReturnsForAnyArgs(true);
@@ -37,9 +48,11 @@ public class JournalApprovalTests
         _uow.ExecuteInTransactionAsync(Arg.Any<Func<Task<AppResponse<bool>>>>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Func<Task<AppResponse<bool>>>>()());
 
-        _uow.JournalRepository
-            .ListAsync(Arg.Any<Func<IQueryable<Journal>, IQueryable<Guid?>>>(), Arg.Any<CancellationToken>())
-            .Returns([_branchId, null]);
+        _uow.ExecuteInTransactionAsync(Arg.Any<Func<Task<AppResponse<JournalApprovalProgressResponse>>>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Func<Task<AppResponse<JournalApprovalProgressResponse>>>>()());
+
+        _uow.JournalApprovalPolicyRepository.ListVersionsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _branches.GetUserBranchesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
 
         _branches.FindUnusableAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
     }
@@ -161,11 +174,11 @@ public class JournalApprovalTests
     private Task AssertNotReviewedAsync() =>
         _uow.JournalRepository.DidNotReceiveWithAnyArgs().TryReviewAsync(default, default, default!, default, default, default);
 
-    private Task<AppResponse<bool>> ApproveAsync() =>
-        new ApproveJournalCommandHandler(_uow, _actor, _branches, TimeProvider.System)
+    private Task<AppResponse<JournalApprovalProgressResponse>> ApproveAsync() =>
+        new ApproveJournalCommandHandler(_uow, _actor, _branches, _permissions, TimeProvider.System)
             .Handle(new ApproveJournalCommand(_journal.Id), CancellationToken.None);
 
     private Task<AppResponse<bool>> RejectAsync(string reason) =>
-        new RejectJournalCommandHandler(_uow, _actor, TimeProvider.System)
+        new RejectJournalCommandHandler(_uow, _actor, _branches, _permissions, TimeProvider.System)
             .Handle(new RejectJournalCommand(_journal.Id, reason), CancellationToken.None);
 }

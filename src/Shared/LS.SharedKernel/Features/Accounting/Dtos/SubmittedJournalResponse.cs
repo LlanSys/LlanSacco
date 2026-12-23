@@ -4,6 +4,8 @@ using System.Collections.Generic;
 namespace LS.SharedKernel.Features.Accounting.Dtos;
 
 /// <summary>A journal the signed-in user entered, with where it stands in approval.</summary>
+/// <param name="SeniorApprovalsNeeded">How many of the approvals still missing must be senior.</param>
+/// <param name="Approvals">Kept when the journal is rejected or withdrawn afterwards.</param>
 public sealed record SubmittedJournalResponse(
     Guid Id,
     string ReferenceNumber,
@@ -19,4 +21,7 @@ public sealed record SubmittedJournalResponse(
     string? CorrectsReference,
     string? CorrectedByReference,
     string? ReversalOfReference,
+    int RequiredApprovals,
+    int SeniorApprovalsNeeded,
+    IReadOnlyList<JournalApprovalResponse> Approvals,
     IReadOnlyList<JournalLineResponse> Lines);

@@ -1,3 +1,4 @@
+using LS.Domain.Features.IAM.Users.Entities;
 using LS.Infrastructure.Features.IAM.Users.Seeding;
 using LS.Persistence.Features.HR.Employees.Seeds;
 
@@ -23,6 +24,21 @@ public sealed class SeededStaffTests
         Assert.All(
             emails,
             static email => Assert.Contains(ReservedDomains, domain => email.EndsWith(domain, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Seeding_again_removes_only_sign_ins_an_earlier_seed_made()
+    {
+        var seeded = DevelopmentIdentitySeeder.GetSeededEmailsForIntegrationTests()[0];
+        AppUser[] users =
+        [
+            new() { Email = seeded },
+            new() { Email = "former@llansacco.local" },
+            new() { Email = "created.in.app@jamii.example", EmployeeId = Guid.CreateVersion7() },
+            new() { Email = null }
+        ];
+
+        Assert.Equal(["former@llansacco.local"], DevelopmentIdentitySeeder.FindStaleUsers(users.AsQueryable()).Select(static user => user.Email));
     }
 
     [Fact]

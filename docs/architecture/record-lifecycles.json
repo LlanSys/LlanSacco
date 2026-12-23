@@ -45,6 +45,21 @@
     "Reason": "The status and original event reference support retry, deduplication and incident review."
   },
   {
+    "Entity": "LS.Domain.Features.Accounting.Entities.ApproverCeiling",
+    "Mode": "FinancialHistory",
+    "Reason": "Each grant and its revocation are the evidence of who could count as a senior approver, up to what amount and when."
+  },
+  {
+    "Entity": "LS.Domain.Features.Accounting.Entities.JournalApproval",
+    "Mode": "FinancialHistory",
+    "Reason": "Each record is the evidence of who approved a journal, when, and whether they counted as senior."
+  },
+  {
+    "Entity": "LS.Domain.Features.Accounting.Entities.JournalApprovalPolicyVersion",
+    "Mode": "FinancialHistory",
+    "Reason": "Submitted journals name the policy version they followed; a change adds a version and never edits one."
+  },
+  {
     "Entity": "LS.Domain.Features.Accounting.Entities.Journal",
     "Mode": "FinancialHistory",
     "Reason": "Journal references and posting status preserve the accounting entry and its replay identity."

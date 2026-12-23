@@ -450,6 +450,7 @@ public sealed class BranchTests_PostgreSql(PostgreSqlDbFixture fixture) : IClass
         services.AddScoped<IAccountingUnitOfWork, AccountingUnitOfWork>();
         services.AddScoped<IBranchDirectory, BranchDirectory>();
         services.AddScoped<LS.Application.Features.Shared.Actors.Contracts.Interfaces.IActorNames, LS.Application.Features.Shared.Actors.Contracts.Implementations.ActorNames>();
+        ActorsWithPermissions.Register(services);
         services.AddScoped<ILedgerService, LedgerService>();
         services.AddScoped<BranchesSetup>();
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<CreateBranchCommand>());

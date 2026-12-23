@@ -263,7 +263,7 @@ public sealed class RoleDelegationTests : IAsyncDisposable
     {
         var protectedRole = await AddRoleAsync(IamDelegation.ProtectedRole);
         var teller = await AddRoleAsync(Teller);
-        var update = new UpdateRole(RoleManager, NullLogger<UpdateRole>.Instance);
+        var update = new UpdateRole(RoleManager, _scope.ServiceProvider.GetRequiredService<IamDBContext>(), NullLogger<UpdateRole>.Instance);
         var delete = new DeleteRole(RoleManager, _scope.ServiceProvider.GetRequiredService<IamDBContext>(), NullLogger<DeleteRole>.Instance);
 
         Assert.False((await update.Handle(
@@ -288,14 +288,14 @@ public sealed class RoleDelegationTests : IAsyncDisposable
         const string Administrator = LS.SharedKernel.Features.IAM.Users.RoleAccessRules.TenantAdministratorRole;
         var iam = _scope.ServiceProvider.GetRequiredService<IamDBContext>();
         SignInAsAdministrator();
-        var create = await new CreateRole(RoleManager, NullLogger<CreateRole>.Instance)
+        var create = await new CreateRole(RoleManager, _scope.ServiceProvider.GetRequiredService<IamDBContext>(), new FixedTenantProvider(TenantId), NullLogger<CreateRole>.Instance)
             .Handle(new CreateRoleCommand(new CreateRoleRequest(Administrator, null), "test-actor"), CancellationToken.None);
         Assert.False(create.IsSuccess);
 
         var role = await AddRoleAsync(Administrator);
         Assert.False(await Delegation.CanChangeRolesAsync([], [Administrator], CancellationToken.None));
         Assert.False(await Delegation.CanChangeRolesAsync([Administrator], [], CancellationToken.None));
-        Assert.False((await new UpdateRole(RoleManager, NullLogger<UpdateRole>.Instance).Handle(
+        Assert.False((await new UpdateRole(RoleManager, _scope.ServiceProvider.GetRequiredService<IamDBContext>(), NullLogger<UpdateRole>.Instance).Handle(
             new UpdateRoleCommand(role.Id, new UpdateRoleRequest("Administrators", null), "test-actor"), CancellationToken.None)).IsSuccess);
         Assert.False((await new DeleteRole(RoleManager, iam, NullLogger<DeleteRole>.Instance)
             .Handle(new DeleteRoleCommand(role.Id, "test-actor"), CancellationToken.None)).IsSuccess);
@@ -319,7 +319,7 @@ public sealed class RoleDelegationTests : IAsyncDisposable
         await iam.SaveChangesAsync();
         SignInAsAdministrator();
         var permissions = new UpdateRolePermissions(RoleManager, iam, Delegation, NullLogger<UpdateRolePermissions>.Instance);
-        var update = new UpdateRole(RoleManager, NullLogger<UpdateRole>.Instance);
+        var update = new UpdateRole(RoleManager, _scope.ServiceProvider.GetRequiredService<IamDBContext>(), NullLogger<UpdateRole>.Instance);
         var delete = new DeleteRole(RoleManager, iam, NullLogger<DeleteRole>.Instance);
 
         var granted = await permissions.Handle(

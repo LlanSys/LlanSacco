@@ -72,6 +72,6 @@ internal sealed class ApproveJournalCommandHandler(
 
         return approved
             ? AppResponses.Success("Journal approved and posted.", true)
-            : AppResponses.Conflict<bool>("Someone else reviewed the journal first.");
+            : AppResponses.Conflict<bool>("The journal was reviewed or withdrawn first.");
     }
 }

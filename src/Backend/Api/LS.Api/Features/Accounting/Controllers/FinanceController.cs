@@ -225,6 +225,21 @@ public class FinanceController(ISender sender) : BaseController
         var result = await sender.Send(new RejectJournalCommand(id, request.Reason)).ConfigureAwait(false);
         return HandleResponse(result);
     }
+
+    /// <summary>
+    /// Withdraws a journal awaiting approval, with a reason. Only the person who prepared it can withdraw it.
+    /// </summary>
+    [HttpPost("journals/{id:guid}/withdraw")]
+    [RequirePermission("transactions.create")]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(AppResponse<bool>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> WithdrawJournal(Guid id, [FromBody] WithdrawJournalRequest request)
+    {
+        var result = await sender.Send(new WithdrawJournalCommand(id, request.Reason)).ConfigureAwait(false);
+        return HandleResponse(result);
+    }
+
     /// <summary>
     /// Gets the list of integration errors (DLQ) for accounting events.
     /// </summary>

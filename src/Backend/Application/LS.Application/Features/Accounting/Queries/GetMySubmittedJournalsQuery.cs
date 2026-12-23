@@ -11,8 +11,8 @@ using MediatR;
 namespace LS.Application.Features.Accounting.Queries;
 
 /// <summary>
-/// The journals the signed-in user entered for approval, newest first: awaiting approval, rejected with the reason,
-/// or posted. System postings made in the user's name are not included.
+/// The journals the signed-in user entered for approval, newest first: awaiting approval, rejected or withdrawn
+/// with the reason, or posted. System postings made in the user's name are not included.
 /// </summary>
 public sealed record GetMySubmittedJournalsQuery : IRequest<AppResponse<IReadOnlyList<SubmittedJournalResponse>>>, IUncachedQuery
 {
@@ -34,12 +34,15 @@ internal sealed class GetMySubmittedJournalsQueryHandler(
     {
         var actor = actorProvider.ActorId;
 
-        // A journal entered for approval is pending or rejected, or was posted by a reviewer. System postings are posted
+        // A journal entered for approval is pending, rejected or withdrawn, or was posted by a reviewer. System postings are posted
         // without one.
         var rows = await JournalReviewRows.ListAsync(
             unitOfWork,
             q => q.Where(j => j.CreatedBy == actor
-                && (j.Status == JournalStatus.PendingApproval || j.Status == JournalStatus.Rejected || j.ReviewedBy != null))
+                && (j.Status == JournalStatus.PendingApproval
+                    || j.Status == JournalStatus.Rejected
+                    || j.Status == JournalStatus.Withdrawn
+                    || j.ReviewedBy != null))
                 .OrderByDescending(j => j.CreatedAt)
                 .ThenByDescending(j => j.Id)
                 .Take(GetMySubmittedJournalsQuery.Limit),
@@ -62,6 +65,8 @@ internal sealed class GetMySubmittedJournalsQueryHandler(
                 row.CreatedAt,
                 row.ReviewedAt,
                 row.RejectionReason,
+                row.WithdrawnAt,
+                row.WithdrawalReason,
                 row.SupersedesJournalId is { } id ? corrects.GetValueOrDefault(id) : null,
                 correctedBy.GetValueOrDefault(row.Id),
                 row.Lines))

@@ -1,0 +1,140 @@
+@page "/checkoff/employers"
+@attribute [RequirePageAccess("/checkoff/employers")]
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Components
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@inject ICheckOffService CheckOffService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager NavigationManager
+
+<PageTitle>Checkoff Employers | LlanSacco</PageTitle>
+
+<div class="d-flex justify-space-between align-center flex-wrap gap-2 mb-4">
+    <MudText Typo="Typo.h5">Employers</MudText>
+    <div class="d-flex flex-wrap gap-2">
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   Href="/checkoff/batches">Batches</MudButton>
+        <AuthorizeView Policy="checkoff.prepare">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="AddAsync">Add Employer</MudButton>
+        </AuthorizeView>
+    </div>
+</div>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="list-toolbar">
+        <MudTextField @bind-Value="_search"
+                      Margin="Margin.Dense"
+                      Placeholder="Search by name or contact..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Immediate="true" />
+    </div>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="_employers"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None"
+                  Filter="new Func<EmployerResponse, bool>(IsMatch)">
+            <HeaderContent>
+                <MudTh>Name</MudTh>
+                <MudTh>Contact</MudTh>
+                <MudTh>Phone</MudTh>
+                <MudTh Style="text-align: right">Members</MudTh>
+                <MudTh Style="text-align: right">Owes</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Name">@context.Name</MudTd>
+                <MudTd DataLabel="Contact">@context.ContactPerson</MudTd>
+                <MudTd DataLabel="Phone">@context.PhoneNumber</MudTd>
+                <MudTd DataLabel="Members"
+                       Style="text-align: right">@context.Members.ToString("N0")</MudTd>
+                <MudTd DataLabel="Owes"
+                       Style="text-align: right">@context.Owed.ToKes()</MudTd>
+                <MudTd DataLabel="Status">
+                    <StatusChip Status="@(context.IsActive ? "Active" : "Inactive")" />
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    <TableRowActions CanEdit="false"
+                                     CanDelete="false"
+                                     OnView="@(() => NavigationManager.NavigateTo($"/checkoff/employers/{context.Id}"))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading employers..." : "No employers found.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@code {
+    private MudTable<EmployerResponse>? _table;
+    private List<EmployerResponse> _employers = [];
+    private string _search = "";
+    private bool _isLoading = true;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var response = await CheckOffService.GetEmployersAsync();
+
+            if (response.IsSuccess)
+            {
+                _employers = response.Data ?? [];
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The employers could not be loaded."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private bool IsMatch(EmployerResponse employer) =>
+        string.IsNullOrWhiteSpace(_search)
+        || employer.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+        || employer.ContactPerson.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private async Task AddAsync()
+    {
+        var dialog = await DialogService.ShowAsync<EmployerDialog>(
+            "Add Employer", new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true });
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+}

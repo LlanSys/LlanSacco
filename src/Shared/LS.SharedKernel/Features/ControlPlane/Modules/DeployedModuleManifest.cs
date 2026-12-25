@@ -74,6 +74,7 @@ public static class DeployedModuleManifest
         ["/loans/transactions"] = "loans",
 
         ["/checkoff/batches"] = "checkoff",
+        ["/checkoff/employers"] = "checkoff",
 
         ["/admin/departments"] = "hr",
         ["/admin/employees"] = "hr",

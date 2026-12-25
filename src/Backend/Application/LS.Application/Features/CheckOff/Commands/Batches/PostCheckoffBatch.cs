@@ -52,13 +52,13 @@ internal sealed class PostCheckoffBatchCommandHandler(
                 }
 
                 // The preparers are whoever uploaded the batch and whoever validated it (the last update before posting).
-                if (string.Equals(batch.CreatedBy, actorProvider.ActorId, StringComparison.OrdinalIgnoreCase) ||
+                if (batch.WasPreparedBy(actorProvider.ActorId) ||
                     string.Equals(batch.UpdatedBy, actorProvider.ActorId, StringComparison.OrdinalIgnoreCase))
                 {
                     return AppResponses.Failure<bool>(AppError.Forbidden("The batch requires an independent officer to post it."));
                 }
 
-                batch.Status = CheckoffBatchStatus.Posting;
+                batch.StartPosting(actorProvider.ActorId);
                 await unitOfWork.CheckoffBatchRepository.UpdateAsync(batch, cancellationToken);
                 await publisher.PublishAsync(new CheckoffPostingRequested(tenantId, batch.Id, actorProvider.ActorId), cancellationToken);
                 return AppResponses.Success("Batch posting accepted.", true);

@@ -58,6 +58,7 @@
                 <MudTh>Min Shares</MudTh>
                 <MudTh>Price Per Share</MudTh>
                 <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="Code">@context.Code</MudTd>
@@ -66,6 +67,24 @@
                 <MudTd DataLabel="Price Per Share">@context.PricePerShare.ToString("N2")</MudTd>
                 <MudTd DataLabel="Status">
                     <StatusChip Status="@(context.IsActive ? "Active" : "Inactive")" />
+                    @if (context.ReceivesCheckoff)
+                    {
+                        <StatusChip Status="Enabled"
+                                    Text="Checkoff" />
+                    }
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    @if (context is { IsActive: true, ReceivesCheckoff: false })
+                    {
+                        <AuthorizeView Policy="banking-products.manage"
+                                       Context="managing">
+                            <TableRowActions CanView="false"
+                                             CanEdit="false"
+                                             CanDelete="false"
+                                             ExtraActions="ProductActions"
+                                             OnExtraAction="@(_ => UseForCheckoffAsync(context))" />
+                        </AuthorizeView>
+                    }
                 </MudTd>
             </RowTemplate>
             <NoRecordsContent>
@@ -81,6 +100,8 @@
 </MudPaper>
 
 @code {
+    private static readonly IReadOnlyList<string> ProductActions = ["Use for checkoff"];
+
     private MudTable<ShareProductResponse>? _table;
     private string _searchString = "";
     private bool _isLoading = true;
@@ -119,6 +140,21 @@
 
         return product.Code?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true
             || product.Name?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private async Task UseForCheckoffAsync(ShareProductResponse product)
+    {
+        var result = await SharesService.UseForCheckoffAsync(product.Id);
+
+        if (result.IsSuccess)
+        {
+            Snackbar.Add($"{product.Name} now receives checkoff shares.", Severity.Success);
+            await LoadProductsAsync();
+        }
+        else
+        {
+            Snackbar.Add(result.Error?.Message ?? "The product could not be changed.", Severity.Error);
+        }
     }
 
     private async Task OpenCreateDialog()

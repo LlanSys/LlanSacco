@@ -9,7 +9,7 @@ internal sealed class CheckoffStagingRowConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<CheckoffStagingRow> builder)
     {
-        
+
 
         builder.ToTable("CheckoffStagingRows", "checkoff");
 
@@ -25,11 +25,12 @@ internal sealed class CheckoffStagingRowConfiguration : IEntityTypeConfiguration
         builder.Property(e => e.AmountForShares).HasPrecision(18, 4);
         builder.Property(e => e.AmountForLoans).HasPrecision(18, 4);
         builder.Property(e => e.TotalDeducted).HasPrecision(18, 4);
+        builder.Property(e => e.PostedAmount).HasPrecision(18, 4);
 
         builder.Property(e => e.Status)
             .HasConversion<string>()
             .HasMaxLength(50);
-            
+
         builder.Property(e => e.ExceptionReason)
             .HasMaxLength(500);
 

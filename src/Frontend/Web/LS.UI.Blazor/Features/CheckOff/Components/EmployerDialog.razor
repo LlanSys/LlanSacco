@@ -1,0 +1,116 @@
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@inject ICheckOffService CheckOffService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudTextField @bind-Value="_name"
+                          Label="Employer name"
+                          MaxLength="200"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Enter the employer name." />
+            <MudTextField @bind-Value="_contactPerson"
+                          Label="Contact person"
+                          MaxLength="150"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Enter the contact person." />
+            <MudTextField @bind-Value="_email"
+                          Label="Email"
+                          MaxLength="150"
+                          Immediate="true"
+                          InputType="InputType.Email"
+                          Required="true"
+                          RequiredError="Enter the email." />
+            <MudTextField @bind-Value="_phoneNumber"
+                          Label="Phone number"
+                          MaxLength="50"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Enter the phone number." />
+            <MudSwitch T="bool"
+                       @bind-Value="_isActive"
+                       Label="Active"
+                       Color="Color.Primary" />
+            <MudText Typo="Typo.caption">New batches cannot be uploaded for an inactive employer.</MudText>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)">@(_isSubmitting ? "Saving..." : "Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>The employer to change, or null to add one.</summary>
+    [Parameter] public EmployerResponse? Employer { get; set; }
+
+    private string _name = "";
+    private string _contactPerson = "";
+    private string _email = "";
+    private string _phoneNumber = "";
+    private bool _isActive = true;
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+
+    protected override void OnInitialized()
+    {
+        if (Employer is not null)
+        {
+            (_name, _contactPerson, _email, _phoneNumber, _isActive) =
+                (Employer.Name, Employer.ContactPerson, Employer.Email, Employer.PhoneNumber, Employer.IsActive);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var request = new EmployerRequest(_name.Trim(), _contactPerson.Trim(), _email.Trim(), _phoneNumber.Trim(), _isActive);
+            string? problem;
+
+            if (Employer is null)
+            {
+                var added = await CheckOffService.RegisterEmployerAsync(request);
+                problem = added.IsSuccess ? null : added.ReasonOf("The employer could not be saved.");
+            }
+            else
+            {
+                var saved = await CheckOffService.UpdateEmployerAsync(Employer.Id, request);
+                problem = saved.IsSuccess ? null : saved.ReasonOf("The employer could not be saved.");
+            }
+
+            if (problem is null)
+            {
+                Snackbar.Add("Employer saved.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(problem, Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

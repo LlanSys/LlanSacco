@@ -1,13 +1,13 @@
-using System;
-using System.Collections.Generic;
-
-
 namespace LS.SharedKernel.Features.CheckOff.Dtos;
 
-public class CheckoffRowRequest
+/// <summary>One member's deduction. With no split, the member's saved instruction decides where the total goes.</summary>
+public sealed record CheckoffRowRequest(
+    string PayrollNumber,
+    string MemberName,
+    decimal Total,
+    decimal Savings = 0,
+    decimal Shares = 0,
+    IReadOnlyList<CheckoffLoanRequest>? Loans = null)
 {
-    public string EmployeePayrollNumber { get; set; } = string.Empty;
-    public string MemberName { get; set; } = string.Empty;
-    public decimal Amount { get; set; }
-    public string ReferenceNumber { get; set; } = string.Empty;
+    public bool HasSplit => Savings != 0 || Shares != 0 || Loans is { Count: > 0 };
 }

@@ -54,6 +54,7 @@ public static class PageAccess
         ["/banking/transactions"] = [["banking-accounts.view"]],
 
         ["/checkoff/batches"] = [["checkoff.view"]],
+        ["/checkoff/employers"] = [["checkoff.view"]],
         ["/hr/payroll"] = [["hr.payroll.view"]],
         ["/hr/payroll/settings"] = [["hr.payroll.settings"]],
 

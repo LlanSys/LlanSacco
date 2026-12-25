@@ -3,6 +3,7 @@ using LS.Application.Features.Banking.Deposits;
 using LS.Application.Features.Banking.FOSA;
 using LS.Application.Features.Banking.Savings;
 using LS.Application.Features.Banking.Shares;
+using LS.Application.Features.Accounting.Contracts;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Deposits.Enums;
 using LS.Domain.Features.Banking.Savings.Enums;
@@ -64,7 +65,7 @@ public sealed class PastTransactions(IBankingUnitOfWork unitOfWork, IPostedJourn
 
             if (transaction.Type == SavingsTransactionType.Deposit)
             {
-                found.Add(new("Savings deposits", transaction.Amount, SavingsJournals.Deposit(tenantId, product, transaction)));
+                found.Add(new("Savings deposits", transaction.Amount, SavingsJournals.Deposit(tenantId, product, transaction, CheckoffPayments.OwedBy(transaction.ExternalReferenceId))));
                 continue;
             }
 
@@ -100,7 +101,7 @@ public sealed class PastTransactions(IBankingUnitOfWork unitOfWork, IPostedJourn
         return purchases.ConvertAll(t => new PastTransaction(
             "Share purchases",
             t.TotalAmount,
-            ShareJournals.Purchase(tenantId, products[productOf[t.ShareAccountId]], t)));
+            ShareJournals.Purchase(tenantId, products[productOf[t.ShareAccountId]], t, CheckoffPayments.OwedBy(t.ReferenceNumber))));
     }
 
     // Interest is not here: whatever has not been posted is picked up by the nightly run.

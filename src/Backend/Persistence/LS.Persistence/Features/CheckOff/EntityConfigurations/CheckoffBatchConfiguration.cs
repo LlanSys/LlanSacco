@@ -9,7 +9,7 @@ internal sealed class CheckoffBatchConfiguration : IEntityTypeConfiguration<Chec
 {
     public void Configure(EntityTypeBuilder<CheckoffBatch> builder)
     {
-        
+
 
         builder.ToTable("CheckoffBatches", "checkoff");
 
@@ -19,6 +19,14 @@ internal sealed class CheckoffBatchConfiguration : IEntityTypeConfiguration<Chec
         builder.Property(e => e.Status)
             .HasConversion<string>()
             .HasMaxLength(50);
+
+        builder.Property(e => e.ValidatedBy).HasMaxLength(200);
+        builder.Property(e => e.PostedBy).HasMaxLength(200);
+
+        // An employer's file cannot be uploaded twice under one reference, unless the first is cancelled.
+        builder.HasIndex(e => new { e.TenantId, e.EmployerId, e.BatchReference })
+            .IsUnique()
+            .HasFilter("\"Status\" <> 'Cancelled'");
 
         builder.HasOne(e => e.Employer)
             .WithMany()

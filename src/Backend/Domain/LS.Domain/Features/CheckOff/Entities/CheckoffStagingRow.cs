@@ -14,6 +14,13 @@ public class CheckoffStagingRow : BaseEntity
     public decimal AmountForShares { get; set; }
     public decimal AmountForLoans { get; set; }
     public decimal TotalDeducted { get; set; }
+
+    /// <summary>The file gave only a total, so validation splits it by the member's instruction.</summary>
+    public bool IsTotalOnly { get; set; }
+
+    /// <summary>What has reached the member's accounts and the employer therefore owes. Less than the total when a part was refused.</summary>
+    public decimal PostedAmount { get; set; }
+
     public CheckoffRowStatus Status { get; set; }
     public string? ExceptionReason { get; set; }
     public Guid? ResolvedMemberId { get; set; }

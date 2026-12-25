@@ -21,6 +21,11 @@ public class SavingsProductsController(IMediator mediator) : BaseController
     public async Task<IActionResult> ConfigureSecurity(Guid id, ConfigureSavingsSecurityRequest request, CancellationToken ct) =>
         HandleResponse(await mediator.Send(new ConfigureSavingsSecurityCommand(id, request), ct));
 
+    [HttpPut("{id:guid}/checkoff")]
+    [RequirePermission("banking-products.manage")]
+    public async Task<IActionResult> UseForCheckoff(Guid id, CancellationToken ct) =>
+        HandleResponse(await mediator.Send(new UseSavingsProductForCheckoffCommand(id), ct));
+
     [HttpGet]
     [RequirePermission("banking-products.view")]
     public async Task<IActionResult> Get([FromQuery] bool onlyActive = true)

@@ -9,7 +9,7 @@ internal sealed class MemberEmploymentConfiguration : IEntityTypeConfiguration<M
 {
     public void Configure(EntityTypeBuilder<MemberEmployment> builder)
     {
-        
+
 
         builder.ToTable("MemberEmployments", "checkoff");
 
@@ -17,7 +17,10 @@ internal sealed class MemberEmploymentConfiguration : IEntityTypeConfiguration<M
             .IsRequired()
             .HasMaxLength(100);
 
-        builder.HasIndex(e => new { e.TenantId, e.EmployerId, e.EmployeePayrollNumber }).IsUnique();
+        // Only among current staff: employers give the numbers of people who left to others.
+        builder.HasIndex(e => new { e.TenantId, e.EmployerId, e.EmployeePayrollNumber })
+            .IsUnique()
+            .HasFilter("\"IsActive\"");
 
         // MemberId references Membership by identity only. A navigation here would make CheckOff
         // migrations create a second copy of the Membership tables.

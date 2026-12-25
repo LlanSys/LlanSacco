@@ -6,6 +6,8 @@ namespace LS.Application.Features.Banking.Contracts.Interfaces;
 /// </summary>
 public interface ICheckoffDepositTargets
 {
+    Task<CheckoffDepositCheck> CheckAsync(Guid tenantId, CancellationToken cancellationToken);
+
     /// <exception cref="InvalidOperationException">The original account is missing, or there is not exactly one default check-off savings product.</exception>
     Task<Guid> ResolveSavingsProductAsync(Guid tenantId, string reference, CancellationToken cancellationToken);
 

@@ -613,6 +613,29 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a2ad74-cd0c-7e48-a92e-f3af6247c45a"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Employers, their members, and what they owe.",
+                            DisplayOrder = 10,
+                            Icon = "Business",
+                            IsActive = true,
+                            Key = "checkoff-employers",
+                            Kind = 0,
+                            ModuleKey = "checkoff",
+                            OptionalPermissionKeys = new string[0],
+                            ParentKey = "hr-checkoff",
+                            Path = "/checkoff/employers",
+                            PermissionKeys = new[] { "checkoff.view" },
+                            Placement = "Checkoff",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Employers",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10801"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",

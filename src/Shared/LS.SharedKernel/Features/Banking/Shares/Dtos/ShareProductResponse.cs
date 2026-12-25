@@ -10,6 +10,7 @@ public record ShareProductResponse(
     string? Description,
     int MinimumShares,
     decimal PricePerShare,
-    bool IsActive
+    bool IsActive,
+    bool ReceivesCheckoff = false
 );
 

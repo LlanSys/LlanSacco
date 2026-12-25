@@ -7,5 +7,8 @@ public enum CheckoffBatchStatus
     Validated,
     Posting,
     Posted,
-    Failed
+    Failed,
+
+    /// <summary>Given up before it was posted, or replaced by a corrected file.</summary>
+    Cancelled
 }

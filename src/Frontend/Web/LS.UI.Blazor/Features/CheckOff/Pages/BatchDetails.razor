@@ -1,212 +1,362 @@
 @page "/checkoff/batches/{BatchId:guid}"
 @attribute [Authorize(Policy = "checkoff.view")]
+@using CurrieTechnologies.Razor.SweetAlert2
+@using LS.SharedKernel.Dtos.Common
 @using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Components
 @using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
 @inject ICheckOffService CheckOffService
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
+@inject SweetAlertService Swal
 
-<PageTitle>Batch Details | LlanSacco</PageTitle>
+<PageTitle>Checkoff Batch | LlanSacco</PageTitle>
 
-<MudToolBar DisablePadding="true"
-            Class="mb-4">
-    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack"
-                   Color="Color.Inherit"
-                   OnClick="@(() => NavigationManager.NavigateTo("/checkoff/batches"))" />
-    <MudText Typo="Typo.h5"
-             Class="ms-3">Batch Details</MudText>
-    <MudSpacer />
-    @if (Batch != null)
+<MudButton Variant="Variant.Text"
+           Href="/checkoff/batches"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Batches</MudButton>
+
+@if (_details is not { } details)
+{
+    @if (_isLoading)
     {
-        @if (Batch.Status == "Pending")
+        <MudProgressLinear Color="Color.Primary"
+                           Indeterminate="true" />
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info">This batch could not be loaded.</MudAlert>
+    }
+
+    return;
+}
+
+<div class="d-flex justify-space-between align-center flex-wrap gap-3 mb-4">
+    <div>
+        <MudText Typo="Typo.h5">@details.Batch.EmployerName</MudText>
+        <MudText Color="Color.Secondary">@details.Batch.BatchReference, @details.Batch.ProcessingPeriod.ToString("MMMM yyyy")</MudText>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (IsOpen)
         {
-            <AuthorizeView Policy="checkoff.prepare">
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Info"
-                           OnClick="ValidateBatch"
-                           Disabled="isProcessing" StartIcon="@Icons.Material.Filled.FactCheck">
-                    Validate Batch
-                </MudButton>
+            <AuthorizeView Policy="checkoff.prepare"
+                           Context="preparing">
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Error"
+                           OnClick="CancelBatchAsync"
+                           Disabled="_isProcessing">Cancel Batch</MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           OnClick="ReplaceAsync"
+                           Disabled="_isProcessing">Replace File</MudButton>
+                @if (details.Batch.Status != "Validated")
+                {
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               OnClick="ValidateAsync"
+                               Disabled="_isProcessing"
+                               StartIcon="@Icons.Material.Filled.FactCheck">@(details.Batch.Status == "Failed" ? "Validate Again" : "Validate")</MudButton>
+                }
             </AuthorizeView>
         }
-        else if (Batch.Status == "Validated")
+        @if (details.Batch.Status == "Validated")
         {
-            <AuthorizeView Policy="checkoff.post">
+            <AuthorizeView Policy="checkoff.post"
+                           Context="posting">
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
-                           OnClick="PostBatch"
-                           Disabled="isProcessing" StartIcon="@Icons.Material.Filled.Publish">
-                    Post to Ledger
-                </MudButton>
+                           OnClick="PostAsync"
+                           Disabled="_isProcessing"
+                           StartIcon="@Icons.Material.Filled.Publish">Post Batch</MudButton>
             </AuthorizeView>
         }
-        else if (Batch.Status == "Posting")
+        @if (details.Batch.Status == "Posting")
         {
             <MudButton Variant="Variant.Outlined"
-                       Color="Color.Secondary"
-                       OnClick="LoadBatch"
-                       Disabled="isProcessing"
-                       StartIcon="@Icons.Material.Filled.Refresh">
-                Refresh Status
-            </MudButton>
+                       Color="Color.Primary"
+                       OnClick="LoadAsync"
+                       Disabled="@(_isProcessing || _isLoading)"
+                       StartIcon="@Icons.Material.Filled.Refresh">Refresh</MudButton>
+            @if (details.CanRetry)
+            {
+                <AuthorizeView Policy="checkoff.post"
+                               Context="posting">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               OnClick="RetryAsync"
+                               Disabled="_isProcessing"
+                               StartIcon="@Icons.Material.Filled.Replay">Retry</MudButton>
+                </AuthorizeView>
+            }
         }
-    }
-</MudToolBar>
+    </div>
+</div>
 
-@if (IsLoading)
+@if (Guidance is { } guidance)
 {
-    <MudProgressLinear Color="Color.Primary"
-                       Indeterminate="true" />
+    <MudAlert Severity="@guidance.Severity"
+              Dense="true"
+              Class="mb-4">@guidance.Text</MudAlert>
 }
-else if (Batch != null)
-{
-    <MudGrid>
-        <MudItem xs="12"
-                 md="4">
-            <MudCard Elevation="1">
-                <MudCardHeader>
-                    <CardHeaderContent>
-                        <MudText Typo="Typo.h6">Batch Info</MudText>
-                    </CardHeaderContent>
-                </MudCardHeader>
-                <MudCardContent>
-                    <MudText>
-                        <b>Reference:</b> @Batch.BatchReference</MudText>
-                    <MudText>
-                        <b>Employer:</b> @Batch.EmployerName</MudText>
-                    <MudText>
-                        <b>Period:</b> @Batch.ProcessingPeriod.ToString("MMMM yyyy")</MudText>
-                    <MudText>
-                        <b>Total Amount:</b> @Batch.TotalAmount.ToString("N2")</MudText>
-                    <MudText Class="mt-2">
-                        <b>Status:</b>
-                        <MudChip T="string"
-                                 Color="@GetStatusColor(Batch.Status)"
-                                 Size="Size.Small">@Batch.Status</MudChip>
-                    </MudText>
-                </MudCardContent>
-            </MudCard>
-        </MudItem>
 
-        <MudItem xs="12"
-                 md="8">
-            <div class="bt-table-scroll bt-table-nowrap">
-                <MudTable Items="@Rows"
-                          Hover="true"
-                          Dense="true"
-                          Elevation="0"
-                          FixedHeader="true"
-                          RowsPerPage="25"
-                          Breakpoint="Breakpoint.None">
-                    <HeaderContent>
-                        <MudTh>Emp No.</MudTh>
-                        <MudTh>Name</MudTh>
-                        <MudTh>Savings</MudTh>
-                        <MudTh>Shares</MudTh>
-                        <MudTh>Loans</MudTh>
-                        <MudTh>Status</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="Emp No.">@context.EmployeePayrollNumber</MudTd>
-                        <MudTd DataLabel="Name">@context.MemberName</MudTd>
-                        <MudTd DataLabel="Savings">@context.AmountForSavings.ToString("N2")</MudTd>
-                        <MudTd DataLabel="Shares">@context.AmountForShares.ToString("N2")</MudTd>
-                        <MudTd DataLabel="Loans">@context.AmountForLoans.ToString("N2")</MudTd>
-                        <MudTd DataLabel="Status">
-                            <MudChip T="string"
-                                     Color="@GetRowStatusColor(context.Status)"
-                                     Size="Size.Small">@context.Status</MudChip>
-                        </MudTd>
-                    </RowTemplate>
-                    <PagerContent>
-                        <ListTablePager />
-                    </PagerContent>
-                </MudTable>
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="d-flex flex-wrap gap-6 mb-3">
+        <div>
+            <MudText Typo="Typo.caption">Status</MudText>
+            <div>
+                <StatusChip Status="@details.Batch.Status" />
             </div>
-        </MudItem>
-    </MudGrid>
-}
+        </div>
+        <div>
+            <MudText Typo="Typo.caption">Deducted</MudText>
+            <MudText>@details.Batch.TotalAmount.ToKes()</MudText>
+        </div>
+        <div>
+            <MudText Typo="Typo.caption">Posted</MudText>
+            <MudText>@details.Rows.Sum(row => row.PostedAmount).ToKes()</MudText>
+        </div>
+        <div>
+            <MudText Typo="Typo.caption">Members</MudText>
+            <MudText>@details.Rows.Count.ToString("N0")</MudText>
+        </div>
+    </div>
+
+    @if (details.Rows.Exists(row => row.ExceptionReason is not null))
+    {
+        <MudSwitch T="bool"
+                   @bind-Value="_problemsOnly"
+                   Label="Show only lines with problems"
+                   Color="Color.Primary" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_table"
+                  Items="VisibleRows"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Payroll No.</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh Style="text-align: right">Total</MudTh>
+                <MudTh Style="text-align: right">Savings</MudTh>
+                <MudTh Style="text-align: right">Shares</MudTh>
+                <MudTh>Loans</MudTh>
+                <MudTh>Status</MudTh>
+                @if (details.CanRetry)
+                {
+                    <MudTh>Actions</MudTh>
+                }
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Payroll No.">@context.EmployeePayrollNumber</MudTd>
+                <MudTd DataLabel="Name"
+                       Style="white-space: normal">@context.MemberName</MudTd>
+                <MudTd DataLabel="Total"
+                       Style="text-align: right">@context.Total.ToString("N2")</MudTd>
+                <MudTd DataLabel="Savings"
+                       Style="text-align: right">@context.AmountForSavings.ToString("N2")</MudTd>
+                <MudTd DataLabel="Shares"
+                       Style="text-align: right">@context.AmountForShares.ToString("N2")</MudTd>
+                <MudTd DataLabel="Loans">
+                    @foreach (var loan in context.LoanAllocations)
+                    {
+                        <div>@loan.LoanNumber: @loan.Amount.ToString("N2")</div>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Status"
+                       Style="white-space: normal; min-width: 200px">
+                    <StatusChip Status="@StatusOf(context)"
+                                Text="@LabelOf(context)" />
+                    @if (context.ExceptionReason is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@context.ExceptionReason</MudText>
+                    }
+                    @if (context.PostedAmount > 0 && context.PostedAmount < context.Total)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@context.PostedAmount.ToKes() was posted.</MudText>
+                    }
+                </MudTd>
+                @if (details.CanRetry)
+                {
+                    <MudTd DataLabel="Actions">
+                        @if (IsRefused(context))
+                        {
+                            <AuthorizeView Policy="checkoff.post"
+                                           Context="posting">
+                                <MudButton Size="Size.Small"
+                                           Color="Color.Error"
+                                           OnClick="@(() => LeaveOutAsync(context))"
+                                           Disabled="_isProcessing">Leave Out</MudButton>
+                            </AuthorizeView>
+                        }
+                    </MudTd>
+                }
+            </RowTemplate>
+            <PagerContent>
+                <ListTablePager Table="_table"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
 
 @code {
     [Parameter] public Guid BatchId { get; set; }
 
-    private CheckoffBatchResponse? Batch;
-    private List<CheckoffStagingRowResponse> Rows = new();
-    private bool IsLoading = true;
-    private bool isProcessing = false;
+    private MudTable<CheckoffStagingRowResponse>? _table;
+    private CheckoffBatchDetailsResponse? _details;
+    private bool _problemsOnly;
+    private bool _isLoading = true;
+    private bool _isProcessing;
 
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadBatch();
-    }
+    /// <summary>Nothing is posted yet, so the batch can still be corrected or given up.</summary>
+    private bool IsOpen => _details?.Batch.Status is "Staged" or "Validated" or "Failed";
 
-    private async Task LoadBatch()
-    {
-        IsLoading = true;
-        var response = await CheckOffService.GetBatchDetailsAsync(BatchId);
-        if (response.IsSuccess && response.Data != null)
-        {
-            Batch = response.Data.Batch;
-            Rows = response.Data.Rows;
-        }
-        else
-        {
-            Snackbar.Add(response.Message ?? "Failed to load batch.", Severity.Error);
-        }
-        IsLoading = false;
-    }
+    private IEnumerable<CheckoffStagingRowResponse> VisibleRows =>
+        _problemsOnly ? _details!.Rows.Where(row => row.ExceptionReason is not null) : _details!.Rows;
 
-    private async Task ValidateBatch()
+    private (Severity Severity, string Text)? Guidance => _details switch
     {
-        isProcessing = true;
-        var response = await CheckOffService.ValidateBatchAsync(BatchId);
-        if (response.IsSuccess)
-        {
-            Snackbar.Add(
-                response.Message ?? (response.Data ? "Batch validated successfully." : "Validation finished with rejected rows."),
-                response.Data ? Severity.Success : Severity.Warning);
-            await LoadBatch();
-        }
-        else
-        {
-            Snackbar.Add(response.Message ?? "Validation failed.", Severity.Error);
-        }
-        isProcessing = false;
-    }
-
-    private async Task PostBatch()
-    {
-        isProcessing = true;
-        var response = await CheckOffService.PostBatchAsync(BatchId);
-        if (response.IsSuccess)
-        {
-            Snackbar.Add("Batch posting started in the background.", Severity.Success);
-            await LoadBatch();
-        }
-        else
-        {
-            Snackbar.Add(response.Message ?? "Posting failed.", Severity.Error);
-        }
-        isProcessing = false;
-    }
-
-    private Color GetStatusColor(string status) => status switch
-    {
-        "Pending" => Color.Warning,
-        "Validated" => Color.Info,
-        "Posting" => Color.Secondary,
-        "Processed" => Color.Success,
-        "Failed" => Color.Error,
-        _ => Color.Default
+        { Batch.Status: "Staged" } => (Severity.Info, "Validate the batch to match each line to a member and check the amounts. Nothing is posted yet."),
+        { Batch.Status: "Validated" } => (Severity.Info, "Every line passed. Someone other than whoever uploaded or validated the batch must post it."),
+        { Batch.Status: "Failed" } => (Severity.Warning, "Some lines have problems. Fix their cause and validate again, or replace the file. Nothing is posted."),
+        { Batch.Status: "Posting", CanRetry: true } => (Severity.Warning, "Some lines were not posted. Fix their cause and retry, or leave them out. Posted lines are not posted again."),
+        { Batch.Status: "Posting" } => (Severity.Info, "The batch is being posted. Refresh to see its progress."),
+        _ => null
     };
 
-    private Color GetRowStatusColor(string status) => status switch
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private static bool IsRefused(CheckoffStagingRowResponse row) => row is { Status: "Validated", ExceptionReason: not null };
+
+    private static string StatusOf(CheckoffStagingRowResponse row) =>
+        IsRefused(row) || row.Status == "Exception" ? "Failed" : row.Status == "Processed" ? "Posted" : row.Status;
+
+    private static string LabelOf(CheckoffStagingRowResponse row) => row.Status switch
     {
-        "Staged" => Color.Default,
-        "Valid" => Color.Success,
-        "Invalid" => Color.Error,
-        "Processed" => Color.Success,
-        "Failed" => Color.Error,
-        _ => Color.Default
+        "Exception" => "Problem",
+        "Processed" => "Posted",
+        "Failed" => "Left out",
+        "Validated" when IsRefused(row) => "Refused",
+        "Validated" => "Ready",
+        _ => "Not checked"
     };
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var response = await CheckOffService.GetBatchDetailsAsync(BatchId);
+
+            if (response.IsSuccess)
+            {
+                _details = response.Data;
+                _problemsOnly &= _details?.Rows.Exists(row => row.ExceptionReason is not null) == true;
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The batch could not be loaded."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private Task ValidateAsync() => SendAsync(
+        () => CheckOffService.ValidateBatchAsync(BatchId),
+        isValid => isValid ? "Every line passed." : "Some lines have problems.",
+        isValid => isValid ? Severity.Success : Severity.Warning);
+
+    private async Task PostAsync()
+    {
+        if (await ConfirmAsync("Post Batch?", $"{_details!.Batch.TotalAmount.ToKes()} is paid into the members' accounts, and {_details.Batch.EmployerName} owes it.", "Post"))
+        {
+            await SendAsync(() => CheckOffService.PostBatchAsync(BatchId), _ => "Posting started.");
+        }
+    }
+
+    private Task RetryAsync() => SendAsync(() => CheckOffService.RetryBatchAsync(BatchId), _ => "Posting started again.");
+
+    private async Task CancelBatchAsync()
+    {
+        if (await ConfirmAsync("Cancel Batch?", "The batch can no longer be posted. Its reference can be used again.", "Cancel Batch"))
+        {
+            await SendAsync(() => CheckOffService.CancelBatchAsync(BatchId), _ => "Batch cancelled.");
+        }
+    }
+
+    private async Task LeaveOutAsync(CheckoffStagingRowResponse row)
+    {
+        var rest = (row.Total - row.PostedAmount).ToKes();
+
+        if (await ConfirmAsync("Leave Out This Line?", $"{rest} for {row.EmployeePayrollNumber} {row.MemberName} will not be posted from this batch.", "Leave Out"))
+        {
+            await SendAsync(() => CheckOffService.LeaveOutLineAsync(BatchId, row.Id), _ => "Line left out.");
+        }
+    }
+
+    private async Task ReplaceAsync()
+    {
+        var dialog = await DialogService.ShowAsync<UploadBatchDialog>(
+            "Replace File",
+            new DialogParameters<UploadBatchDialog> { { d => d.Replaces, _details!.Batch } },
+            new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Medium, FullWidth = true });
+
+        if (await dialog.Result is { Canceled: false, Data: Guid batchId })
+        {
+            NavigationManager.NavigateTo($"/checkoff/batches/{batchId}");
+        }
+    }
+
+    private async Task<bool> ConfirmAsync(string title, string text, string confirm)
+    {
+        var result = await Swal.FireAsync(new SweetAlertOptions
+        {
+            Title = title,
+            Text = text,
+            Icon = SweetAlertIcon.Warning,
+            ShowCancelButton = true,
+            ConfirmButtonText = confirm,
+            CancelButtonText = "Go Back"
+        });
+
+        return result.IsConfirmed;
+    }
+
+    private async Task SendAsync(Func<Task<AppResponse<bool>>> send, Func<bool, string> done, Func<bool, Severity>? severity = null)
+    {
+        _isProcessing = true;
+        try
+        {
+            var response = await send();
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(done(response.Data), severity?.Invoke(response.Data) ?? Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The batch could not be changed."), Severity.Error);
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
 }

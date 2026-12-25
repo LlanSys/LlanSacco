@@ -1,3 +1,4 @@
+using LS.Application.Features.Accounting.Contracts;
 using LS.Domain.Features.Banking.Reversals.Enums;
 using LS.SharedKernel.Features.Banking.Reversals;
 
@@ -6,9 +7,6 @@ namespace LS.Application.Features.Banking.Reversals;
 /// <summary>How people read each kind of transaction, and why some are never reversed.</summary>
 internal static class BankingTransactionKinds
 {
-    /// <summary>What the references of payments made by checkoff start with.</summary>
-    private const string CheckoffPrefix = "CHK:";
-
     public const string AlreadyReversed = "This transaction has already been reversed.";
 
     public static string Title(BankingTransactionKind kind) => BankingTransactionTitles.Of(kind.ToString());
@@ -27,7 +25,7 @@ internal static class BankingTransactionKinds
         BankingTransactionKind.CashTransfer => "It posts nothing to the ledger. Move the cash back instead.",
         BankingTransactionKind.TillVariance => "The till's next count corrects it.",
         BankingTransactionKind.Reversal => "A reversal cannot be reversed. Record the transaction again instead.",
-        _ when paymentReference?.StartsWith(CheckoffPrefix, StringComparison.Ordinal) == true =>
+        _ when CheckoffPayments.IsCheckoff(paymentReference) =>
             "It was made by checkoff, so it is corrected there.",
         _ => null
     };

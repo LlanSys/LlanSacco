@@ -17,7 +17,7 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -41,6 +41,16 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
 
                     b.Property<Guid>("EmployerId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PostedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("PostingStartedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("ProcessingPeriod")
                         .HasColumnType("timestamp with time zone");
@@ -71,9 +81,17 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
                     b.Property<string>("UpdatedBy")
                         .HasColumnType("text");
 
+                    b.Property<string>("ValidatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EmployerId");
+
+                    b.HasIndex("TenantId", "EmployerId", "BatchReference")
+                        .IsUnique()
+                        .HasFilter("\"Status\" <> 'Cancelled'");
 
                     b.ToTable("CheckoffBatches", "checkoff");
                 });
@@ -91,6 +109,10 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal>("ExpectedLoanAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<decimal>("ExpectedSavingsAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
@@ -101,6 +123,10 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("LoanNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<Guid>("MemberEmploymentId")
                         .HasColumnType("uuid");
@@ -122,6 +148,10 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
                     b.HasKey("Id");
 
                     b.HasIndex("MemberEmploymentId");
+
+                    b.HasIndex("TenantId", "MemberEmploymentId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\"");
 
                     b.ToTable("CheckoffInstructions", "checkoff");
                 });
@@ -146,8 +176,12 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<Guid>("LoanId")
+                    b.Property<Guid?>("LoanId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("LoanNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -201,6 +235,13 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
                     b.Property<string>("ExceptionReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsTotalOnly")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("PostedAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
                     b.Property<string>("RawMemberName")
                         .IsRequired()
@@ -305,6 +346,58 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
                     b.ToTable("Employers", "checkoff");
                 });
 
+            modelBuilder.Entity("LS.Domain.Features.CheckOff.Entities.EmployerPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("EmployerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("PaidOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployerId");
+
+                    b.HasIndex("TenantId", "EmployerId", "Reference")
+                        .IsUnique();
+
+                    b.ToTable("EmployerPayments", "checkoff");
+                });
+
             modelBuilder.Entity("LS.Domain.Features.CheckOff.Entities.MemberEmployment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -353,7 +446,8 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
                     b.HasIndex("MemberId");
 
                     b.HasIndex("TenantId", "EmployerId", "EmployeePayrollNumber")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsActive\"");
 
                     b.ToTable("MemberEmployments", "checkoff");
                 });
@@ -568,6 +662,17 @@ namespace LS.Persistence.Migrations.CheckOffPostgreSqlDB
                         .IsRequired();
 
                     b.Navigation("Batch");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.CheckOff.Entities.EmployerPayment", b =>
+                {
+                    b.HasOne("LS.Domain.Features.CheckOff.Entities.Employer", "Employer")
+                        .WithMany()
+                        .HasForeignKey("EmployerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employer");
                 });
 
             modelBuilder.Entity("LS.Domain.Features.CheckOff.Entities.MemberEmployment", b =>

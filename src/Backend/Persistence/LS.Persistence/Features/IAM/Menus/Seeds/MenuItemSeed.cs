@@ -14,6 +14,7 @@ internal static class MenuItemSeed
     private static readonly Guid MembershipId = Guid.Parse("018fd81d-2c94-7ad0-a4a3-f1edb9c10701");
     private static readonly Guid LoansId = Guid.Parse("018fd81d-2c94-7ad0-a4a3-f1edb9c10801");
     private static readonly Guid BankingId = Guid.Parse("018fd81d-2c94-7ad0-a4a3-f1edb9c11001");
+    private static readonly Guid CheckoffId = Guid.Parse("018fd81d-2c94-7ad0-a4a3-f1edb9c70103");
     private static readonly Guid HrId = Guid.Parse("018fd81d-2c94-7ad0-a4a3-f1edb9c10901");
 
     internal static IReadOnlyList<MenuItem> Items =>
@@ -39,7 +40,8 @@ internal static class MenuItemSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c70102", HrId, null, "hr-payroll-settings", "Payroll Settings", "Configure payroll parameters.", "/hr/payroll/settings", "Settings", "Hr", "hr.payroll.settings", "hr", 20),
 
         // On its own in the sidebar: a workspace can have Checkoff without HR.
-        Create(Guid.Parse("018fd81d-2c94-7ad0-a4a3-f1edb9c70103"), null, null, "hr-checkoff", "Checkoff", "Manage employer checkoff batches.", "/checkoff/batches", "FactCheck", "Sidebar", "checkoff.view", "checkoff", 25),
+        Create(CheckoffId, null, null, "hr-checkoff", "Checkoff", "Manage employer checkoff batches.", "/checkoff/batches", "FactCheck", "Sidebar", "checkoff.view", "checkoff", 25),
+        Create("01a2ad74-cd0c-7e48-a92e-f3af6247c45a", CheckoffId, null, "checkoff-employers", "Employers", "Employers, their members, and what they owe.", "/checkoff/employers", "Business", "Checkoff", "checkoff.view", "checkoff", 10),
 
         Create(LoansId, null, null, "loans", "Loans", "Loan operations and management.", "/loans", "Money", "Sidebar", null, "loans", 30),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c60101", LoansId, null, "loans-products", "Loan Products", "Manage loan products.", "/loans/products", "Category", "Loans", "products.view", "loans", 10),

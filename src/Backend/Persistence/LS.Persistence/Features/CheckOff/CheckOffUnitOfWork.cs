@@ -16,6 +16,7 @@ public class CheckOffUnitOfWork(
     ICheckoffBatchRepository checkoffBatchRepository,
     ICheckoffStagingRowRepository checkoffStagingRowRepository,
     ICheckoffStagingLoanAllocationRepository checkoffStagingLoanAllocationRepository,
+    IEmployerPaymentRepository employerPaymentRepository,
     IPublisher publisher,
     ILogger<CheckOffUnitOfWork> logger
 ) : BaseUnitOfWork<CheckOffDBContext>(context, publisher, logger), ICheckOffUnitOfWork
@@ -26,4 +27,5 @@ public class CheckOffUnitOfWork(
     public ICheckoffBatchRepository CheckoffBatchRepository { get; } = checkoffBatchRepository;
     public ICheckoffStagingRowRepository CheckoffStagingRowRepository { get; } = checkoffStagingRowRepository;
     public ICheckoffStagingLoanAllocationRepository CheckoffStagingLoanAllocationRepository { get; } = checkoffStagingLoanAllocationRepository;
+    public IEmployerPaymentRepository EmployerPaymentRepository { get; } = employerPaymentRepository;
 }

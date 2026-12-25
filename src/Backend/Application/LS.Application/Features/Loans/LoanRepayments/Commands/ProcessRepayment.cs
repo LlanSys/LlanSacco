@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Application.Features.Loans.Guarantors;
 using LS.Application.Features.Loans.Reversals;
@@ -10,6 +11,7 @@ using LS.SharedKernel.Dtos.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -23,6 +25,10 @@ public class ProcessRepaymentCommand : IRequest<AppResponse<Guid>>, INoCacheInva
     public Guid? BranchId { get; set; }
     public Guid? CostCenterId { get; set; }
     public Guid? PaymentChannelGlAccountId { get; set; }
+
+    /// <summary>Who owes the money until it is paid over. Set by other modules, never by a request to the API.</summary>
+    [JsonIgnore]
+    public LedgerSubjectKey? ReceivedFrom { get; init; }
 }
 
 internal sealed partial class ProcessRepaymentCommandHandler(
@@ -139,7 +145,7 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                 await unitOfWork.LoanApplicationRepository.UpdateAsync(loan, cancellationToken).ConfigureAwait(false);
 
                 await publisher.PublishAsync(
-                    LoanJournals.Repayment(loan, repayment, request.BranchId, request.CostCenterId, request.PaymentChannelGlAccountId),
+                    LoanJournals.Repayment(loan, repayment, request.BranchId, request.CostCenterId, request.PaymentChannelGlAccountId, request.ReceivedFrom),
                     cancellationToken)
                     .ConfigureAwait(false);
 

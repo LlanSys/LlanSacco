@@ -8,6 +8,7 @@ namespace LS.UI.Blazor.Features.Banking.Contracts.Interfaces;
 
 internal interface ISharesService
 {
+    Task<AppResponse<bool>> UseForCheckoffAsync(Guid productId);
     Task<AppResponse<IEnumerable<ShareProductResponse>>> GetShareProductsAsync(bool includeInactive = false);
     Task<AppResponse<Guid>> CreateShareProductAsync(CreateShareProductRequest request);
     Task<AppResponse<IEnumerable<ShareAccountResponse>>> GetMemberShareAccountsAsync(Guid memberId);

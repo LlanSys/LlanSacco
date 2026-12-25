@@ -1,0 +1,104 @@
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@inject ICheckOffService CheckOffService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">
+            Used when the employer's file gives only a total for @Member.MemberName. The parts must add up to that total exactly.
+        </MudText>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudNumericField @bind-Value="_savings"
+                             Label="Savings (KES)"
+                             Format="N2"
+                             Min="0M"
+                             HideSpinButtons="true"
+                             Immediate="true" />
+            <MudNumericField @bind-Value="_shares"
+                             Label="Shares (KES)"
+                             Format="N2"
+                             Min="0M"
+                             HideSpinButtons="true"
+                             Immediate="true" />
+            <MudNumericField @bind-Value="_loanAmount"
+                             Label="Loan (KES)"
+                             Format="N2"
+                             Min="0M"
+                             HideSpinButtons="true"
+                             Immediate="true" />
+            @if (_loanAmount > 0)
+            {
+                <MudTextField @bind-Value="_loanNumber"
+                              Label="Loan number"
+                              MaxLength="50"
+                              Immediate="true"
+                              Required="true"
+                              RequiredError="Enter the loan number." />
+            }
+            <MudText Class="mt-3">Total: @((_savings + _shares + _loanAmount).ToKes())</MudText>
+            <MudText Typo="Typo.caption">Set every amount to zero to remove the instruction. A member with several loans needs them in the file.</MudText>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)">@(_isSubmitting ? "Saving..." : "Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public EmployedMemberResponse Member { get; set; } = null!;
+
+    private decimal _savings;
+    private decimal _shares;
+    private decimal _loanAmount;
+    private string? _loanNumber;
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+
+    protected override void OnInitialized()
+    {
+        if (Member.Instruction is { } saved)
+        {
+            (_savings, _shares, _loanAmount, _loanNumber) = (saved.Savings, saved.Shares, saved.LoanAmount, saved.LoanNumber);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await CheckOffService.SetInstructionAsync(
+                Member.EmploymentId, new CheckoffInstructionRequest(_savings, _shares, _loanAmount, _loanAmount > 0 ? _loanNumber?.Trim() : null));
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Instruction saved.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The change could not be saved."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

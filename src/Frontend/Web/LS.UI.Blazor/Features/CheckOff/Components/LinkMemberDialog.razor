@@ -1,0 +1,88 @@
+@using LS.SharedKernel.Features.Membership.Dtos
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@inject ICheckOffService CheckOffService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudAutocomplete T="MemberOptionResponse"
+                             @bind-Value="_member"
+                             SearchFunc="SearchAsync"
+                             ToStringFunc="@(member => member is null ? "" : $"{member.Name} ({member.MemberNumber})")"
+                             MinCharacters="2"
+                             Label="Member"
+                             Placeholder="Search by name or member number"
+                             Required="true"
+                             RequiredError="Choose a member." />
+            <MudTextField @bind-Value="_payrollNumber"
+                          Label="Payroll number"
+                          MaxLength="100"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Enter the payroll number." />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)">@(_isSubmitting ? "Saving..." : "Add Member")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid EmployerId { get; set; }
+
+    private MemberOptionResponse? _member;
+    private string _payrollNumber = "";
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+
+    private async Task<IEnumerable<MemberOptionResponse>> SearchAsync(string? search, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return [];
+        }
+
+        var response = await CheckOffService.FindMembersAsync(search.Trim(), cancellationToken);
+        return response.Data ?? [];
+    }
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await CheckOffService.LinkMemberAsync(EmployerId, new LinkMemberRequest(_member!.Id, _payrollNumber.Trim()));
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Member added.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The change could not be saved."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

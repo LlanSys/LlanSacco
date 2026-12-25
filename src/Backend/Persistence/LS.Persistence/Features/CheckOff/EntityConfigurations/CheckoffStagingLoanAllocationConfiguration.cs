@@ -11,6 +11,7 @@ internal sealed class CheckoffStagingLoanAllocationConfiguration : IEntityTypeCo
         builder.ToTable("CheckoffStagingLoanAllocations", "checkoff");
 
         builder.Property(e => e.Amount).HasPrecision(18, 4);
+        builder.Property(e => e.LoanNumber).HasMaxLength(50);
 
         builder.HasOne(e => e.StagingRow)
             .WithMany(r => r.LoanAllocations)

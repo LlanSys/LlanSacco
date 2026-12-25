@@ -1,5 +1,6 @@
 using System.Globalization;
 using LS.Application.Features.Loans.LoanProducts;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Domain.Features.Accounting;
 using LS.Domain.Features.Accounting.Entities;
@@ -44,11 +45,14 @@ internal static class LoanJournals
         LoanRepayment repayment,
         Guid? branchId = null,
         Guid? costCenterId = null,
-        Guid? paymentChannelAccountId = null)
+        Guid? paymentChannelAccountId = null,
+        LedgerSubjectKey? receivedFrom = null)
     {
         var lines = new List<JournalPostingLine>
         {
-            Channel(repayment.TotalAmount, 0, "Loan repayment received", paymentChannelAccountId)
+            receivedFrom is null
+                ? Channel(repayment.TotalAmount, 0, "Loan repayment received", paymentChannelAccountId)
+                : new(receivedFrom.Subject, receivedFrom.SubjectId, receivedFrom.StandardAccountCode, repayment.TotalAmount, 0, "Deducted for a loan")
         };
 
         if (repayment.PrincipalComponent > 0)

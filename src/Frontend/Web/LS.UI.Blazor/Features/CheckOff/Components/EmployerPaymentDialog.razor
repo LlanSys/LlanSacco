@@ -1,0 +1,94 @@
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@inject ICheckOffService CheckOffService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">
+            @Employer.Name @(Employer.Owed > 0 ? $"owes {Employer.Owed.ToKes()}." : "owes nothing now. The payment is kept as paid in advance.")
+        </MudText>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudNumericField @bind-Value="_amount"
+                             Label="Amount received (KES)"
+                             Format="N2"
+                             Min="0.01M"
+                             HideSpinButtons="true"
+                             Immediate="true"
+                             Required="true"
+                             RequiredError="Enter the amount." />
+            <MudDatePicker @bind-Date="_paidOn"
+                           Label="Date received"
+                           DateFormat="dd MMM yyyy"
+                           MaxDate="Today"
+                           Required="true"
+                           RequiredError="Choose the date." />
+            <MudTextField @bind-Value="_reference"
+                          Label="Bank reference"
+                          MaxLength="100"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Enter the bank reference." />
+            @if (_amount > Employer.Owed && Employer.Owed > 0)
+            {
+                <MudAlert Severity="Severity.Warning"
+                          Dense="true"
+                          Class="mt-3">This is @((_amount.Value - Employer.Owed).ToKes()) more than the employer owes.</MudAlert>
+            }
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)">@(_isSubmitting ? "Saving..." : "Record Payment")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public EmployerResponse Employer { get; set; } = null!;
+
+    private decimal? _amount;
+    private DateTime? _paidOn = Today;
+    private string _reference = "";
+
+    private static DateTime Today => DateTimeOffset.UtcNow.ToKenyaTime().Date;
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await CheckOffService.RecordPaymentAsync(
+                Employer.Id, new EmployerPaymentRequest(_amount!.Value, DateOnly.FromDateTime(_paidOn!.Value), _reference.Trim()));
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Payment recorded.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The change could not be saved."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

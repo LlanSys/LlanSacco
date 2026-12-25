@@ -1,3 +1,4 @@
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Banking.Ledger;
 using LS.Domain.Features.Accounting;
@@ -14,7 +15,8 @@ internal static class ShareJournals
 {
     public static string Reference(ShareTransaction purchase) => $"SHR-PUR-{purchase.Id:N}";
 
-    public static JournalPostingRequestedIntegrationEvent Purchase(Guid tenantId, ShareProduct product, ShareTransaction purchase) =>
+    public static JournalPostingRequestedIntegrationEvent Purchase(
+        Guid tenantId, ShareProduct product, ShareTransaction purchase, LedgerSubjectKey? receivedFrom = null) =>
         new(
             tenantId,
             purchase.Id,
@@ -22,12 +24,12 @@ internal static class ShareJournals
             $"Share purchase: {product.Name}",
             [
                 new JournalPostingLine(
-                    LedgerAccountSubjects.DefaultPaymentChannel,
-                    Guid.Empty,
-                    StandardChartOfAccounts.Bank,
+                    receivedFrom?.Subject ?? LedgerAccountSubjects.DefaultPaymentChannel,
+                    receivedFrom?.SubjectId ?? Guid.Empty,
+                    receivedFrom?.StandardAccountCode ?? StandardChartOfAccounts.Bank,
                     purchase.TotalAmount,
                     0,
-                    "Payment for shares received"),
+                    receivedFrom is null ? "Payment for shares received" : "Deducted for shares"),
                 new JournalPostingLine(
                     BankingLedgerSubjects.ShareProduct,
                     product.Id,

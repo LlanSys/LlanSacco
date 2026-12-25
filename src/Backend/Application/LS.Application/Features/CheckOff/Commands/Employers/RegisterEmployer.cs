@@ -1,49 +1,53 @@
-using FluentValidation;
+using LS.Application.Contracts.Interfaces.Common;
 using LS.Domain.Features.CheckOff.Contracts;
 using LS.Domain.Features.CheckOff.Entities;
-using LS.Domain.Shared.Contracts.Specifications;
+using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
+using LS.SharedKernel.Features.CheckOff.Dtos;
 using MediatR;
-using Microsoft.Extensions.Logging;
-using LS.Application.Contracts.Interfaces.Common;
 
 namespace LS.Application.Features.CheckOff.Commands.Employers;
 
-public record RegisterEmployerCommand(
-    string Name,
-    string ContactPerson,
-    string Email,
-    string PhoneNumber) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
+public sealed record RegisterEmployerCommand(EmployerRequest Request) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal sealed class RegisterEmployerCommandHandler(
     ICheckOffUnitOfWork unitOfWork,
-    ILogger<RegisterEmployerCommandHandler> logger)
-    : IRequestHandler<RegisterEmployerCommand, AppResponse<Guid>>
+    ICurrentTenantProvider tenantProvider,
+    ICurrentActorProvider actorProvider,
+    IWriteConflicts writeConflicts) : IRequestHandler<RegisterEmployerCommand, AppResponse<Guid>>
 {
-    public async Task<AppResponse<Guid>> Handle(RegisterEmployerCommand request, CancellationToken cancellationToken)
+    public async Task<AppResponse<Guid>> Handle(RegisterEmployerCommand command, CancellationToken cancellationToken)
     {
-        return await unitOfWork.ExecuteInTransactionAsync(async () =>
+        var tenantId = tenantProvider.TenantId;
+
+        if (tenantId == Guid.Empty)
         {
-            var existingEmployer = await unitOfWork.EmployerRepository.FirstOrDefaultAsync(
-                e => e.Name == request.Name, cancellationToken);
+            return AppResponses.Failure<Guid>(AppError.Forbidden("A tenant is required."));
+        }
 
-            if (existingEmployer != null)
-            {
-                return AppResponses.Conflict<Guid>($"An employer with name '{request.Name}' already exists.");
-            }
+        var request = command.Request;
+        var name = request.Name.Trim();
 
-            var employer = Employer.Create(
-                Guid.Empty, // Placeholder for TenantId
-                request.Name,
-                request.ContactPerson, // Contact person
-                request.Email,
-                request.PhoneNumber,
-                "System"); // CreatedBy
+        if (await unitOfWork.EmployerRepository.AnyAsync(e => e.TenantId == tenantId && e.Name == name, cancellationToken).ConfigureAwait(false))
+        {
+            return AppResponses.Conflict<Guid>(EmployerMessages.NameTaken(name));
+        }
 
-            await unitOfWork.EmployerRepository.CreateAsync(employer, cancellationToken);
+        var employer = Employer.Create(
+            tenantId, name, request.ContactPerson.Trim(), request.Email.Trim(), request.PhoneNumber.Trim(), actorProvider.ActorId);
 
-            // Let BaseUnitOfWork handle the SaveChanges inside ExecuteInTransactionAsync
-            return new AppResponse<Guid>(employer.Id, "Employer registered successfully.");
-        }, cancellationToken);
+        employer.IsActive = request.IsActive;
+
+        try
+        {
+            await unitOfWork.EmployerRepository.CreateAsync(employer, cancellationToken).ConfigureAwait(false);
+            await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (writeConflicts.IsConflict(exception))
+        {
+            return AppResponses.Conflict<Guid>(EmployerMessages.NameTaken(name));
+        }
+
+        return AppResponses.Success("Employer added.", employer.Id);
     }
 }

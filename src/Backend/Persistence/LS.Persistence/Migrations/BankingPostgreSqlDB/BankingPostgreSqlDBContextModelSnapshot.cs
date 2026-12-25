@@ -1681,6 +1681,9 @@ namespace LS.Persistence.Migrations.BankingPostgreSqlDB
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsDefaultCheckoffTarget")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("MaximumShares")
                         .HasColumnType("integer");
 

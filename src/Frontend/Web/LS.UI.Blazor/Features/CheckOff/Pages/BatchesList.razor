@@ -6,20 +6,25 @@
 @inject ICheckOffService CheckOffService
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
 
 <PageTitle>Checkoff Batches | LlanSacco</PageTitle>
 
 
 <div class="d-flex justify-space-between align-center flex-wrap gap-2 mb-4">
     <MudText Typo="Typo.h5">Checkoff Batches</MudText>
-    <AuthorizeView Policy="checkoff.prepare">
-        <MudButton Variant="Variant.Filled"
+    <div class="d-flex flex-wrap gap-2">
+        <MudButton Variant="Variant.Outlined"
                    Color="Color.Primary"
-                   OnClick="OpenUploadDialog"
-                   StartIcon="@Icons.Material.Filled.CloudUpload">
-            Upload Batch
-        </MudButton>
-    </AuthorizeView>
+                   Href="/checkoff/employers"
+                   StartIcon="@Icons.Material.Filled.Business">Employers</MudButton>
+        <AuthorizeView Policy="checkoff.prepare">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       OnClick="OpenUploadDialog"
+                       StartIcon="@Icons.Material.Filled.CloudUpload">Upload Batch</MudButton>
+        </AuthorizeView>
+    </div>
 </div>
 
 <MudPaper Class="poc-panel"
@@ -68,7 +73,7 @@
                 <MudTd DataLabel="Status">
                     <StatusChip Status="@context.Status" />
                 </MudTd>
-                <MudTd DataLabel="Uploaded">@context.CreatedAt.ToString("MMM dd, yyyy")</MudTd>
+                <MudTd DataLabel="Uploaded">@context.CreatedAt.ToKenyaTime().ToString("dd MMM yyyy")</MudTd>
                 <MudTd DataLabel="Actions">
                     <TableRowActions CanEdit="false"
                                      CanDelete="false"
@@ -106,6 +111,11 @@
         {
             Batches = response.Data;
         }
+        else
+        {
+            Snackbar.Add(response.ReasonOf("The batches could not be loaded."), Severity.Error);
+        }
+
         IsLoading = false;
     }
 
@@ -115,9 +125,9 @@
         var dialog = await DialogService.ShowAsync<UploadBatchDialog>("Upload Checkoff Batch", options);
         var result = await dialog.Result;
 
-        if (result != null && !result.Canceled)
+        if (result is { Canceled: false, Data: Guid batchId })
         {
-            await LoadBatches();
+            ViewDetails(batchId);
         }
     }
 

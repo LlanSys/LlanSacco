@@ -8,6 +8,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.CheckOff.Services;
 using LS.Application.Features.Membership.Contracts.Interfaces;
 
 namespace LS.Application.Features.CheckOff.Commands.Batches;
@@ -17,7 +18,9 @@ public record ValidateCheckoffBatchCommand(Guid BatchId) : IRequest<AppResponse<
 internal sealed class ValidateCheckoffBatchCommandHandler(
     ICheckOffUnitOfWork unitOfWork,
     ICurrentTenantProvider tenantProvider,
-    IMemberDirectory members)
+    ICurrentActorProvider actorProvider,
+    IMemberDirectory members,
+    CheckoffLineChecks lineChecks)
     : IRequestHandler<ValidateCheckoffBatchCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(ValidateCheckoffBatchCommand request, CancellationToken cancellationToken)
@@ -38,9 +41,10 @@ internal sealed class ValidateCheckoffBatchCommandHandler(
                     return AppResponses.NotFound<bool>("Batch not found.");
                 }
 
-                if (batch.Status != CheckoffBatchStatus.Staged)
+                // A failed batch can pass once its cause is fixed, for example a member added to the employer.
+                if (batch.Status is not (CheckoffBatchStatus.Staged or CheckoffBatchStatus.Failed))
                 {
-                    return AppResponses.Conflict<bool>("Only a staged batch can be validated.");
+                    return AppResponses.Conflict<bool>("Only a batch that is not validated yet can be validated.");
                 }
 
                 var rows = await unitOfWork.CheckoffStagingRowRepository.ListAsync(
@@ -58,10 +62,10 @@ internal sealed class ValidateCheckoffBatchCommandHandler(
                 foreach (var chunk in payrollNumbers.Chunk(500))
                 {
                     employments.AddRange(await unitOfWork.MemberEmploymentRepository.ListAsync(
-                    q => q.Where(e =>
-                        e.TenantId == tenantProvider.TenantId && e.EmployerId == batch.EmployerId && e.IsActive &&
-                        chunk.Contains(e.EmployeePayrollNumber)),
-                    cancellationToken));
+                        q => q.Where(e =>
+                            e.TenantId == tenantProvider.TenantId && e.EmployerId == batch.EmployerId && e.IsActive &&
+                            chunk.Contains(e.EmployeePayrollNumber)),
+                        cancellationToken));
                 }
                 var matches = employments.DistinctBy(e => e.Id).ToLookup(e => e.EmployeePayrollNumber, StringComparer.Ordinal);
                 var duplicates = rows.GroupBy(r => r.RawPayrollNumber, StringComparer.Ordinal)
@@ -71,6 +75,10 @@ internal sealed class ValidateCheckoffBatchCommandHandler(
 
                 var canPayIn = await members.GetMembersWhoCanPayInAsync(
                     employments.Select(e => e.MemberId).Distinct().ToArray(), tenantProvider.TenantId, cancellationToken);
+
+                var checks = await lineChecks
+                    .PrepareAsync(tenantProvider.TenantId, rows, [.. matches.Where(g => g.Count() == 1).Select(g => g.Single())], cancellationToken)
+                    .ConfigureAwait(false);
 
                 var balanced = rows.Sum(r => r.TotalDeducted) == batch.TotalAmountReceived;
                 var invalidCount = 0;
@@ -90,8 +98,11 @@ internal sealed class ValidateCheckoffBatchCommandHandler(
                     {
                         row.ExceptionReason = "Duplicate payroll number in this batch.";
                     }
-                    else if (row.AmountForSavings < 0 || row.AmountForShares < 0 || row.AmountForLoans < 0 ||
-                        row.TotalDeducted <= 0 || row.TotalDeducted != row.AmountForSavings + row.AmountForShares + row.AmountForLoans)
+                    else if (candidates.Length == 1 && checks.FindSplitProblem(row) is { } splitProblem)
+                    {
+                        row.ExceptionReason = splitProblem;
+                    }
+                    else if (candidates.Length > 0 && !HasValidAmounts(row))
                     {
                         row.ExceptionReason = "Deduction amounts are invalid or do not balance.";
                     }
@@ -107,6 +118,10 @@ internal sealed class ValidateCheckoffBatchCommandHandler(
                     {
                         row.ExceptionReason = "This member has not been approved, or is no longer a member.";
                     }
+                    else if (checks.FindProblem(row, candidates[0].MemberId) is { } problem)
+                    {
+                        row.ExceptionReason = problem;
+                    }
                     else
                     {
                         row.ResolvedMemberId = candidates[0].MemberId;
@@ -119,6 +134,7 @@ internal sealed class ValidateCheckoffBatchCommandHandler(
                         invalidCount++;
                     }
                 }
+                batch.ValidatedBy = actorProvider.ActorId;
                 batch.Status = invalidCount == 0 ? CheckoffBatchStatus.Validated : CheckoffBatchStatus.Failed;
                 await unitOfWork.CheckoffStagingRowRepository.UpdateRangeAsync(new Collection<CheckoffStagingRow>(rows), cancellationToken);
                 await unitOfWork.CheckoffBatchRepository.UpdateAsync(batch, cancellationToken);
@@ -127,4 +143,8 @@ internal sealed class ValidateCheckoffBatchCommandHandler(
             },
             cancellationToken);
     }
+
+    private static bool HasValidAmounts(CheckoffStagingRow row) =>
+        row.AmountForSavings >= 0 && row.AmountForShares >= 0 && row.AmountForLoans >= 0
+        && row.TotalDeducted > 0 && row.TotalDeducted == row.AmountForSavings + row.AmountForShares + row.AmountForLoans;
 }

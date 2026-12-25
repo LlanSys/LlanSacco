@@ -212,6 +212,11 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         {
             RegisterRepositories<ICheckOffUnitOfWork>(services);
             services.AddScoped<ICheckOffUnitOfWork, CheckOffUnitOfWork>();
+            var targets = Substitute.For<LS.Application.Features.Banking.Contracts.Interfaces.ICheckoffDepositTargets>();
+            targets.CheckAsync(default, default).ReturnsForAnyArgs(new LS.Application.Features.Banking.Contracts.CheckoffDepositCheck(null, null, 1));
+            services.AddSingleton(targets);
+            services.AddSingleton(Substitute.For<LS.Application.Features.Loans.Contracts.Interfaces.ILoanOwnershipQueries>());
+            services.AddScoped<LS.Application.Features.CheckOff.Services.CheckoffLineChecks>();
         }
 
         if (failInterestPublication)

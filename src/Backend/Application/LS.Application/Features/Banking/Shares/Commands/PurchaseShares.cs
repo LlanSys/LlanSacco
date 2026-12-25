@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Application.Features.Banking.Shares.Handlers;
 using LS.Application.Features.Banking.Shares.IntegrationEvents;
@@ -12,12 +13,14 @@ using Microsoft.Extensions.Logging;
 
 namespace LS.Application.Features.Banking.Shares.Commands;
 
+/// <param name="ReceivedFrom">Who owes the money until it is paid over. The payment channel when empty.</param>
 public record PurchaseSharesCommand(
     Guid MemberId,
     Guid ShareProductId,
     decimal Amount,
     string? Notes,
-    string? ReferenceNumber = null
+    string? ReferenceNumber = null,
+    LedgerSubjectKey? ReceivedFrom = null
 ) : IRequest<AppResponse<Guid>>, INoCacheInvalidation;
 
 internal partial class PurchaseSharesCommandHandler(
@@ -124,7 +127,7 @@ internal partial class PurchaseSharesCommandHandler(
             { EventId = transaction.Id, OccurredAt = transaction.TransactionDate },
             cancellationToken);
 
-        await publisher.PublishAsync(ShareJournals.Purchase(tenantId, product, transaction), cancellationToken);
+        await publisher.PublishAsync(ShareJournals.Purchase(tenantId, product, transaction, request.ReceivedFrom), cancellationToken);
         await unitOfWork.CompleteAsync(cancellationToken);
         Purchased(logger, numberOfShares, request.MemberId);
         return AppResponses.Success("Shares purchased successfully.", transaction.Id);

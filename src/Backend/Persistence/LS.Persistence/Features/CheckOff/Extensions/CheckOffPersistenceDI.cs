@@ -51,6 +51,7 @@ public static class CheckOffPersistenceDI
         services.AddScoped<ICheckoffBatchRepository, CheckoffBatchRepository>();
         services.AddScoped<ICheckoffStagingRowRepository, CheckoffStagingRowRepository>();
         services.AddScoped<ICheckoffStagingLoanAllocationRepository, CheckoffStagingLoanAllocationRepository>();
+        services.AddScoped<IEmployerPaymentRepository, EmployerPaymentRepository>();
         services.AddScoped<ICheckOffUnitOfWork, CheckOffUnitOfWork>();
 
         return services;

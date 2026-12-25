@@ -14,6 +14,12 @@ public class CheckoffBatch : BaseEntity
     public decimal TotalAmountReceived { get; set; }
     public CheckoffBatchStatus Status { get; set; }
 
+    /// <summary>Neither they nor whoever uploaded the batch may post it.</summary>
+    public string? ValidatedBy { get; set; }
+    public string? PostedBy { get; set; }
+    public DateTimeOffset? PostingStartedAt { get; set; }
+    public DateTimeOffset? PostedAt { get; set; }
+
     // Navigation
     public Employer Employer { get; set; } = null!;
     public ICollection<CheckoffStagingRow> StagingRows { get; set; } = new List<CheckoffStagingRow>();
@@ -31,5 +37,25 @@ public class CheckoffBatch : BaseEntity
             Status = CheckoffBatchStatus.Staged,
             CreatedBy = createdBy
         };
+    }
+
+    /// <summary>Nothing has reached a member yet.</summary>
+    public bool CanBeCancelled => Status is CheckoffBatchStatus.Staged or CheckoffBatchStatus.Validated or CheckoffBatchStatus.Failed;
+
+    public bool WasPreparedBy(string actor) =>
+        string.Equals(CreatedBy, actor, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(ValidatedBy, actor, StringComparison.OrdinalIgnoreCase);
+
+    public void StartPosting(string actor)
+    {
+        Status = CheckoffBatchStatus.Posting;
+        PostedBy = actor;
+        PostingStartedAt = DateTimeOffset.UtcNow;
+    }
+
+    public void FinishPosting()
+    {
+        Status = CheckoffBatchStatus.Posted;
+        PostedAt = DateTimeOffset.UtcNow;
     }
 }

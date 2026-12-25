@@ -87,6 +87,7 @@ public static class DependencyInjection
         services.AddScoped<LS.Application.Features.Banking.Ledger.PastTransactions>();
         services.AddBankingReversals();
         services.AddLoanReversals();
+        services.AddScoped<LS.Application.Features.CheckOff.Services.CheckoffLineChecks>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSurplus, LedgerSurplusReader>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerPosition, LedgerPositionReader>();
         services.AddScoped<LS.Application.Features.Banking.Dividends.DividendRules>();
@@ -96,6 +97,9 @@ public static class DependencyInjection
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerLockCheck, LS.Application.Features.Banking.Ledger.SavingsInterestLockCheck>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.Banking.Ledger.BankingSubledgerBalances>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.Loans.LoanProducts.LoanSubledgerBalances>();
+        services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ISubledgerBalances, LS.Application.Features.CheckOff.Ledger.CheckOffSubledgerBalances>();
+        services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSubjects, LS.Application.Features.CheckOff.Ledger.CheckOffLedgerSubjects>();
+        services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.IStartingAccounts, LS.Application.Features.CheckOff.Ledger.CheckOffStartingAccounts>();
         services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerEventReissuer, LS.Application.Features.Loans.LoanLedgerEvents>();
         services.AddSingleton<LedgerSubjectCatalog>();
         services.AddSingleton<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSubjects, LS.Application.Features.Loans.LoanProducts.LoanLedgerSubjects>();

@@ -4,6 +4,7 @@ using Blazor::LS.UI.Blazor.Components.Security;
 using LS.Api.Common.Authorization;
 using LS.Api.Features.Accounting.Controllers;
 using LS.Api.Features.Banking.Reversals.Controllers;
+using LS.Api.Features.CheckOff.Controllers;
 using LS.Api.Features.Loans.Reversals.Controllers;
 using LS.Api.Features.Membership.Controllers;
 using LS.SharedKernel.Features.ControlPlane.Modules;
@@ -54,7 +55,7 @@ public sealed class PageAccessTests
     /// <summary>Pages opened from a list, not from a menu. They name their permission themselves.</summary>
     private static readonly HashSet<string> DetailPages = new(StringComparer.Ordinal)
     {
-        "/checkoff/batches/{BatchId:guid}", "/hr/payroll/{Id:guid}", "/loans/applications/{LoanId:guid}/guarantees",
+        "/checkoff/batches/{BatchId:guid}", "/checkoff/employers/{EmployerId:guid}", "/hr/payroll/{Id:guid}", "/loans/applications/{LoanId:guid}/guarantees",
     };
 
     private static readonly (string Route, AuthorizeAttribute[] Policies)[] Pages =
@@ -176,6 +177,7 @@ public sealed class PageAccessTests
     [InlineData("/accounting/approval-policy", typeof(FinanceController), nameof(FinanceController.GetJournalApprovalPolicy))]
     [InlineData("/banking/transactions", typeof(BankingReversalsController), nameof(BankingReversalsController.GetTransactions))]
     [InlineData("/banking/reversals", typeof(BankingReversalsController), nameof(BankingReversalsController.GetReversals))]
+    [InlineData("/checkoff/employers", typeof(CheckOffController), nameof(CheckOffController.GetEmployers))]
     [InlineData("/loans/transactions", typeof(LoanReversalsController), nameof(LoanReversalsController.GetTransactions))]
     [InlineData("/loans/reversals", typeof(LoanReversalsController), nameof(LoanReversalsController.GetReversals))]
     [InlineData("/membership/list", typeof(MembersController), nameof(MembersController.GetMembers))]

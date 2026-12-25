@@ -625,6 +625,26 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2ad74-cd0c-7e48-a92e-f3af6247c45a"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Employers, their members, and what they owe.",
+                            DisplayOrder = 10,
+                            Icon = "Business",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "checkoff-employers",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c70103"),
+                            Placement = "Checkoff",
+                            RequiredModule = "checkoff",
+                            RequiredPermissionKey = "checkoff.view",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Employers",
+                            Url = "/checkoff/employers"
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10801"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",

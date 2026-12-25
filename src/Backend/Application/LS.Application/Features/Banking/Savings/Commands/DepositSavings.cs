@@ -1,5 +1,6 @@
 using FluentValidation;
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Savings.Entities;
@@ -16,7 +17,8 @@ using System.Threading.Tasks;
 
 namespace LS.Application.Features.Banking.Savings.Commands;
 
-public record DepositSavingsCommand(DepositSavingsRequest Request) : IRequest<AppResponse<SavingsAccountResponse>>, INoCacheInvalidation;
+/// <param name="ReceivedFrom">Who owes the money until it is paid over. The payment channel when empty.</param>
+public record DepositSavingsCommand(DepositSavingsRequest Request, LedgerSubjectKey? ReceivedFrom = null) : IRequest<AppResponse<SavingsAccountResponse>>, INoCacheInvalidation;
 
 internal class DepositSavingsCommandHandler(
     IBankingUnitOfWork unitOfWork,
@@ -144,7 +146,7 @@ internal class DepositSavingsCommandHandler(
             { TenantId = tenantId, TransactionId = transaction.Id, OccurredAt = transaction.CreatedAt },
             cancellationToken);
 
-        await publisher.PublishAsync(SavingsJournals.Deposit(tenantId, product, transaction), cancellationToken);
+        await publisher.PublishAsync(SavingsJournals.Deposit(tenantId, product, transaction, command.ReceivedFrom), cancellationToken);
 
         await unitOfWork.CompleteAsync(cancellationToken);
 

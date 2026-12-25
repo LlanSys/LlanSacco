@@ -1,3 +1,4 @@
+using LS.Application.Features.Accounting.Contracts;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Reversals.Entities;
 using LS.Domain.Features.Loans.Reversals.Enums;
@@ -11,12 +12,9 @@ internal static class LoanReversalRules
     public const string AlreadyReversed = "This transaction has already been reversed.";
     public const string AlreadyRequested = "A reversal of this transaction is already waiting.";
 
-    /// <summary>What the receipts of repayments made by checkoff start with.</summary>
-    private const string CheckoffPrefix = "CHK:";
-
     /// <summary>Why a repayment with this receipt is never reversed here, or null.</summary>
     public static string? WhyNever(string? receiptNumber) =>
-        receiptNumber?.StartsWith(CheckoffPrefix, StringComparison.Ordinal) == true
+        CheckoffPayments.IsCheckoff(receiptNumber)
             ? "It was made by checkoff, so it is corrected there."
             : null;
 

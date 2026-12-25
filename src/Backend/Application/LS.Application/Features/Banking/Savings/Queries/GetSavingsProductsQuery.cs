@@ -44,7 +44,8 @@ internal class GetSavingsProductsQueryHandler(IBankingUnitOfWork unitOfWork)
                         p.MonthlyWithdrawalLimit,
                         p.IsActive,
                         p.AllowsGuarantorReservations,
-                        p.CountsTowardLoanLimit
+                        p.CountsTowardLoanLimit,
+                        p.IsDefaultCheckoffTarget
                     ));
             },
             cancellationToken);

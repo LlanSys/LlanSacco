@@ -1,3 +1,4 @@
+using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Banking.Ledger;
 using LS.Domain.Features.Accounting;
@@ -23,13 +24,16 @@ internal static class SavingsJournals
     public static string Reference(SavingsTransaction transaction) =>
         $"{(transaction.Type == SavingsTransactionType.Deposit ? "SAV-DEP" : "SAV-WDL")}-{transaction.Id:N}";
 
-    public static JournalPostingRequestedIntegrationEvent Deposit(Guid tenantId, SavingsProduct product, SavingsTransaction deposit) =>
+    public static JournalPostingRequestedIntegrationEvent Deposit(
+        Guid tenantId, SavingsProduct product, SavingsTransaction deposit, LedgerSubjectKey? receivedFrom = null) =>
         Journal(
             tenantId,
             deposit,
             $"Savings deposit: {product.Name}",
             [
-                Channel(debit: deposit.Amount, credit: 0, "Deposit received"),
+                receivedFrom is null
+                    ? Channel(debit: deposit.Amount, credit: 0, "Deposit received")
+                    : new(receivedFrom.Subject, receivedFrom.SubjectId, receivedFrom.StandardAccountCode, deposit.Amount, 0, "Deducted for savings"),
                 MemberSavings(product, debit: 0, credit: deposit.Amount, "Added to member savings")
             ]);
 

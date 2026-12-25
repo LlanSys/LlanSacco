@@ -1,6 +1,6 @@
 # Journal controls programme
 
-Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phases 4, 5 and 6 built 2026-12-23.
+Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phases 4, 5 and 6 built 2026-12-23, phase 7 built 2026-12-25.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -9,8 +9,9 @@ Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, p
 | 3 | Reversing manual journals | Built (LlanSys/LlanSacco#149) |
 | 4 | Approval policy and limits | Built (LlanSys/LlanSacco#151) |
 | 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Built (LlanSys/LlanSacco#152) |
-| 6 | Reversals in Loans | Built |
-| 7 | Reversals in CheckOff | Not started |
+| 6 | Reversals in Loans | Built (LlanSys/LlanSacco#153) |
+| 7 | Making checkoff work (added) | Built |
+| 8 | Reversals in CheckOff | Not started |
 
 Update this table, and the phase's own section, in each phase's PR.
 
@@ -296,7 +297,7 @@ Status: built. Points settled with the product owner are marked **Decided**; poi
 
 **Not reversible, and the page says why:**
 - interest and dividends, which their own runs correct;
-- transactions made by checkoff (`CHK:` references), which phase 7 reverses;
+- transactions made by checkoff (`CHK:` references), which phase 8 reverses;
 - cash between a vault and a till, share transfers and adjustments, which post nothing: the opposite move corrects them;
 - **Changed:** till variances. The till's next count corrects them, whether or not the day is still open;
 - opening balances and reversals.
@@ -326,7 +327,7 @@ Status: built. Points settled with the product owner are marked **Decided**; poi
 6. Loan Disbursement Officer and Collections Officer request (each template version 2); Finance Manager approves, as an optional permission (template version 3). One approver, with no limits by amount. Administrators of existing workspaces get both permissions from the IAM migration; other roles get them when their template is reapplied.
 
 **What is reversed, and when it is refused:**
-- **Repayments**: the exact principal, interest and penalty go back on the loan. A loan the repayment closed opens again with the status it had. Refused for a repayment made by checkoff (`CHK:` receipts), which phase 7 reverses.
+- **Repayments**: the exact principal, interest and penalty go back on the loan. A loan the repayment closed opens again with the status it had. Refused for a repayment made by checkoff (`CHK:` receipts), which phase 8 reverses.
 - **Guarantor recoveries**: each guarantor gets their savings back, held again for the loan, and the principal goes back on the loan. Refused when Banking cannot match the original recovery.
 - **Disbursements**: the schedule is cancelled, its instalments are kept, and the loan is `Approved` again. Refused while a repayment or recovery stands, a recovery or a change of guarantor is unfinished, or a collection case is open, and for loans brought in at cutover. **Added:** the next payout's journal reference is the loan number with a counter (`-2`, `-3`).
 - **Any transaction** whose journal is not in the ledger yet is posted first.
@@ -350,10 +351,51 @@ Status: built. Points settled with the product owner are marked **Decided**; poi
 
 **Tests:** each kind with the ledger netting to zero, a shortfall, a refusal by Banking, the locked loan, repeated messages, the approver rules, people approving at once, a second payout, a reused receipt, an expired guarantee, a replaced guarantor, and what the migrations do with administrators and changed templates.
 
-### Phase 7: CheckOff
+### Phase 7: Making checkoff work
 
-- **A posted batch, or one line of it** (`PostCheckoffBatch`). Each reversed line reverses the member postings it produced (savings, shares, loan repayments) through the owning areas' reversal paths from phases 5 and 6, and the employer receivable.
+Status: built. **Added (2026-12-23):** this phase was not in the original plan. Checkoff could not be used, so there was nothing to reverse:
+- no page or API could add an employer or link a member to one;
+- the upload ignored the file and sent three made-up rows, all to savings;
+- the Validate button never appeared, and a batch that failed could not be corrected or retried;
+- nothing could choose the savings product that receives checkoff;
+- each line was recorded as money already in the bank, so nothing showed what the employer still owed.
+
+**Decided (2026-12-23):**
+1. Checkoff is built in two PRs: this phase makes it work, and phase 8 adds reversals.
+2. Posting a batch records what the employer owes. Recording the employer's payment clears it, so the bank account shows one payment, as on the statement.
+3. The file has separate savings, shares and loan columns, with a loan number for loan amounts. A line with only a total is split by the member's saved instruction, which must add up to that total exactly. Anything unclear is rejected.
+4. A batch that stops partway can be retried.
+
+**How it works:**
+- **Employers** (`/checkoff/employers`): contact details, members with their payroll numbers, each member's instruction, what the employer owes, and its payments. A payroll number is unique among an employer's current members only, because employers use numbers again.
+- **The file** is CSV, with columns found by their headings. The page reads it, shows it and lists its errors; the server checks the rows again. A second loan is one more line with the same payroll number, the loan amount and the loan number.
+- **Validation** also finds what Banking and Loans would refuse: a missing product, a share amount that is not whole shares, and a loan that is unknown, belongs to someone else, is not being repaid, or owes less than the deduction. A failed batch can be validated again, replaced by a corrected file, or cancelled.
+- **Posting** pays loans first, then shares, then savings. A refused line keeps its reason and the other lines go on. The batch stays Posting until each refused line is posted by **Retry** or ended by **Leave Out**. Every payment has a reference of its own, so a retry repeats nothing.
+- **Independence:** whoever uploaded or validated a batch cannot post it, retry it or leave out its lines.
+
+**Ledger:** account 1310, Checkoff Owed by Employers (subject `EMPLOYER_RECEIVABLE`). Existing workspaces get it from the workspace setup job.
+
+| Event | Debit | Credit |
+|---|---|---|
+| A line is posted | 1310 | Savings, share capital, or loan principal and interest |
+| The employer pays (`CHK-PAY-`) | Default payment channel | 1310 |
+
+The balance check compares 1310 with what employers owe. A payment above that is accepted and shown as paid in advance. A payment cannot be dated in the future or in a locked financial year.
+
+**Permissions:** no new ones. `checkoff.prepare` manages employers, members, instructions and batches; `checkoff.post` posts, retries, leaves out lines and records employer payments; `banking-products.manage` chooses the products that receive checkoff.
+
+**Tests:** reading files, the split by instruction, each rejection, a batch with all three parts against the ledger, a refused line retried and left out, employer payments, and the independence rules.
+
+### Phase 8: Reversals in CheckOff
+
+- **A posted batch, or chosen lines of it**, with a reason. Each reversed line reverses the member postings it produced (savings, shares, loan repayments) through the owning areas' reversal paths from phases 5 and 6, and lowers what the employer owes.
 - A partly reversed batch shows which lines were reversed.
+- A mistaken employer payment can be reversed too.
+
+**Decided (2026-12-23):**
+1. If a member has already spent the money, that line is refused, with no override.
+2. The lines already posted by a batch that is stuck partway can be reversed.
+3. Accountants request (`checkoff.reverse`) and Finance Managers approve (`checkoff.reverse.approve`), both as optional permissions of the templates.
 
 ## Related, with its own plan
 
@@ -364,5 +406,5 @@ Status: built. Points settled with the product owner are marked **Decided**; poi
 - 1 → 2 → 3 → 4, in that order:
   - Phase 4's branch scope needs phase 1.
   - Phase 4 changes how phase 3 recognises staff journals.
-- 5, 6 and 7 follow phase 3. Phase 7 needs 5 and 6.
+- 5 and 6 follow phase 3. Phase 8 needs 5, 6 and 7.
 - Each phase updates the status table at the top of this document.

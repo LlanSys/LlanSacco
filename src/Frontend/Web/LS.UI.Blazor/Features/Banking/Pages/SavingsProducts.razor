@@ -78,6 +78,11 @@
                 <MudTd DataLabel="Minimum Balance">@context.MinimumBalance.ToString("N2")</MudTd>
                 <MudTd DataLabel="Status">
                     <StatusChip Status="@(context.IsActive ? "Active" : "Inactive")" />
+                    @if (context.ReceivesCheckoff)
+                    {
+                        <StatusChip Status="Enabled"
+                                    Text="Checkoff" />
+                    }
                 </MudTd>
                 <MudTd DataLabel="Guarantees">@(context.AllowsGuarantorReservations ? "Eligible" : "Not eligible")</MudTd>
                 <MudTd DataLabel="Borrowing limit">@(context.CountsTowardLoanLimit ? "Eligible deposits" : "Excluded")</MudTd>
@@ -87,7 +92,7 @@
                         <TableRowActions CanView="false"
                                          CanEdit="false"
                                          CanDelete="false"
-                                         ExtraActions="@ProductExtraActions"
+                                         ExtraActions="@(context is { IsActive: true, ReceivesCheckoff: false } ? [ConfigureSecurityAction, UseForCheckoffAction] : [ConfigureSecurityAction])"
                                          OnExtraAction="@(action => HandleProductAction(context, action))" />
                     </AuthorizeView>
                 </MudTd>
@@ -138,7 +143,7 @@
 
 @code {
     private const string ConfigureSecurityAction = "Configure security policy";
-    private static readonly IReadOnlyList<string> ProductExtraActions = [ConfigureSecurityAction];
+    private const string UseForCheckoffAction = "Use for checkoff";
 
     private MudTable<SavingsProductResponse>? _table;
     private string _searchString = "";
@@ -200,11 +205,30 @@
             || product.Name?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true;
     }
 
-    private void HandleProductAction(SavingsProductResponse product, string action)
+    private async Task UseForCheckoffAsync(SavingsProductResponse product)
+    {
+        var result = await SavingsService.UseForCheckoffAsync(product.Id);
+
+        if (result.IsSuccess)
+        {
+            Snackbar.Add($"{product.Name} now receives checkoff savings.", Severity.Success);
+            await LoadProductsAsync();
+        }
+        else
+        {
+            Snackbar.Add(result.Error?.Message ?? "The product could not be changed.", Severity.Error);
+        }
+    }
+
+    private async Task HandleProductAction(SavingsProductResponse product, string action)
     {
         if (action == ConfigureSecurityAction)
         {
             SelectSecurityPolicy(product);
+        }
+        else if (action == UseForCheckoffAction)
+        {
+            await UseForCheckoffAsync(product);
         }
     }
 

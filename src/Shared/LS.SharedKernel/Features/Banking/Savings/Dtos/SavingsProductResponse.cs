@@ -16,6 +16,7 @@ public record SavingsProductResponse(
     decimal? MonthlyWithdrawalLimit,
     bool IsActive,
     bool AllowsGuarantorReservations = false,
-    bool CountsTowardLoanLimit = false
+    bool CountsTowardLoanLimit = false,
+    bool ReceivesCheckoff = false
 );
 

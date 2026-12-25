@@ -11,6 +11,9 @@ namespace LS.UI.Blazor.Features.Banking.Contracts.Implementations;
 
 internal sealed class SharesService(IBackendApiClient apiClient) : ISharesService
 {
+    public Task<AppResponse<bool>> UseForCheckoffAsync(Guid productId) =>
+        apiClient.SendAsync<bool>(HttpMethod.Put, $"api/v1/banking/share-products/{productId}/checkoff");
+
     public Task<AppResponse<IEnumerable<ShareProductResponse>>> GetShareProductsAsync(bool includeInactive = false)
     {
         return apiClient.SendAsync<IEnumerable<ShareProductResponse>>(

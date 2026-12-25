@@ -8,6 +8,7 @@ namespace LS.UI.Blazor.Features.Banking.Contracts.Interfaces;
 
 internal interface ISavingsService
 {
+    Task<AppResponse<bool>> UseForCheckoffAsync(Guid productId);
     Task<AppResponse<bool>> ConfigureSecurityAsync(Guid productId, ConfigureSavingsSecurityRequest request, CancellationToken ct = default);
     Task<AppResponse<IEnumerable<SavingsProductResponse>>> GetSavingsProductsAsync(bool includeInactive = false);
     Task<AppResponse<SavingsProductResponse>> CreateSavingsProductAsync(CreateSavingsProductRequest request);

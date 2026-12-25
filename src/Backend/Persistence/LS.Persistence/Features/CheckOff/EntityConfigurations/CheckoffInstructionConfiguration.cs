@@ -9,7 +9,7 @@ internal sealed class CheckoffInstructionConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<CheckoffInstruction> builder)
     {
-        
+
 
         builder.ToTable("CheckoffInstructions", "checkoff");
 
@@ -18,6 +18,17 @@ internal sealed class CheckoffInstructionConfiguration : IEntityTypeConfiguratio
 
         builder.Property(e => e.ExpectedSharesAmount)
             .HasPrecision(18, 4);
+
+        builder.Property(e => e.ExpectedLoanAmount)
+            .HasPrecision(18, 4);
+
+        builder.Property(e => e.LoanNumber)
+            .HasMaxLength(50);
+
+        // Two could not both decide how a total is split.
+        builder.HasIndex(e => new { e.TenantId, e.MemberEmploymentId })
+            .IsUnique()
+            .HasFilter("\"IsActive\"");
 
         builder.HasOne(e => e.MemberEmployment)
             .WithMany()

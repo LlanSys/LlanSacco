@@ -52,6 +52,7 @@ public class CheckOffDBContext : DbContext, ITenantFilteredDBContext, IDomainEve
     public DbSet<CheckoffBatch> CheckoffBatches { get; set; } = null!;
     public DbSet<CheckoffStagingRow> CheckoffStagingRows { get; set; } = null!;
     public DbSet<CheckoffStagingLoanAllocation> CheckoffStagingLoanAllocations { get; set; } = null!;
+    public DbSet<EmployerPayment> EmployerPayments { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -60,14 +61,21 @@ public class CheckOffDBContext : DbContext, ITenantFilteredDBContext, IDomainEve
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(CheckOffDBContext).Assembly,
             t => t.Namespace?.Contains("Features.CheckOff.EntityConfigurations") == true);
+
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().ToArray())
         {
-            if (entityType.IsOwned() || entityType.BaseType is not null) continue;
+            if (entityType.IsOwned() || entityType.BaseType is not null)
+            {
+                continue;
+            }
+
             DBContextHelper.ApplyQueryFilters(modelBuilder, entityType, this);
             // PostgreSQL bytea is not a SQL Server-generated rowversion. Keep the existing column,
             // but generate and compare an application-owned concurrency token on each write.
             if (Database.IsNpgsql() && typeof(BaseEntity).IsAssignableFrom(entityType.ClrType))
+            {
                 modelBuilder.Entity(entityType.ClrType).Property(nameof(BaseEntity.RowVersion)).ValueGeneratedNever();
+            }
         }
     }
 
@@ -84,6 +92,7 @@ public class CheckOffDBContext : DbContext, ITenantFilteredDBContext, IDomainEve
         {
             var domainEvents = DBContextHelper.CollectDomainEvents(ChangeTracker);
             DBContextHelper.ClearDomainEventsFromAggregates(ChangeTracker);
+
             if (_tenantProvider is not null)
             {
                 DBContextHelper.EnforceTenantOwnership(ChangeTracker, CurrentTenantId);
@@ -99,23 +108,36 @@ public class CheckOffDBContext : DbContext, ITenantFilteredDBContext, IDomainEve
         catch (DbUpdateConcurrencyException ex)
         {
             foreach (var entry in ex.Entries)
+            {
                 if (_logger is not null)
+                {
                     PersistenceLogDefinitions.LogDatabaseError(_logger, entry.Entity.GetType().Name, ex);
+                }
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }
         catch (DbUpdateException ex)
         {
             foreach (var entry in ex.Entries)
+            {
                 if (_logger is not null)
+                {
                     PersistenceLogDefinitions.LogDatabaseError(_logger, entry.Entity.GetType().Name, ex);
+                }
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }
         catch (Exception ex)
         {
             if (_logger is not null)
+            {
                 PersistenceLogDefinitions.LogDBContextSaveChangesError(_logger, nameof(CheckOffDBContext), ex);
+            }
+
             _collectedDomainEvents?.Clear();
             throw;
         }

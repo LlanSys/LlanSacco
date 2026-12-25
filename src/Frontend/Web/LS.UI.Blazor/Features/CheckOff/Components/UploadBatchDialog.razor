@@ -1,3 +1,4 @@
+@using LS.SharedKernel.Features.CheckOff
 @using LS.SharedKernel.Features.CheckOff.Dtos
 @using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
 @inject ICheckOffService CheckOffService
@@ -5,98 +6,222 @@
 
 <MudDialog>
     <DialogContent>
-        <MudForm @ref="form" @bind-IsValid="@success">
-            <MudSelect T="Guid" Label="Employer" @bind-Value="request.EmployerId" Required="true" RequiredError="Employer is required.">
-                @foreach (var employer in Employers)
+        @if (_hasLoaded && _employers.Count == 0)
+        {
+            <MudAlert Severity="Severity.Warning"
+                      Dense="true"
+                      Class="mb-3">Add an active employer under Employers first.</MudAlert>
+        }
+        @if (Replaces is not null)
+        {
+            <MudAlert Severity="Severity.Info"
+                      Dense="true"
+                      Class="mb-3">The new file replaces batch @Replaces.BatchReference, which is cancelled.</MudAlert>
+        }
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudSelect T="Guid?"
+                       @bind-Value="_employerId"
+                       Label="Employer"
+                       Disabled="@(Replaces is not null)"
+                       Required="true"
+                       RequiredError="Choose an employer.">
+                @foreach (var employer in _employers)
                 {
-                    <MudSelectItem Value="@employer.Id">@employer.Name (@employer.Code)</MudSelectItem>
+                    <MudSelectItem T="Guid?"
+                                   Value="@employer.Id">@employer.Name</MudSelectItem>
                 }
             </MudSelect>
-            <MudTextField @bind-Value="request.BatchReference" Label="Batch Reference" Required="true" RequiredError="Reference is required!" Class="mt-3"/>
-            <MudDatePicker @bind-Date="selectedDate" Label="Processing Period (Month/Year)" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" Required="true" Class="mt-3"/>
-            
-            <MudText Typo="Typo.body2" Class="mt-4 mb-2 text-muted">For demonstration, 3 sample rows will be automatically attached to this batch.</MudText>
+            <MudTextField @bind-Value="_reference"
+                          Label="Batch reference"
+                          MaxLength="100"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Enter the batch reference." />
+            <MudDatePicker @bind-Date="_period"
+                           Label="Salary month"
+                           OpenTo="OpenTo.Month"
+                           FixDay="1"
+                           DateFormat="MMMM yyyy"
+                           Required="true"
+                           RequiredError="Choose the month." />
         </MudForm>
+
+        <MudText Typo="Typo.subtitle2"
+                 Class="mt-4">Deductions file (CSV)</MudText>
+        <MudText Typo="Typo.body2"
+                 Class="mb-2">
+            Give the split between savings, shares and loans, with the loan number. A line with only a total is split by the member's saved instruction. For a second loan, add a line with the same payroll number, the loan amount and its number.
+            <MudLink Href="@_template"
+                     Typo="Typo.body2"
+                     Underline="Underline.Always"
+                     download="checkoff-template.csv">Download the template</MudLink>
+        </MudText>
+        <InputFile OnChange="ReadAsync"
+                   class="mud-width-full"
+                   accept=".csv,text/csv"
+                   aria-label="Deductions file"
+                   disabled="@_isSubmitting" />
+
+        @if (_errors.Count > 0)
+        {
+            <MudAlert Severity="Severity.Error"
+                      Dense="true"
+                      Class="mt-3">
+                @foreach (var error in _errors)
+                {
+                    <div>@error</div>
+                }
+            </MudAlert>
+        }
+        else if (_rows.Count > 0)
+        {
+            <MudText Class="mt-3 mb-1">@_rows.Count.ToString("N0") @(_rows.Count == 1 ? "member" : "members"), @_rows.Sum(row => row.Total).ToKes() in total</MudText>
+            <div class="bt-table-scroll bt-table-nowrap">
+                <MudSimpleTable Dense="true"
+                                Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>Payroll no.</th>
+                            <th>Name</th>
+                            <th style="text-align: right">Total</th>
+                            <th style="text-align: right">Savings</th>
+                            <th style="text-align: right">Shares</th>
+                            <th>Loans</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _rows.Take(PreviewLength))
+                        {
+                            <tr>
+                                <td>@row.PayrollNumber</td>
+                                <td>@row.MemberName</td>
+                                <td style="text-align: right">@row.Total.ToString("N2")</td>
+                                @if (row.HasSplit)
+                                {
+                                    <td style="text-align: right">@row.Savings.ToString("N2")</td>
+                                    <td style="text-align: right">@row.Shares.ToString("N2")</td>
+                                    <td>
+                                        @foreach (var loan in row.Loans ?? [])
+                                        {
+                                            <div>@loan.LoanNumber: @loan.Amount.ToString("N2")</div>
+                                        }
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td colspan="3">By the member's instruction</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+            @if (_rows.Count > PreviewLength)
+            {
+                <MudText Typo="Typo.caption">The first @PreviewLength are shown.</MudText>
+            }
+        }
     </DialogContent>
     <DialogActions>
-        <CancelButton OnClick="Cancel" />
-        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(!success || isSubmitting)" StartIcon="@Icons.Material.Filled.Upload">
-            @if (isSubmitting)
-            {
-                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true"/>
-                <MudText Class="ms-2">Uploading</MudText>
-            }
-            else
-            {
-                <MudText>Upload Batch</MudText>
-            }
-        </MudButton>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   StartIcon="@Icons.Material.Filled.Upload"
+                   Disabled="@(!_isValid || _rows.Count == 0 || _isSubmitting)">@(_isSubmitting ? "Uploading..." : "Upload Batch")</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
-    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+    private const int PreviewLength = 10;
 
-    private MudForm form = null!;
-    private bool success;
-    private bool isSubmitting;
-    private DateTime? selectedDate = DateTime.Today;
-    private UploadCheckoffBatchRequest request = new();
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
-    private List<EmployerResponse> Employers = new();
+    /// <summary>The batch a corrected file takes the place of, or null for a new one.</summary>
+    [Parameter] public CheckoffBatchResponse? Replaces { get; set; }
+
+    private readonly string _template = $"data:text/csv;charset=utf-8,{Uri.EscapeDataString(CheckoffFile.Template + "\r\n")}";
+    private MudForm _form = null!;
+    private List<EmployerResponse> _employers = [];
+    private IReadOnlyList<CheckoffRowRequest> _rows = [];
+    private IReadOnlyList<string> _errors = [];
+    private Guid? _employerId;
+    private string _reference = "";
+    private DateTime? _period = DateTimeOffset.UtcNow.ToKenyaTime().Date;
+    private bool _hasLoaded;
+    private bool _isValid;
+    private bool _isSubmitting;
 
     protected override async Task OnInitializedAsync()
     {
-        var response = await CheckOffService.GetEmployersAsync();
-        if (response.IsSuccess && response.Data != null)
+        if (Replaces is not null)
         {
-            Employers = response.Data;
-            if (Employers.Any())
+            (_employerId, _reference, _period) = (Replaces.EmployerId, Replaces.BatchReference, Replaces.ProcessingPeriod);
+        }
+
+        var response = await CheckOffService.GetEmployersAsync();
+
+        if (!response.IsSuccess)
+        {
+            Snackbar.Add(response.ReasonOf("The employers could not be loaded."), Severity.Error);
+            return;
+        }
+
+        _employers = (response.Data ?? []).FindAll(employer => employer.IsActive);
+        _employerId ??= _employers is [var only] ? only.Id : null;
+        _hasLoaded = true;
+    }
+
+    private async Task ReadAsync(InputFileChangeEventArgs change)
+    {
+        (_rows, _errors) = ([], []);
+
+        if (change.File.Size > CheckoffFile.MaxBytes)
+        {
+            _errors = ["The file is larger than 2 MB."];
+            return;
+        }
+
+        try
+        {
+            using var reader = new StreamReader(change.File.OpenReadStream(CheckoffFile.MaxBytes));
+            (_rows, _errors) = CheckoffFile.Parse(await reader.ReadToEndAsync());
+        }
+        catch (IOException)
+        {
+            _errors = ["The file could not be read. Choose it again."];
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid || _employerId is not { } employerId || _period is not { } period)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await CheckOffService.UploadBatchAsync(
+                new UploadCheckoffBatchRequest(employerId, _reference.Trim(), DateOnly.FromDateTime(period), _rows, Replaces?.Id));
+
+            if (response.IsSuccess)
             {
-                request.EmployerId = Employers.First().Id;
+                Snackbar.Add("Batch uploaded. Validate it next.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(response.Data));
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The batch could not be uploaded."), Severity.Error);
             }
         }
-    }
-
-    private void Cancel()
-    {
-        MudDialog.Cancel();
-    }
-
-    private async Task Submit()
-    {
-        await form.Validate();
-        if (!form.IsValid || selectedDate == null) return;
-
-        isSubmitting = true;
-        
-        // Mocking some rows based on the Plan
-        var mockRows = new List<CheckoffRowRequest>
+        finally
         {
-            new() { EmployeePayrollNumber = "EMP001", MemberName = "John Doe", Amount = 5000, ReferenceNumber = "REF-100" },
-            new() { EmployeePayrollNumber = "EMP002", MemberName = "Jane Smith", Amount = 7500, ReferenceNumber = "REF-101" },
-            new() { EmployeePayrollNumber = "EMP003", MemberName = "Alice Johnson", Amount = 3000, ReferenceNumber = "REF-102" }
-        };
-
-        var finalRequest = new UploadCheckoffBatchRequest
-        {
-            EmployerId = request.EmployerId,
-            BatchReference = request.BatchReference,
-            ProcessingPeriod = selectedDate.Value,
-            Rows = mockRows
-        };
-
-        var response = await CheckOffService.UploadBatchAsync(finalRequest);
-        if (response.IsSuccess)
-        {
-            Snackbar.Add("Batch uploaded successfully", Severity.Success);
-            MudDialog.Close(DialogResult.Ok(true));
+            _isSubmitting = false;
         }
-        else
-        {
-            Snackbar.Add(response.Message ?? "Upload failed", Severity.Error);
-        }
-
-        isSubmitting = false;
     }
 }

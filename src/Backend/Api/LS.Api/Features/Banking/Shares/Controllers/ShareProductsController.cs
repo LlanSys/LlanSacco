@@ -26,6 +26,11 @@ public class ShareProductsController(ISender mediator) : BaseController
         return HandleResponse(result);
     }
 
+    [HttpPut("{id:guid}/checkoff")]
+    [RequirePermission("banking-products.manage")]
+    public async Task<IActionResult> UseForCheckoff(Guid id, CancellationToken cancellationToken) =>
+        HandleResponse(await _mediator.Send(new UseShareProductForCheckoffCommand(id), cancellationToken).ConfigureAwait(false));
+
     [HttpPost]
     [RequirePermission("banking-products.manage")]
     public async Task<IActionResult> CreateShareProduct([FromBody] CreateShareProductRequest request, CancellationToken cancellationToken)

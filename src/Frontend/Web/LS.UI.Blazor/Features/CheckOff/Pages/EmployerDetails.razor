@@ -1,0 +1,259 @@
+@page "/checkoff/employers/{EmployerId:guid}"
+@attribute [Authorize(Policy = "checkoff.view")]
+@using CurrieTechnologies.Razor.SweetAlert2
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Components
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@using Microsoft.AspNetCore.Components
+@inject ICheckOffService CheckOffService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject SweetAlertService Swal
+
+<PageTitle>Checkoff Employer | LlanSacco</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Href="/checkoff/employers"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Employers</MudButton>
+
+@if (_details is not { } details)
+{
+    @if (_isLoading)
+    {
+        <MudProgressLinear Color="Color.Primary"
+                           Indeterminate="true" />
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info">This employer could not be loaded.</MudAlert>
+    }
+
+    return;
+}
+
+<div class="d-flex justify-space-between align-center flex-wrap gap-3 mb-4">
+    <div>
+        <div class="d-flex align-center flex-wrap gap-2">
+            <MudText Typo="Typo.h5">@details.Employer.Name</MudText>
+            <StatusChip Status="@(details.Employer.IsActive ? "Active" : "Inactive")" />
+        </div>
+        <MudText Color="Color.Secondary">@details.Employer.ContactPerson, @details.Employer.PhoneNumber, @details.Employer.Email</MudText>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <AuthorizeView Policy="checkoff.prepare"
+                       Context="preparing">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       OnClick="EditAsync">Edit</MudButton>
+        </AuthorizeView>
+        <AuthorizeView Policy="checkoff.post"
+                       Context="posting">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       OnClick="RecordPaymentAsync">Record Payment</MudButton>
+        </AuthorizeView>
+    </div>
+</div>
+
+<MudPaper Class="poc-panel mb-4"
+          Elevation="0">
+    <MudText Typo="Typo.h6">
+        @(details.Employer.Owed < 0 ? $"Paid {(-details.Employer.Owed).ToKes()} in advance" : $"Owes {details.Employer.Owed.ToKes()}")
+    </MudText>
+    <MudText Typo="Typo.body2"
+             Class="mb-3">Posted deductions raise this amount, and payments from the employer lower it.</MudText>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_statementTable"
+                  Items="details.Statement"
+                  Dense="true"
+                  Elevation="0"
+                  RowsPerPage="10"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Date</MudTh>
+                <MudTh>Entry</MudTh>
+                <MudTh>Reference</MudTh>
+                <MudTh Style="text-align: right">Deducted</MudTh>
+                <MudTh Style="text-align: right">Paid</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Date">@context.Date.ToKenyaTime().ToString("dd MMM yyyy")</MudTd>
+                <MudTd DataLabel="Entry">@context.Description</MudTd>
+                <MudTd DataLabel="Reference">@context.Reference</MudTd>
+                <MudTd DataLabel="Deducted"
+                       Style="text-align: right">@(context.Deducted == 0 ? "" : context.Deducted.ToString("N2"))</MudTd>
+                <MudTd DataLabel="Paid"
+                       Style="text-align: right">@(context.Paid == 0 ? "" : context.Paid.ToString("N2"))</MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">Nothing has been posted or paid yet.</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_statementTable"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="d-flex justify-space-between align-center flex-wrap gap-2 mb-2">
+        <MudText Typo="Typo.h6">Members</MudText>
+        @if (details.Employer.IsActive)
+        {
+            <AuthorizeView Policy="checkoff.prepare"
+                           Context="preparing">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="AddMemberAsync">Add Member</MudButton>
+            </AuthorizeView>
+        }
+    </div>
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable @ref="_membersTable"
+                  Items="details.Members"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  RowsPerPage="25"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Payroll No.</MudTh>
+                <MudTh>Member</MudTh>
+                <MudTh Style="text-align: right">Savings</MudTh>
+                <MudTh Style="text-align: right">Shares</MudTh>
+                <MudTh>Loan</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Payroll No.">@context.PayrollNumber</MudTd>
+                <MudTd DataLabel="Member">@context.MemberName</MudTd>
+                <MudTd DataLabel="Savings"
+                       Style="text-align: right">@context.Instruction?.Savings.ToString("N2")</MudTd>
+                <MudTd DataLabel="Shares"
+                       Style="text-align: right">@context.Instruction?.Shares.ToString("N2")</MudTd>
+                <MudTd DataLabel="Loan">@(context.Instruction is { LoanAmount: > 0 } split ? $"{split.LoanNumber}: {split.LoanAmount:N2}" : "")</MudTd>
+                <MudTd DataLabel="Actions">
+                    <AuthorizeView Policy="checkoff.prepare"
+                                   Context="preparing">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="false"
+                                         ExtraActions="MemberActions"
+                                         OnExtraAction="@(action => HandleActionAsync(context, action))" />
+                    </AuthorizeView>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">No members are linked to this employer yet.</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <ListTablePager Table="_membersTable"
+                                IsLoading="_isLoading" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@code {
+    private const string InstructionAction = "Set how a total is split";
+    private const string RemoveAction = "Remove from employer";
+    private static readonly IReadOnlyList<string> MemberActions = [InstructionAction, RemoveAction];
+    private static readonly DialogOptions Options = new() { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+
+    [Parameter] public Guid EmployerId { get; set; }
+
+    private MudTable<EmployerStatementLine>? _statementTable;
+    private MudTable<EmployedMemberResponse>? _membersTable;
+    private EmployerDetailsResponse? _details;
+    private bool _isLoading = true;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var response = await CheckOffService.GetEmployerAsync(EmployerId);
+
+            if (response.IsSuccess)
+            {
+                _details = response.Data;
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The employer could not be loaded."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private Task EditAsync() =>
+        ShowAsync<EmployerDialog>("Edit Employer", new DialogParameters<EmployerDialog> { { d => d.Employer, _details!.Employer } });
+
+    private Task RecordPaymentAsync() =>
+        ShowAsync<EmployerPaymentDialog>("Record Payment", new DialogParameters<EmployerPaymentDialog> { { d => d.Employer, _details!.Employer } });
+
+    private Task AddMemberAsync() =>
+        ShowAsync<LinkMemberDialog>("Add Member", new DialogParameters<LinkMemberDialog> { { d => d.EmployerId, EmployerId } });
+
+    private Task HandleActionAsync(EmployedMemberResponse member, string action) => action switch
+    {
+        InstructionAction => ShowAsync<InstructionDialog>(
+            "How A Total Is Split", new DialogParameters<InstructionDialog> { { d => d.Member, member } }),
+        RemoveAction => RemoveAsync(member),
+        _ => Task.CompletedTask
+    };
+
+    private async Task RemoveAsync(EmployedMemberResponse member)
+    {
+        var result = await Swal.FireAsync(new SweetAlertOptions
+        {
+            Title = "Remove Member?",
+            Text = $"Deductions for {member.MemberName} from this employer will no longer be accepted. Earlier ones keep their record.",
+            Icon = SweetAlertIcon.Warning,
+            ShowCancelButton = true,
+            ConfirmButtonText = "Remove",
+            CancelButtonText = "Go Back",
+            ConfirmButtonColor = "#d32f2f"
+        });
+
+        if (!result.IsConfirmed)
+        {
+            return;
+        }
+
+        var response = await CheckOffService.EndEmploymentAsync(member.EmploymentId);
+
+        if (response.IsSuccess)
+        {
+            Snackbar.Add("Member removed from the employer.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(response.ReasonOf("The member could not be removed."), Severity.Error);
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task ShowAsync<TDialog>(string title, DialogParameters parameters) where TDialog : ComponentBase
+    {
+        var dialog = await DialogService.ShowAsync<TDialog>(title, parameters, Options);
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+}

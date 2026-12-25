@@ -1,5 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Banking.Contracts.Interfaces;
+using LS.Application.Features.Accounting.Contracts;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Enums;
 using LS.SharedKernel.Dtos.Common;
@@ -69,7 +70,7 @@ internal sealed class ReissueLoanLedgerEventCommandHandler(
                             loan,
                             repayment,
                             await memberFunds.ListGuarantorRecoveryLinesAsync(repayment.Id, cancellationToken).ConfigureAwait(false))
-                        : LoanJournals.Repayment(loan, repayment);
+                        : LoanJournals.Repayment(loan, repayment, receivedFrom: CheckoffPayments.OwedBy(repayment.ReceiptNumber));
 
                     await publisher.PublishAsync(journal, cancellationToken).ConfigureAwait(false);
                     break;

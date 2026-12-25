@@ -210,6 +210,11 @@
     "Reason": "Activation controls participation while historical batches and employments keep their employer reference."
   },
   {
+    "Entity": "LS.Domain.Features.CheckOff.Entities.EmployerPayment",
+    "Mode": "BusinessLifecycle",
+    "Reason": "A payment lowers what the employer owes and its posted journal is never deleted."
+  },
+  {
     "Entity": "LS.Domain.Features.CheckOff.Entities.MemberEmployment",
     "Mode": "BusinessLifecycle",
     "Reason": "Activation governs new deductions. Payroll identity links remain available to instructions and batch review."

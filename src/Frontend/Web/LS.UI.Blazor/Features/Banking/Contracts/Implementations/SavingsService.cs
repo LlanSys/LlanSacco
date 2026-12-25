@@ -11,6 +11,9 @@ namespace LS.UI.Blazor.Features.Banking.Contracts.Implementations;
 
 internal sealed class SavingsService(IBackendApiClient apiClient) : ISavingsService
 {
+    public Task<AppResponse<bool>> UseForCheckoffAsync(Guid productId) =>
+        apiClient.SendAsync<bool>(HttpMethod.Put, $"api/banking/savings-products/{productId}/checkoff");
+
     public Task<AppResponse<bool>> ConfigureSecurityAsync(Guid productId, ConfigureSavingsSecurityRequest request, CancellationToken ct = default) =>
         apiClient.SendAsync<bool>(HttpMethod.Put, $"api/banking/savings-products/{productId}/security-policy", request, cancellationToken: ct);
 

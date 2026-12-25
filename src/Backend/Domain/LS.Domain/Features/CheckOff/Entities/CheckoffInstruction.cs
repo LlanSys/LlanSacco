@@ -8,6 +8,8 @@ public class CheckoffInstruction : BaseEntity
     public Guid MemberEmploymentId { get; set; }
     public decimal ExpectedSavingsAmount { get; set; }
     public decimal ExpectedSharesAmount { get; set; }
+    public decimal ExpectedLoanAmount { get; set; }
+    public string? LoanNumber { get; set; }
     public bool IsActive { get; set; }
 
     // Navigation

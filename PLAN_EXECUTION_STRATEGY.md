@@ -285,8 +285,8 @@ The product track leads. A platform gate is closed when a product phase depends 
 | Platform | 6 – SACCO features and UI hardening | Delivered through the product track | Not closed separately; its items close when the product phase that owns them closes |
 | Product | 0 – Agree the first SACCO release | Open: development baseline (Jamii reference) authorized 2026-11-24; real-SACCO decisions outstanding | Business gate for production activation; does not block development |
 | Product | 1 – Guarantor reservations | Open: code and automated proofs merged; browser cancellation/settlement/substitution/recovery, recovery GL tie-out, real-book reconciliation, deployed recovery and sign-off outstanding | Product 2 (development work); business gates may stay open |
-| Product | 2 – Books and financial controls | Not started | Product 3 (account mappings and posting controls are reused) |
-| Product | 3 – M-Pesa posting and reconciliation | Not started | Product 4 and 6 (payouts and member payment tracking) |
+| Product | 2 – Books and financial controls | In progress: posting, reversals and year locks built; loan interest, opening-balance posting, bank reconciliation, monthly close and most reports outstanding ([review, 2026-12-28](docs/architecture/production-readiness-phase-2-review.md)) | Product 3 (account mappings and posting controls are reused) |
+| Product | 3 – M-Pesa posting and reconciliation | Not started; payment prompts and provider reports were fixed, but a payment is not yet posted to a member or the ledger (2026-12-28) | Product 4 and 6 (payouts and member payment tracking) |
 | Product | 4 – Automated dividends | Built; tenant acceptance pending | Product 7 |
 | Product | 5 – Member statements | Not started | Product 6 (statements are a self-service journey) |
 | Product | 6 – Member self-service | Not started | Product 7 |

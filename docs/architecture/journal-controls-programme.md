@@ -11,7 +11,7 @@ Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, p
 | 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Built (LlanSys/LlanSacco#152) |
 | 6 | Reversals in Loans | Built (LlanSys/LlanSacco#153) |
 | 7 | Making checkoff work (added) | Built (LlanSys/LlanSacco#154) |
-| 8 | Reversals in CheckOff | Built |
+| 8 | Reversals in CheckOff | Built (LlanSys/LlanSacco#157) |
 
 Update this table, and the phase's own section, in each phase's PR.
 

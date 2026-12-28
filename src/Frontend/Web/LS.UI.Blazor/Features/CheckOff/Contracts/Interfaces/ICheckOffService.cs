@@ -22,5 +22,14 @@ internal interface ICheckOffService
     Task<AppResponse<bool>> CancelBatchAsync(Guid batchId);
     Task<AppResponse<bool>> RetryBatchAsync(Guid batchId);
     Task<AppResponse<bool>> LeaveOutLineAsync(Guid batchId, Guid rowId);
+    Task<AppResponse<List<CheckoffReversibleLineResponse>>> GetReversibleLinesAsync(Guid batchId);
+    Task<AppResponse<Guid>> RequestReversalAsync(Guid batchId, CheckoffReversalRequest request);
+    Task<AppResponse<Guid>> RequestPaymentReversalAsync(Guid paymentId, CheckoffReasonRequest request);
+    Task<AppResponse<PagedResponse<CheckoffReversalResponse, Guid>>> GetReversalsAsync(CheckoffReversalsRequest request);
+    Task<AppResponse<List<CheckoffReversalLineResponse>>> GetReversalLinesAsync(Guid reversalId);
+    Task<AppResponse<bool>> ApproveReversalAsync(Guid reversalId);
+    Task<AppResponse<bool>> RejectReversalAsync(Guid reversalId, CheckoffReasonRequest request);
+    Task<AppResponse<bool>> RetryReversalAsync(Guid reversalId);
+    Task<AppResponse<bool>> WithdrawReversalAsync(Guid reversalId, CheckoffReasonRequest request);
     Task<AppResponse<List<MemberOptionResponse>>> FindMembersAsync(string search, CancellationToken cancellationToken);
 }

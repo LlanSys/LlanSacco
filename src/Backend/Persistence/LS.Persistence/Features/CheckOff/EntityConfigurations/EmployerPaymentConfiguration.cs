@@ -11,7 +11,9 @@ internal sealed class EmployerPaymentConfiguration : IEntityTypeConfiguration<Em
         builder.ToTable("EmployerPayments", "checkoff");
         builder.Property(e => e.Amount).HasPrecision(18, 2);
         builder.Property(e => e.Reference).HasMaxLength(100);
-        builder.HasIndex(e => new { e.TenantId, e.EmployerId, e.Reference }).IsUnique();
+
+        // A reversed payment gives its reference back.
+        builder.HasIndex(e => new { e.TenantId, e.EmployerId, e.Reference }).IsUnique().HasFilter("\"ReversedAt\" IS NULL");
 
         builder.HasOne(e => e.Employer)
             .WithMany()

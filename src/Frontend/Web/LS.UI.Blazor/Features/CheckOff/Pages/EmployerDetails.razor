@@ -63,7 +63,7 @@
         @(details.Employer.Owed < 0 ? $"Paid {(-details.Employer.Owed).ToKes()} in advance" : $"Owes {details.Employer.Owed.ToKes()}")
     </MudText>
     <MudText Typo="Typo.body2"
-             Class="mb-3">Posted deductions raise this amount, and payments from the employer lower it.</MudText>
+             Class="mb-3">Posted deductions raise this amount, and payments from the employer lower it. Reversals undo either.</MudText>
     <div class="bt-table-scroll bt-table-nowrap">
         <MudTable @ref="_statementTable"
                   Items="details.Statement"
@@ -77,6 +77,13 @@
                 <MudTh>Reference</MudTh>
                 <MudTh Style="text-align: right">Deducted</MudTh>
                 <MudTh Style="text-align: right">Paid</MudTh>
+                @if (HasReversiblePayments)
+                {
+                    <AuthorizeView Policy="checkoff.reverse"
+                                   Context="reversing">
+                        <MudTh>Actions</MudTh>
+                    </AuthorizeView>
+                }
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="Date">@context.Date.ToKenyaTime().ToString("dd MMM yyyy")</MudTd>
@@ -86,6 +93,20 @@
                        Style="text-align: right">@(context.Deducted == 0 ? "" : context.Deducted.ToString("N2"))</MudTd>
                 <MudTd DataLabel="Paid"
                        Style="text-align: right">@(context.Paid == 0 ? "" : context.Paid.ToString("N2"))</MudTd>
+                @if (HasReversiblePayments)
+                {
+                    <AuthorizeView Policy="checkoff.reverse"
+                                   Context="reversing">
+                        <MudTd DataLabel="Actions">
+                            @if (context.PaymentId is not null)
+                            {
+                                <MudButton Size="Size.Small"
+                                           Color="Color.Error"
+                                           OnClick="@(() => ReversePaymentAsync(context))">Reverse</MudButton>
+                            }
+                        </MudTd>
+                    </AuthorizeView>
+                }
             </RowTemplate>
             <NoRecordsContent>
                 <MudAlert Severity="Severity.Info"
@@ -203,6 +224,11 @@
 
     private Task RecordPaymentAsync() =>
         ShowAsync<EmployerPaymentDialog>("Record Payment", new DialogParameters<EmployerPaymentDialog> { { d => d.Employer, _details!.Employer } });
+
+    private bool HasReversiblePayments => _details?.Statement.Exists(line => line.PaymentId is not null) == true;
+
+    private Task ReversePaymentAsync(EmployerStatementLine payment) => ShowAsync<RequestPaymentReversalDialog>(
+        "Reverse Payment", new DialogParameters<RequestPaymentReversalDialog> { { d => d.Payment, payment } });
 
     private Task AddMemberAsync() =>
         ShowAsync<LinkMemberDialog>("Add Member", new DialogParameters<LinkMemberDialog> { { d => d.EmployerId, EmployerId } });

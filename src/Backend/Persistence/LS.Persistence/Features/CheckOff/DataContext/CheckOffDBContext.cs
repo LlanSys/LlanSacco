@@ -53,6 +53,8 @@ public class CheckOffDBContext : DbContext, ITenantFilteredDBContext, IDomainEve
     public DbSet<CheckoffStagingRow> CheckoffStagingRows { get; set; } = null!;
     public DbSet<CheckoffStagingLoanAllocation> CheckoffStagingLoanAllocations { get; set; } = null!;
     public DbSet<EmployerPayment> EmployerPayments { get; set; } = null!;
+    public DbSet<CheckoffReversal> CheckoffReversals { get; set; } = null!;
+    public DbSet<CheckoffReversalLine> CheckoffReversalLines { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

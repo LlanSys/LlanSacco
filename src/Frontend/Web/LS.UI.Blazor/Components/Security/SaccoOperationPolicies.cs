@@ -14,7 +14,7 @@ public static class SaccoOperationPolicies
             "gl-mappings.view", "gl-mappings.manage",
             "transactions.view", "transactions.create", "financial-years.close",
             "members.approve",
-            "checkoff.view", "checkoff.prepare", "checkoff.post",
+            "checkoff.view", "checkoff.prepare", "checkoff.post", "checkoff.reverse",
             "opening-balances.view", "opening-balances.prepare", "opening-balances.approve",
             "hr.payroll.view", "hr.payroll.run", "hr.payroll.close", "hr.payroll.settings",
             "applications.create", "applications.view", "applications.approve", "applications.disburse",
@@ -41,9 +41,11 @@ public static class SaccoOperationPolicies
                 PageAccess.Policy(route),
                 policy => policy
                     .RequireAuthenticatedUser()
-                    .RequireAssertion(context => PageAccess.CanOpen(route, context.User.Claims
-                        .Where(static claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase))
-                        .Select(static claim => claim.Value))));
+                    .RequireAssertion(context => PageAccess.CanOpen(
+                        route,
+                        context.User.Claims
+                            .Where(static claim => string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase))
+                            .Select(static claim => claim.Value))));
         }
 
         foreach (var module in DeployedModuleManifest.Modules)

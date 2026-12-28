@@ -28,6 +28,9 @@ public sealed class LoanReversal : BaseEntity, IRetainedFinancialRecord
 
     public required string Reason { get; init; }
 
+    /// <summary>Who asked for it in CheckOff, when it was asked for and approved there. Otherwise whoever recorded this asked.</summary>
+    public string? RequestedInCheckoffBy { get; init; }
+
     public LoanReversalStatus Status { get; private set; } = LoanReversalStatus.Pending;
     public string? DecidedBy { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }
@@ -41,7 +44,9 @@ public sealed class LoanReversal : BaseEntity, IRetainedFinancialRecord
     /// <summary>How much of the guarantees could not be held again, because guarantors had used the money.</summary>
     public decimal GuaranteeShortfall { get; private set; }
 
-    public bool IsRequestedBy(string actor) => string.Equals(CreatedBy, actor, StringComparison.OrdinalIgnoreCase);
+    public string RequestedBy => RequestedInCheckoffBy ?? CreatedBy;
+
+    public bool IsRequestedBy(string actor) => string.Equals(RequestedBy, actor, StringComparison.OrdinalIgnoreCase);
 
     public bool WasPostedBy(string actor) => string.Equals(PostedBy, actor, StringComparison.OrdinalIgnoreCase);
 

@@ -149,9 +149,9 @@ internal static class RoleTemplateSeed
             ],
             optional: [
                 "checkoff.view", "checkoff.prepare", "opening-balances.view", "opening-balances.prepare", "dividends.view",
-                "dividends.manage"
+                "dividends.manage", "checkoff.reverse"
             ],
-            version: 2),
+            version: 3),
 
         Create(
             "01a27c39-ee19-7e53-b958-e9e20829a57c",
@@ -164,9 +164,9 @@ internal static class RoleTemplateSeed
             ],
             optional: [
                 "opening-balances.view", "opening-balances.approve", "checkoff.view", "checkoff.post", "dividends.view",
-                "hr.payroll.view", "loans-transactions.reverse.approve"
+                "hr.payroll.view", "loans-transactions.reverse.approve", "checkoff.reverse.approve"
             ],
-            version: 3),
+            version: 4),
 
         Create(
             "01a27c39-ee19-7f4e-996e-346b76ce22b4",

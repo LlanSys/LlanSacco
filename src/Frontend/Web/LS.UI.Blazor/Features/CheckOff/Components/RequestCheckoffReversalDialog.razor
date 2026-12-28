@@ -1,0 +1,201 @@
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@inject ICheckOffService CheckOffService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">
+            What the chosen lines paid is taken back from the members' savings, shares and loans, and the employer no longer owes it. Nothing changes until someone else approves. To correct a line, upload it again in a new batch afterwards.
+        </MudText>
+
+        @if (_isLoading)
+        {
+            <MudProgressLinear Indeterminate="true"
+                               Color="Color.Primary"
+                               Class="my-2" />
+        }
+
+        <div class="bt-table-scroll bt-table-nowrap"
+             style="--bt-table-min-width: 28rem">
+            <MudTable @ref="_table"
+                      Items="_lines"
+                      Dense="true"
+                      Elevation="0"
+                      RowsPerPage="10"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh Style="width: 4rem">
+                        <MudCheckBox T="bool"
+                                     Value="AreAllChosen"
+                                     ValueChanged="ChooseAll"
+                                     Disabled="@(!_lines.Exists(line => line.Problem is null))"
+                                     Dense="true"
+                                     Color="Color.Primary"
+                                     aria-label="Choose every line that can be reversed" />
+                    </MudTh>
+                    <MudTh>Payroll No.</MudTh>
+                    <MudTh>Name</MudTh>
+                    <MudTh Style="text-align: right">Amount</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>
+                        <MudCheckBox T="bool"
+                                     Value="@_chosen.Contains(context.RowId)"
+                                     ValueChanged="@(isChosen => Choose(context, isChosen))"
+                                     Disabled="@(context.Problem is not null)"
+                                     Dense="true"
+                                     Color="Color.Primary"
+                                     aria-label="@($"Reverse payroll number {RowOf(context).EmployeePayrollNumber}")" />
+                    </MudTd>
+                    <MudTd DataLabel="Payroll No.">@RowOf(context).EmployeePayrollNumber</MudTd>
+                    <MudTd DataLabel="Name"
+                           Style="white-space: normal; min-width: 180px">
+                        @RowOf(context).MemberName
+                        @if (context.Problem is not null)
+                        {
+                            <MudText Typo="Typo.caption"
+                                     Color="Color.Error"
+                                     Class="d-block">@context.Problem</MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Amount"
+                           Style="text-align: right">@context.Amount.ToString("N2")</MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">@(_isLoading ? "Checking what can be reversed..." : "Nothing of this batch can be reversed.")</MudAlert>
+                </NoRecordsContent>
+                <PagerContent>
+                    <ListTablePager Table="_table"
+                                    IsLoading="_isLoading" />
+                </PagerContent>
+            </MudTable>
+        </div>
+
+        <MudText Class="mt-3">@_chosen.Count.ToString("N0") chosen, @_lines.Where(line => _chosen.Contains(line.RowId)).Sum(line => line.Amount).ToKes()</MudText>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudTextField @bind-Value="_reason"
+                          Label="Reason"
+                          Lines="3"
+                          MaxLength="ReasonMaxLength"
+                          Counter="ReasonMaxLength"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Say why the lines are reversed." />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Error"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting || _chosen.Count == 0)"
+                   StartIcon="@Icons.Material.Filled.Undo">@(_isSubmitting ? "Requesting..." : "Request Reversal")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const int ReasonMaxLength = 350;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public CheckoffBatchDetailsResponse Details { get; set; } = null!;
+
+    private readonly HashSet<Guid> _chosen = [];
+    private Dictionary<Guid, CheckoffStagingRowResponse> _rows = [];
+    private List<CheckoffReversibleLineResponse> _lines = [];
+    private MudTable<CheckoffReversibleLineResponse>? _table;
+    private MudForm _form = null!;
+    private bool _isLoading = true;
+    private bool _isValid;
+    private bool _isSubmitting;
+    private string _reason = "";
+
+    private bool AreAllChosen => _chosen.Count > 0 && _chosen.Count == _lines.Count(line => line.Problem is null);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rows = Details.Rows.ToDictionary(row => row.Id);
+        await LoadAsync();
+    }
+
+    private CheckoffStagingRowResponse RowOf(CheckoffReversibleLineResponse line) => _rows[line.RowId];
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var response = await CheckOffService.GetReversibleLinesAsync(Details.Batch.Id);
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _lines = response.Data.FindAll(line => _rows.ContainsKey(line.RowId));
+                _chosen.IntersectWith(_lines.Where(line => line.Problem is null).Select(line => line.RowId));
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The lines could not be checked."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void Choose(CheckoffReversibleLineResponse line, bool isChosen)
+    {
+        if (isChosen)
+        {
+            _chosen.Add(line.RowId);
+        }
+        else
+        {
+            _chosen.Remove(line.RowId);
+        }
+    }
+
+    private void ChooseAll(bool isChosen)
+    {
+        _chosen.Clear();
+
+        if (isChosen)
+        {
+            _chosen.UnionWith(_lines.Where(line => line.Problem is null).Select(line => line.RowId));
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await CheckOffService.RequestReversalAsync(Details.Batch.Id, new CheckoffReversalRequest([.. _chosen], _reason.Trim()));
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Reversal requested. Someone else must approve it.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(response.Data));
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The reversal could not be requested."), Severity.Error);
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

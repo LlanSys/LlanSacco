@@ -1,5 +1,6 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Banking.Contracts.Interfaces;
+using LS.Application.Features.Loans.IntegrationEvents;
 using LS.Application.Features.Loans.LoanApplications.Commands;
 using LS.Application.Features.Loans.Reversals.Services;
 using LS.Domain.Features.Loans.Contracts;
@@ -101,6 +102,19 @@ internal sealed class ApplyGuarantorReservationOutcomeCommandHandler(ILoansUnitO
                         loan.PendingReversalId = null;
                         reversal.Refuse(clock.GetUtcNow(), outcome.Reason ?? "Banking could not change the guarantors' savings.");
                         await unitOfWork.LoanReversalRepository.UpdateAsync(reversal, ct).ConfigureAwait(false);
+                    }
+
+                    if (reversal.RequestedInCheckoffBy is not null)
+                    {
+                        // A receipt of checkoff is never used again, so it is also the journal's reference.
+                        await publisher.PublishAsync(
+                            new CheckoffRepaymentReversalFinished(
+                                loan.TenantId,
+                                reversal.JournalReference,
+                                reversal.DecidedBy ?? ICurrentActorProvider.SystemActor,
+                                outcome.Succeeded ? null : reversal.DecisionReason),
+                            ct)
+                            .ConfigureAwait(false);
                     }
                 }
 

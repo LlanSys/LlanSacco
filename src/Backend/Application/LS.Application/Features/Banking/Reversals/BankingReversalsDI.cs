@@ -1,3 +1,4 @@
+using LS.Application.Features.Banking.Contracts.Interfaces;
 using LS.Application.Features.Banking.GuarantorReservations.Services;
 using LS.Application.Features.Banking.Reversals.Contracts.Interfaces;
 using LS.Application.Features.Banking.Reversals.Services;
@@ -12,6 +13,8 @@ public static class BankingReversalsDI
             .AddScoped<InterestDates>()
             .AddScoped<GuaranteeRestorer>()
             .AddScoped<ReversalPlanner>()
+            .AddScoped<ReversalCompletion>()
+            .AddScoped<ICheckoffDepositReversals, CheckoffDepositReversals>()
             .AddScoped<ITransactionReverser, SavingsReverser>()
             .AddScoped<ITransactionReverser, TermDepositReverser>()
             .AddScoped<ITransactionReverser, ShareReverser>()

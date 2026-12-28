@@ -55,6 +55,7 @@ public static class PageAccess
 
         ["/checkoff/batches"] = [["checkoff.view"]],
         ["/checkoff/employers"] = [["checkoff.view"]],
+        ["/checkoff/reversals"] = [["checkoff.reverse"], ["checkoff.reverse.approve"]],
         ["/hr/payroll"] = [["hr.payroll.view"]],
         ["/hr/payroll/settings"] = [["hr.payroll.settings"]],
 

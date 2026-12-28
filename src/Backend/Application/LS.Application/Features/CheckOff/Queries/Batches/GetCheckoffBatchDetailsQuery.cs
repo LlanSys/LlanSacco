@@ -46,6 +46,15 @@ internal sealed class GetCheckoffBatchDetailsQueryHandler(
             [.. rows.Where(r => string.IsNullOrWhiteSpace(r.RawMemberName)).Select(r => r.ResolvedMemberId).OfType<Guid>().Distinct()],
             cancellationToken);
 
+        // The latest request of each line. One that was rejected or withdrawn says nothing about the line.
+        var reversals = (await unitOfWork.CheckoffReversalLineRepository.ListAsync(
+            q => q.Where(l => l.Reversal.CheckoffBatchId == batch.Id && l.Status != CheckoffReversalLineStatus.Dropped)
+                .OrderBy(l => l.CreatedAt)
+                .Select(l => new { l.CheckoffStagingRowId, l.Status, RequestStatus = l.Reversal.Status, l.Problem }),
+            cancellationToken))
+            .GroupBy(l => l.CheckoffStagingRowId)
+            .ToDictionary(group => group.Key, group => group.Last());
+
         var rowResponses = rows.Select(r => new CheckoffStagingRowResponse(
             r.Id,
             r.RawPayrollNumber,
@@ -55,9 +64,15 @@ internal sealed class GetCheckoffBatchDetailsQueryHandler(
             r.AmountForShares,
             r.AmountForLoans,
             r.PostedAmount,
+            r.ReversedAmount,
             r.ResolvedMemberId,
             r.Status.ToString(),
             r.ExceptionReason,
+            reversals.GetValueOrDefault(r.Id) is not { } reversal ? null
+                : reversal is { Status: CheckoffReversalLineStatus.Requested, RequestStatus: CheckoffReversalStatus.Reversing }
+                    ? nameof(CheckoffReversalStatus.Reversing)
+                : reversal.Status.ToString(),
+            reversals.GetValueOrDefault(r.Id)?.Problem,
             allocations[r.Id]
                 .Select(a => new CheckoffStagingLoanAllocationResponse(a.Id, a.LoanId, a.LoanNumber, a.Amount))
                 .ToList()

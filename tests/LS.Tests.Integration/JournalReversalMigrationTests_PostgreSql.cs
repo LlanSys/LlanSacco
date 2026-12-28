@@ -72,14 +72,15 @@ public sealed class JournalReversalMigrationTests_PostgreSql(PostgreSqlDbFixture
         await using var db = new ControlPlanePostgreSqlDBContext(
             new DbContextOptionsBuilder<ControlPlanePostgreSqlDBContext>().UseNpgsql(_connection).Options);
 
-        await MigrateToBeforeAsync(db, "_AddJournalReversalToModuleCatalogue");
+        // Only this migration is checked. Later ones change the same template.
+        var target = await MigrateToBeforeAsync(db, "_AddJournalReversalToModuleCatalogue");
 
         // An operator changed the template before the upgrade.
         string[] chosen = ["transactions.view", approves ? "transactions.approve" : "transactions.create"];
         await db.ModuleCatalogue.Where(entry => entry.Id == Accountant)
             .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.PermissionKeys, chosen).SetProperty(entry => entry.Version, 4));
 
-        await db.Database.MigrateAsync();
+        await db.GetService<IMigrator>().MigrateAsync(target);
 
         var template = await db.ModuleCatalogue.AsNoTracking().SingleAsync(entry => entry.Id == Accountant);
         Assert.Equal(approves ? chosen : [.. chosen, "transactions.reverse"], template.PermissionKeys);
@@ -95,11 +96,13 @@ public sealed class JournalReversalMigrationTests_PostgreSql(PostgreSqlDbFixture
             new Tenant(),
             new Actor());
 
-    private static async Task MigrateToBeforeAsync(DbContext db, string migration)
+    /// <returns>The name of <paramref name="migration"/>.</returns>
+    private static async Task<string> MigrateToBeforeAsync(DbContext db, string migration)
     {
         var migrations = db.Database.GetMigrations().ToList();
         var index = migrations.FindIndex(name => name.EndsWith(migration, StringComparison.Ordinal));
         await db.GetService<IMigrator>().MigrateAsync(migrations[index - 1]);
+        return migrations[index];
     }
 
     private static Task<int> InsertAsync(DbContext db, string reference, string description, string status, string? reviewer) =>

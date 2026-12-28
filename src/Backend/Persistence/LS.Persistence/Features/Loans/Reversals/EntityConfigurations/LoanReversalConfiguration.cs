@@ -18,6 +18,8 @@ internal sealed class LoanReversalConfiguration : IEntityTypeConfiguration<LoanR
         builder.Property(x => x.GuaranteeShortfall).HasPrecision(18, 2);
         builder.Property(x => x.PostedBy).HasMaxLength(200);
         builder.Property(x => x.Reason).HasMaxLength(350);
+        builder.Property(x => x.RequestedInCheckoffBy).HasMaxLength(200);
+        builder.Ignore(x => x.RequestedBy);
         builder.Property(x => x.DecidedBy).HasMaxLength(200);
         builder.Property(x => x.DecisionReason).HasMaxLength(500);
 

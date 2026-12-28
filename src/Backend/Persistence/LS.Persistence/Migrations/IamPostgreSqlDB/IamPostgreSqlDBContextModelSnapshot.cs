@@ -645,6 +645,25 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                         },
                         new
                         {
+                            Id = new Guid("01a2b317-6d5a-7031-9084-e07e2c4e9a60"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals others asked for.",
+                            DisplayOrder = 20,
+                            Icon = "Undo",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "checkoff-reversals",
+                            ParentId = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c70103"),
+                            Placement = "Checkoff",
+                            RequiredModule = "checkoff",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001"),
+                            Title = "Reversal Requests",
+                            Url = "/checkoff/reversals"
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10801"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -2711,6 +2730,38 @@ namespace LS.Persistence.Migrations.IamPostgreSqlDB
                             IsActive = true,
                             IsDeleted = false,
                             Key = "checkoff.post",
+                            ModuleKey = "checkoff",
+                            Resource = "checkoff",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2b317-6d59-71cb-890c-545b4cb441ff"),
+                            Action = "reverse",
+                            Context = "CheckOff",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Request reversals of posted deductions and employer payments.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "checkoff.reverse",
+                            ModuleKey = "checkoff",
+                            Resource = "checkoff",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2b317-6d5a-75f1-8092-17a1d9676e21"),
+                            Action = "reverse.approve",
+                            Context = "CheckOff",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals of deductions and employer payments.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "checkoff.reverse.approve",
                             ModuleKey = "checkoff",
                             Resource = "checkoff",
                             RowVersion = new byte[0],

@@ -1,11 +1,8 @@
 using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.Loans.Guarantors;
 using LS.Application.Features.Loans.Reversals.Services;
 using LS.Domain.Features.Loans.Contracts;
-using LS.Domain.Features.Loans.Reversals.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
-using LS.SharedKernel.Features.Banking.GuarantorReservations.Events;
 using MediatR;
 
 namespace LS.Application.Features.Loans.Reversals.Commands;
@@ -20,7 +17,6 @@ internal sealed class ApproveLoanReversalCommandHandler(
     ILoansUnitOfWork unitOfWork,
     LoanReversalPlanner planner,
     LoanReversalCompletion completion,
-    IContextEventPublisher<ILoansUnitOfWork> publisher,
     ICurrentActorProvider actorProvider,
     TimeProvider clock) : IRequestHandler<ApproveLoanReversalCommand, AppResponse<bool>>
 {
@@ -62,41 +58,8 @@ internal sealed class ApproveLoanReversalCommandHandler(
             return AppResponses.Conflict<bool>(LoanReversalRules.AlreadyReversed);
         }
 
-        var now = clock.GetUtcNow();
-        var loan = plan.Loan;
-        reversal.Approve(actor, now);
-
-        if (plan.BankingOperation is not { } operation)
-        {
-            await completion.CompleteAsync(reversal, loan, 0, now, cancellationToken).ConfigureAwait(false);
-            await unitOfWork.LoanApplicationRepository.UpdateAsync(loan, cancellationToken).ConfigureAwait(false);
-            return AppResponses.Success("Transaction reversed.", true);
-        }
-
-        loan.PendingReversalId = reversal.Id;
-        loan.UpdatedAt = now;
-        loan.UpdatedBy = actor;
-        await unitOfWork.LoanApplicationRepository.UpdateAsync(loan, cancellationToken).ConfigureAwait(false);
-        await unitOfWork.LoanReversalRepository.UpdateAsync(reversal, cancellationToken).ConfigureAwait(false);
-
-        var isRecovery = reversal.Kind == LoanTransactionKind.GuarantorRecovery;
-        await publisher.PublishAsync(
-            new GuarantorReservationInstruction(
-                loan.TenantId,
-                reversal.Id,
-                loan.Id,
-                operation,
-                [.. plan.Pledges.Select(pledge => GuarantorReservationMapping.ToItem(pledge))],
-                reversal.CreatedBy,
-                RequiredCoverage: isRecovery ? reversal.Amount : 0,
-                ApprovedBy: actor,
-                EvidenceReference: reversal.JournalReference)
-            {
-                ReversesOperationId = isRecovery ? reversal.TransactionId : null
-            },
-            cancellationToken)
-            .ConfigureAwait(false);
-
-        return AppResponses.Success("Approved. The loan changes once Banking confirms the guarantors' savings.", true);
+        return await completion.ApproveAsync(reversal, plan, actor, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
+            ? AppResponses.Success("Transaction reversed.", true)
+            : AppResponses.Success("Approved. The loan changes once Banking confirms the guarantors' savings.", true);
     }
 }

@@ -21,13 +21,16 @@ internal sealed class LoanReversalPlanner(ILoansUnitOfWork unitOfWork, IPostedJo
 
     public static bool IsReversal(string operation) => operation is Uncommit or Reinstate or ReverseRecovery;
 
+    public const string NotInLedger = "This transaction is not in the ledger yet. Try again in a minute, or ask Accounting to post it first.";
+
     /// <param name="transactionId">The repayment, or the loan for a disbursement.</param>
+    /// <param name="isForCheckoff">CheckOff reverses a repayment it made. Nobody else may.</param>
     public async Task<AppResponse<LoanReversalPlan>> PlanAsync(
-        LoanTransactionKind kind, Guid transactionId, CancellationToken cancellationToken)
+        LoanTransactionKind kind, Guid transactionId, CancellationToken cancellationToken, bool isForCheckoff = false)
     {
         var planned = kind == LoanTransactionKind.Disbursement
             ? await PlanDisbursementAsync(transactionId, cancellationToken).ConfigureAwait(false)
-            : await PlanRepaymentAsync(kind, transactionId, cancellationToken).ConfigureAwait(false);
+            : await PlanRepaymentAsync(kind, transactionId, isForCheckoff, cancellationToken).ConfigureAwait(false);
 
         if (!planned.IsSuccess || planned.Data is not { } plan)
         {
@@ -43,7 +46,7 @@ internal sealed class LoanReversalPlanner(ILoansUnitOfWork unitOfWork, IPostedJo
 
         if (posted.Count == 0)
         {
-            return Refuse("This transaction is not in the ledger yet. Try again in a minute, or ask Accounting to post it first.");
+            return Refuse(NotInLedger);
         }
 
         return plan.BankingOperation is null
@@ -120,7 +123,7 @@ internal sealed class LoanReversalPlanner(ILoansUnitOfWork unitOfWork, IPostedJo
     }
 
     private async Task<AppResponse<LoanReversalPlan>> PlanRepaymentAsync(
-        LoanTransactionKind kind, Guid repaymentId, CancellationToken cancellationToken)
+        LoanTransactionKind kind, Guid repaymentId, bool isForCheckoff, CancellationToken cancellationToken)
     {
         var repayment = await unitOfWork.LoanRepaymentRepository.FindByIdAsync(repaymentId, cancellationToken).ConfigureAwait(false);
 
@@ -138,7 +141,7 @@ internal sealed class LoanReversalPlanner(ILoansUnitOfWork unitOfWork, IPostedJo
             return AppResponses.Conflict<LoanReversalPlan>(LoanReversalRules.AlreadyReversed);
         }
 
-        if (LoanReversalRules.WhyNever(repayment.ReceiptNumber) is { } never)
+        if (!isForCheckoff && LoanReversalRules.WhyNever(repayment.ReceiptNumber) is { } never)
         {
             return Refuse(never);
         }

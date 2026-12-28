@@ -178,6 +178,7 @@ public sealed class PageAccessTests
     [InlineData("/banking/transactions", typeof(BankingReversalsController), nameof(BankingReversalsController.GetTransactions))]
     [InlineData("/banking/reversals", typeof(BankingReversalsController), nameof(BankingReversalsController.GetReversals))]
     [InlineData("/checkoff/employers", typeof(CheckOffController), nameof(CheckOffController.GetEmployers))]
+    [InlineData("/checkoff/reversals", typeof(CheckoffReversalsController), nameof(CheckoffReversalsController.GetReversals))]
     [InlineData("/loans/transactions", typeof(LoanReversalsController), nameof(LoanReversalsController.GetTransactions))]
     [InlineData("/loans/reversals", typeof(LoanReversalsController), nameof(LoanReversalsController.GetReversals))]
     [InlineData("/membership/list", typeof(MembersController), nameof(MembersController.GetMembers))]

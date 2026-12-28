@@ -1,0 +1,75 @@
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@inject ICheckOffService CheckOffService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">
+            Payment @Payment.Reference of @Payment.Paid.ToKes() was recorded by mistake. The employer owes the amount again once someone else approves the reversal, and the bank reference can be used again.
+        </MudText>
+        <MudForm @ref="_form"
+                 @bind-IsValid="_isValid">
+            <MudTextField @bind-Value="_reason"
+                          Label="Reason"
+                          Lines="3"
+                          MaxLength="ReasonMaxLength"
+                          Counter="ReasonMaxLength"
+                          Immediate="true"
+                          Required="true"
+                          RequiredError="Say why the payment is reversed." />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <CancelButton OnClick="@(() => MudDialog.Cancel())" />
+        <MudButton Color="Color.Error"
+                   Variant="Variant.Filled"
+                   OnClick="SubmitAsync"
+                   Disabled="@(!_isValid || _isSubmitting)"
+                   StartIcon="@Icons.Material.Filled.Undo">@(_isSubmitting ? "Requesting..." : "Request Reversal")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const int ReasonMaxLength = 350;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>A statement line with a payment that can be reversed.</summary>
+    [Parameter, EditorRequired] public EmployerStatementLine Payment { get; set; } = null!;
+
+    private MudForm _form = null!;
+    private bool _isValid;
+    private bool _isSubmitting;
+    private string _reason = "";
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var response = await CheckOffService.RequestPaymentReversalAsync(Payment.PaymentId!.Value, new CheckoffReasonRequest(_reason.Trim()));
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Reversal requested. Someone else must approve it.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(response.Data));
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The reversal could not be requested."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

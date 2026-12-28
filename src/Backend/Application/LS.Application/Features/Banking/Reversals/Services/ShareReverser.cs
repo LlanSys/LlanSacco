@@ -54,20 +54,26 @@ internal sealed class ShareReverser(IBankingUnitOfWork unitOfWork, InterestDates
                 cancellationToken)
             .ConfigureAwait(false);
 
-        var left = account.TotalShares - purchase.NumberOfShares;
-
-        if (transferred || left < 0)
-        {
-            return AppError.BusinessRule("The member has transferred shares since this purchase. Transfer them back first.");
-        }
-
         var product = await unitOfWork.ShareProductRepository
             .FirstOrDefaultAsync(p => p.Id == account.ShareProductId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException("The share account has no product.");
 
-        return left > 0 && left < product.MinimumShares
-            ? AppError.BusinessRule($"The member would keep {left} shares, below the minimum of {product.MinimumShares}.")
+        return FindProblem(purchase, account, product.MinimumShares, transferred);
+    }
+
+    /// <param name="hasTransferred">Shares left the account after this purchase.</param>
+    internal static AppError? FindProblem(ShareTransaction purchase, ShareAccount account, int minimumShares, bool hasTransferred)
+    {
+        var left = account.TotalShares - purchase.NumberOfShares;
+
+        if (hasTransferred || left < 0)
+        {
+            return AppError.BusinessRule("The member has transferred shares since this purchase. Transfer them back first.");
+        }
+
+        return left > 0 && left < minimumShares
+            ? AppError.BusinessRule($"The member would keep {left} shares, below the minimum of {minimumShares}.")
             : null;
     }
 

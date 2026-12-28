@@ -58,7 +58,7 @@ internal sealed class RecordEmployerPaymentCommandHandler(
         var alreadyRecorded = $"Payment {reference} from {employer.Name} is already recorded.";
 
         if (await unitOfWork.EmployerPaymentRepository
-            .AnyAsync(p => p.TenantId == tenantId && p.EmployerId == employer.Id && p.Reference == reference, cancellationToken)
+            .AnyAsync(p => p.TenantId == tenantId && p.EmployerId == employer.Id && p.Reference == reference && p.ReversedAt == null, cancellationToken)
             .ConfigureAwait(false))
         {
             return AppResponses.Conflict<Guid>(alreadyRecorded);

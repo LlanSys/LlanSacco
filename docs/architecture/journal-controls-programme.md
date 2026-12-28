@@ -1,6 +1,6 @@
 # Journal controls programme
 
-Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phases 4, 5 and 6 built 2026-12-23, phase 7 built 2026-12-25.
+Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, phase 3 built 2026-12-22, phases 4, 5 and 6 built 2026-12-23, phase 7 built 2026-12-25, phase 8 built 2026-12-26.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -10,8 +10,8 @@ Status: agreed 2026-12-12. Phase 1 built 2026-12-13, phase 2 built 2026-12-20, p
 | 4 | Approval policy and limits | Built (LlanSys/LlanSacco#151) |
 | 5 | Reversals in Banking (savings, deposits, shares, FOSA) | Built (LlanSys/LlanSacco#152) |
 | 6 | Reversals in Loans | Built (LlanSys/LlanSacco#153) |
-| 7 | Making checkoff work (added) | Built |
-| 8 | Reversals in CheckOff | Not started |
+| 7 | Making checkoff work (added) | Built (LlanSys/LlanSacco#154) |
+| 8 | Reversals in CheckOff | Built |
 
 Update this table, and the phase's own section, in each phase's PR.
 
@@ -37,7 +37,7 @@ Nothing here is deferred because it is large. If a phase finds a missing prerequ
 ## What was found in the code
 
 - **There are no branches.** There is no branch entity and no staff assignment. `JournalLine.BranchId` and `LoanApplication.BranchId` are bare GUIDs, and the journal entry page has no branch picker.
-- **There are no reversals.** Banking, Loans and CheckOff have none. `JournalStatus.Reversed` exists but is never set.
+- **There are no reversals.** (As found on 2026-12-12; phases 3, 5, 6 and 8 added them.) Banking, Loans and CheckOff have none. `JournalStatus.Reversed` exists but is never set.
 - **Ledger balances count `Posted` journals only** (`AccountRepository.GetAccountBalancesAsync`). A reversed original must therefore **stay `Posted`**. Setting it to `Reversed` would drop it from the books, and the reversal would then double the correction. "Reversed" is worked out from the link between the two journals.
 - **The application layer cannot ask whether an actor holds a permission.** Permissions are checked only at the API (`RequirePermission`), and `LiveAuthorityMiddleware` re-reads authority on each request. Senior checks need an IAM-owned contract (phase 4).
 - **System postings are built in:**
@@ -388,14 +388,33 @@ The balance check compares 1310 with what employers owe. A payment above that is
 
 ### Phase 8: Reversals in CheckOff
 
-- **A posted batch, or chosen lines of it**, with a reason. Each reversed line reverses the member postings it produced (savings, shares, loan repayments) through the owning areas' reversal paths from phases 5 and 6, and lowers what the employer owes.
-- A partly reversed batch shows which lines were reversed.
-- A mistaken employer payment can be reversed too.
+Status: built.
 
 **Decided (2026-12-23):**
-1. If a member has already spent the money, that line is refused, with no override.
+1. If a member has already spent the money, that line is refused, with no override. The other lines go ahead.
 2. The lines already posted by a batch that is stuck partway can be reversed.
 3. Accountants request (`checkoff.reverse`) and Finance Managers approve (`checkoff.reverse.approve`), both as optional permissions of the templates.
+
+**Decided (2026-12-25):**
+1. A reversal is allowed when the employer has already paid for the line. The amount shows as paid in advance and counts towards the next batch. Paying it back to the employer is not included.
+2. A mistaken employer payment is reversed with the same two permissions. Its bank reference can then be used again.
+3. Reversing what a stuck line posted also ends that line, so a retry cannot post it again.
+4. Lines that cannot be reversed are shown with their reasons before the request is sent, and every line is checked again when it is carried out.
+5. A line has one open request at a time.
+
+**How it works:**
+- **Request:** Reverse Lines on the batch page covers the whole batch or chosen lines, with a reason. Reverse on the employer's statement covers one payment. Requests are decided at `/checkoff/reversals`; an approver sees all of them, anyone else their own.
+- **Independence:** whoever asked for a reversal cannot decide it, nor can anyone who uploaded, validated or posted the batch (`CheckoffBatch.Posters` keeps everyone who did), or recorded the payment.
+- **Carrying it out:** after approval, each line is handled in the background and gets its own outcome. Every part is checked first, so normally nothing moves on a refused line. Savings go back first, then shares, then loans, under the rules of phases 5 and 6. CheckOff asks through `ReverseCheckoffDepositCommand` and `ReverseCheckoffRepaymentCommand`; staff still cannot reverse these payments from the Banking or Loans pages.
+- **Outcomes:** a line is Reversed, Refused, or Partly reversed. Partly reversed happens only when a later part is refused after an earlier one was already reversed, because the areas may use separate databases. An approver can retry the rest.
+- **Loans with guarantors:** when the repayment closed the loan, the line waits until Banking has held the guarantors' savings again. Loans then sends `CheckoffRepaymentReversalFinished`, and the line goes on or ends.
+- **Correcting a line:** upload it again in a new batch.
+
+**Ledger:** each part's own journal is offset (`-REV`), so 1310 falls by what was reversed and the bank is not touched. Reversing an employer payment offsets its `CHK-PAY-` journal, and the employer owes the amount again. The balance check leaves out what was reversed.
+
+**Rolling back:** the CheckOff migration refuses to go back once something was reversed, because the earlier version would count it as still owed or paid.
+
+**Tests:** every part of a line against the ledger, money already spent, a loan that waits for Banking and is refused and retried, a stuck line, a line posted further after the request, employer payments, the independence rules, approvals and deliveries at the same time, and the migrations.
 
 ## Related, with its own plan
 

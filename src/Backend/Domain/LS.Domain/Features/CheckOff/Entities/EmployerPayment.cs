@@ -9,8 +9,11 @@ public class EmployerPayment : BaseEntity
     public decimal Amount { get; set; }
     public DateOnly PaidOn { get; set; }
 
-    /// <summary>The bank or payment reference, unique per employer so a payment is not recorded twice.</summary>
+    /// <summary>The bank or payment reference, unique per employer among payments that stand, so none is recorded twice.</summary>
     public required string Reference { get; set; }
+
+    /// <summary>Set once, when the payment was recorded by mistake and is reversed.</summary>
+    public DateTimeOffset? ReversedAt { get; set; }
 
     public Employer Employer { get; set; } = null!;
 }

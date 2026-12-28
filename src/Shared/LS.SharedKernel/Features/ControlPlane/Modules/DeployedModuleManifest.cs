@@ -75,6 +75,7 @@ public static class DeployedModuleManifest
 
         ["/checkoff/batches"] = "checkoff",
         ["/checkoff/employers"] = "checkoff",
+        ["/checkoff/reversals"] = "checkoff",
 
         ["/admin/departments"] = "hr",
         ["/admin/employees"] = "hr",

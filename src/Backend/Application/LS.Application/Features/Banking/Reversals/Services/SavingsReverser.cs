@@ -48,7 +48,7 @@ internal sealed class SavingsReverser(IBankingUnitOfWork unitOfWork, InterestDat
         };
     }
 
-    private static AppError? FindProblem(SavingsAccount account, SavingsTransaction deposit)
+    internal static AppError? FindProblem(SavingsAccount account, SavingsTransaction deposit)
     {
         var left = account.Balance - deposit.Amount;
 

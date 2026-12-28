@@ -1,4 +1,5 @@
 using LS.Application.Contracts.Interfaces.Common;
+using LS.Application.Features.CheckOff.Services;
 using LS.Domain.Features.CheckOff.Contracts;
 using LS.Domain.Features.CheckOff.Enums;
 using LS.Domain.Shared.Contracts.Common;
@@ -50,20 +51,7 @@ internal sealed class LeaveOutCheckoffLineCommandHandler(
             return AppResponses.Conflict<bool>("Only a refused line can be left out.");
         }
 
-        row.Status = CheckoffRowStatus.Failed;
-        await unitOfWork.CheckoffStagingRowRepository.UpdateAsync(row, cancellationToken).ConfigureAwait(false);
-
-        // Saved with the batch even when it does not finish, so of two people leaving out the last lines one sees the other's.
-        if (!await unitOfWork.CheckoffStagingRowRepository
-            .AnyAsync(
-                r => r.TenantId == tenantId && r.CheckoffBatchId == batch.Id && r.Id != row.Id && r.Status == CheckoffRowStatus.Validated,
-                cancellationToken)
-            .ConfigureAwait(false))
-        {
-            batch.FinishPosting();
-        }
-
-        await unitOfWork.CheckoffBatchRepository.UpdateAsync(batch, cancellationToken).ConfigureAwait(false);
+        await CheckoffLineEnding.EndAsync(unitOfWork, batch, row, cancellationToken).ConfigureAwait(false);
         return AppResponses.Success("Line left out.", true);
     }
 }

@@ -58,6 +58,35 @@ internal sealed class CheckOffService(IBackendApiClient apiClient) : ICheckOffSe
     public Task<AppResponse<bool>> LeaveOutLineAsync(Guid batchId, Guid rowId)
         => apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/batches/{batchId}/rows/{rowId}/leave-out");
 
+    public Task<AppResponse<List<CheckoffReversibleLineResponse>>> GetReversibleLinesAsync(Guid batchId)
+        => apiClient.SendAsync<List<CheckoffReversibleLineResponse>>(HttpMethod.Get, $"{BaseUrl}/batches/{batchId}/reversible-lines");
+
+    public Task<AppResponse<Guid>> RequestReversalAsync(Guid batchId, CheckoffReversalRequest request)
+        => apiClient.SendAsync<Guid>(HttpMethod.Post, $"{BaseUrl}/batches/{batchId}/reversals", request);
+
+    public Task<AppResponse<Guid>> RequestPaymentReversalAsync(Guid paymentId, CheckoffReasonRequest request)
+        => apiClient.SendAsync<Guid>(HttpMethod.Post, $"{BaseUrl}/payments/{paymentId}/reversals", request);
+
+    public Task<AppResponse<PagedResponse<CheckoffReversalResponse, Guid>>> GetReversalsAsync(CheckoffReversalsRequest request)
+        => apiClient.SendAsync<PagedResponse<CheckoffReversalResponse, Guid>>(
+            HttpMethod.Get,
+            FormattableString.Invariant($"{BaseUrl}/reversals?openOnly={request.OpenOnly}&page={request.Page}&pageSize={request.PageSize}"));
+
+    public Task<AppResponse<List<CheckoffReversalLineResponse>>> GetReversalLinesAsync(Guid reversalId)
+        => apiClient.SendAsync<List<CheckoffReversalLineResponse>>(HttpMethod.Get, $"{BaseUrl}/reversals/{reversalId}/lines");
+
+    public Task<AppResponse<bool>> ApproveReversalAsync(Guid reversalId)
+        => apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/reversals/{reversalId}/approve");
+
+    public Task<AppResponse<bool>> RejectReversalAsync(Guid reversalId, CheckoffReasonRequest request)
+        => apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/reversals/{reversalId}/reject", request);
+
+    public Task<AppResponse<bool>> RetryReversalAsync(Guid reversalId)
+        => apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/reversals/{reversalId}/retry");
+
+    public Task<AppResponse<bool>> WithdrawReversalAsync(Guid reversalId, CheckoffReasonRequest request)
+        => apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/reversals/{reversalId}/withdraw", request);
+
     public Task<AppResponse<List<MemberOptionResponse>>> FindMembersAsync(string search, CancellationToken cancellationToken)
         => apiClient.SendAsync<List<MemberOptionResponse>>(
             HttpMethod.Get, $"{BaseUrl}/member-options?search={Uri.EscapeDataString(search)}", cancellationToken: cancellationToken);

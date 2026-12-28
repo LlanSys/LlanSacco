@@ -52,7 +52,7 @@ using System.Text.Json;
 namespace LS.Tests.Integration;
 
 /// <summary>Employers, their files and their payments, with CheckOff, Banking, Loans and Accounting each on a database of its own.</summary>
-public sealed class CheckoffTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
+public sealed partial class CheckoffTests_PostgreSql(PostgreSqlDbFixture fixture) : IClassFixture<PostgreSqlDbFixture>, IAsyncLifetime
 {
     private const string Clerk = "00000000-0000-0000-0000-000000000001";
     private const string Validator = "00000000-0000-0000-0000-000000000002";
@@ -587,9 +587,9 @@ public sealed class CheckoffTests_PostgreSql(PostgreSqlDbFixture fixture) : ICla
         });
 
         services.AddValidatorsFromAssemblyContaining<PostCheckoffBatchCommand>(includeInternalTypes: true);
-        services.AddSingleton<IContextEventPublisher<IBankingUnitOfWork>>(new Recorder<IBankingUnitOfWork>(_journals, _postings));
-        services.AddSingleton<IContextEventPublisher<ILoansUnitOfWork>>(new Recorder<ILoansUnitOfWork>(_journals, _postings));
-        services.AddSingleton<IContextEventPublisher<ICheckOffUnitOfWork>>(new Recorder<ICheckOffUnitOfWork>(_journals, _postings));
+        services.AddSingleton<IContextEventPublisher<IBankingUnitOfWork>>(new Recorder<IBankingUnitOfWork>(_journals, _postings, _others));
+        services.AddSingleton<IContextEventPublisher<ILoansUnitOfWork>>(new Recorder<ILoansUnitOfWork>(_journals, _postings, _others));
+        services.AddSingleton<IContextEventPublisher<ICheckOffUnitOfWork>>(new Recorder<ICheckOffUnitOfWork>(_journals, _postings, _others));
         services.AddSingleton<IBackgroundRequestSender, ScopedSender>();
         services.AddSingleton<IWriteConflicts, PostgresWriteConflicts>();
         services.AddScoped<CheckoffLineChecks>();
@@ -605,6 +605,7 @@ public sealed class CheckoffTests_PostgreSql(PostgreSqlDbFixture fixture) : ICla
         services.AddSingleton<IStartingAccounts, CheckOffStartingAccounts>();
         services.AddScoped<IWorkspaceSetup, ChartOfAccountsSetup>();
         services.AddScoped<JournalPostingRequestedConsumer>();
+        AddReversals(services);
 
         var implementations = typeof(BankingDBContext).Assembly.GetTypes();
 
@@ -624,7 +625,8 @@ public sealed class CheckoffTests_PostgreSql(PostgreSqlDbFixture fixture) : ICla
     private string ConnectionString(string suffix) =>
         new Npgsql.NpgsqlConnectionStringBuilder(fixture.GetConnectionString()) { Database = _database + suffix }.ConnectionString;
 
-    private sealed class Recorder<TUnitOfWork>(List<JournalPostingRequestedIntegrationEvent> journals, List<CheckoffPostingRequested> postings)
+    private sealed class Recorder<TUnitOfWork>(
+        List<JournalPostingRequestedIntegrationEvent> journals, List<CheckoffPostingRequested> postings, List<object> others)
         : IContextEventPublisher<TUnitOfWork> where TUnitOfWork : class, LS.Domain.Shared.Contracts.ITransactionalUnitOfWork
     {
         public Task PublishAsync<TMessage>(TMessage message, CancellationToken cancellationToken = default) where TMessage : class
@@ -636,6 +638,10 @@ public sealed class CheckoffTests_PostgreSql(PostgreSqlDbFixture fixture) : ICla
             else if (message is CheckoffPostingRequested posting)
             {
                 postings.Add(posting);
+            }
+            else
+            {
+                others.Add(message);
             }
 
             return Task.CompletedTask;

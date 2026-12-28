@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace LS.Tests.Integration;
 
@@ -63,6 +64,30 @@ public sealed class SaccoOperationAuthorizationTests
 
         Assert.False((await authorization.AuthorizeAsync(reader, writePermission)).Succeeded);
         Assert.True((await authorization.AuthorizeAsync(operatorWithoutRead, writePermission)).Succeeded);
+    }
+
+    /// <summary>A page that asks for a permission nobody registered fails as soon as it is drawn.</summary>
+    [Fact]
+    public void Every_permission_a_page_asks_for_is_registered()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (!File.Exists(Path.Combine(root!.FullName, "LlanSacco.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        var options = new AuthorizationOptions();
+        SaccoOperationPolicies.Configure(options);
+
+        // The control panel has policies of its own.
+        var asked = Directory.EnumerateFiles(Path.Combine(root.FullName, "src", "Frontend", "Web", "LS.UI.Blazor"), "*.razor", SearchOption.AllDirectories)
+            .SelectMany(file => Regex.Matches(File.ReadAllText(file), "\\bPolicy\\s*=\\s*\"([a-z][^\"@]*)\""))
+            .Select(match => match.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("checkoff.reverse", asked);
+        Assert.Empty(asked.Where(policy => options.GetPolicy(policy) is null));
     }
 
     private static ClaimsPrincipal Principal(Claim claim) =>

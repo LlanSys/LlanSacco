@@ -1,17 +1,64 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.IntegrationEvents;
+using LS.Application.Features.Loans.Guarantors;
 using LS.Application.Features.Loans.LoanProducts;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Features.Loans.Reversals.Entities;
 using LS.Domain.Features.Loans.Reversals.Enums;
+using LS.SharedKernel.Features.Banking.GuarantorReservations.Events;
 
 namespace LS.Application.Features.Loans.Reversals.Services;
 
 /// <summary>Carries out an approved reversal. The balances and the request for the offsetting journal commit together.</summary>
 internal sealed class LoanReversalCompletion(ILoansUnitOfWork unitOfWork, IContextEventPublisher<ILoansUnitOfWork> publisher)
 {
+    /// <summary>
+    /// Approves <paramref name="reversal"/> and carries it out, or locks the loan and asks Banking to change the guarantors'
+    /// savings first.
+    /// </summary>
+    /// <returns>False when it waits for Banking.</returns>
+    public async Task<bool> ApproveAsync(
+        LoanReversal reversal, LoanReversalPlan plan, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var loan = plan.Loan;
+        reversal.Approve(actor, now);
+
+        if (plan.BankingOperation is not { } operation)
+        {
+            await CompleteAsync(reversal, loan, 0, now, cancellationToken).ConfigureAwait(false);
+            await unitOfWork.LoanApplicationRepository.UpdateAsync(loan, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        loan.PendingReversalId = reversal.Id;
+        loan.UpdatedAt = now;
+        loan.UpdatedBy = actor;
+        await unitOfWork.LoanApplicationRepository.UpdateAsync(loan, cancellationToken).ConfigureAwait(false);
+        await unitOfWork.LoanReversalRepository.UpdateAsync(reversal, cancellationToken).ConfigureAwait(false);
+
+        var isRecovery = reversal.Kind == LoanTransactionKind.GuarantorRecovery;
+        await publisher.PublishAsync(
+            new GuarantorReservationInstruction(
+                loan.TenantId,
+                reversal.Id,
+                loan.Id,
+                operation,
+                [.. plan.Pledges.Select(pledge => GuarantorReservationMapping.ToItem(pledge))],
+                reversal.RequestedBy,
+                RequiredCoverage: isRecovery ? reversal.Amount : 0,
+                ApprovedBy: actor,
+                EvidenceReference: reversal.JournalReference)
+            {
+                ReversesOperationId = isRecovery ? reversal.TransactionId : null
+            },
+            cancellationToken)
+            .ConfigureAwait(false);
+
+        return false;
+    }
+
     /// <summary>Changes <paramref name="loan"/>, which the caller saves.</summary>
     /// <param name="guaranteeShortfall">What Banking could not hold again.</param>
     public async Task CompleteAsync(

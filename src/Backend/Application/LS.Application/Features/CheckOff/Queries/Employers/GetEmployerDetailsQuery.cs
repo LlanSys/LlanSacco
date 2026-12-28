@@ -1,6 +1,7 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Membership.Contracts.Interfaces;
 using LS.Domain.Features.CheckOff.Contracts;
+using LS.Domain.Features.CheckOff.Enums;
 using LS.Domain.Shared.Contracts.Common;
 using LS.SharedKernel.Dtos.Common;
 using LS.SharedKernel.Features.CheckOff.Dtos;
@@ -79,11 +80,40 @@ internal sealed class GetEmployerDetailsQueryHandler(
             cancellationToken)
             .ConfigureAwait(false);
 
+        var paymentIds = payments.ConvertAll(p => p.Id);
+        var requested = (await unitOfWork.CheckoffReversalRepository.ListAsync(
+            q => q.Where(r => r.TenantId == tenantId && r.Status == CheckoffReversalStatus.Pending
+                && r.EmployerPaymentId != null && paymentIds.Contains(r.EmployerPaymentId.Value))
+                .Select(r => r.EmployerPaymentId!.Value),
+            cancellationToken)
+            .ConfigureAwait(false))
+            .ToHashSet();
+
+        var reversals = await unitOfWork.CheckoffReversalRepository.ListAsync(
+            q => q.Where(r => r.TenantId == tenantId && r.EmployerId == employerId && r.Lines.Any(l => l.ReversedAmount != 0))
+                .OrderByDescending(r => r.DecidedAt)
+                .Take(StatementLength)
+                .Join(
+                    unitOfWork.CheckoffBatchRepository.FindAll(),
+                    r => r.CheckoffBatchId,
+                    b => b.Id,
+                    (r, b) => new { b.BatchReference, Date = r.DecidedAt!.Value, Total = r.Lines.Sum(l => l.ReversedAmount) }),
+            cancellationToken)
+            .ConfigureAwait(false);
+
         return
         [
             .. batches.Select(b => new EmployerStatementLine(b.Date, "Deductions posted", b.BatchReference, b.Total, 0))
+                .Concat(reversals.Select(r => new EmployerStatementLine(r.Date, "Deductions reversed", r.BatchReference, -r.Total, 0)))
                 .Concat(payments.Select(p => new EmployerStatementLine(
-                    new DateTimeOffset(p.PaidOn.ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(3)), "Payment received", p.Reference, 0, p.Amount)))
+                    new DateTimeOffset(p.PaidOn.ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(3)),
+                    requested.Contains(p.Id) ? "Payment received (reversal requested)" : "Payment received",
+                    p.Reference,
+                    0,
+                    p.Amount,
+                    p.ReversedAt is null && !requested.Contains(p.Id) ? p.Id : null)))
+                .Concat(payments.Where(p => p.ReversedAt is not null).Select(p => new EmployerStatementLine(
+                    p.ReversedAt!.Value, "Payment reversed", p.Reference, 0, -p.Amount)))
                 .OrderByDescending(line => line.Date)
                 .Take(StatementLength)
         ];

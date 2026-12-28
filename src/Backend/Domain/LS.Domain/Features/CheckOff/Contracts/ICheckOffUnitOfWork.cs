@@ -12,4 +12,6 @@ public interface ICheckOffUnitOfWork : ITransactionalUnitOfWork
     ICheckoffStagingRowRepository CheckoffStagingRowRepository { get; }
     ICheckoffStagingLoanAllocationRepository CheckoffStagingLoanAllocationRepository { get; }
     IEmployerPaymentRepository EmployerPaymentRepository { get; }
+    ICheckoffReversalRepository CheckoffReversalRepository { get; }
+    ICheckoffReversalLineRepository CheckoffReversalLineRepository { get; }
 }

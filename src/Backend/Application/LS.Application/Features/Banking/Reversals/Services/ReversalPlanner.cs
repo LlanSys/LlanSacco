@@ -10,6 +10,8 @@ namespace LS.Application.Features.Banking.Reversals.Services;
 /// </summary>
 internal sealed class ReversalPlanner(IEnumerable<ITransactionReverser> reversers, IPostedJournals postedJournals)
 {
+    public const string NotInLedger = "This transaction is not in the ledger yet. Try again in a minute, or ask Accounting to post it first.";
+
     public async Task<AppResponse<ReversalPlan>> PlanAsync(ReversalStep step, CancellationToken cancellationToken)
     {
         if (BankingTransactionKinds.WhyNever(step.Kind, null) is { } never)
@@ -29,7 +31,7 @@ internal sealed class ReversalPlanner(IEnumerable<ITransactionReverser> reverser
             return AppResponses.Conflict<ReversalPlan>(BankingTransactionKinds.AlreadyReversed);
         }
 
-        if (BankingTransactionKinds.WhyNever(step.Kind, plan.PaymentReference) is { } elsewhere)
+        if (!step.IsForCheckoff && BankingTransactionKinds.WhyNever(step.Kind, plan.PaymentReference) is { } elsewhere)
         {
             return AppResponses.Failure<ReversalPlan>(AppError.BusinessRule(elsewhere));
         }
@@ -38,8 +40,7 @@ internal sealed class ReversalPlanner(IEnumerable<ITransactionReverser> reverser
 
         if (posted.Count == 0)
         {
-            return AppResponses.Failure<ReversalPlan>(AppError.BusinessRule(
-                "This transaction is not in the ledger yet. Try again in a minute, or ask Accounting to post it first."));
+            return AppResponses.Failure<ReversalPlan>(AppError.BusinessRule(NotInLedger));
         }
 
         return plan.Problem is { } problem ? AppResponses.Failure<ReversalPlan>(problem) : AppResponses.Success(plan);

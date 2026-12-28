@@ -105,6 +105,8 @@ internal static class PermissionSeed
         Create("01a20921-9d64-7157-9414-0262f9f8d530", "CheckOff", "checkoff", "view", "View check-off batches and employers."),
         Create("01a20921-9d64-7b09-913d-2e2aeb429c9f", "CheckOff", "checkoff", "prepare", "Prepare and validate check-off batches."),
         Create("01a20921-9d64-79bf-bdb1-7f4b0dd7ff85", "CheckOff", "checkoff", "post", "Post validated check-off deductions."),
+        Create("01a2b317-6d59-71cb-890c-545b4cb441ff", "CheckOff", "checkoff", "reverse", "Request reversals of posted deductions and employer payments."),
+        Create("01a2b317-6d5a-75f1-8092-17a1d9676e21", "CheckOff", "checkoff", "reverse.approve", "Approve or reject reversals of deductions and employer payments."),
         Create("01a229fb-a490-7f30-8d75-2ab537a3c2b1", "Cutover", "opening-balances", "view", "View opening-balance batches, exceptions and control reports."),
         Create("01a229fb-a490-7add-aea4-aac5ca5ef4bc", "Cutover", "opening-balances", "prepare", "Upload opening-balance batches and run the dry run."),
         Create("01a229fb-a490-764e-88df-3a67106828d4", "Cutover", "opening-balances", "approve", "Approve or reject a validated opening-balance batch (not its preparer)."),

@@ -42,6 +42,7 @@ internal static class MenuItemSeed
         // On its own in the sidebar: a workspace can have Checkoff without HR.
         Create(CheckoffId, null, null, "hr-checkoff", "Checkoff", "Manage employer checkoff batches.", "/checkoff/batches", "FactCheck", "Sidebar", "checkoff.view", "checkoff", 25),
         Create("01a2ad74-cd0c-7e48-a92e-f3af6247c45a", CheckoffId, null, "checkoff-employers", "Employers", "Employers, their members, and what they owe.", "/checkoff/employers", "Business", "Checkoff", "checkoff.view", "checkoff", 10),
+        Create("01a2b317-6d5a-7031-9084-e07e2c4e9a60", CheckoffId, null, "checkoff-reversals", "Reversal Requests", "Approve or reject reversals others asked for.", "/checkoff/reversals", "Undo", "Checkoff", null, "checkoff", 20),
 
         Create(LoansId, null, null, "loans", "Loans", "Loan operations and management.", "/loans", "Money", "Sidebar", null, "loans", 30),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9c60101", LoansId, null, "loans-products", "Loan Products", "Manage loan products.", "/loans/products", "Category", "Loans", "products.view", "loans", 10),

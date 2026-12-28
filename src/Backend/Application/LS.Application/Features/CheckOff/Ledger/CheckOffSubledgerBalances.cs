@@ -4,7 +4,7 @@ using LS.Domain.Shared.Contracts.Common;
 
 namespace LS.Application.Features.CheckOff.Ledger;
 
-/// <summary>What employers owe for posted deductions, less what they have paid.</summary>
+/// <summary>What employers owe for posted deductions that were not reversed, less what they have paid.</summary>
 public sealed class CheckOffSubledgerBalances(ICheckOffUnitOfWork unitOfWork, ICurrentTenantProvider tenantProvider) : ISubledgerBalances
 {
     public async Task<IReadOnlyList<SubledgerBalance>> GetAsync(CancellationToken cancellationToken)

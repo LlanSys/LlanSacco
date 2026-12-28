@@ -1,0 +1,89 @@
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@inject ICheckOffService CheckOffService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        @if (_isLoading)
+        {
+            <MudProgressLinear Indeterminate="true"
+                               Color="Color.Primary"
+                               Class="my-2" />
+        }
+
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable @ref="_table"
+                      Items="_lines"
+                      Dense="true"
+                      Elevation="0"
+                      RowsPerPage="25"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Payroll No.</MudTh>
+                    <MudTh>Name</MudTh>
+                    <MudTh Style="text-align: right">Amount</MudTh>
+                    <MudTh Style="text-align: right">Reversed</MudTh>
+                    <MudTh>Status</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Payroll No.">@context.PayrollNumber</MudTd>
+                    <MudTd DataLabel="Name"
+                           Style="white-space: normal">@context.MemberName</MudTd>
+                    <MudTd DataLabel="Amount"
+                           Style="text-align: right">@context.Amount.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Reversed"
+                           Style="text-align: right">@context.ReversedAmount.ToString("N2")</MudTd>
+                    <MudTd DataLabel="Status"
+                           Style="white-space: normal; min-width: 200px">
+                        <StatusChip Status="@context.Status"
+                                    Text="@(context.Status == "Dropped" ? "Not reversed" : null)" />
+                        @if (context.Problem is not null)
+                        {
+                            <MudText Typo="Typo.caption"
+                                     Class="d-block">@context.Problem</MudText>
+                        }
+                    </MudTd>
+                </RowTemplate>
+                <PagerContent>
+                    <ListTablePager Table="_table"
+                                    IsLoading="_isLoading" />
+                </PagerContent>
+            </MudTable>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Close())">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid ReversalId { get; set; }
+
+    private List<CheckoffReversalLineResponse> _lines = [];
+    private MudTable<CheckoffReversalLineResponse>? _table;
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var response = await CheckOffService.GetReversalLinesAsync(ReversalId);
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _lines = response.Data;
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The lines could not be loaded."), Severity.Error);
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

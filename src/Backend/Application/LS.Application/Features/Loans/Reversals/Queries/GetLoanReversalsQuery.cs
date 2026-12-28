@@ -56,7 +56,7 @@ internal sealed class GetLoanReversalsQueryHandler(
             .ConfigureAwait(false);
 
         var actorNames = await actors
-            .GetAsync(rows.SelectMany(row => new[] { row.CreatedBy, row.PostedBy, row.DecidedBy }).OfType<string>(), cancellationToken)
+            .GetAsync(rows.SelectMany(row => new[] { row.RequestedBy, row.PostedBy, row.DecidedBy }).OfType<string>(), cancellationToken)
             .ConfigureAwait(false);
 
         var pages = (total + request.PageSize - 1) / request.PageSize;
@@ -74,7 +74,7 @@ internal sealed class GetLoanReversalsQueryHandler(
                     row.TransactionAt,
                     actorNames[row.PostedBy],
                     row.Reason,
-                    actorNames[row.CreatedBy],
+                    actorNames[row.RequestedBy],
                     row.CreatedAt,
                     row.Status.ToString(),
                     row.DecidedBy is { } decider ? actorNames[decider] : null,

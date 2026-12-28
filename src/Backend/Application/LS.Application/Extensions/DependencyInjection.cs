@@ -18,6 +18,7 @@ using LS.Application.Features.Membership.Contracts.Implementations;
 using LS.Domain.Features.HR.Payroll.Services;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Application.Contracts.Interfaces.Loans;
+using LS.Application.Features.CheckOff;
 using LS.Application.Features.Loans.Reversals;
 using LS.Application.Features.Loans.Services;
 using FluentValidation;
@@ -88,6 +89,7 @@ public static class DependencyInjection
         services.AddBankingReversals();
         services.AddLoanReversals();
         services.AddScoped<LS.Application.Features.CheckOff.Services.CheckoffLineChecks>();
+        services.AddCheckoffReversals();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerSurplus, LedgerSurplusReader>();
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerPosition, LedgerPositionReader>();
         services.AddScoped<LS.Application.Features.Banking.Dividends.DividendRules>();

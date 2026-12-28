@@ -123,7 +123,7 @@ public class ChildCheckoffChunkJob(ICheckOffUnitOfWork checkOffUnitOfWork,
                 {
                     LoanApplicationId = allocation.LoanId ?? Guid.Empty,
                     Amount = allocation.Amount,
-                    ReceiptNumber = $"{CheckoffPayments.ReferencePrefix}{allocation.Id:N}",
+                    ReceiptNumber = CheckoffReferences.Loan(allocation.Id),
                     ReceivedFrom = CheckoffPayments.EmployerReceivable
                 },
                 cancellationToken);
@@ -138,7 +138,7 @@ public class ChildCheckoffChunkJob(ICheckOffUnitOfWork checkOffUnitOfWork,
 
         if (row.AmountForShares > 0)
         {
-            var reference = $"{CheckoffPayments.ReferencePrefix}{row.Id:N}:H";
+            var reference = CheckoffReferences.Shares(row.Id);
 
             if (await FindProductAsync(() => depositTargets.ResolveShareProductAsync(tenantId, reference, cancellationToken)) is not { } productId)
             {
@@ -165,7 +165,7 @@ public class ChildCheckoffChunkJob(ICheckOffUnitOfWork checkOffUnitOfWork,
 
         if (row.AmountForSavings > 0)
         {
-            var reference = $"{CheckoffPayments.ReferencePrefix}{row.Id:N}:S";
+            var reference = CheckoffReferences.Savings(row.Id);
 
             if (await FindProductAsync(() => depositTargets.ResolveSavingsProductAsync(tenantId, reference, cancellationToken)) is not { } productId)
             {

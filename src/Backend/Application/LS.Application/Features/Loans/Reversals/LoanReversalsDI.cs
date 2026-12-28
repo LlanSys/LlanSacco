@@ -1,3 +1,4 @@
+using LS.Application.Features.Loans.Contracts.Interfaces;
 using LS.Application.Features.Loans.Reversals.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,5 +9,6 @@ public static class LoanReversalsDI
     public static IServiceCollection AddLoanReversals(this IServiceCollection services) =>
         services
             .AddScoped<LoanReversalPlanner>()
-            .AddScoped<LoanReversalCompletion>();
+            .AddScoped<LoanReversalCompletion>()
+            .AddScoped<ICheckoffRepaymentReversals, CheckoffRepaymentReversals>();
 }

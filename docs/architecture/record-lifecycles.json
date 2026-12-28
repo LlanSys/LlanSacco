@@ -195,6 +195,16 @@
     "Reason": "Activation determines which payroll deduction instruction applies to new batches."
   },
   {
+    "Entity": "LS.Domain.Features.CheckOff.Entities.CheckoffReversal",
+    "Mode": "FinancialHistory",
+    "Reason": "Who asked for a reversal, who decided it and why is the evidence for deductions or a payment taken back."
+  },
+  {
+    "Entity": "LS.Domain.Features.CheckOff.Entities.CheckoffReversalLine",
+    "Mode": "FinancialHistory",
+    "Reason": "What became of each line, how much of it was reversed and why the rest stands explains what the employer owes."
+  },
+  {
     "Entity": "LS.Domain.Features.CheckOff.Entities.CheckoffStagingLoanAllocation",
     "Mode": "BusinessLifecycle",
     "Reason": "The allocation ID is used as the receipt identity when a payroll deduction is replayed."

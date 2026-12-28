@@ -1,6 +1,4 @@
 using LS.Application.Contracts.Interfaces.Common;
-using LS.Application.Features.Accounting.IntegrationEvents;
-using LS.Application.Features.Banking.Ledger;
 using LS.Application.Features.Banking.Reversals.Services;
 using LS.Domain.Features.Banking.Contracts;
 using LS.Domain.Features.Banking.Reversals.Enums;
@@ -20,7 +18,7 @@ public sealed record ApproveBankingReversalCommand(Guid ReversalId, Guid? Teller
 internal sealed class ApproveBankingReversalCommandHandler(
     IBankingUnitOfWork unitOfWork,
     ReversalPlanner planner,
-    IContextEventPublisher<IBankingUnitOfWork> publisher,
+    ReversalCompletion completion,
     ICurrentTenantProvider tenantProvider,
     ICurrentActorProvider actorProvider,
     IWriteConflicts writeConflicts,
@@ -75,22 +73,9 @@ internal sealed class ApproveBankingReversalCommandHandler(
             return AppResponses.Failure<bool>(planned.Error!);
         }
 
-        var note = $"Reversal: {reversal.Reason}";
-        await plan.ApplyAsync(note, actor, cancellationToken).ConfigureAwait(false);
-
+        await completion.CarryOutAsync(plan, reversal.Id, reversal.Reason, actor, now, cancellationToken).ConfigureAwait(false);
         reversal.Decide(BankingReversalStatus.Approved, actor, now);
         await unitOfWork.BankingReversalRepository.UpdateAsync(reversal, cancellationToken).ConfigureAwait(false);
-        await publisher.PublishAsync(
-            JournalPostingRequestedIntegrationEvent.Reversal(
-                tenantId,
-                reversal.Id,
-                plan.JournalReference,
-                $"Reversal of {plan.JournalReference}: {reversal.Reason}",
-                BankingLedgerSubjects.ModuleKey,
-                now),
-            cancellationToken)
-            .ConfigureAwait(false);
-
         return AppResponses.Success("Transaction reversed.", true);
     }
 }

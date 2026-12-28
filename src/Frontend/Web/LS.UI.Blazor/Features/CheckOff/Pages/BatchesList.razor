@@ -5,6 +5,7 @@
 @using LS.UI.Blazor.Features.CheckOff.Components
 @inject ICheckOffService CheckOffService
 @inject IDialogService DialogService
+@inject IAuthSession AuthSession
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 
@@ -18,6 +19,13 @@
                    Color="Color.Primary"
                    Href="/checkoff/employers"
                    StartIcon="@Icons.Material.Filled.Business">Employers</MudButton>
+        @if (AuthSession.HasPermission("checkoff.reverse") || AuthSession.HasPermission("checkoff.reverse.approve"))
+        {
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       Href="/checkoff/reversals"
+                       StartIcon="@Icons.Material.Filled.Undo">Reversal Requests</MudButton>
+        }
         <AuthorizeView Policy="checkoff.prepare">
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"

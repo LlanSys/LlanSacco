@@ -845,6 +845,10 @@ namespace LS.Persistence.Migrations.LoansPostgreSqlDB
                         .HasMaxLength(350)
                         .HasColumnType("character varying(350)");
 
+                    b.Property<string>("RequestedInCheckoffBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()

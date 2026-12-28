@@ -17,6 +17,10 @@ public class CheckoffBatch : BaseEntity
     /// <summary>Neither they nor whoever uploaded the batch may post it.</summary>
     public string? ValidatedBy { get; set; }
     public string? PostedBy { get; set; }
+
+    /// <summary>Everyone who posted it or part of it. None of them may decide a reversal of its lines.</summary>
+    public List<string> Posters { get; set; } = [];
+
     public DateTimeOffset? PostingStartedAt { get; set; }
     public DateTimeOffset? PostedAt { get; set; }
 
@@ -46,10 +50,18 @@ public class CheckoffBatch : BaseEntity
         string.Equals(CreatedBy, actor, StringComparison.OrdinalIgnoreCase)
         || string.Equals(ValidatedBy, actor, StringComparison.OrdinalIgnoreCase);
 
+    public bool WasPostedBy(string actor) => Posters.Contains(actor, StringComparer.OrdinalIgnoreCase);
+
     public void StartPosting(string actor)
     {
         Status = CheckoffBatchStatus.Posting;
         PostedBy = actor;
+
+        if (!WasPostedBy(actor))
+        {
+            Posters = [.. Posters, actor];
+        }
+
         PostingStartedAt = DateTimeOffset.UtcNow;
     }
 

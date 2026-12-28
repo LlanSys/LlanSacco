@@ -21,6 +21,9 @@ public class CheckoffStagingRow : BaseEntity
     /// <summary>What has reached the member's accounts and the employer therefore owes. Less than the total when a part was refused.</summary>
     public decimal PostedAmount { get; set; }
 
+    /// <summary>How much of <see cref="PostedAmount"/> was taken back, which the employer no longer owes.</summary>
+    public decimal ReversedAmount { get; set; }
+
     public CheckoffRowStatus Status { get; set; }
     public string? ExceptionReason { get; set; }
     public Guid? ResolvedMemberId { get; set; }

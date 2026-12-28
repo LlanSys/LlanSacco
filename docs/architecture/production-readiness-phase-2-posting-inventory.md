@@ -125,6 +125,8 @@ The trial balance, income statement and balance sheet take calendar dates (`Date
 | Guarantor reserve/release/commit | Banking | reservation outcome (internal) | — | — | No GL effect expected: holds are not ledger movements |
 | Checkoff batch posting (`MasterCheckoffBatchJob` → `ChildCheckoffChunkJob`) | CheckOff | via `DepositSavings`, `PurchaseShares`, `ProcessRepayment` | inherited | inherited | Inherits gap A. Debits 1310 Checkoff Owed by Employers instead of the payment channel |
 | Employer payment (`RecordEmployerPayment`) | CheckOff | `JournalPostingRequestedIntegrationEvent` | Yes | Reference unique per employer | Debits the default payment channel and credits 1310 |
+| Checkoff line reversal (`ReverseCheckoffLine`) | CheckOff | via `ReverseCheckoffDeposit`, `ReverseCheckoffRepayment` | Yes | One open request per line; each part is reversed at most once | Offsets the journals of the line's own parts, so 1310 falls |
+| Employer payment reversal (`ApproveCheckoffReversal`) | CheckOff | `JournalPostingRequestedIntegrationEvent.Reversal` | Yes | One reversal per payment | Offsets the `CHK-PAY-` journal |
 | Dividend approval and payment (`ApproveDividend`, `PayDividend`) | Banking | `JournalPostingRequestedIntegrationEvent` | yes | yes | Done; see [Dividends](#dividends) |
 | Payroll run (`RunPayroll`) | HR | **None** | — | — | No GL effect; decide whether staff payroll is in the first SACCO's ledger scope |
 | Manual journal (`CreateJournal`) | Accounting | — | direct | — | Posts directly; correction and approval controls are a later Phase 2 item |

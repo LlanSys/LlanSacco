@@ -1,0 +1,326 @@
+@page "/checkoff/reversals"
+@attribute [RequirePageAccess("/checkoff/reversals")]
+@using LS.SharedKernel.Dtos.Common
+@using LS.SharedKernel.Features.CheckOff.Dtos
+@using LS.UI.Blazor.Features.CheckOff.Components
+@using LS.UI.Blazor.Features.CheckOff.Contracts.Interfaces
+@using CurrieTechnologies.Razor.SweetAlert2
+@inject ICheckOffService CheckOffService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject SweetAlertService Swal
+
+<PageTitle>Checkoff Reversal Requests | LlanSacco</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Href="/checkoff/batches"
+           Class="px-0 mb-3"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack">Back To Batches</MudButton>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h6">Reversal Requests</MudText>
+    <MudChip Variant="Variant.Outlined"
+             T="string"
+             Color="Color.Info">@_totalRecords</MudChip>
+</div>
+
+<MudAlert Severity="Severity.Info"
+          Dense="true"
+          Class="mb-4">
+    Whoever asked for a reversal cannot decide it, nor can anyone who uploaded, validated or posted the batch, or recorded the payment. A line whose money was already spent is refused, and the others go ahead.
+</MudAlert>
+
+<MudPaper Class="poc-panel"
+          Elevation="0">
+    <div class="d-flex justify-space-between align-center flex-wrap gap-2">
+        <MudSwitch T="bool"
+                   Value="_showDecided"
+                   ValueChanged="@(value => ApplyAsync(() => _showDecided = value))"
+                   Label="Show finished requests"
+                   Color="Color.Primary" />
+        <MudButton Variant="Variant.Text"
+                   Color="Color.Primary"
+                   OnClick="LoadAsync"
+                   Disabled="_isLoading"
+                   StartIcon="@Icons.Material.Filled.Refresh">Refresh</MudButton>
+    </div>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+
+    <div class="bt-table-scroll bt-table-nowrap">
+        <MudTable Items="_reversals"
+                  Hover="true"
+                  Dense="true"
+                  Elevation="0"
+                  FixedHeader="true"
+                  RowsPerPage="PageSize"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Reverses</MudTh>
+                <MudTh>Employer</MudTh>
+                <MudTh Style="text-align: right">Amount</MudTh>
+                <MudTh Style="text-align: right">Reversed</MudTh>
+                <MudTh>Reason</MudTh>
+                <MudTh>Requested</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Reverses"
+                       Style="white-space: normal; min-width: 140px; overflow-wrap: anywhere">
+                    @if (context.BatchId is { } batchId)
+                    {
+                        <MudLink Href="@($"/checkoff/batches/{batchId}")">Batch @context.Reference</MudLink>
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@LinesOf(context)</MudText>
+                    }
+                    else
+                    {
+                        <MudLink Href="@($"/checkoff/employers/{context.EmployerId}")">Payment @context.Reference</MudLink>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Employer"
+                       Style="white-space: normal; min-width: 120px">@context.EmployerName</MudTd>
+                <MudTd DataLabel="Amount"
+                       Style="text-align: right">@context.Amount.ToKes()</MudTd>
+                <MudTd DataLabel="Reversed"
+                       Style="text-align: right">@(context.ReversedAmount == 0 ? "" : context.ReversedAmount.ToKes())</MudTd>
+                <MudTd DataLabel="Reason"
+                       Style="white-space: normal; min-width: 200px; overflow-wrap: anywhere">@context.Reason</MudTd>
+                <MudTd DataLabel="Requested"
+                       Style="white-space: normal; min-width: 120px; overflow-wrap: anywhere">
+                    @context.RequestedAt.ToKenyaTime().ToString("dd MMM yyyy HH:mm")
+                    <MudText Typo="Typo.caption"
+                             Class="d-block">@context.RequestedBy</MudText>
+                </MudTd>
+                <MudTd DataLabel="Status"
+                       Style="white-space: normal; min-width: 180px">
+                    <StatusChip Status="@context.Status" />
+                    @if (context.DecidedBy is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@context.DecidedBy, @context.DecidedAt?.ToKenyaTime().ToString("dd MMM yyyy HH:mm")</MudText>
+                    }
+                    else if (context.WhyYouCannotDecide is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Color="Color.Secondary"
+                                 Class="d-block">@context.WhyYouCannotDecide</MudText>
+                    }
+                    @if (context.DecisionReason is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@context.DecisionReason</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Actions">
+                    @if (ActionsFor(context)is { Count: > 0 } actions)
+                    {
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="false"
+                                         ExtraActions="actions"
+                                         OnExtraAction="@(action => HandleActionAsync(context, action))" />
+                    }
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info"
+                          Dense="true">@(_isLoading ? "Loading requests..." : _showDecided ? "No reversals have been requested." : "No reversals are open.")</MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <GlobalTablePager CurrentPage="_page"
+                                  TotalRecords="_totalRecords"
+                                  PageSize="PageSize"
+                                  IsLoading="_isLoading"
+                                  OnFirstPage="@(() => GoToAsync(1))"
+                                  OnPreviousPage="@(() => GoToAsync(_page - 1))"
+                                  OnNextPage="@(() => GoToAsync(_page + 1))"
+                                  OnLastPage="@(() => GoToAsync(LastPage))" />
+            </PagerContent>
+        </MudTable>
+    </div>
+</MudPaper>
+
+@code {
+    private const int PageSize = 25;
+    private const string ApproveAction = "Approve";
+    private const string RejectAction = "Reject";
+    private const string WithdrawAction = "Withdraw";
+    private const string LinesAction = "View Lines";
+    private const string RetryAction = "Retry";
+
+    private IReadOnlyList<CheckoffReversalResponse> _reversals = [];
+    private bool _showDecided;
+    private int _page = 1;
+    private int _totalRecords;
+    private int _latestLoad;
+    private bool _isLoading = true;
+    private bool _isProcessing;
+
+    private int LastPage => Math.Max(1, (_totalRecords + PageSize - 1) / PageSize);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task ApplyAsync(Action change)
+    {
+        change();
+        return GoToAsync(1);
+    }
+
+    private Task GoToAsync(int page)
+    {
+        _page = Math.Clamp(page, 1, LastPage);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        // Filters can change while a page loads; only the answer to the latest request is shown.
+        var load = ++_latestLoad;
+        _isLoading = true;
+        try
+        {
+            var response = await CheckOffService.GetReversalsAsync(new CheckoffReversalsRequest
+            {
+                OpenOnly = !_showDecided,
+                Page = _page,
+                PageSize = PageSize
+            });
+
+            if (load != _latestLoad)
+            {
+                return;
+            }
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _reversals = response.Data.Items;
+                _totalRecords = response.Data.TotalRecords;
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The requests could not be loaded."), Severity.Error);
+            }
+        }
+        finally
+        {
+            if (load == _latestLoad)
+            {
+                _isLoading = false;
+            }
+        }
+    }
+
+    private static string LinesOf(CheckoffReversalResponse reversal) => reversal.Lines == 1 ? "1 line" : $"{reversal.Lines:N0} lines";
+
+    private static string TitleOf(CheckoffReversalResponse reversal) =>
+        reversal.BatchId is null ? $"Payment {reversal.Reference}" : $"{LinesOf(reversal)} of batch {reversal.Reference}";
+
+    private List<string> ActionsFor(CheckoffReversalResponse reversal) => _isProcessing ? [] :
+    [
+        .. reversal.BatchId is not null ? [LinesAction] : Array.Empty<string>(),
+        .. reversal.WhyYouCannotDecide is null ? [ApproveAction, RejectAction] : Array.Empty<string>(),
+        .. reversal.CanRetry ? [RetryAction] : Array.Empty<string>(),
+        .. reversal.CanWithdraw ? [WithdrawAction] : Array.Empty<string>()
+    ];
+
+    private Task HandleActionAsync(CheckoffReversalResponse reversal, string action) => action switch
+    {
+        LinesAction => DialogService.ShowAsync<ReversalLinesDialog>(
+            $"Lines Of {reversal.Reference}",
+            new DialogParameters<ReversalLinesDialog> { { d => d.ReversalId, reversal.Id } },
+            new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Medium, FullWidth = true }),
+        RetryAction => SendAsync(() => CheckOffService.RetryReversalAsync(reversal.Id), "The reversal started again."),
+        ApproveAction => ApproveAsync(reversal),
+        RejectAction => EndAsync(reversal, "Reject Reversal?", "Reason for rejection", "Reject", "Reversal rejected.", CheckOffService.RejectReversalAsync),
+        WithdrawAction => EndAsync(reversal, "Withdraw Request?", "Reason for withdrawing", "Withdraw", "Request withdrawn.", CheckOffService.WithdrawReversalAsync),
+        _ => Task.CompletedTask
+    };
+
+    private async Task ApproveAsync(CheckoffReversalResponse reversal)
+    {
+        var result = await Swal.FireAsync(new SweetAlertOptions
+        {
+            Title = "Approve Reversal?",
+            Text = $"{TitleOf(reversal)} ({reversal.Amount.ToKes()}) will be reversed. {EffectOf(reversal)} The journals are offset with today's date. This cannot be undone.",
+            Icon = SweetAlertIcon.Warning,
+            ShowCancelButton = true,
+            ConfirmButtonText = "Approve and Reverse",
+            CancelButtonText = "Cancel"
+        });
+
+        if (result.IsConfirmed)
+        {
+            await SendAsync(() => CheckOffService.ApproveReversalAsync(reversal.Id), reversal.BatchId is null ? "Payment reversed." : "Approved. The lines are being reversed.");
+        }
+    }
+
+    private async Task EndAsync(
+        CheckoffReversalResponse reversal,
+        string title,
+        string label,
+        string confirm,
+        string done,
+        Func<Guid, CheckoffReasonRequest, Task<AppResponse<bool>>> send)
+    {
+        var result = await Swal.FireAsync(new SweetAlertOptions
+        {
+            Title = title,
+            Text = $"{TitleOf(reversal)} ({reversal.Amount.ToKes()}) stays as recorded.",
+            Input = SweetAlertInputType.Textarea,
+            InputLabel = label,
+            ShowCancelButton = true,
+            ConfirmButtonText = confirm,
+            CancelButtonText = "Cancel",
+            ConfirmButtonColor = "#d32f2f"
+        });
+
+        if (!result.IsConfirmed)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(result.Value))
+        {
+            Snackbar.Add("Enter a reason.", Severity.Warning);
+            return;
+        }
+
+        await SendAsync(() => send(reversal.Id, new CheckoffReasonRequest(result.Value.Trim())), done);
+    }
+
+    private static string EffectOf(CheckoffReversalResponse reversal) => reversal.BatchId is null
+        ? $"{reversal.EmployerName} owes the amount again."
+        : $"The money leaves the members' savings, shares and loans, and {reversal.EmployerName} no longer owes it.";
+
+    private async Task SendAsync(Func<Task<AppResponse<bool>>> send, string done)
+    {
+        _isProcessing = true;
+        try
+        {
+            var response = await send();
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(done, Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(response.ReasonOf("The request could not be changed."), Severity.Error);
+            }
+
+            // Reloaded after a refusal too: someone else may have decided or withdrawn it meanwhile.
+            await LoadAsync();
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+}

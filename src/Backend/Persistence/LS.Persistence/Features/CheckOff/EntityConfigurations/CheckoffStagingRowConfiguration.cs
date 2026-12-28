@@ -26,6 +26,7 @@ internal sealed class CheckoffStagingRowConfiguration : IEntityTypeConfiguration
         builder.Property(e => e.AmountForLoans).HasPrecision(18, 4);
         builder.Property(e => e.TotalDeducted).HasPrecision(18, 4);
         builder.Property(e => e.PostedAmount).HasPrecision(18, 4);
+        builder.Property(e => e.ReversedAmount).HasPrecision(18, 4);
 
         builder.Property(e => e.Status)
             .HasConversion<string>()

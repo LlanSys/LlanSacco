@@ -636,6 +636,29 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a2b317-6d5a-7031-9084-e07e2c4e9a60"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Approve or reject reversals others asked for.",
+                            DisplayOrder = 20,
+                            Icon = "Undo",
+                            IsActive = true,
+                            Key = "checkoff-reversals",
+                            Kind = 0,
+                            ModuleKey = "checkoff",
+                            OptionalPermissionKeys = new string[0],
+                            ParentKey = "hr-checkoff",
+                            Path = "/checkoff/reversals",
+                            PermissionKeys = new string[0],
+                            Placement = "Checkoff",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Reversal Requests",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("018fd81d-2c94-7ad0-a4a3-f1edb9c10801"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -2701,6 +2724,50 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                         },
                         new
                         {
+                            Id = new Guid("01a2b317-6d59-71cb-890c-545b4cb441ff"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "checkoff.reverse",
+                            Kind = 1,
+                            ModuleKey = "checkoff",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Request reversals of posted deductions and employer payments.",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01a2b317-6d5a-75f1-8092-17a1d9676e21"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "checkoff.reverse.approve",
+                            Kind = 1,
+                            ModuleKey = "checkoff",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Approve or reject reversals of deductions and employer payments.",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("01a229fb-a490-7f30-8d75-2ab537a3c2b1"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -3261,7 +3328,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             Key = "accountant",
                             Kind = 2,
                             ModuleKey = "accounting",
-                            OptionalPermissionKeys = new[] { "checkoff.view", "checkoff.prepare", "opening-balances.view", "opening-balances.prepare", "dividends.view", "dividends.manage" },
+                            OptionalPermissionKeys = new[] { "checkoff.view", "checkoff.prepare", "opening-balances.view", "opening-balances.prepare", "dividends.view", "dividends.manage", "checkoff.reverse" },
                             Path = "",
                             PermissionKeys = new[] { "transactions.view", "transactions.create", "transactions.reverse", "gl-mappings.view", "gl-mappings.manage", "accounting-integrations.view", "accounting-integrations.retry" },
                             Placement = "Sidebar",
@@ -3269,7 +3336,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Accountant",
-                            Version = 2
+                            Version = 3
                         },
                         new
                         {
@@ -3283,7 +3350,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             Key = "finance-manager",
                             Kind = 2,
                             ModuleKey = "accounting",
-                            OptionalPermissionKeys = new[] { "opening-balances.view", "opening-balances.approve", "checkoff.view", "checkoff.post", "dividends.view", "hr.payroll.view", "loans-transactions.reverse.approve" },
+                            OptionalPermissionKeys = new[] { "opening-balances.view", "opening-balances.approve", "checkoff.view", "checkoff.post", "dividends.view", "hr.payroll.view", "loans-transactions.reverse.approve", "checkoff.reverse.approve" },
                             Path = "",
                             PermissionKeys = new[] { "transactions.view", "transactions.approve", "transactions.approve.senior", "journal-approval-policy.manage", "financial-years.close", "gl-mappings.view", "accounting-integrations.view", "branches.view" },
                             Placement = "Sidebar",
@@ -3291,7 +3358,7 @@ namespace LS.Persistence.Features.ControlPlane.DataContext.Migrations.ControlPla
                             RowVersion = new byte[0],
                             ShowInNavigation = false,
                             Title = "Finance Manager",
-                            Version = 3
+                            Version = 4
                         },
                         new
                         {

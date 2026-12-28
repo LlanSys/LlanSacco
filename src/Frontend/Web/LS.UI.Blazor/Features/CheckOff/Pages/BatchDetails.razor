@@ -73,7 +73,18 @@
                            StartIcon="@Icons.Material.Filled.Publish">Post Batch</MudButton>
             </AuthorizeView>
         }
-        @if (details.Batch.Status == "Posting")
+        @if (details.Rows.Exists(CanReverse) && (details.Batch.Status == "Posted" || details.CanRetry))
+        {
+            <AuthorizeView Policy="checkoff.reverse"
+                           Context="reversing">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Error"
+                           OnClick="ReverseAsync"
+                           Disabled="_isProcessing"
+                           StartIcon="@Icons.Material.Filled.Undo">Reverse Lines</MudButton>
+            </AuthorizeView>
+        }
+        @if (details.Batch.Status == "Posting" || details.Rows.Exists(IsBeingReversed))
         {
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Primary"
@@ -119,6 +130,13 @@
             <MudText Typo="Typo.caption">Posted</MudText>
             <MudText>@details.Rows.Sum(row => row.PostedAmount).ToKes()</MudText>
         </div>
+        @if (details.Rows.Sum(row => row.ReversedAmount)is> 0 and var reversed)
+        {
+            <div>
+                <MudText Typo="Typo.caption">Reversed</MudText>
+                <MudText>@reversed.ToKes()</MudText>
+            </div>
+        }
         <div>
             <MudText Typo="Typo.caption">Members</MudText>
             <MudText>@details.Rows.Count.ToString("N0")</MudText>
@@ -185,6 +203,11 @@
                         <MudText Typo="Typo.caption"
                                  Class="d-block">@context.PostedAmount.ToKes() was posted.</MudText>
                     }
+                    @if (ReversalOf(context)is { } reversal)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@reversal</MudText>
+                    }
                 </MudTd>
                 @if (details.CanRetry)
                 {
@@ -239,11 +262,29 @@
 
     private static bool IsRefused(CheckoffStagingRowResponse row) => row is { Status: "Validated", ExceptionReason: not null };
 
+    private static bool CanReverse(CheckoffStagingRowResponse row) =>
+        row.PostedAmount > row.ReversedAmount && row.ReversalStatus is (null or "Refused");
+
+    private static bool IsBeingReversed(CheckoffStagingRowResponse row) => row.ReversalStatus is "Reversing" or "WaitingForBanking";
+
+    private static string? ReversalOf(CheckoffStagingRowResponse row) => row.ReversalStatus switch
+    {
+        "Requested" => "A reversal is waiting for approval.",
+        "Reversing" => "It is being reversed.",
+        "WaitingForBanking" => "The loan part waits until Banking confirms the guarantors' savings.",
+        "PartlyReversed" => $"{row.ReversedAmount.ToKes()} was reversed. {row.ReversalProblem}",
+        "Refused" => $"Its reversal was refused. {row.ReversalProblem}",
+        _ => null
+    };
+
     private static string StatusOf(CheckoffStagingRowResponse row) =>
+        row.ReversalStatus is "Reversed" or "PartlyReversed" ? row.ReversalStatus :
         IsRefused(row) || row.Status == "Exception" ? "Failed" : row.Status == "Processed" ? "Posted" : row.Status;
 
     private static string LabelOf(CheckoffStagingRowResponse row) => row.Status switch
     {
+        _ when row.ReversalStatus == "Reversed" => "Reversed",
+        _ when row.ReversalStatus == "PartlyReversed" => "Partly reversed",
         "Exception" => "Problem",
         "Processed" => "Posted",
         "Failed" => "Left out",
@@ -305,6 +346,19 @@
         if (await ConfirmAsync("Leave Out This Line?", $"{rest} for {row.EmployeePayrollNumber} {row.MemberName} will not be posted from this batch.", "Leave Out"))
         {
             await SendAsync(() => CheckOffService.LeaveOutLineAsync(BatchId, row.Id), _ => "Line left out.");
+        }
+    }
+
+    private async Task ReverseAsync()
+    {
+        var dialog = await DialogService.ShowAsync<RequestCheckoffReversalDialog>(
+            "Reverse Posted Lines",
+            new DialogParameters<RequestCheckoffReversalDialog> { { d => d.Details, _details! } },
+            new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Medium, FullWidth = true });
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
         }
     }
 

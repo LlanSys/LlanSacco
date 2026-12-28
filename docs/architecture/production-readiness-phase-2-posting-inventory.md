@@ -91,7 +91,7 @@ The panel on `/accounting/dlq` finds savings, share, fixed deposit and teller tr
 
 `/accounting/balance-check` compares each ledger account with the records behind it as they are now: savings, shares, fixed deposits, FOSA accounts, what employers owe for checkoff, loan principal, interest owed to members, and cash in tills and vaults. The Accounting dashboard shows the result. Each context reports its totals through `ISubledgerBalances`, so a new kind of member balance must be added there. Accounting finds the account the same way it does for a journal line.
 
-Cash is compared only once a till or vault exists. Loan interest and penalties are left out because they reach the ledger only when paid. Nothing is corrected automatically.
+Cash is compared only once a till or vault exists. Loan interest and penalties are left out because they reach the ledger only when paid. New loans are not charged interest yet; see the [Phase 2 review](production-readiness-phase-2-review.md#defects). Nothing is corrected automatically.
 
 ### Locked financial years
 
@@ -123,13 +123,13 @@ The trial balance, income statement and balance sheet take calendar dates (`Date
 | Cash between bank and vault (`MoveCash`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: cash in hand (1000) against the payment channel (1010) |
 | Till to vault, vault to till (`VaultTransfer`, `MoveCash`) | Banking | Not needed | Not needed | — | No GL effect: tills and vaults share account 1000 |
 | Guarantor reserve/release/commit | Banking | reservation outcome (internal) | — | — | No GL effect expected: holds are not ledger movements |
-| Checkoff batch posting (`MasterCheckoffBatchJob` → `ChildCheckoffChunkJob`) | CheckOff | via `DepositSavings`, `PurchaseShares`, `ProcessRepayment` | inherited | inherited | Inherits gap A. Debits 1310 Checkoff Owed by Employers instead of the payment channel |
+| Checkoff batch posting (`MasterCheckoffBatchJob` → `ChildCheckoffChunkJob`) | CheckOff | via `DepositSavings`, `PurchaseShares`, `ProcessRepayment` | inherited | inherited | Debits 1310 Checkoff Owed by Employers instead of the payment channel |
 | Employer payment (`RecordEmployerPayment`) | CheckOff | `JournalPostingRequestedIntegrationEvent` | Yes | Reference unique per employer | Debits the default payment channel and credits 1310 |
 | Checkoff line reversal (`ReverseCheckoffLine`) | CheckOff | via `ReverseCheckoffDeposit`, `ReverseCheckoffRepayment` | Yes | One open request per line; each part is reversed at most once | Offsets the journals of the line's own parts, so 1310 falls |
 | Employer payment reversal (`ApproveCheckoffReversal`) | CheckOff | `JournalPostingRequestedIntegrationEvent.Reversal` | Yes | One reversal per payment | Offsets the `CHK-PAY-` journal |
 | Dividend approval and payment (`ApproveDividend`, `PayDividend`) | Banking | `JournalPostingRequestedIntegrationEvent` | yes | yes | Done; see [Dividends](#dividends) |
 | Payroll run (`RunPayroll`) | HR | **None** | — | — | No GL effect; decide whether staff payroll is in the first SACCO's ledger scope |
-| Manual journal (`CreateJournal`) | Accounting | — | direct | — | Posts directly; correction and approval controls are a later Phase 2 item |
+| Manual journal (`CreateJournal`) | Accounting | — | direct | — | Posts once an independent approver accepts it; corrected by a linked reversal. See the [journal controls programme](journal-controls-programme.md) |
 
 ## Gaps
 

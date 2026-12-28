@@ -1,6 +1,6 @@
 # LlanSacco Production Readiness Delivery Plan
 
-**Status** — Phases 0 and 1 are OPEN, 24 November 2026. Reference preparation is complete. Phase 1 core implementation has automated evidence and was merged through LlanSys/LlanSacco#13 with passing CI. Neither phase has met its full completion checklist.
+**Status** — Phases 0 and 1 are OPEN, 24 November 2026. Phase 2 is in progress; see its [review of 28 December 2026](production-readiness-phase-2-review.md). Reference preparation is complete. Phase 1 core implementation has automated evidence and was merged through LlanSys/LlanSacco#13 with passing CI. Neither phase has met its full completion checklist.
 
 Architecture remediation established the platform and CI guardrails. Product release depends on evidence that a SACCO can operate the financial workflows, reconcile the books, recover from failure, and support its members. This plan covers guarantor reservations, finance acceptance, M-Pesa, automated dividends, statements, and self-service. Fixing every named workflow is in scope. The first SACCO's approved operating profile determines which gates must pass before its first live transaction.
 
@@ -52,7 +52,7 @@ Preparation is available in the [reference acceptance pack](reference-sacco-acce
 
 **OPEN:** The first two implementation items below are checked. The remaining items combine completed lifecycle code and automated proofs with unfinished execution (lifecycle browser acceptance passed locally on 29 November 2026; KYC and tenant-switching browser checks remain), representative tenant/database recovery verification, actual legacy-book reconciliation and review/sign-off. They remain unchecked until all their required evidence exists. This includes execution work, not only business signatures.
 
-Implementation and automated evidence are tracked in the [Phase 1 verification and operator runbook](production-readiness-phase-1-verification.md). Keep this phase open for review and the unverified production gates listed there; Phase 2 has not started.
+Implementation and automated evidence are tracked in the [Phase 1 verification and operator runbook](production-readiness-phase-1-verification.md). Keep this phase open for review and the unverified production gates listed there.
 
 - [x] Let Loans own the pledge and Banking own the reservation. Record the pending pledge and its durable request in the same Loans commit. Store a Banking reservation with a stable tenant-and-pledge identity, eligible account, amount, currency, and outcome. Enforce uniqueness in the database. A matching replay returns the recorded outcome and a mismatched replay returns a typed conflict.
 - [x] Atomically check available funds and commit the reservation and its durable outcome in Banking. All competing balance writers must respect the same availability rule. Confirm the pledge from the Banking outcome. Require confirmed coverage before the backed loan can progress past the agreed credit decision point.
@@ -60,6 +60,8 @@ Implementation and automated evidence are tracked in the [Phase 1 verification a
 - [ ] Prove the lifecycle with the real unit of work on PostgreSQL. Deliver the same message twice concurrently, fail after Banking commits and before acknowledgment, restart and replay, deliver release and reserve out of order, and race separate pledges against each other and withdrawals. Verify one durable hold, one release, no unauthorized overdraw, correct loan state, and correct tenant activation. Exercise the configured broker and recovery from a tenant database. Reuse the existing outbox recovery approach. [Phase 2 verification](phase-2-verification.md)
 
 ### Phase 2 — Reconcile the books and prove financial controls
+
+**IN PROGRESS:** what is built and what is missing is in the [review of 28 December 2026](production-readiness-phase-2-review.md). The items below stay unchecked until all their required evidence exists.
 
 - [ ] Reuse the Accounting ledger and Banking and Loans source transactions. Inventory all posting paths for first-SACCO products. Require balanced debit and credit entries with stable source references and auditable actors, and detect an outstanding posting across contexts. Agree account mappings for cash, bank, member deposits, shares, loans, and clearing accounts before imports or new payments are enabled. Inventory and gaps: [Phase 2 posting-path inventory](production-readiness-phase-2-posting-inventory.md).
 - [ ] Implement a repeatable opening-balance import and dry-run with a cutoff, source row identifiers, versioned mappings, exception output, and authorized execution. Reconcile member-level shares, deposits and loan balances to control accounts, bank and cash totals to supporting schedules, and the imported trial balance to the approved source books. Require a balanced journal and no unexplained control difference. Document any authorized suspense items with owner, reason, and clearance date. Prove rerun and interrupted-batch recovery without duplicate journals. Plan: [opening-balance import](production-readiness-phase-2-opening-balances-plan.md).

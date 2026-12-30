@@ -1,3 +1,4 @@
+using LS.Domain.Shared.ValueObjects;
 using System.Globalization;
 using LS.Application.Features.Loans.LoanProducts;
 using LS.Application.Features.Accounting.Contracts.Interfaces;
@@ -10,7 +11,7 @@ namespace LS.Application.Features.Loans;
 
 /// <summary>
 /// The double entries for loans. Principal is money members owe the SACCO, so lending raises it and repaying lowers it.
-/// Interest and penalties are income, never a reduction of principal.
+/// Interest is income on the day it falls due and is owed until it is paid. Penalties are income when paid.
 /// </summary>
 internal static class LoanJournals
 {
@@ -40,6 +41,29 @@ internal static class LoanJournals
         { OccurredAt = loan.DisbursementDate!.Value };
     }
 
+    /// <summary>Stays the same when the loan is paid out again, because each disbursement has a reference of its own.</summary>
+    public static string InterestReference(LoanApplication loan, LoanRepaymentSchedule instalment) =>
+        string.Create(CultureInfo.InvariantCulture, $"{DisbursementReference(loan)}-INT-{instalment.InstallmentNumber}");
+
+    /// <summary>A month's interest falls due.</summary>
+    public static JournalPostingRequestedIntegrationEvent InterestCharge(LoanApplication loan, LoanRepaymentSchedule instalment)
+    {
+        JournalPostingLine[] lines =
+        [
+            InterestOwed(instalment.InterestCharged, 0, "Loan interest due from the member"),
+            new(LoanLedgerSubjects.LoanProduct, loan.LoanProductId, null, 0, instalment.InterestCharged, "Loan interest earned", UsesInterestAccount: true)
+        ];
+
+        return new(
+            loan.TenantId,
+            instalment.Id,
+            InterestReference(loan, instalment),
+            string.Create(CultureInfo.InvariantCulture, $"Interest on loan {loan.ApplicationNumber}, instalment {instalment.InstallmentNumber}"),
+            At(lines, loan.DisbursementBranchId, loan.DisbursementCostCenterId),
+            LoanLedgerSubjects.ModuleKey)
+        { OccurredAt = KenyaTime.StartOf(instalment.ChargedOn!.Value) };
+    }
+
     public static JournalPostingRequestedIntegrationEvent Repayment(
         LoanApplication loan,
         LoanRepayment repayment,
@@ -62,14 +86,7 @@ internal static class LoanJournals
 
         if (repayment.InterestComponent > 0)
         {
-            lines.Add(new JournalPostingLine(
-                LoanLedgerSubjects.LoanProduct,
-                loan.LoanProductId,
-                null,
-                0,
-                repayment.InterestComponent,
-                "Loan interest received",
-                UsesInterestAccount: true));
+            lines.Add(InterestOwed(0, repayment.InterestComponent, "Loan interest received"));
         }
 
         if (repayment.PenaltyComponent > 0)
@@ -118,6 +135,9 @@ internal static class LoanJournals
     // No standard account: a loan product is never posted to a guessed account.
     private static JournalPostingLine Principal(LoanApplication loan, decimal debit, decimal credit, string description) =>
         new(LoanLedgerSubjects.LoanProduct, loan.LoanProductId, null, debit, credit, description);
+
+    private static JournalPostingLine InterestOwed(decimal debit, decimal credit, string description) =>
+        new(LoanLedgerSubjects.InterestReceivable, Guid.Empty, LoanStartingAccounts.InterestReceivable, debit, credit, description);
 
     private static JournalPostingLine Channel(decimal debit, decimal credit, string description, Guid? accountId) =>
         new(

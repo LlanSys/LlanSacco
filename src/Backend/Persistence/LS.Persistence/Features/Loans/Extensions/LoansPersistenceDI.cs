@@ -54,6 +54,7 @@ public static class LoansPersistenceDI
         services.AddScoped<ILoanRepaymentRepository, LoanRepaymentRepository>();
         services.AddScoped<ILoanGuarantorRepository, LoanGuarantorRepository>();
         services.AddScoped<ILoanRepaymentScheduleRepository, LoanRepaymentScheduleRepository>();
+        services.AddScoped<ILoanRepaymentAllocationRepository, LoanRepaymentAllocationRepository>();
         services.AddScoped<ICollectionCaseRepository, CollectionCaseRepository>();
         services.AddScoped<ICollectionActionRepository, CollectionActionRepository>();
         services.AddScoped<ICollectionPromiseRepository, CollectionPromiseRepository>();

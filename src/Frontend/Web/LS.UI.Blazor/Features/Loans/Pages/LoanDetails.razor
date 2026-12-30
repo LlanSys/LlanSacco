@@ -1,0 +1,234 @@
+@page "/loans/applications/{LoanId:guid}"
+@using LS.SharedKernel.Features.Loans.Dtos
+@using LS.UI.Blazor.Features.Loans.Components
+@using LS.UI.Blazor.Features.Loans.Contracts.Interfaces
+@inject ILoanService LoanService
+@inject IAuthSession AuthSession
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@attribute [Authorize(Policy = "applications.view")]
+
+<PageTitle>Loan</PageTitle>
+
+<MudButton Variant="Variant.Text"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           Href="/loans/applications"
+           Class="px-0 mb-3">Back To Applications</MudButton>
+
+@if (_loan is null)
+{
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true"
+                           Color="Color.Primary"
+                           Class="my-2" />
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info">@(_problem ?? "The loan could not be loaded.")</MudAlert>
+    }
+}
+else
+{
+    <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-4">
+        <div>
+            <MudText Typo="Typo.h5">@_loan.Member</MudText>
+            <MudText Typo="Typo.body2"
+                     Color="Color.Secondary"
+                     Style="overflow-wrap: anywhere">@_loan.Product · @_loan.LoanNumber</MudText>
+        </div>
+        <div class="d-flex align-center gap-2">
+            <StatusChip Status="@_loan.Status" />
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       Href="@($"/loans/applications/{LoanId}/guarantees")">Guarantees</MudButton>
+            @if (_loan.CanRepay && AuthSession.HasPermission("repayments.create"))
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           OnClick="RecordRepaymentAsync">Record Repayment</MudButton>
+            }
+        </div>
+    </div>
+
+    <MudPaper Class="poc-panel mb-4"
+              Elevation="0">
+        <MudGrid Spacing="3">
+            @foreach (var(label, amount, note)in Figures(_loan))
+            {
+                <MudItem xs="12"
+                         sm="6"
+                         md="3">
+                    <MudText Typo="Typo.caption"
+                             Color="Color.Secondary">@label</MudText>
+                    <MudText Typo="Typo.h6">@amount.ToKes()</MudText>
+                    @if (note is not null)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Color="Color.Secondary">@note</MudText>
+                    }
+                </MudItem>
+            }
+        </MudGrid>
+        <MudText Typo="Typo.body2"
+                 Class="mt-3">
+            @_loan.PrincipalAmount.ToKes() lent@(_loan.PaidOutAt is { } paidOut ? $" on {paidOut.ToKenyaTime():dd MMM yyyy}" : "") at @_loan.InterestRate.ToString("0.##")% a year for @_loan.TermInMonths months, @(_loan.InterestMethod == "Flat" ? "flat rate" : "on the reducing balance").
+        </MudText>
+    </MudPaper>
+
+    <MudText Typo="Typo.h6"
+             Class="mb-2">Instalments</MudText>
+    <MudPaper Class="poc-panel mb-4"
+              Elevation="0">
+        @if (_loan.InterestBroughtForward > 0)
+        {
+            <MudAlert Severity="Severity.Info"
+                      Dense="true"
+                      Class="mb-2">@_loan.InterestBroughtForward.ToKes() of unpaid interest was brought forward from before this loan was kept here. It is paid first.</MudAlert>
+        }
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable @ref="_table"
+                      T="LoanInstalmentResponse"
+                      Items="_loan.Instalments"
+                      Hover="true"
+                      Dense="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      RowsPerPage="12"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>No.</MudTh>
+                    <MudTh>Due</MudTh>
+                    <MudTh Style="text-align: right">Interest</MudTh>
+                    <MudTh Style="text-align: right">Principal</MudTh>
+                    <MudTh Style="text-align: right">Instalment</MudTh>
+                    <MudTh Style="text-align: right">Paid</MudTh>
+                    <MudTh Style="text-align: right">Unpaid</MudTh>
+                    <MudTh>Status</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="No.">@context.Number</MudTd>
+                    <MudTd DataLabel="Due">@context.DueOn.ToString("dd MMM yyyy")</MudTd>
+                    <MudTd DataLabel="Interest"
+                           Style="text-align: right">@context.Interest.ToKes()</MudTd>
+                    <MudTd DataLabel="Principal"
+                           Style="text-align: right">@context.Principal.ToKes()</MudTd>
+                    <MudTd DataLabel="Instalment"
+                           Style="text-align: right">@context.Total.ToKes()</MudTd>
+                    <MudTd DataLabel="Paid"
+                           Style="text-align: right">@context.Paid.ToKes()</MudTd>
+                    <MudTd DataLabel="Unpaid"
+                           Style="text-align: right">@context.Unpaid.ToKes()</MudTd>
+                    <MudTd DataLabel="Status">
+                        <StatusChip Status="@context.Status" />
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">This loan has no instalments.</MudAlert>
+                </NoRecordsContent>
+                <PagerContent>
+                    <ListTablePager Table="_table"
+                                    IsLoading="_isLoading" />
+                </PagerContent>
+            </MudTable>
+        </div>
+        @if (_loan.Instalments.Any(instalment => instalment.Status == "Upcoming"))
+        {
+            <MudText Typo="Typo.caption"
+                     Color="Color.Secondary">Upcoming amounts assume that everything before them is paid on time.</MudText>
+        }
+    </MudPaper>
+
+    <MudText Typo="Typo.h6"
+             Class="mb-2">Payments</MudText>
+    <MudPaper Class="poc-panel"
+              Elevation="0">
+        <div class="bt-table-scroll bt-table-nowrap">
+            <MudTable Items="_loan.Payments"
+                      Hover="true"
+                      Dense="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Date</MudTh>
+                    <MudTh>Kind and Receipt</MudTh>
+                    <MudTh Style="text-align: right">Interest</MudTh>
+                    <MudTh Style="text-align: right">Principal</MudTh>
+                    <MudTh Style="text-align: right">Total</MudTh>
+                    <MudTh>Status</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Date">@context.PaidAt.ToKenyaTime().ToString("dd MMM yyyy HH:mm")</MudTd>
+                    <MudTd DataLabel="Kind and Receipt"
+                           Style="white-space: normal; min-width: 170px; overflow-wrap: anywhere">
+                        @context.Title
+                        <MudText Typo="Typo.caption"
+                                 Class="d-block">@context.ReceiptNumber</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Interest"
+                           Style="text-align: right">@context.Interest.ToKes()</MudTd>
+                    <MudTd DataLabel="Principal"
+                           Style="text-align: right">@context.Principal.ToKes()</MudTd>
+                    <MudTd DataLabel="Total"
+                           Style="text-align: right">@context.Total.ToKes()</MudTd>
+                    <MudTd DataLabel="Status">
+                        <StatusChip Status="@(context.IsReversed ? "Reversed" : "Recorded")" />
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true">Nothing has been paid on this loan yet.</MudAlert>
+                </NoRecordsContent>
+            </MudTable>
+        </div>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public Guid LoanId { get; set; }
+
+    private MudTable<LoanInstalmentResponse>? _table;
+    private LoanAccountResponse? _loan;
+    private string? _problem;
+    private bool _isLoading = true;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private static IEnumerable<(string Label, decimal Amount, string? Note)> Figures(LoanAccountResponse loan) =>
+    [
+        ("Due now", loan.DueNow, null),
+        ("Principal owed", loan.Principal, loan.PendingRecovery > 0 ? $"{loan.PendingRecovery.ToKes()} is being recovered from guarantors" : null),
+        ("Interest owed", loan.Interest, null),
+        ("Settles the loan today", loan.SettlementAmount, null)
+    ];
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var response = await LoanService.GetLoanAccountAsync(LoanId);
+            _loan = response.IsSuccess ? response.Data : null;
+            _problem = response.Error?.Message;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task RecordRepaymentAsync()
+    {
+        var parameters = new DialogParameters<RecordRepaymentDialog> { { dialog => dialog.LoanId, LoanId } };
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RecordRepaymentDialog>("Record Repayment", parameters, options);
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+}

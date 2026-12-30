@@ -14,6 +14,8 @@
 
 ## Defects
 
+Defect 1 is fixed, and defects 2 to 4 are planned, in the [loan programme](loan-lifecycle-programme.md).
+
 1. **New loans are never charged interest.** `LoanApplication.OutstandingInterest` starts at 0. Only an opening import sets it, and only a repayment reversal raises it. The schedule calculates the interest, but nothing uses it: a repayment goes to principal in full, and the loan closes once the principal is paid. All five loans paid out in the demo data have a schedule with interest, and none has been charged any.
 2. **Arrears are never found.** Repayments do not mark schedule instalments as paid. `ScanForArrears` only writes a log line, and nothing schedules it.
 3. **Nothing moves a loan to Defaulted.** A reversal can only return a loan to it. Guarantor recovery requires that status, so staff cannot reach it. The tests set the status directly in the database.

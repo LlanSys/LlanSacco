@@ -42,9 +42,10 @@ internal sealed class LoanReversalPlanner(ILoansUnitOfWork unitOfWork, IPostedJo
             return AppResponses.Failure<LoanReversalPlan>(locked);
         }
 
-        var posted = await postedJournals.FindAsync([plan.JournalReference], cancellationToken).ConfigureAwait(false);
+        string[] references = [plan.JournalReference, .. plan.InterestReferences];
+        var posted = await postedJournals.FindAsync(references, cancellationToken).ConfigureAwait(false);
 
-        if (posted.Count == 0)
+        if (!references.All(posted.Contains))
         {
             return Refuse(NotInLedger);
         }
@@ -97,7 +98,11 @@ internal sealed class LoanReversalPlanner(ILoansUnitOfWork unitOfWork, IPostedJo
             return Refuse("This loan has an open collection case. Resolve it first.");
         }
 
-        if (loan.OutstandingPrincipal != loan.PrincipalAmount || loan.OutstandingInterest != 0)
+        var charged = await unitOfWork.LoanRepaymentScheduleRepository
+            .ListAsync(q => q.Where(s => s.LoanApplicationId == loan.Id && s.CancelledAt == null && s.InterestCharged > 0), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (loan.OutstandingPrincipal != loan.PrincipalAmount || loan.OutstandingInterest != charged.Sum(instalment => instalment.InterestCharged))
         {
             return Refuse("The loan's balance does not match what was paid out. Ask Accounting to check it first.");
         }
@@ -117,6 +122,7 @@ internal sealed class LoanReversalPlanner(ILoansUnitOfWork unitOfWork, IPostedJo
             disbursedAt,
             loan.DisbursementRequestedBy ?? loan.UpdatedBy ?? loan.CreatedBy)
         {
+            InterestReferences = [.. charged.Select(instalment => LoanJournals.InterestReference(loan, instalment))],
             BankingOperation = pledges.Count > 0 ? Uncommit : null,
             Pledges = pledges
         });

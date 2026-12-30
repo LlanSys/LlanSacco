@@ -10,6 +10,7 @@ using LS.Application.Features.Banking.GuarantorReservations.Queries;
 using LS.Application.Features.Loans.Guarantors.Queries;
 using LS.Application.Features.Membership.Queries;
 using LS.SharedKernel.Dtos.Common;
+using LS.Application.Features.Loans.LoanAccounts.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +30,11 @@ public class LoanApplicationsController(ISender sender) : BaseController
     [RequirePermission("applications.view")]
     public async Task<IActionResult> GetGuarantorSummary(Guid id, CancellationToken ct) =>
         HandleResponse(await sender.Send(new GetLoanGuarantorSummaryQuery(id), ct));
+
+    [HttpGet("{id:guid}/account")]
+    [RequirePermission("applications.view")]
+    public async Task<IActionResult> GetAccount(Guid id, CancellationToken ct) =>
+        HandleResponse(await sender.Send(new GetLoanAccountQuery(id), ct));
 
     [HttpGet("{id:guid}/guarantor-review-accounts/{pledgeId:guid}")]
     [RequirePermission("applications.approve")]
@@ -62,13 +68,13 @@ public class LoanApplicationsController(ISender sender) : BaseController
     public async Task<IActionResult> RequestSecurityReview(Guid id, GuarantorSecurityReviewRequest request, CancellationToken ct) =>
         HandleResponse(await sender.Send(
             new RequestGuarantorSecurityReviewCommand(
-            request.ReviewId,
-            id,
-            request.PledgeId,
+                request.ReviewId,
+                id,
+                request.PledgeId,
                 request.Kind,
-            request.EvidenceReference,
-            request.SavingsAccountId,
-            request.ReplacementMemberId),
+                request.EvidenceReference,
+                request.SavingsAccountId,
+                request.ReplacementMemberId),
             ct));
 
     [HttpPost("guarantor-security-reviews/{id:guid}/approve")]
@@ -94,9 +100,9 @@ public class LoanApplicationsController(ISender sender) : BaseController
     public async Task<IActionResult> RequestRecovery(Guid id, [FromBody] GuarantorRecoveryRequest request, CancellationToken ct) =>
         HandleResponse(await sender.Send(
             new RequestGuarantorRecoveryCommand(
-            id,
-            request.RecoveryId,
-            request.Amount,
+                id,
+                request.RecoveryId,
+                request.Amount,
                 request.EvidenceReference),
             ct));
 

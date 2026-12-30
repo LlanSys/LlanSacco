@@ -5,16 +5,28 @@
 
 <MudDialog>
     <DialogContent>
-        <MudText Class="mb-3">
-            @Loan.MemberName owes @Owed.ToKes()@(Loan.OutstandingInterest > 0 ? $", of which {Loan.OutstandingInterest.ToKes()} is interest. Interest is paid first." : ".")
-        </MudText>
+        @if (_loan is null)
+        {
+            <MudProgressLinear Indeterminate="true"
+                               Color="Color.Primary"
+                               Class="my-2" />
+        }
+        else
+        {
+            <MudText>@_loan.Member has @_loan.DueNow.ToKes() due now.</MudText>
+            <MudText Typo="Typo.body2"
+                     Color="Color.Secondary"
+                     Class="mb-3">
+                @_loan.SettlementAmount.ToKes() settles the loan today. Overdue instalments are paid first, then this month's, with interest before principal. Anything more lowers the principal.
+            </MudText>
+        }
         <MudForm @ref="_form"
                  @bind-IsValid="_isValid">
             <MudNumericField @bind-Value="_amount"
                              Label="Amount received (KES)"
                              Format="N2"
                              Min="0.01M"
-                             Max="Owed"
+                             Max="@(_loan?.SettlementAmount ?? 0)"
                              HideSpinButtons="true"
                              Immediate="true"
                              Required="true"
@@ -32,23 +44,38 @@
         <MudButton Color="Color.Primary"
                    Variant="Variant.Filled"
                    OnClick="SubmitAsync"
-                   Disabled="@(!_isValid || _isSubmitting)">@(_isSubmitting ? "Recording..." : "Record Repayment")</MudButton>
+                   Disabled="@(_loan is null || !_isValid || _isSubmitting)">@(_isSubmitting ? "Recording..." : "Record Repayment")</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
-    [Parameter, EditorRequired] public LoanApplicationResponse Loan { get; set; } = null!;
+    [Parameter, EditorRequired] public Guid LoanId { get; set; }
 
+    private LoanAccountResponse? _loan;
     private MudForm _form = null!;
     private bool _isValid;
     private bool _isSubmitting;
     private decimal? _amount;
     private string _receiptNumber = "";
 
-    // Principal being recovered from guarantors is not the member's to pay meanwhile.
-    private decimal Owed => Loan.OutstandingPrincipal - Loan.PendingRecoveryPrincipal + Loan.OutstandingInterest;
+    protected override async Task OnInitializedAsync()
+    {
+        var response = await LoanService.GetLoanAccountAsync(LoanId);
+
+        if (response is { IsSuccess: true, Data: { CanRepay: true } loan })
+        {
+            _loan = loan;
+            return;
+        }
+
+        Snackbar.Add(
+            response.IsSuccess ? "This loan cannot take a repayment now." : response.Error?.Message ?? "The loan could not be loaded.",
+            Severity.Error);
+
+        MudDialog.Cancel();
+    }
 
     private async Task SubmitAsync()
     {
@@ -63,8 +90,8 @@
         try
         {
             var response = await LoanService.ProcessRepaymentAsync(
-                Loan.Id,
-                new ProcessRepaymentRequest { LoanApplicationId = Loan.Id, Amount = amount, ReceiptNumber = _receiptNumber.Trim() });
+                LoanId,
+                new ProcessRepaymentRequest { LoanApplicationId = LoanId, Amount = amount, ReceiptNumber = _receiptNumber.Trim() });
 
             if (response.IsSuccess)
             {

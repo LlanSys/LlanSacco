@@ -587,18 +587,11 @@ namespace LS.Persistence.Migrations.LoansPostgreSqlDB
                     b.ToTable("LoanRepayments", (string)null);
                 });
 
-            modelBuilder.Entity("LS.Domain.Features.Loans.Entities.LoanRepaymentSchedule", b =>
+            modelBuilder.Entity("LS.Domain.Features.Loans.Entities.LoanRepaymentAllocation", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
-
-                    b.Property<decimal>("AmountPaid")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<DateTimeOffset?>("CancelledAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -607,23 +600,17 @@ namespace LS.Persistence.Migrations.LoansPostgreSqlDB
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTimeOffset>("DueDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("InstallmentNumber")
-                        .HasColumnType("integer");
-
-                    b.Property<decimal>("InterestExpected")
+                    b.Property<decimal>("Interest")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<bool>("IsPaid")
-                        .HasColumnType("boolean");
-
-                    b.Property<Guid>("LoanApplicationId")
+                    b.Property<Guid>("LoanRepaymentId")
                         .HasColumnType("uuid");
 
-                    b.Property<decimal>("PrincipalExpected")
+                    b.Property<Guid>("LoanRepaymentScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Principal")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -644,7 +631,85 @@ namespace LS.Persistence.Migrations.LoansPostgreSqlDB
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LoanApplicationId");
+                    b.HasIndex("LoanRepaymentId");
+
+                    b.HasIndex("LoanRepaymentScheduleId");
+
+                    b.ToTable("LoanRepaymentAllocations", "loans");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Loans.Entities.LoanRepaymentSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("ChargedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("DueDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("InstallmentNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("InterestCharged")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("InterestExpected")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("InterestPaid")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("LoanApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("PrincipalDue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("PrincipalExpected")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("PrincipalPaid")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasDefaultValue(new byte[0]);
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanApplicationId", "InstallmentNumber")
+                        .IsUnique()
+                        .HasFilter("\"CancelledAt\" IS NULL");
 
                     b.ToTable("LoanRepaymentSchedules", (string)null);
                 });
@@ -1118,6 +1183,21 @@ namespace LS.Persistence.Migrations.LoansPostgreSqlDB
                         .IsRequired();
 
                     b.Navigation("Loan");
+                });
+
+            modelBuilder.Entity("LS.Domain.Features.Loans.Entities.LoanRepaymentAllocation", b =>
+                {
+                    b.HasOne("LS.Domain.Features.Loans.Entities.LoanRepayment", null)
+                        .WithMany()
+                        .HasForeignKey("LoanRepaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LS.Domain.Features.Loans.Entities.LoanRepaymentSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("LoanRepaymentScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LS.Domain.Features.Loans.Entities.LoanRepaymentSchedule", b =>

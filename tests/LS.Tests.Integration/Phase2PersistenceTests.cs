@@ -18,6 +18,7 @@ using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
 using LS.Persistence.Features.Loans;
 using LS.Persistence.Features.Loans.DataContext;
+using LS.Application.Features.Loans.LoanAccounts;
 using LS.Application.Features.Loans.LoanRepayments.Commands;
 using MassTransit;
 using MassTransit.EntityFrameworkCoreIntegration;
@@ -207,6 +208,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
             RegisterRepositories<ILoansUnitOfWork>(services);
             services.AddScoped<ILoansUnitOfWork, LoansUnitOfWork>();
             services.AddScoped<LS.Application.Contracts.Interfaces.Common.IContextEventPublisher<ILoansUnitOfWork>, LoanTestPublisher>();
+            services.AddLoanAccounts();
+            services.AddSingleton(Substitute.For<LS.Application.Features.Accounting.Contracts.Interfaces.ILedgerLocks>());
         }
         else
         {
@@ -1759,7 +1762,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         // The database is at an old migration, so legacy rows are written with SQL matching that schema rather than
         // through the current model, which may have columns the old schema does not.
         async Task InsertLegacyJournalAsync(string description) =>
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
                 INSERT INTO accounting."Journals" ("Id", "TenantId", "ReferenceNumber", "Description", "Status", "TransactionDate", "CreatedAt", "CreatedBy")
                 VALUES ({Guid.CreateVersion7()}, {tenant.TenantId}, {"upgrade-reference"}, {description}, {"Draft"}, {DateTimeOffset.UtcNow}, {DateTimeOffset.UtcNow}, {new Actor().ActorId})
                 """);
@@ -1860,8 +1864,8 @@ public abstract class Phase2PersistenceTests<TFixture>(TFixture fixture) : IClas
         {
             await using var db = new LoansDBContext(options, tenant, new Actor());
             await using var services = Services(db, tenant);
-            var result = await services.GetRequiredService<ISender>().Send(new ProcessRepaymentCommand
-            { LoanApplicationId = loan.Id, Amount = amount, ReceiptNumber = "CHK:replay" });
+            var result = await services.GetRequiredService<ISender>().Send(
+                new ProcessRepaymentCommand { LoanApplicationId = loan.Id, Amount = amount, ReceiptNumber = "CHK:replay" });
 
             if (amount == 90m)
             {

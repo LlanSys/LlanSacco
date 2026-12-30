@@ -12,6 +12,7 @@ internal interface ILoanService
 {
     Task<AppResponse<MyGuarantorPledgesResponse>> GetMyGuarantorPledgesAsync(int page, CancellationToken ct = default);
     Task<AppResponse<bool>> AcceptGuarantorPledgeAsync(Guid loanId, AcceptGuarantorPledgeRequest request, CancellationToken ct = default);
+    Task<AppResponse<LoanAccountResponse>> GetLoanAccountAsync(Guid loanId, CancellationToken ct = default);
     Task<AppResponse<LoanApplicationResponse>> GetGuarantorSummaryAsync(Guid loanId, CancellationToken ct = default);
     Task<AppResponse<List<GuarantorOperationResponse>>> GetGuarantorOperationsAsync(Guid loanId, CancellationToken ct = default);
     Task<AppResponse<List<GuarantorSavingsAccountResponse>>> GetReviewAccountsAsync(Guid loanId, Guid pledgeId, CancellationToken ct = default);

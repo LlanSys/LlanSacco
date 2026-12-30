@@ -55,7 +55,7 @@ public sealed class PageAccessTests
     /// <summary>Pages opened from a list, not from a menu. They name their permission themselves.</summary>
     private static readonly HashSet<string> DetailPages = new(StringComparer.Ordinal)
     {
-        "/checkoff/batches/{BatchId:guid}", "/checkoff/employers/{EmployerId:guid}", "/hr/payroll/{Id:guid}", "/loans/applications/{LoanId:guid}/guarantees",
+        "/checkoff/batches/{BatchId:guid}", "/checkoff/employers/{EmployerId:guid}", "/hr/payroll/{Id:guid}", "/loans/applications/{LoanId:guid}", "/loans/applications/{LoanId:guid}/guarantees",
     };
 
     private static readonly (string Route, AuthorizeAttribute[] Policies)[] Pages =

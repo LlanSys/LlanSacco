@@ -21,6 +21,9 @@ internal sealed class LoanService(IBackendApiClient _apiClient) : ILoanService
     public Task<AppResponse<bool>> AcceptGuarantorPledgeAsync(Guid loanId, AcceptGuarantorPledgeRequest request, CancellationToken ct = default) =>
         _apiClient.SendAsync<bool>(HttpMethod.Post, $"{BaseUrl}/applications/{loanId}/guarantors/accept", request, cancellationToken: ct);
 
+    public Task<AppResponse<LoanAccountResponse>> GetLoanAccountAsync(Guid loanId, CancellationToken ct = default) =>
+        _apiClient.SendAsync<LoanAccountResponse>(HttpMethod.Get, $"{BaseUrl}/applications/{loanId}/account", cancellationToken: ct);
+
     public Task<AppResponse<LoanApplicationResponse>> GetGuarantorSummaryAsync(Guid loanId, CancellationToken ct = default) =>
         _apiClient.SendAsync<LoanApplicationResponse>(HttpMethod.Get, $"{BaseUrl}/applications/{loanId}/guarantor-summary", cancellationToken: ct);
 

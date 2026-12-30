@@ -65,7 +65,10 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         await SetUpAsync(); // later runs change nothing
 
         var loan = await AddLoanAsync(product, 6000, LoanStatus.Disbursed);
+        var instalment = LoanRepaymentSchedule.Create(_tenantId, loan.Id, 1, DateTimeOffset.UtcNow, 1000, 60, ActorId);
+        (instalment.InterestCharged, instalment.ChargedOn) = (160, DateOnly.FromDateTime(DateTime.UtcNow.Date).AddDays(-1));
         await PostAsync(LoanJournals.Disbursement(loan));
+        await PostAsync(LoanJournals.InterestCharge(loan, instalment));
         await PostAsync(LoanJournals.Repayment(loan, LoanRepayment.Create(_tenantId, loan.Id, "RCP-1", 1150, 1000, 100, 50, ActorId)));
 
         await using var scope = _services.CreateAsyncScope();
@@ -73,7 +76,8 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         Assert.Empty(await db.AccountingIntegrationErrors.ToListAsync());
         Assert.Equal(5000m, await NetAsync(db, "1110")); // still owed
         Assert.Equal(-4850m, await NetAsync(db, "1010")); // lent 6000, received 1150
-        Assert.Equal(-100m, await NetAsync(db, "4000")); // interest earned
+        Assert.Equal(-160m, await NetAsync(db, "4000")); // interest earned
+        Assert.Equal(60m, await NetAsync(db, "1200")); // interest charged and not paid
         Assert.Equal(-50m, await NetAsync(db, "4200")); // penalty
         Assert.Single(await db.LedgerAccountMappings.Where(mapping => mapping.SubjectId == product).ToListAsync());
     }
@@ -86,18 +90,34 @@ public sealed class LoanLedgerSetupTests(PostgreSqlDbFixture fixture) : IClassFi
         var loan = await AddLoanAsync(product, 6000, LoanStatus.Disbursed);
         await AddLoanAsync(product, 9000, LoanStatus.Submitted); // not paid out, so nothing is owed
 
-        Assert.Equal((6000m, 0m), await CheckAsync());
+        await SetInterestOwedAsync(loan.Id, 60);
+
+        Assert.Equal((6000m, 0m), await CheckAsync("1110"));
+        Assert.Equal((60m, 0m), await CheckAsync("1200"));
 
         await PostAsync(LoanJournals.Disbursement(loan));
 
-        Assert.Equal((6000m, 6000m), await CheckAsync());
+        var instalment = LoanRepaymentSchedule.Create(_tenantId, loan.Id, 1, DateTimeOffset.UtcNow, 1000, 60, ActorId);
+        (instalment.InterestCharged, instalment.ChargedOn) = (60, DateOnly.FromDateTime(DateTime.UtcNow.Date).AddDays(-1));
+        await PostAsync(LoanJournals.InterestCharge(loan, instalment));
 
-        async Task<(decimal Records, decimal Ledger)> CheckAsync()
+        Assert.Equal((6000m, 6000m), await CheckAsync("1110"));
+        Assert.Equal((60m, 60m), await CheckAsync("1200"));
+
+        async Task SetInterestOwedAsync(Guid loanId, decimal interest)
+        {
+            await using var scope = _services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<LoansDBContext>();
+            (await db.LoanApplications.SingleAsync(l => l.Id == loanId)).OutstandingInterest = interest;
+            await db.SaveChangesAsync();
+        }
+
+        async Task<(decimal Records, decimal Ledger)> CheckAsync(string account)
         {
             await using var scope = _services.CreateAsyncScope();
             var check = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new GetBalanceCheckQuery());
-            var row = Assert.Single(check.Data!.Rows);
-            Assert.Equal("1110", row.AccountCode);
+            Assert.Equal(["1110", "1200"], check.Data!.Rows.Select(row => row.AccountCode).Order(StringComparer.Ordinal));
+            var row = check.Data.Rows.Single(row => row.AccountCode == account);
             return (row.RecordsBalance, row.LedgerBalance);
         }
     }

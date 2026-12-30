@@ -55,7 +55,7 @@ using LS.Persistence.Features.Shared.Migrations.Generators;
 
 namespace LS.Tests.Integration;
 
-public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixture) : IClassFixture<TFixture> where TFixture : DbFixture
+public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixture) : IClassFixture<TFixture>, IDisposable where TFixture : DbFixture
 {
     private readonly string _database = "guarantors_" + Guid.CreateVersion7().ToString("N");
     private readonly Tenant _tenant = new(Guid.CreateVersion7());
@@ -596,7 +596,7 @@ public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixtu
             Assert.Equal(200000, schedules.Sum(x => x.PrincipalExpected));
             Assert.All(await db.LoanGuarantors.ToListAsync(), pledge => Assert.Equal(GuarantorStatus.Committed, pledge.Status));
         }
-        Assert.True((await SendAsync(services, new ProcessRepaymentCommand { LoanApplicationId = loanId, Amount = 200000, ReceiptNumber = "SYN-SETTLEMENT" })).IsSuccess);
+        Assert.True((await SendAsync(services, new ProcessRepaymentCommand { LoanApplicationId = loanId, Amount = Settlement, ReceiptNumber = "SYN-SETTLEMENT" })).IsSuccess);
 
         foreach (var release in await InstructionsAsync("Release"))
         {
@@ -1024,7 +1024,7 @@ public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixtu
         await using var loans = new LoansDBContext(LoanOptions(), _tenant, _actor);
         Assert.Equal(36, await loans.LoanRepaymentSchedules.CountAsync());
         Assert.Equal("Completed", (await loans.GuarantorSecurityReviews.SingleAsync()).Status);
-        Assert.True((await SendAsync(services, new ProcessRepaymentCommand { LoanApplicationId = loanId, Amount = 200000, ReceiptNumber = "SUBSTITUTED-CLOSE" })).IsSuccess);
+        Assert.True((await SendAsync(services, new ProcessRepaymentCommand { LoanApplicationId = loanId, Amount = Settlement, ReceiptNumber = "SUBSTITUTED-CLOSE" })).IsSuccess);
 
         foreach (var settlementRelease in await InstructionsAsync("Release"))
         {
@@ -1066,13 +1066,14 @@ public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixtu
     {
         var loanControl = Account.Create(_tenant.TenantId, "SYN-1100", "Loans to members", AccountType.Asset, null, ActorId);
         var interestIncome = Account.Create(_tenant.TenantId, "SYN-4000", "Loan interest income", AccountType.Revenue, null, ActorId);
+        var interestOwed = Account.Create(_tenant.TenantId, "1200", "Loan interest owed", AccountType.Asset, null, ActorId);
         var bank = Account.Create(_tenant.TenantId, "SYN-1010", "Operating bank", AccountType.Asset, null, ActorId);
         var productId = Guid.CreateVersion7();
 
         await using (var db = new AccountingDBContext(AccountingOptions(), _tenant, _actor))
         {
             await db.Database.EnsureCreatedAsync();
-            db.AddRange(loanControl, interestIncome, bank);
+            db.AddRange(loanControl, interestIncome, interestOwed, bank);
 
             if (mapped)
             {
@@ -1124,11 +1125,11 @@ public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixtu
         Assert.Contains(disbursement.Lines, x => x.AccountId == loanControl.Id && x.Debit == 6100);
         Assert.Contains(disbursement.Lines, x => x.AccountId == bank.Id && x.Credit == 6100);
 
-        // Principal reduces the loan control account; interest is income, never a principal reduction.
+        // Principal reduces the loan control account. Interest became income when it was charged, so paying it clears what was owed.
         var repayment = Assert.Single(journals, j => j.ReferenceNumber == "RCP-SYN-1");
         Assert.Contains(repayment.Lines, x => x.AccountId == bank.Id && x.Debit == 6500);
         Assert.Contains(repayment.Lines, x => x.AccountId == loanControl.Id && x.Credit == 6100);
-        Assert.Contains(repayment.Lines, x => x.AccountId == interestIncome.Id && x.Credit == 400);
+        Assert.Contains(repayment.Lines, x => x.AccountId == interestOwed.Id && x.Credit == 400);
     }
 
     [Fact]
@@ -1426,6 +1427,20 @@ public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixtu
         Assert.Single(await loans.LoanRepayments.ToListAsync());
     }
 
+    // Each test has databases of its own, so its idle connections would add up to more than the server allows.
+    public void Dispose()
+    {
+        foreach (var name in new[] { _database, _database + "_loans", _database + "_accounting" })
+        {
+            using var connection = new Npgsql.NpgsqlConnection(
+                new Npgsql.NpgsqlConnectionStringBuilder(fixture.GetConnectionString()) { Database = name }.ConnectionString);
+
+            Npgsql.NpgsqlConnection.ClearPool(connection);
+        }
+
+        GC.SuppressFinalize(this);
+    }
+
     private DbContext MigrationContext(bool loans)
     {
         var connection = new Npgsql.NpgsqlConnectionStringBuilder(fixture.GetConnectionString())
@@ -1566,7 +1581,7 @@ public abstract partial class GuarantorReservationTests<TFixture>(TFixture fixtu
             await using (var scope = restarted.Services.CreateAsyncScope())
             {
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-                Assert.True((await sender.Send(new ProcessRepaymentCommand { LoanApplicationId = loanId, Amount = 200000, ReceiptNumber = "BROKER-CLOSE" })).IsSuccess);
+                Assert.True((await sender.Send(new ProcessRepaymentCommand { LoanApplicationId = loanId, Amount = Settlement, ReceiptNumber = "BROKER-CLOSE" })).IsSuccess);
             }
             await WaitUntilAsync(async () =>
             {

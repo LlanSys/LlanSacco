@@ -42,6 +42,7 @@ public sealed class ContextDependencyTests
             InfrastructureFeatures + "Banking.GuarantorReservations.Jobs.TenantGuarantorReservationJob",
             InfrastructureFeatures + "Banking.Savings.Jobs.TenantSavingsInterestJob",
             InfrastructureFeatures + "IAM.Users.Contracts.Implementations.Services.IamAccessActivator",
+            InfrastructureFeatures + "Loans.Jobs.TenantLoanInterestJob",
             InfrastructureFeatures + "Shared.Payments.Contracts.Implementations.WebhookWorkspace"
         ]
     };

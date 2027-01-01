@@ -4,6 +4,7 @@ using Hangfire.PostgreSql;
 using LS.Infrastructure.Features.ControlPlane.Tenants.Jobs;
 using LS.Infrastructure.Features.Banking.Savings.Jobs;
 using LS.Infrastructure.Features.Banking.GuarantorReservations.Jobs;
+using LS.Infrastructure.Features.Loans.Jobs;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,7 @@ public static class HangfireExtensions
 
         services.AddTransient<TenantSavingsInterestJob>();
         services.AddTransient<TenantGuarantorReservationJob>();
+        services.AddTransient<TenantLoanInterestJob>();
         services.AddTransient<WorkspaceSetupJob>();
         services.AddTransient<LS.Application.Features.Banking.Savings.Jobs.CalculateSavingsInterestJob>();
         services.AddTransient<LS.Application.Features.Banking.Deposits.Jobs.CalculateDepositInterestJob>();
@@ -74,6 +76,12 @@ public static class HangfireExtensions
             "calculate-savings-interest",
             job => job.ScheduleAsync(CancellationToken.None),
             Cron.Daily(23, 0) // Run daily at 11:00 PM
+        );
+
+        RecurringJob.AddOrUpdate<TenantLoanInterestJob>(
+            "charge-loan-interest",
+            job => job.ScheduleAsync(CancellationToken.None),
+            Cron.Daily(21, 30) // UTC: half past midnight in Kenya, so interest is charged on the day it falls due
         );
 
         return app;

@@ -19,6 +19,7 @@ public class LoansUnitOfWork(
     ILoanRepaymentRepository loanRepaymentRepository,
     ILoanGuarantorRepository loanGuarantorRepository,
     ILoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+    ILoanRepaymentAllocationRepository loanRepaymentAllocationRepository,
     ILoanReversalRepository loanReversalRepository,
     ICollectionCaseRepository collectionCaseRepository,
     ICollectionActionRepository collectionActionRepository,
@@ -34,6 +35,7 @@ public class LoansUnitOfWork(
     public ILoanRepaymentRepository LoanRepaymentRepository { get; } = loanRepaymentRepository;
     public ILoanGuarantorRepository LoanGuarantorRepository { get; } = loanGuarantorRepository;
     public ILoanRepaymentScheduleRepository LoanRepaymentScheduleRepository { get; } = loanRepaymentScheduleRepository;
+    public ILoanRepaymentAllocationRepository LoanRepaymentAllocationRepository { get; } = loanRepaymentAllocationRepository;
     public ILoanReversalRepository LoanReversalRepository { get; } = loanReversalRepository;
 
     public ICollectionCaseRepository CollectionCaseRepository { get; } = collectionCaseRepository;

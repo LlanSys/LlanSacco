@@ -99,6 +99,18 @@ internal sealed class LoanReversalCompletion(ILoansUnitOfWork unitOfWork, IConte
 
         foreach (var instalment in instalments)
         {
+            // Money that was never lent earned nothing.
+            if (instalment.InterestCharged > 0)
+            {
+                var reference = LoanJournals.InterestReference(loan, instalment);
+                loan.OutstandingInterest -= instalment.InterestCharged;
+                await publisher.PublishAsync(
+                    JournalPostingRequestedIntegrationEvent.Reversal(
+                        loan.TenantId, instalment.Id, reference, $"Reversal of {reference}: the loan was not paid out", LoanLedgerSubjects.ModuleKey, now),
+                    cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
             instalment.CancelledAt = now;
             await unitOfWork.LoanRepaymentScheduleRepository.UpdateAsync(instalment, cancellationToken).ConfigureAwait(false);
         }
@@ -112,7 +124,8 @@ internal sealed class LoanReversalCompletion(ILoansUnitOfWork unitOfWork, IConte
     }
 
     /// <summary>
-    /// The exact amounts go back on the loan. Later repayments keep their own split between interest and principal.
+    /// The exact amounts go back on the loan and on the instalments they paid. Interest already charged and later repayments
+    /// keep their amounts.
     /// </summary>
     private async Task CancelRepaymentAsync(LoanReversal reversal, LoanApplication loan, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -123,6 +136,7 @@ internal sealed class LoanReversalCompletion(ILoansUnitOfWork unitOfWork, IConte
         loan.OutstandingPrincipal += repayment.PrincipalComponent;
         loan.OutstandingInterest += repayment.InterestComponent;
         await unitOfWork.LoanRepaymentRepository.UpdateAsync(repayment, cancellationToken).ConfigureAwait(false);
+        await OpenInstalmentsAsync(repayment, now, reversal.DecidedBy, cancellationToken).ConfigureAwait(false);
 
         if (loan.Status == LoanStatus.Closed)
         {
@@ -139,6 +153,31 @@ internal sealed class LoanReversalCompletion(ILoansUnitOfWork unitOfWork, IConte
             recovery.UpdatedAt = now;
             recovery.UpdatedBy = reversal.DecidedBy;
             await unitOfWork.GuarantorRecoveryRepository.UpdateAsync(recovery, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task OpenInstalmentsAsync(LoanRepayment repayment, DateTimeOffset now, string? actor, CancellationToken cancellationToken)
+    {
+        var allocations = await unitOfWork.LoanRepaymentAllocationRepository
+            .ListAsync(q => q.Where(a => a.LoanRepaymentId == repayment.Id), cancellationToken)
+            .ConfigureAwait(false);
+
+        var ids = allocations.Select(allocation => allocation.LoanRepaymentScheduleId).Distinct().ToArray();
+        var instalments = ids.Length == 0
+            ? []
+            : await unitOfWork.LoanRepaymentScheduleRepository.ListAsync(q => q.Where(s => ids.Contains(s.Id)), cancellationToken).ConfigureAwait(false);
+
+        foreach (var instalment in instalments)
+        {
+            foreach (var allocation in allocations.Where(allocation => allocation.LoanRepaymentScheduleId == instalment.Id))
+            {
+                instalment.InterestPaid -= allocation.Interest;
+                instalment.PrincipalPaid -= allocation.Principal;
+            }
+
+            instalment.UpdatedAt = now;
+            instalment.UpdatedBy = actor;
+            await unitOfWork.LoanRepaymentScheduleRepository.UpdateAsync(instalment, cancellationToken).ConfigureAwait(false);
         }
     }
 

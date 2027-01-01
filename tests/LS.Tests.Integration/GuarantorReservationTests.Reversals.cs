@@ -5,6 +5,7 @@ using LS.Application.Features.Banking.Ledger;
 using LS.Application.Features.Banking.Reversals;
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
 using LS.Application.Features.Loans.Guarantors.Commands;
+using LS.Application.Features.Loans.LoanAccounts;
 using LS.Application.Features.Loans.LoanApplications.Commands;
 using LS.Application.Features.Loans.LoanProducts;
 using LS.Application.Features.Loans.LoanRepayments.Commands;
@@ -45,11 +46,20 @@ public abstract partial class GuarantorReservationTests<TFixture>
     private Account _principal = null!;
     private Account _deposits = null!;
     private Account _cash = null!;
+    private Account _interestOwed = null!;
+    private Account _interestEarned = null!;
 
-    private static void AddReversals(IServiceCollection services)
+    /// <summary>200,000 and the first month's interest at 12% a year.</summary>
+    private const decimal Settlement = 202000;
+
+    private void AddReversals(IServiceCollection services)
     {
         services.AddBankingReversals();
+        services.AddLoanAccounts();
         services.AddLoanReversals();
+        var locks = Substitute.For<ILedgerLocks>();
+        locks.GetLockedThroughAsync(default).ReturnsForAnyArgs(_ => _lockedThrough);
+        services.AddSingleton(locks);
         services.AddScoped<IPostedJournals, PostedJournals>();
         services.AddSingleton<IWriteConflicts, PostgresWriteConflicts>();
         services.AddSingleton<IActorPermissions>(new ActorsWithPermissions().With(FinanceManager, "loans-transactions.reverse.approve"));
@@ -72,10 +82,10 @@ public abstract partial class GuarantorReservationTests<TFixture>
     {
         await using var services = Services();
         var (loanId, first, second) = await PaidOutLoanAsync(services);
-        var repayment = await RepayAsync(services, loanId, 200000, "RCP-1");
+        var repayment = await RepayAsync(services, loanId, Settlement, "RCP-1");
         await DeliverAsync(services, Assert.Single(await InstructionsAsync("Release")));
         await PostAllAsync(services);
-        Assert.Equal((0m, 0m), (await NetAsync(_principal), await NetAsync(_cash)));
+        Assert.Equal((0m, 2000m), (await NetAsync(_principal), await NetAsync(_cash)));
 
         // One guarantor has used most of the savings the closed loan released.
         await using (var bank = Bank())
@@ -105,8 +115,11 @@ public abstract partial class GuarantorReservationTests<TFixture>
         var again = await RepayAsync(services, loanId, 50000, "RCP-1");
         Assert.NotEqual(repayment, again);
         await PostAllAsync(services);
-        Assert.Equal((150000m, -150000m), (await NetAsync(_principal), await NetAsync(_cash)));
-        Assert.Equal(["RCP-1", $"RCP-1-{again:N}", "RCP-1-REV", "SYNTHETIC-LOAN"], await ReferencesAsync());
+
+        // This month's interest was charged once and is owed again, so it is paid first.
+        Assert.Equal((152000m, -150000m), (await NetAsync(_principal), await NetAsync(_cash)));
+        Assert.Equal((0m, -2000m), (await NetAsync(_interestOwed), await NetAsync(_interestEarned)));
+        Assert.Equal(["RCP-1", $"RCP-1-{again:N}", "RCP-1-REV", "SYNTHETIC-LOAN", "SYNTHETIC-LOAN-INT-1"], await ReferencesAsync());
     }
 
     [Fact]
@@ -213,6 +226,7 @@ public abstract partial class GuarantorReservationTests<TFixture>
         Assert.Equal((LoanStatus.Approved, 200000m), await StateAsync(loanId));
         Assert.Equal((200000m, 100000m), await SavingsAsync(first.Account));
         Assert.Equal((0m, 0m), (await NetAsync(_principal), await NetAsync(_cash)));
+        Assert.Equal((0m, 0m), (await NetAsync(_interestOwed), await NetAsync(_interestEarned)));
         Assert.False((await AskAsync(services, LoanTransactionKind.Disbursement, loanId)).IsSuccess);
 
         await using (var bank = Bank())
@@ -289,7 +303,7 @@ public abstract partial class GuarantorReservationTests<TFixture>
             await loans.SaveChangesAsync();
         }
 
-        var repayment = await RepayAsync(services, loanId, 200000, "RCP-1");
+        var repayment = await RepayAsync(services, loanId, Settlement, "RCP-1");
         await DeliverAsync(services, Assert.Single(await InstructionsAsync("Release")));
         await PostAllAsync(services);
         await ApproveReversalAsync(services, await RequestReversalAsync(services, LoanTransactionKind.Repayment, repayment));
@@ -374,7 +388,7 @@ public abstract partial class GuarantorReservationTests<TFixture>
         await DeliverAsync(services, (await InstructionsAsync("Commit"))[^1]);
         await DeliverAsync(services, Assert.Single(await InstructionsAsync("Release")));
 
-        var repayment = await RepayAsync(services, loanId, 200000, "RCP-1");
+        var repayment = await RepayAsync(services, loanId, Settlement, "RCP-1");
         await DeliverAsync(services, (await InstructionsAsync("Release"))[^1]);
         await PostAllAsync(services);
         await ApproveReversalAsync(services, await RequestReversalAsync(services, LoanTransactionKind.Repayment, repayment));
@@ -416,21 +430,30 @@ public abstract partial class GuarantorReservationTests<TFixture>
         _principal = Account.Create(_tenant.TenantId, "SYN-LOAN", "Loan principal", AccountType.Asset, null, ActorId);
         _deposits = Account.Create(_tenant.TenantId, "SYN-DEP", "Member deposits", AccountType.Liability, null, ActorId);
         _cash = Account.Create(_tenant.TenantId, "1010", "Bank", AccountType.Asset, null, ActorId);
+        _interestOwed = Account.Create(_tenant.TenantId, "1200", "Loan interest owed", AccountType.Asset, null, ActorId);
+        _interestEarned = Account.Create(_tenant.TenantId, "SYN-INT", "Loan interest income", AccountType.Revenue, null, ActorId);
         await using var loans = Loans();
         var productId = (await loans.LoanApplications.SingleAsync()).LoanProductId;
         await using var db = Ledger();
         await db.Database.EnsureCreatedAsync();
-        db.AddRange(_principal, _deposits, _cash);
+        db.AddRange(_principal, _deposits, _cash, _interestOwed, _interestEarned);
         db.AddRange(
-            Link(LoanLedgerSubjects.LoanProduct, productId, _principal),
+            Link(LoanLedgerSubjects.LoanProduct, productId, _principal, _interestEarned),
             Link(BankingLedgerSubjects.SavingsProduct, first.Product, _deposits),
             Link(BankingLedgerSubjects.SavingsProduct, second.Product, _deposits));
 
         await db.SaveChangesAsync();
         return (loanId, first, second);
 
-        LedgerAccountMapping Link(string subject, Guid id, Account account) => new()
-        { TenantId = _tenant.TenantId, Subject = subject, SubjectId = id, ControlGlAccountId = account.Id, CreatedBy = ActorId };
+        LedgerAccountMapping Link(string subject, Guid id, Account account, Account? interest = null) => new()
+        {
+            TenantId = _tenant.TenantId,
+            Subject = subject,
+            SubjectId = id,
+            ControlGlAccountId = account.Id,
+            InterestGlAccountId = interest?.Id,
+            CreatedBy = ActorId
+        };
     }
 
     private async Task<Guid> RepayAsync(ServiceProvider services, Guid loanId, decimal amount, string receipt)

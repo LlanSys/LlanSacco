@@ -19,6 +19,7 @@ using LS.Domain.Features.HR.Payroll.Services;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Application.Contracts.Interfaces.Loans;
 using LS.Application.Features.CheckOff;
+using LS.Application.Features.Loans.LoanAccounts;
 using LS.Application.Features.Loans.Reversals;
 using LS.Application.Features.Loans.Services;
 using FluentValidation;
@@ -87,6 +88,7 @@ public static class DependencyInjection
         services.AddScoped<LS.Application.Features.Accounting.Contracts.Interfaces.IPostedJournals, PostedJournals>();
         services.AddScoped<LS.Application.Features.Banking.Ledger.PastTransactions>();
         services.AddBankingReversals();
+        services.AddLoanAccounts();
         services.AddLoanReversals();
         services.AddScoped<LS.Application.Features.CheckOff.Services.CheckoffLineChecks>();
         services.AddCheckoffReversals();

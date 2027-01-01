@@ -15,6 +15,7 @@ public interface ILoansUnitOfWork : ITransactionalUnitOfWork
     ILoanRepaymentRepository LoanRepaymentRepository { get; }
     ILoanGuarantorRepository LoanGuarantorRepository { get; }
     ILoanRepaymentScheduleRepository LoanRepaymentScheduleRepository { get; }
+    ILoanRepaymentAllocationRepository LoanRepaymentAllocationRepository { get; }
     ILoanReversalRepository LoanReversalRepository { get; }
 
     // Collections

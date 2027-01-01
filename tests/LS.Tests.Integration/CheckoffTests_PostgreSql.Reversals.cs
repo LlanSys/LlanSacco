@@ -11,6 +11,7 @@ using LS.Application.Features.CheckOff.Queries.Reversals;
 using LS.Application.Features.IAM.Users.Contracts.Interfaces;
 using LS.Application.Features.Loans.Guarantors.Commands;
 using LS.Application.Features.Loans.IntegrationEvents;
+using LS.Application.Features.Loans.LoanAccounts;
 using LS.Application.Features.Loans.Reversals;
 using LS.Application.Features.Shared.Actors.Contracts.Implementations;
 using LS.Application.Features.Shared.Actors.Contracts.Interfaces;
@@ -41,6 +42,7 @@ public sealed partial class CheckoffTests_PostgreSql
     private static void AddReversals(IServiceCollection services)
     {
         services.AddBankingReversals();
+        services.AddLoanAccounts();
         services.AddLoanReversals();
         services.AddCheckoffReversals();
         services.AddScoped<IPostedJournals, PostedJournals>();

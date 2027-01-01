@@ -1,3 +1,4 @@
+using LS.Domain.Features.Loans;
 using LS.Domain.Features.Loans.Contracts;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
@@ -33,18 +34,11 @@ public sealed class ReducingBalanceAmortizationStrategy : IAmortizationStrategy
         {
             var interest = decimal.Round(remaining * monthlyRate, 2, MidpointRounding.ToEven);
             var principal = index == loan.TermInMonths ? remaining : Math.Min(remaining, installment - interest);
-            var due = disbursedAt.AddMonths(index);
-
-            if (disbursedAt.Day == DateTime.DaysInMonth(disbursedAt.Year, disbursedAt.Month))
-            {
-                due = due.AddDays(DateTime.DaysInMonth(due.Year, due.Month) - due.Day);
-            }
-
             var schedule = LoanRepaymentSchedule.Create(
                 loan.TenantId,
                 loan.Id,
                 index,
-                due,
+                InstalmentDates.After(disbursedAt, index),
                 principal,
                 interest,
                 loan.UpdatedBy ?? loan.CreatedBy);

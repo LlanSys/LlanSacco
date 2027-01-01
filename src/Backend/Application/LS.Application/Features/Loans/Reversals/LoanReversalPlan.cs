@@ -12,6 +12,9 @@ internal sealed record LoanReversalPlan(
     DateTimeOffset RecordedAt,
     string PostedBy)
 {
+    /// <summary>The interest journals reversed with a disbursement.</summary>
+    public IReadOnlyList<string> InterestReferences { get; init; } = [];
+
     /// <summary>What Banking must do to the guarantees first, or null when Loans can finish alone.</summary>
     public string? BankingOperation { get; init; }
 

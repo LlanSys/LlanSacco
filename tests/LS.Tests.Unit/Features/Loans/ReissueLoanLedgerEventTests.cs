@@ -1,6 +1,7 @@
 using LS.Application.Contracts.Interfaces.Common;
 using LS.Application.Features.Accounting.IntegrationEvents;
 using LS.Application.Features.Banking.Contracts.Interfaces;
+using LS.Application.Features.Loans.LoanProducts;
 using LS.Application.Features.Loans;
 using LS.Application.Features.Loans.LoanApplications.Commands;
 using LS.Domain.Features.Loans.Contracts;
@@ -73,7 +74,7 @@ public class ReissueLoanLedgerEventTests
         await _publisher.Received(1).PublishAsync(
             Arg.Is<JournalPostingRequestedIntegrationEvent>(e => e.SourceId == repayment.Id && e.OccurredAt == repayment.PaymentDate && e.Reference == "RCP-9"
                 && e.Lines.Count == 3 && e.Lines[0].Debit == 1500 && e.Lines[1].Credit == 1000
-                && e.Lines[2].Credit == 500 && e.Lines[2].UsesInterestAccount && e.Lines[2].SubjectId == _productId),
+                && e.Lines[2].Credit == 500 && e.Lines[2].Subject == LoanLedgerSubjects.InterestReceivable && !e.Lines[2].UsesInterestAccount),
             Arg.Any<CancellationToken>());
     }
 

@@ -89,15 +89,15 @@ The panel on `/accounting/dlq` finds savings, share, fixed deposit and teller tr
 
 ### Balance check
 
-`/accounting/balance-check` compares each ledger account with the records behind it as they are now: savings, shares, fixed deposits, FOSA accounts, what employers owe for checkoff, loan principal, interest owed to members, and cash in tills and vaults. The Accounting dashboard shows the result. Each context reports its totals through `ISubledgerBalances`, so a new kind of member balance must be added there. Accounting finds the account the same way it does for a journal line.
+`/accounting/balance-check` compares each ledger account with the records behind it as they are now: savings, shares, fixed deposits, FOSA accounts, what employers owe for checkoff, loan principal, loan interest members owe, interest owed to members, and cash in tills and vaults. The Accounting dashboard shows the result. Each context reports its totals through `ISubledgerBalances`, so a new kind of member balance must be added there. Accounting finds the account the same way it does for a journal line.
 
-Cash is compared only once a till or vault exists. Loan interest and penalties are left out because they reach the ledger only when paid. New loans are not charged interest yet; see the [Phase 2 review](production-readiness-phase-2-review.md#defects). Nothing is corrected automatically.
+Cash is compared only once a till or vault exists. Loan penalties are left out because they reach the ledger only when paid. Nothing is corrected automatically.
 
 ### Locked financial years
 
 A finished year is locked at `/accounting/financial-years` (permission `financial-years.close`). Nothing can then be posted in that year or before it, whether by hand or from another context; a refused automatic posting goes to the dead-letter queue. `LedgerService` enforces this, and a database lock keeps a posting and a change of lock from overlapping.
 
-A year cannot be locked while postings have failed or its savings interest is waiting for approval. Approving interest posts on the year's last day, so it is refused once the year is locked. The newest locked year can be reopened, with a reason. `LedgerLock` keeps every change. The year end comes from Banking settings through `IFinancialCalendar`, and cannot move once a year has been locked.
+A year cannot be locked while postings have failed, its savings interest is waiting for approval, or loan interest due in it is not charged. Approving interest posts on the year's last day, so it is refused once the year is locked. The newest locked year can be reopened, with a reason. `LedgerLock` keeps every change. The year end comes from Banking settings through `IFinancialCalendar`, and cannot move once a year has been locked.
 
 No closing entry moves the year's surplus to retained earnings: the balance sheet works it out from all income and expenses to date.
 
@@ -108,7 +108,8 @@ The trial balance, income statement and balance sheet take calendar dates (`Date
 | Operation (command / job) | Context | Event published | Accounting consumer | Mapping code | Ledger result |
 | --- | --- | --- | --- | --- | --- |
 | Loan disbursement (`DisburseLoan`) | Loans | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Loans) | **Posts**: Dr the loan product's account / Cr payment channel (1010) |
-| Loan repayment (`ProcessRepayment`) | Loans | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Loans) | **Posts**: Dr payment channel (1010) / Cr the loan product's account (principal), its interest account, and penalty income (4200) |
+| Loan interest (`ChargeLoanInterest`, repayments and recoveries) | Loans | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Loans) | **Posts** on each instalment's due date: Dr loan interest receivable (1200) / Cr the loan product's interest account (4000). See the [loan programme](loan-lifecycle-programme.md). |
+| Loan repayment (`ProcessRepayment`) | Loans | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Loans) | **Posts**: Dr payment channel (1010) / Cr the loan product's account (principal), loan interest receivable (1200), and penalty income (4200) |
 | Guarantor recovery (`ApplyGuarantorReservationOutcome`) | Loans ← Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Loans) | **Posts**: Dr each guarantor's savings product account / Cr the loan product's account. No cash moves |
 | Savings deposit (`DepositSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr payment channel (1010) / Cr member savings (2010 withdrawable, 2000 non-withdrawable) |
 | Savings withdrawal (`WithdrawSavings`) | Banking | `JournalPostingRequestedIntegrationEvent` | Yes | — (entries built by Banking) | **Posts**: Dr member savings (amount + fee) / Cr payment channel (amount) / Cr fee income (4100, fee) |

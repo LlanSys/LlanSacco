@@ -55,6 +55,7 @@ public class LoansDBContext : DbContext, ITenantFilteredDBContext, IDomainEventB
     public DbSet<GuarantorRecovery> GuarantorRecoveries { get; set; }
     public DbSet<GuarantorSecurityReview> GuarantorSecurityReviews { get; set; }
     public DbSet<LoanRepaymentSchedule> LoanRepaymentSchedules { get; set; }
+    public DbSet<LoanRepaymentAllocation> LoanRepaymentAllocations { get; set; }
     public DbSet<LoanReversal> LoanReversals { get; set; }
 
     // Collections

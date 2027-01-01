@@ -3,7 +3,11 @@ using LS.Application.Features.Accounting.Contracts.Interfaces;
 using LS.Application.Features.Shared.Branches.Contracts.Interfaces;
 using LS.Application.Features.Loans.Guarantors;
 using LS.Application.Features.Loans.Reversals;
+using LS.Application.Features.Loans.LoanAccounts;
+using LS.Domain.Features.Loans;
 using LS.Domain.Features.Loans.Contracts;
+using LS.Domain.Shared.ValueObjects;
+using LS.SharedKernel.Extensions;
 using LS.Domain.Features.Loans.Entities;
 using LS.Domain.Features.Loans.Enums;
 using LS.Domain.Shared.Contracts.Common;
@@ -37,7 +41,8 @@ internal sealed partial class ProcessRepaymentCommandHandler(
     ICurrentActorProvider actorProvider,
     IContextEventPublisher<ILoansUnitOfWork> publisher,
     ILogger<ProcessRepaymentCommandHandler> logger, TimeProvider clock,
-    IBranchDirectory branches)
+    IBranchDirectory branches,
+    LoanAccountWriter accounts)
     : IRequestHandler<ProcessRepaymentCommand, AppResponse<Guid>>
 {
     public async Task<AppResponse<Guid>> Handle(ProcessRepaymentCommand request, CancellationToken cancellationToken)
@@ -88,7 +93,7 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                     return AppResponses.NotFound<Guid>("Loan application not found.");
                 }
 
-                if (loan.Status is not (LoanStatus.Disbursed or LoanStatus.Active or LoanStatus.Arrears or LoanStatus.Defaulted))
+                if (!LoanStatuses.CanBeRepaid(loan.Status))
                 {
                     return AppResponses.Failure<Guid>("This loan is not eligible for repayment.");
                 }
@@ -98,29 +103,28 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                     return AppResponses.Failure<Guid>(locked);
                 }
 
-                if (request.Amount > loan.OutstandingPrincipal - loan.PendingRecoveryPrincipal + loan.OutstandingInterest)
+                var now = clock.GetUtcNow();
+                var today = KenyaTime.DateOf(now);
+                var account = await accounts.OpenAsync(loan, now, cancellationToken).ConfigureAwait(false);
+
+                if (request.Amount > account.SettlementAmount(today))
                 {
-                    return AppResponses.Failure<Guid>("Repayment exceeds the outstanding balance.");
+                    return AppResponses.Failure<Guid>(
+                        $"Repayment exceeds the outstanding balance. {account.SettlementAmount(today).ToKes()} settles this loan today.");
                 }
-
-                decimal remainingAmount = request.Amount;
-                decimal penaltyComponent = 0;
-                decimal interestComponent = Math.Min(remainingAmount, loan.OutstandingInterest);
-                remainingAmount -= interestComponent;
-
-                decimal principalComponent = Math.Min(remainingAmount, loan.OutstandingPrincipal - loan.PendingRecoveryPrincipal);
-                remainingAmount -= principalComponent;
 
                 var repayment = LoanRepayment.Create(
                     tenantId: tenantId,
                     loanApplicationId: loan.Id,
                     receiptNumber: request.ReceiptNumber,
                     totalAmount: request.Amount,
-                    principalComponent: principalComponent,
-                    interestComponent: interestComponent,
-                    penaltyComponent: penaltyComponent,
-                    createdBy: actorId.ToString()
-                );
+                    principalComponent: 0,
+                    interestComponent: 0,
+                    penaltyComponent: 0,
+                    createdBy: actorId);
+
+                repayment.PaymentDate = now;
+                (repayment.InterestComponent, repayment.PrincipalComponent) = account.Pay(repayment.Id, request.Amount, today);
 
                 // A reversed repayment left its journal under this number, and the ledger takes each reference once.
                 if (await unitOfWork.LoanRepaymentRepository
@@ -130,17 +134,13 @@ internal sealed partial class ProcessRepaymentCommandHandler(
                     repayment.JournalReference = $"{request.ReceiptNumber}-{repayment.Id:N}";
                 }
 
-                loan.OutstandingInterest -= interestComponent;
-                loan.OutstandingPrincipal -= principalComponent;
+                await unitOfWork.LoanRepaymentRepository.CreateAsync(repayment, cancellationToken);
+                await accounts.SaveAsync(loan, account, actorId, now, cancellationToken).ConfigureAwait(false);
 
-                if (loan.OutstandingPrincipal <= 0 && loan.OutstandingInterest <= 0)
+                if (account.IsSettled)
                 {
                     loan.Close();
-                    loan.UpdatedBy = actorId.ToString();
-                    loan.UpdatedAt = clock.GetUtcNow();
                 }
-
-                await unitOfWork.LoanRepaymentRepository.CreateAsync(repayment, cancellationToken);
 
                 await unitOfWork.LoanApplicationRepository.UpdateAsync(loan, cancellationToken).ConfigureAwait(false);
 
@@ -151,7 +151,7 @@ internal sealed partial class ProcessRepaymentCommandHandler(
 
                 if (loan.Status == LoanStatus.Closed)
                 {
-                    await GuarantorReservationMapping.StageReleaseAsync(loan, unitOfWork, publisher, actorId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                    await GuarantorReservationMapping.StageReleaseAsync(loan, unitOfWork, publisher, actorId, now, cancellationToken).ConfigureAwait(false);
                 }
 
                 LogRepaymentProcessed(logger, repayment.Id, loan.ApplicationNumber, request.Amount);

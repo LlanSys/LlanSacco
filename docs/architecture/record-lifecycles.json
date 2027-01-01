@@ -300,6 +300,11 @@
     "Reason": "Receipt identities and payment allocation preserve the loan’s repayment history and replay protection."
   },
   {
+    "Entity": "LS.Domain.Features.Loans.Entities.LoanRepaymentAllocation",
+    "Mode": "FinancialHistory",
+    "Reason": "What each repayment paid on each instalment is kept, so a reversal undoes exactly that."
+  },
+  {
     "Entity": "LS.Domain.Features.Loans.Entities.LoanRepaymentSchedule",
     "Mode": "BusinessLifecycle",
     "Reason": "Installment identity preserves amortization and the status of applied repayments."
